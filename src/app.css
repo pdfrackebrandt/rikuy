@@ -949,10 +949,12 @@ body.pdf-on #pdfpane { display: flex; }
 .wbox:hover .w-src, .w-src:focus-visible { opacity: 1; }
 @media (hover: none) { .w-src { opacity: .85; } }
 .a-logo { white-space: nowrap; }
-.lg-a { text-transform: uppercase; font-size: .72em; vertical-align: .24em; margin-left: -.34em; margin-right: -.12em; }
-.lg-e { text-transform: uppercase; vertical-align: -.22em; margin-left: -.1667em; margin-right: -.125em; display: inline-block; }
+/* (raised and lowered where they are drawn, not in the line: vertical-align made a line with the
+   logo in it taller than the others, which TeX never does for it) */
+.lg-a { text-transform: uppercase; font-size: .72em; position: relative; top: -.24em; line-height: 0; margin-left: -.34em; margin-right: -.12em; }
+.lg-e { text-transform: uppercase; position: relative; top: .22em; margin-left: -.1667em; margin-right: -.125em; display: inline-block; }
 .lg-sc { font-variant: small-caps; text-transform: lowercase; }
-.lg-rev { display: inline-block; transform: scaleX(-1); vertical-align: -.22em; margin: 0 -.06em; }
+.lg-rev { display: inline-block; transform: scaleX(-1); position: relative; top: .22em; margin: 0 -.06em; }
 .mac { }
 /* the empty paragraph Enter shows before anything is written: a line's height and nothing
    else, as Word's empty paragraph (it had a dashed blue frame round it, which Word never draws) */
