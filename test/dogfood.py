@@ -27,7 +27,8 @@ over paragraphs with comment lines between them closes each wrapper before the c
 enumitem's (\\Roman{*}) labels drawn (I), (II); Backspace and Delete where a word is hyphenated
 over a page's end take one letter; cells cleared from a bold word, bold over \\verb and \\multicolumn,
 and a file read in inside a figure drawn as one thing; \\lipsum's and nomencl's arguments no words;
-paragraphs pasted into a letter's closing or a frame's title on one line.
+paragraphs pasted into a letter's closing or a frame's title on one line; cells copied on the page
+pasted into a cell with their formulas.
 
   python3 dogfood.py [part ...]   parts: formula arrows textfield styles table caption cite paste
                                   split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real real2
@@ -1119,6 +1120,19 @@ def real2(page):
         arg = s_[i1:i2 + 1]
         check('real2: paragraphs pasted into ' + name + ' go in on one line', z in arg and '\n' not in arg.strip(), arg)
         three(page, s_, 'real2 paste into ' + name, ())
+    # Cells of two tables and the words between them, copied on the page and pasted into a cell of a
+    # third: their formulas go as their LaTeX, \overline and \nrightarrow; they went in through the
+    # page's HTML as the characters KaTeX draws, U+203E and U+219B, which pdfLaTeX refuses (the
+    # corpus's musterloesung). One table copied alone still fills the cells from the caret's.
+    Dc2 = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath,amssymb}').replace('Agent income here.', '\\begin{tabular}{lcp{2cm}}\nZerlegung & 3NF & Bemerkung \\\\\n\\hline\n$S_1 = \\{\\overline{A}BC\\}$ & no & $C \\nrightarrow D$ \\\\\n\\end{tabular}\n\nWords between the tables.\n\n\\begin{tabular}{l|lll}\n~ & RC & ACA & ST \\\\ \\hline\n$T_4$ reads & yes & yes & yes \\\\\n\\end{tabular}\n\n\\begin{tabular}{ll}\nRichtig & Falsch \\\\\n\\end{tabular}')
+    load_doc(page, Dc2)
+    select_between(page, 'Zerlegung', 0, 'RC', 2); settle(page, 100)
+    k.press('Control+c'); settle(page, 150)
+    click_text(page, 'Richtig', 3); k.press('Control+v'); settle(page, 300)
+    s_ = src(page)
+    last = s_[s_.rfind('\\begin{tabular}{ll}'):]
+    check('real2: cells of two tables pasted into a cell keep their formulas as LaTeX', '$S_1 = \\{\\overline{A}BC\\}$' in last and '$C \\nrightarrow D$' in last and '\u203e' not in s_ and '\u219b' not in s_, last[:220])
+    three(page, s_, 'real2 cells pasted with formulas', ('Falsch',))
 
 
 with sync_playwright() as p:
