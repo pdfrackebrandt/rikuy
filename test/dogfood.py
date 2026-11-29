@@ -26,7 +26,7 @@ nested lists, deleted or typed over, takes whole the commands, items and lists i
 over paragraphs with comment lines between them closes each wrapper before the comments;
 enumitem's (\\Roman{*}) labels drawn (I), (II); Backspace and Delete where a word is hyphenated
 over a page's end take one letter; cells cleared from a bold word, bold over \\verb and \\multicolumn,
-and a file read in inside a figure drawn as one thing.
+and a file read in inside a figure drawn as one thing; \\lipsum's and nomencl's arguments no words.
 
   python3 dogfood.py [part ...]   parts: formula arrows textfield styles table caption cite paste
                                   split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real real2
@@ -1090,6 +1090,14 @@ def real2(page):
     txt = page.evaluate("document.getElementById('pages').innerText")
     chips = page.evaluate("[...document.querySelectorAll('#pages .atom')].map((e) => e.textContent)")
     check('real2: \\input in a figure is one thing on the page, its name no words to edit', 'figures/plot' not in page.evaluate("[...document.querySelectorAll('#pages span.t:not(.ph)')].map((e) => e.textContent).join(' ')"), (txt[:200], chips[:4]))
+    # nomencl's entry and list and dummy text's paragraph numbers are arguments, no words: "[2]" and
+    # "[1.5cm]" were drawn as words and took typing, Enter in \lipsum[2] stopped TeX, and an entry's
+    # description stood in the line (the corpus's sicherheit-uebungsblatt and nomenclature)
+    Dn = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath,lipsum,nomencl}\n\\makenomenclature').replace('Agent income here.', 'Before \\lipsum[2] after \\nomenclature{$x$}{the variable} end.\n\n\\printnomenclature[1.5cm]')
+    load_doc(page, Dn)
+    words = page.evaluate("[...document.querySelectorAll('#pages span.t:not(.ph)')].map((e) => e.textContent).join(' ')")
+    check('real2: \\lipsum[2], \\nomenclature{..}{..} and \\printnomenclature[1.5cm] draw no words of their arguments', '[2]' not in words and '[1.5cm]' not in words and 'the variable' not in words and 'Before' in words and 'end.' in words, words[:200])
+    three(page, Dn, 'real2 lipsum and nomencl', ('Before Nam dui ligula', 'end.'))
 
 
 with sync_playwright() as p:

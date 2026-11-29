@@ -85,7 +85,7 @@ const LAYOUT_REGS = ['columnseprule', 'columnsep', 'baselineskip', 'lineskip', '
   'textfloatsep', 'intextsep', 'floatsep', 'labelsep', 'labelwidth', 'itemindent', 'listparindent', 'unitlength', 'jot', 'mathsurround', 'parfillskip',
   'hfuzz', 'vfuzz', 'hbadness', 'vbadness', 'brokenpenalty', 'predisplaypenalty', 'postdisplaypenalty', 'relpenalty', 'binoppenalty', 'overfullrule'];
 const INVIS = new Set([...LAYOUT_REGS,
-  'label', 'index', 'glossary', 'nocite', 'phantomsection', 'protect', 'relax', 'indent', 'sloppy', 'fussy',
+  'label', 'index', 'glossary', 'nomenclature', 'nocite', 'phantomsection', 'protect', 'relax', 'indent', 'sloppy', 'fussy',
   'frenchspacing', 'makeatletter', 'makeatother', 'raggedright', 'raggedleft', 'addcontentsline', 'setlength',
   'addtolength', 'setcounter', 'addtocounter', 'stepcounter', 'refstepcounter', 'hypersetup', 'pagestyle',
   'thispagestyle', 'pagenumbering', 'allowdisplaybreaks', 'linespread', 'setstretch', 'selectlanguage',

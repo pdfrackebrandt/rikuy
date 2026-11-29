@@ -67,6 +67,10 @@ export const SIG = own({
   onehalfspacing: '', doublespacing: '', singlespacing: '', frenchspacing: '', sloppy: '', fussy: '',
   protect: '', relax: '', makeatletter: '', makeatother: '', phantomsection: '', clubpenalty: '', widowpenalty: '',
   addcontentsline: 'mmm', index: 'om', printindex: 'o', glossary: 'm', setkeys: 'mm', allowdisplaybreaks: 'o',
+  // (round 5: nomencl's entry and list, and dummy text's paragraph numbers, are arguments: drawn as
+  // words, "[2]" and "[1.5cm]" took typing, and Enter in \lipsum[2] stopped TeX; the corpus's
+  // sicherheit-uebungsblatt and nomenclature)
+  nomenclature: 'omm', printnomenclature: 'o', lipsum: 'oo', blindtext: 'o', Blindtext: 'oo',
   selectlanguage: 'm', foreignlanguage: 'omm', babelsublr: 'm', CJKfamily: 'm', ensure: 'm', textls: 'om', lowercase: 'm', uppercase: 'm',
   MakeUppercase: 'm', MakeLowercase: 'm', textcircled: 'm',
   setsecnumdepth: 'm', maxsecnumdepth: 'm',
