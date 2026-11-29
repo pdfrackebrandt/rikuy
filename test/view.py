@@ -273,6 +273,9 @@ def view_tab(page):
     page.screenshot(path=os.path.join(SHOTS, 'view-focus-1366.png'))
     click_text(page, 'Paragraph 2', 3); page.keyboard.press('Escape'); settle(page, 400, full=True)
     check('Esc: the bars back', 'focus' not in ev(page, 'document.body.className').split() and page.locator('#bar').is_visible())
+    # (the tip saying how to leave Focus stayed over the page for its 4 s after Focus was left)
+    tip = ev(page, "(() => { const t = document.getElementById('toast'); return t.hidden ? '' : t.textContent; })()")
+    check('Esc: the tip on leaving Focus goes with it', not tip.startswith('Focus:'), tip)
     # the zoom slider
     ev(page, "(() => { const s = document.getElementById('st-zoom'); s.value = '150'; s.dispatchEvent(new Event('input')); })()"); settle(page, 500, full=True)
     check('the zoom slider: 150 shows the page at 150%', abs(ev(page, 'window.rikuy.px') / (96 / 72.27) - 1.5) < 0.01 and ev(page, "document.getElementById('st-zoomv').textContent") == '150%')

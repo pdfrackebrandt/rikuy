@@ -539,7 +539,10 @@ export const methods = {
     const x = $('#focus-x');
     if (x) x.hidden = !on;
     if (this.computePx()) this.relayout(true);
-    if (on) this.toast('Focus: the page alone. Esc, or Leave Focus at the top, brings the bars back.', 4000);
+    const tip = 'Focus: the page alone. Esc, or Leave Focus at the top, brings the bars back.';
+    if (on) this.toast(tip, 4000);
+    // (and the tip goes with Focus: it told how to bring back the bars, now back, for 4 s more)
+    else { const t = $('#toast'); if (t && !t.hidden && t.textContent === tip) t.hidden = true; }
     this.ribbonSync();
     if (!on) this.ribbonBack();
   },
