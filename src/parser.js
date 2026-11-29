@@ -38,6 +38,8 @@ export const SIG = own({
   opening: 'm', closing: 'm', signature: 'm', ps: 'm', encl: 'm', cc: 'm',
   // LaTeX's picture mode: what \put places, and its lines and arrows in a line of text too
   put: 'pm', multiput: 'ppmm', line: 'pm', vector: 'pm',
+  // blindtext's filler: how many times, and how many paragraphs
+  blindtext: 'o', Blindtext: 'oo',
   item: 'o', title: 'om', author: 'om', date: 'm', and: '',
   vspace: 'm', hspace: 'm', setlength: 'mm', addtolength: 'mm', setcounter: 'mm', addtocounter: 'mm',
   stepcounter: 'm', refstepcounter: 'm', newcounter: 'mo',

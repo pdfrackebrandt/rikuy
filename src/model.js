@@ -134,6 +134,20 @@ const SECDEPTH = { ...SECTIONS, book: -2, none: -10, all: 10 };
 const BLOCK_CMDS = /^(par|item|maketitle|tableofcontents|listoffigures|listoftables|newpage|clearpage|cleardoublepage|pagebreak|appendix|frontmatter|mainmatter|backmatter|bibliography|printbibliography|bigskip|medskip|smallskip|vspace|input|include|subfile|hrule|caption|captionof)$/;
 const LIST_ENVS = new Set(['itemize', 'enumerate', 'description', 'compactitem', 'compactenum', 'inparaenum', 'asparaenum', 'enumerate*', 'itemize*', 'description*', 'dinglist', 'dingautolist', 'Pilist', 'Piautolist']);
 const ENDPE = /^(itemize|enumerate|description|compactitem|compactenum|compactdesc|asparaitem|asparaenum|asparadesc|dinglist|dingautolist|Pilist|Piautolist|list|trivlist|quote|quotation|verse|center|flushleft|flushright|verbatim\*?|Verbatim|BVerbatim|LVerbatim|lstlisting|minted|tabbing|abstract|mdframed|thebibliography)$/;
+// blindtext's filler in the document's language (English or German where babel or polyglossia sets
+// it, Latin's lorem ipsum otherwise), and the sentences its \Blindtext puts before the second, third
+// and fourth of every four paragraphs, as the package prints them
+const BLIND = {
+  la: { pre: ['', '', '', ''], text: 'Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Etiam lobortis facilisis sem. Nullam nec mi et neque pharetra sollicitudin. Praesent imperdiet mi nec ante. Donec ullamcorper, felis non sodales commodo, lectus velit ultrices augue, a dignissim nibh lectus placerat pede. Vivamus nunc nunc, molestie ut, ultricies vel, semper in, velit. Ut porttitor. Praesent in sapien. Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Duis fringilla tristique neque. Sed interdum libero ut metus. Pellentesque placerat. Nam rutrum augue a leo. Morbi sed elit sit amet ante lobortis sollicitudin. Praesent blandit blandit mauris. Praesent lectus tellus, aliquet aliquam, luctus a, egestas a, turpis. Mauris lacinia lorem sit amet ipsum. Nunc quis urna dictum turpis accumsan semper.' },
+  en: { pre: ['', 'This is the second paragraph.', 'And after the second paragraph follows the third paragraph.', 'After this fourth paragraph, we start a new paragraph sequence.'], text: 'Hello, here is some text without a meaning. This text should show what a printed text will look like at this place. If you read this text, you will get no information. Really? Is there no information? Is there a difference between this text and some nonsense like \u201cHuardest gefburn\u201d? Kjift \u2013 not at all! A blind text like this gives you information about the selected font, how the letters are written and an impression of the look. This text should contain all letters of the alphabet and it should be written in of the original language. There is no need for special content, but the length of words should match the language.' },
+  de: { pre: ['', 'Das hier ist der zweite Absatz.', 'Und nun folgt \u2013 ob man es glaubt oder nicht \u2013 der dritte Absatz.', 'Nach diesem vierten Absatz beginnen wir eine neue Z\u00e4hlung.'], text: 'Dies hier ist ein Blindtext zum Testen von Textausgaben. Wer diesen Text liest, ist selbst schuld. Der Text gibt lediglich den Grauwert der Schrift an. Ist das wirklich so? Ist es gleichg\u00fcltig, ob ich schreibe: \u201eDies ist ein Blindtext\u201c oder \u201eHuardest gefburn\u201c? Kjift \u2013 mitnichten! Ein Blindtext bietet mir wichtige Informationen. An ihm messe ich die Lesbarkeit einer Schrift, ihre Anmutung, wie harmonisch die Figuren zueinander stehen und pr\u00fcfe, wie breit oder schmal sie l\u00e4uft. Ein Blindtext sollte m\u00f6glichst viele verschiedene Buchstaben enthalten und in der Originalsprache gesetzt sein. Er muss keinen Sinn ergeben, sollte aber lesbar sein. Fremdsprachige Texte wie \u201eLorem ipsum\u201c dienen nicht dem eigentlichen Zweck, da sie eine falsche Anmutung vermitteln.' }
+};
+// (a word a piece: the layout cuts a paragraph between its pieces, so a long filler runs over pages)
+const blindWords = (t) => t.split(/(?<= )/).map((w) => ({ k: 'chr', text: w }));
+function blindOf(opts) {
+  const lang = opts.babel && (opts.lang === 'en' || opts.lang === 'de') ? opts.lang : 'la';
+  return { lang, ...BLIND[lang] };
+}
 // picture mode's \line(a,b){l} and \vector from (x, y), in points: l is how far it goes across (up
 // for a vertical one), as LaTeX reads it; null where the slope or length is not read
 function picLine(name, x, y, slope, len, ul) {
@@ -1226,6 +1240,7 @@ class Builder {
           if (!this.styFile(p) && setsMedia(p, optsOf(op))) O.media = true;
           // (typearea's paper is A4 where the class's options give none)
           if (p === 'typearea' && !O.paperByClass) O.paper = 'a4';
+          if (p === 'babel' || p === 'polyglossia') O.babel = true;
           if (p === 'babel') {
             const langs = op.split(',').map((x) => x.trim()).filter(Boolean);
             const last = langs[langs.length - 1] || 'english';
@@ -2060,6 +2075,23 @@ class Builder {
         }
         // (B9) tocdepth set in the body, as people set it before \tableofcontents (review M3)
         if (name === 'setcounter' && this.argText(ctx, nd.args[0]).trim() === 'tocdepth') { const v = parseInt(this.argText(ctx, nd.args[1]), 10); if (Number.isFinite(v)) this.opts.tocdepth = v; }
+        // (blindtext's \Blindtext[n][m]: n paragraphs of m times its filler, each English or German one
+        // after the first of four starting with the sentence blindtext gives it, counted on through
+        // the document)
+        if (name === 'Blindtext') {
+          flushPara();
+          const A2 = (k, d) => Math.max(1, Math.min(50, parseInt(nd.args[k] && nd.args[k].o ? this.argText(ctx, nd.args[k]) : d, 10) || +d));
+          const n = A2(0, '5'), m = A2(1, '1'), T = blindOf(this.opts), items = [], c0 = (this.c.blind || 0) + 1;
+          // (one block of n paragraphs: they all stand for the one command)
+          for (let i = 0; i < n; i++) {
+            const c = this.c.blind = (this.c.blind || 0) + 1, pre = T.pre[(c - 1) % 4];
+            const text = (pre ? pre + ' ' : '') + Array(m).fill(T.text).join(' ');
+            items.push({ type: 'p', inl: [{ k: 'mac', f: ctx.f, s: nd.s, e: nd.e, name, kids: blindWords(text) }], indent: !(i === 0 && afterHeading), ctx: 'p', f: ctx.f, dir: this.dirOf() });
+          }
+          units.push({ f: ctx.f, s: nd.s, e: nd.e, items, fns: [], sig: 'Bt' + T.lang + c0 + ':' + n + ':' + m });
+          afterHeading = false; cont = false;
+          continue;
+        }
         if (this.opts.cls === 'letter' && (name === 'address' || name === 'signature') && !paraShows()) { this.meta[name] = { nd, ctx, a: nd.args.find((x) => x && !x.o) || null }; continue; }
         const pageCounter = (name === 'setcounter' || name === 'addtocounter') && this.argText(ctx, nd.args[0]).trim() === 'page';
         if (name === 'thispagestyle' || name === 'pagestyle' || name === 'pagenumbering' || pageCounter) {
@@ -4345,6 +4377,15 @@ class Builder {
         else out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: g, plain: true, title: ctx.src.slice(nd.s, nd.e) }));
         return false;
       }
+    }
+    // blindtext's \blindtext[n]: its filler n times in the paragraph, in the document's language
+    if (name === 'blindtext') {
+      acc.flush();
+      const n = Math.max(1, Math.min(50, parseInt(nd.args[0] && nd.args[0].o ? this.argText(ctx, nd.args[0]) : '1', 10) || 1));
+      const T = blindOf(this.opts);
+      this.use('bt' + T.lang + n);
+      out.push({ k: 'mac', f: ctx.f, s: nd.s, e: nd.e, name, kids: blindWords(Array(n).fill(T.text).join(' ')) });
+      return false;
     }
     // (picture mode's \line(a,b){l} and \vector in a line of text: a box as wide as the line goes
     // across, the line drawn from the baseline, as TeX sets it)

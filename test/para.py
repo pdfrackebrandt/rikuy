@@ -322,7 +322,27 @@ def r5_indent(page):
             check('R5: and TeX\'s PDF (%s, %s) indents the same paragraphs' % (eng, 'amsthm' if thm else 'LaTeX\'s theorems'), c['ok'] and pdf == want, {k: (pdf.get(k), v) for k, v in want.items() if pdf.get(k) != v})
 
 
-# ---- R5: what a document's own environment prints as it opens ------------------------------------------
+# ---- R5: blindtext's filler, and what a document's own environment prints as it opens -------------------
+def r5_blindtext(page):
+    """\\blindtext and \\Blindtext[n][m] are drawn as the filler TeX prints (Latin without babel, English
+    and German with it), not as their source: the same paragraphs with the same words as TeX's PDF."""
+    body = 'AAA\n\n\\blindtext\n\nBBB\n\n\\blindtext[2]\n\nCCC\n\n\\Blindtext\n\nDDD\n\n\\Blindtext[2][2]\n\nEEE'
+    # (letters without their accents: pdfTeX's OT1 umlauts come out of the PDF as u and \u00a8)
+    import unicodedata
+    norm = lambda t: re.sub(r'[^A-Za-z0-9ß]+', '', unicodedata.normalize('NFKD', t))
+    for lang, pre in (('Latin', ''), ('English', '\\usepackage[english]{babel}\n'), ('German', '\\usepackage[ngerman]{babel}\n')):
+        doc = D(body, pre + '\\usepackage{blindtext}\n')
+        load_doc(page, doc); settle(page, 300)
+        paras = page.evaluate("() => [...document.querySelectorAll('#pages .it.p')].map((e) => e.textContent)")
+        whole = page.evaluate("() => [...document.querySelectorAll('#pages .it.p:not(.split-b)')].length")
+        check('R5: blindtext\'s filler drawn (%s): 14 paragraphs, no source' % lang, whole == 14 and not any('\\\\' in t for t in paras) and len(paras[1]) > 500, [whole] + [t[:30] for t in paras])
+        if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): continue
+        for eng in (('pdflatex', 'xelatex', 'lualatex') if lang == 'English' else ('pdflatex',)):
+            c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+            pdf = norm(' '.join(w[4] for pg in c['words'] for w in pg if not w[4].isdigit()))
+            check('R5: and TeX\'s PDF (%s, %s) prints the same words in the same order' % (eng, lang), c['ok'] and pdf.startswith(norm(''.join(paras))), (len(pdf), len(norm(''.join(paras))), pdf[:80]))
+
+
 def r5_userenv(page):
     """A document's own environment whose opening prints words (custom-environment's "Beispiel 1:" from
     a list's \\item[...] and its counter) draws them before its text, numbered as TeX numbers them, its
@@ -886,7 +906,7 @@ def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_userenv):
+        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_blindtext, r5_userenv):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])
