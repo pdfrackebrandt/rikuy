@@ -1207,12 +1207,51 @@ def r5_rule(page):
     check('R5: TeX\'s PDF draws the 2cm by 1cm box the same size (within 2 pt)', c['ok'] and abs(big[0] - 56.9) < 2 and abs(big[1] - 28.45) < 2, big)
 
 
+PIC_ENV = WRAP('I have received \\line(1,0){75} Euro from Max.\n\n\\setlength{\\unitlength}{1mm}\n\\begin{picture}(60,40)\n\\put(0,0){\\line(1,0){60}}\n\\put(0,0){\\vector(1,1){30}}\n'
+               '\\put(30,20){\\circle{10}}\n\\put(45,30){\\circle*{4}}\n\\put(10,25){\\framebox(20,10){Box}}\n\\put(40,5){\\makebox(15,8){Text}}\n\\multiput(0,40)(10,0){3}{\\line(0,-1){2}}\n\\end{picture}\n\nAfter the picture.', '')
+
+
+def r5_picture(page):
+    """LaTeX's picture environment drawn as TeX draws it, not shown as source: \\put, \\multiput, \\line,
+    \\vector, \\circle and \\circle*, \\framebox and \\makebox with their words, in \\unitlength; \\line(1,0){75}
+    in a line of text a line 75pt long. The words in its boxes stand where TeX's PDF has them (within 3 pt
+    of the next paragraph's first word) on pdfLaTeX, XeLaTeX and LuaLaTeX."""
+    load_doc(page, PIC_ENV); settle(page, 300)
+    got = page.evaluate("""() => { const px = window.rikuy.px, P = document.querySelector('#pages'), svgs = [...P.querySelectorAll('.a-pic svg')];
+      const after = [...P.querySelectorAll('span.t')].find((s) => s.textContent.includes('After')).getBoundingClientRect();
+      const at = (w) => { const t = [...P.querySelectorAll('.a-pic text')].find((e) => e.textContent === w); if (!t) return null; const b = t.getBoundingClientRect(); return [((b.left + b.right) / 2 - after.left) / px, ((b.top + b.bottom) / 2 - after.top) / px]; };
+      return { n: svgs.length, kinds: svgs.map((s) => [...s.children].map((c) => c.tagName).join(',')), w: svgs.map((s) => s.getBoundingClientRect().width / px), box: at('Box'), text: at('Text'), src: P.textContent.includes('\\put') || P.textContent.includes('\\line') }; }""")
+    check('R5: \\line(1,0){75} in the text and the picture are drawn (lines, an arrow, circles, boxes and their words), no source shown',
+          got['n'] == 2 and abs(got['w'][0] - 75) < 1 and abs(got['w'][1] - 170.7) < 1.5 and got['kinds'][1].count('line') == 5 and 'polygon' in got['kinds'][1] and got['kinds'][1].count('circle') == 2 and not got['src'], got)
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')):
+        print('SKIP the picture in the PDF: no TeX tree in %s' % DIST)
+        return
+    import tempfile, subprocess
+    page.set_default_timeout(600000)
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let b = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) b += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: btoa(b) }; }""",
+                          ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + PIC_ENV)
+        W = {}
+        if c['pdf']:
+            f = tempfile.NamedTemporaryFile(suffix='.pdf', delete=False); f.write(base64.b64decode(c['pdf'])); f.close()
+            bb = subprocess.run(['pdftotext', '-bbox', f.name, '-'], capture_output=True, text=True).stdout
+            os.unlink(f.name)
+            for m in re.findall(r'xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<', bb): W.setdefault(m[4], [float(v) * 72.27 / 72 for v in m[:4]])
+        ok = c['ok'] and all(k in W for k in ('Box', 'Text', 'After'))
+        if ok:
+            a = W['After']
+            pdf = {k: [(W[k][0] + W[k][2]) / 2 - a[0], (W[k][1] + W[k][3]) / 2 - a[1]] for k in ('Box', 'Text')}
+            ok = all(abs(pdf[k][0] - got[k.lower()][0]) < 3 and abs(pdf[k][1] - got[k.lower()][1]) < 3 for k in ('Box', 'Text'))
+        check('R5: TeX\'s PDF (%s) has the boxes\' words where the page draws them' % eng, ok, (c['ok'], {k: W.get(k) for k in ('Box', 'Text', 'After')}, got['box'], got['text']))
+    page.set_default_timeout(30000)
+
+
 def run():
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         asset(page)
         names = sys.argv[1:]
-        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert, r5_subfigures, r5_rule):
+        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert, r5_subfigures, r5_rule, r5_picture):
             if names and f.__name__ not in names:
                 continue
             try: f(page)

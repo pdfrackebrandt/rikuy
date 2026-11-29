@@ -946,6 +946,39 @@ export class Renderer {
         s.innerHTML = '&#8203;';
         break;
       }
+      case 'pic': {
+        // (a picture environment, or picture mode's \line in a line of text: drawn as TeX draws it,
+        // in points from its bottom left, its bottom oy under the baseline; thin lines 0.4pt)
+        const NS = 'http://www.w3.org/2000/svg', W = Math.max(0.01, Math.min(5000, +x.w || 0)), H = Math.max(0.01, Math.min(5000, +x.h || 0)), Y = (v) => (H - v).toFixed(2);
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 ' + W.toFixed(2) + ' ' + H.toFixed(2));
+        svg.setAttribute('class', 'pic-svg');
+        svg.style.width = ptCss(W); svg.style.height = ptCss(H);
+        if (x.oy) svg.style.verticalAlign = ptCss(-Math.min(5000, +x.oy || 0));
+        const el = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); svg.appendChild(e); return e; };
+        const text = (t, tx, ty, anchor, base) => { const e = el('text', { x: tx.toFixed(2), y: ty, 'text-anchor': anchor, 'dominant-baseline': base, 'font-size': String(this.model.opts.pt || 10) }); e.textContent = t; };
+        for (const g of (x.items || []).slice(0, 2000)) {
+          if (g.t === 'line') {
+            el('line', { x1: g.x1.toFixed(2), y1: Y(g.y1), x2: g.x2.toFixed(2), y2: Y(g.y2), stroke: 'currentColor', 'stroke-width': '0.4' });
+            if (g.arrow) {
+              const a = Math.atan2(g.y2 - g.y1, g.x2 - g.x1), L = 3.5, Wd = 1.3, bx = g.x2 - L * Math.cos(a), by = g.y2 - L * Math.sin(a);
+              const pts = [[g.x2, g.y2], [bx + Wd * Math.sin(a), by - Wd * Math.cos(a)], [bx - Wd * Math.sin(a), by + Wd * Math.cos(a)]];
+              el('polygon', { points: pts.map(([u, v]) => u.toFixed(2) + ',' + Y(v)).join(' '), fill: 'currentColor' });
+            }
+          } else if (g.t === 'circle') el('circle', { cx: g.cx.toFixed(2), cy: Y(g.cy), r: Math.max(0, g.r).toFixed(2), fill: g.fill ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': g.fill ? '0' : '0.4' });
+          else if (g.t === 'oval') el('rect', { x: g.x.toFixed(2), y: Y(g.y + g.h), width: Math.max(0, g.w).toFixed(2), height: Math.max(0, g.h).toFixed(2), rx: g.r.toFixed(2), fill: 'none', stroke: 'currentColor', 'stroke-width': '0.4' });
+          else if (g.t === 'box') {
+            if (g.frame) el('rect', { x: g.x.toFixed(2), y: Y(g.y + g.h), width: Math.max(0, g.w).toFixed(2), height: Math.max(0, g.h).toFixed(2), fill: 'none', stroke: 'currentColor', 'stroke-width': '0.4', ...(g.frame === 'dash' ? { 'stroke-dasharray': '2 2' } : {}) });
+            if (g.text) {
+              const p = g.pos || '', tx = /l/.test(p) ? g.x + 3 : /r/.test(p) ? g.x + g.w - 3 : g.x + g.w / 2;
+              const ty = /t/.test(p) ? Y(g.y + g.h - 3) : /b/.test(p) ? Y(g.y + 3) : Y(g.y + g.h / 2);
+              text(g.text, tx, ty, /l/.test(p) ? 'start' : /r/.test(p) ? 'end' : 'middle', /t/.test(p) ? 'hanging' : /b/.test(p) ? 'auto' : 'central');
+            }
+          } else if (g.t === 'text') text(g.text, g.x, Y(g.y), 'start', 'auto');
+        }
+        s.appendChild(svg);
+        break;
+      }
       case 'rule': {
         // \rule[raise]{width}{height}: a box of ink standing on the baseline, as TeX draws it (a
         // width of the line's a share of it; nothing where a length is not read)

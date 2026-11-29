@@ -134,6 +134,33 @@ const SECDEPTH = { ...SECTIONS, book: -2, none: -10, all: 10 };
 const BLOCK_CMDS = /^(par|item|maketitle|tableofcontents|listoffigures|listoftables|newpage|clearpage|cleardoublepage|pagebreak|appendix|frontmatter|mainmatter|backmatter|bibliography|printbibliography|bigskip|medskip|smallskip|vspace|input|include|subfile|hrule|caption|captionof)$/;
 const LIST_ENVS = new Set(['itemize', 'enumerate', 'description', 'compactitem', 'compactenum', 'inparaenum', 'asparaenum', 'enumerate*', 'itemize*', 'description*', 'dinglist', 'dingautolist', 'Pilist', 'Piautolist']);
 const ENDPE = /^(itemize|enumerate|description|compactitem|compactenum|compactdesc|asparaitem|asparaenum|asparadesc|dinglist|dingautolist|Pilist|Piautolist|list|trivlist|quote|quotation|verse|center|flushleft|flushright|verbatim\*?|Verbatim|BVerbatim|LVerbatim|lstlisting|minted|tabbing|abstract|mdframed|thebibliography)$/;
+// picture mode's \line(a,b){l} and \vector from (x, y), in points: l is how far it goes across (up
+// for a vertical one), as LaTeX reads it; null where the slope or length is not read
+function picLine(name, x, y, slope, len, ul) {
+  const [a, b] = String(slope).split(',').map((v) => parseFloat(v)), l = parseFloat(len) * ul;
+  if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(l) || (a === 0 && b === 0)) return null;
+  const dx = a === 0 ? 0 : Math.sign(a) * l, dy = a === 0 ? Math.sign(b) * l : (l * b) / Math.abs(a);
+  return { t: 'line', x1: x, y1: y, x2: x + dx, y2: y + dy, arrow: name === 'vector' };
+}
+// what one \put places at (x, y) (points), from its argument's source: a line, an arrow, a circle
+// (\circle* filled), a \framebox, \dashbox or \makebox of (w,h) with its words where [pos] puts
+// them, an \oval, or words whose baseline starts there
+function picObject(t, x, y, ul, fs) {
+  let m = /^\\(line|vector)\s*\(([^()]{1,40})\)\s*\{([^{}]{1,20})\}$/.exec(t);
+  if (m) return picLine(m[1], x, y, m[2], m[3], ul);
+  m = /^\\circle(\*?)\s*\{([^{}]{1,20})\}$/.exec(t);
+  if (m) { const d = parseFloat(m[2]) * ul; return Number.isFinite(d) ? { t: 'circle', cx: x, cy: y, r: d / 2, fill: !!m[1] } : null; }
+  m = /^\\(framebox|makebox|dashbox\s*\{[^{}]{1,20}\})\s*\(([^()]{1,40})\)\s*(?:\[([a-z]{1,2})\])?\s*\{([\s\S]{0,400})\}$/.exec(t);
+  if (m) {
+    const [w, h] = m[2].split(',').map((v) => parseFloat(v) * ul);
+    if (!Number.isFinite(w) || !Number.isFinite(h)) return null;
+    return { t: 'box', x, y, w, h, frame: m[1][0] === 'f' ? 'solid' : m[1][0] === 'd' ? 'dash' : '', pos: m[3] || '', text: texToPlain(m[4]).trim() };
+  }
+  m = /^\\oval\s*\(([^()]{1,40})\)/.exec(t);
+  if (m) { const [w, h] = m[1].split(',').map((v) => parseFloat(v) * ul); return Number.isFinite(w) && Number.isFinite(h) ? { t: 'oval', x: x - w / 2, y: y - h / 2, w, h, r: Math.min(w, h, 40) / 2 } : null; }
+  if (!/^\\(qbezier|bezier|graphpaper|multiput|put)\b/.test(t)) { const s = texToPlain(t).trim(); if (s) return { t: 'text', x, y, text: s.slice(0, 400), fs }; }
+  return null;
+}
 // pifont's ZapfDingbats (\ding{n}, \Pisymbol{pzd}{n}): the character Unicode has for each of its
 // slots, as Adobe's table (zdingbat.txt) gives it; '' where the font has none
 export function zapf(n) {
@@ -1855,6 +1882,8 @@ class Builder {
       }
       if (nd.t === 'env') {
         if (nd.name === 'math' && nd.raw) { para.push(nd); continue; }
+        // (a picture is a box in its line, as TeX sets it: the paragraph's words go on beside it)
+        if (nd.name === 'picture' && nd.nodes) { para.push(nd); continue; }
         const wrap = this.dirEnv(nd, ctx);
         if (wrap && inLine(nd, k)) { para.push(nd); continue; }
         flushPara();
@@ -3026,6 +3055,42 @@ class Builder {
     return { f: ctx.f, s: nd.s, e: nd.e, items, fns };
   }
 
+  // \unitlength where a picture stands: the last \setlength{\unitlength}{..} (or \unitlength=..) before
+  // it in its file, else in the main file's preamble; 1pt, LaTeX's own, where none is
+  unitAt(ctx, at) {
+    const read = (t) => { let m, last = null; const re = /\\setlength\s*\{?\s*\\unitlength\s*\}?\s*\{([^{}]{1,40})\}|\\unitlength\s*=\s*([\d.]+\s*[a-z]{2})/g; while ((m = re.exec(t))) last = m[1] || m[2]; return last; };
+    let v = read(ctx.src.slice(Math.max(0, at - 200000), at));
+    if (v == null && ctx.f !== this.project.main) { const t = this.files.get(this.project.main) || ''; const b = t.indexOf('\\begin{document}'); v = read(t.slice(0, b < 0 ? 200000 : Math.min(b, 200000))); }
+    const pt = v == null ? 1 : parseLen(v.trim(), this.opts.pt);
+    return typeof pt === 'number' && pt > 0 && pt < 1000 ? pt : 1;
+  }
+  // A picture environment as TeX draws it: its size, and what each \put and \multiput places at its
+  // point (lines, arrows, circles, framed, dashed and plain boxes with their words, ovals, words),
+  // in points from its bottom left corner; at most 2000 things
+  picture(nd, ctx) {
+    const ul = this.unitAt(ctx, nd.s), num = (t) => t.split(',').map((x) => parseFloat(x));
+    this.use('ul' + ul);
+    const [w = 0, h = 0] = nd.args[0] ? num(this.argText(ctx, nd.args[0])) : [];
+    const [ox = 0, oy = 0] = nd.args[1] ? num(this.argText(ctx, nd.args[1])) : [];
+    const items = [];
+    const place = (x, y, a) => {
+      const t = ctx.src.slice(a.is, a.ie).trim();
+      const g = picObject(t, (x - ox) * ul, (y - oy) * ul, ul, this.opts.pt);
+      if (g && items.length < 2000) items.push(g);
+    };
+    for (const n of nd.nodes) {
+      if (n.t !== 'cmd' || !n.args[0] || !n.args[0].o) continue;
+      const [x, y] = num(this.argText(ctx, n.args[0]));
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      if (n.name === 'put' && n.args[1]) place(x, y, n.args[1]);
+      else if (n.name === 'multiput' && n.args[1] && n.args[1].o && n.args[3]) {
+        const [dx, dy] = num(this.argText(ctx, n.args[1])), k = Math.min(500, parseInt(this.argText(ctx, n.args[2]), 10) || 0);
+        for (let i = 0; i < k && Number.isFinite(dx) && Number.isFinite(dy); i++) place(x + i * dx, y + i * dy, n.args[3]);
+      }
+    }
+    return { w: Math.max(0, w * ul), h: Math.max(0, h * ul), oy: 0, items };
+  }
+
   // The letter class's letter, as letter.cls sets it: \opening puts the sender's address and the
   // date in a block at the right (the date alone without an address), the recipient under it at
   // the left, then the greeting; \closing its words and, six \medskip under them, the signature
@@ -3763,6 +3828,8 @@ class Builder {
             const table = this.inCell && nd.name === 'tabular' && nd.nodes && !hasCmd(nd.nodes, 'footnote') ? this.tabular(nd, ctx, []) : null;
             if (table && table.rows.some((r) => !r.empty)) out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: 'table', title: 'A table in a table cell. Click to edit its source.', plain: true, table }));
             else out.push(this.chip(ctx, nd.s, nd.e, 'table', 'Inline tabular'));
+          } else if (nd.name === 'picture' && nd.nodes) {
+            out.push(this.atom(ctx, { k: 'pic', s: nd.s, e: nd.e, ...this.picture(nd, ctx) }));
           } else if (this.inCell && /^(itemize|enumerate)$/.test(nd.name) && nd.nodes && this.cellList(nd, ctx)) {
             out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: 'list', title: 'A list in a table cell. Click to edit its source.', plain: true, list: this.cellList(nd, ctx, true) }));
           } else {
@@ -4201,6 +4268,19 @@ class Builder {
         acc.flush();
         if (/fill$/.test(name)) out.push(this.atom(ctx, { k: 'sp', s: nd.s, e: nd.e, w: 'fill', glyph: g, tile: 14.454 / this.opts.pt }));
         else out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: g, plain: true, title: ctx.src.slice(nd.s, nd.e) }));
+        return false;
+      }
+    }
+    // (picture mode's \line(a,b){l} and \vector in a line of text: a box as wide as the line goes
+    // across, the line drawn from the baseline, as TeX sets it)
+    if ((name === 'line' || name === 'vector') && nd.args[0] && nd.args[0].o && nd.args[1] && !nd.args[1].o) {
+      acc.flush();
+      const ul = this.unitAt(ctx, nd.s), g = picLine(name, 0, 0, this.argText(ctx, nd.args[0]), this.argText(ctx, nd.args[1]), ul);
+      if (g) {
+        this.use('ul' + ul);
+        // (a box at least as tall as the line is thick, the line's middle 0.2pt over the baseline)
+        const x0 = Math.min(g.x1, g.x2), y0 = Math.min(0, g.y1, g.y2) - 0.2, y1 = Math.max(0, g.y1, g.y2) + 0.2;
+        out.push(this.atom(ctx, { k: 'pic', s: nd.s, e: nd.e, w: Math.abs(g.x2 - g.x1), h: y1 - y0, oy: -y0 - 0.2, items: [{ ...g, x1: g.x1 - x0, x2: g.x2 - x0, y1: g.y1 - y0, y2: g.y2 - y0 }] }));
         return false;
       }
     }

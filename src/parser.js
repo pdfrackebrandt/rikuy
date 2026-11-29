@@ -36,6 +36,8 @@ export const SIG = own({
   subcaptionbox: 'omoom', subfloat: 'oom', subfigure: 'oom', subtable: 'oom', subref: 'm',
   // the letter class's parts of a letter
   opening: 'm', closing: 'm', signature: 'm', ps: 'm', encl: 'm', cc: 'm',
+  // LaTeX's picture mode: what \put places, and its lines and arrows in a line of text too
+  put: 'pm', multiput: 'ppmm', line: 'pm', vector: 'pm',
   item: 'o', title: 'om', author: 'om', date: 'm', and: '',
   vspace: 'm', hspace: 'm', setlength: 'mm', addtolength: 'mm', setcounter: 'mm', addtocounter: 'mm',
   stepcounter: 'm', refstepcounter: 'm', newcounter: 'mo',
@@ -137,7 +139,9 @@ const ENV_SIG = own({
   // pifont's lists: a dingbat for every item, or numbered by dingbats from the one given
   dinglist: 'm', dingautolist: 'm', Pilist: 'mm', Piautolist: 'mm',
   // the letter class's letter: its recipient's name and address
-  letter: 'm'
+  letter: 'm',
+  // LaTeX's picture: its size and its origin, (w,h)(x,y)
+  picture: 'pp'
 });
 // environments whose body is text and that take no optional title (any other unknown one does)
 const PLAIN_ENVS = new Set(['document', 'abstract', 'center', 'quote', 'quotation', 'verse', 'flushleft', 'flushright', 'small', 'footnotesize', 'scriptsize', 'large', 'Large', 'appendix', 'appendices', 'singlespace', 'onehalfspace', 'doublespace', 'titlepage', 'landscape', 'acknowledgments', 'acknowledgements', 'RTL', 'LTR',

@@ -937,6 +937,7 @@ body.pdf-on #pdfpane { display: flex; }
 .a-url, .a-verb { font-family: var(--font-doc-tt); overflow-wrap: anywhere; }
 .a-sp { display: inline-block; }
 .a-rule.inked { display: inline-block; background: currentColor; max-width: 100%; }
+.a-pic { display: inline-block; line-height: 0; } .a-pic .pic-svg { overflow: visible; font-family: inherit; }
 .a-sp.fill { width: 2em; }
 .a-br { cursor: default; }
 .a-br:hover { box-shadow: none; background: none; }
