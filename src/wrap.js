@@ -250,7 +250,16 @@ export function beforeComments(src, s, e) {
     while (e > s && /\s/.test(src[e - 1])) e--;
     const ls = Math.max(s, src.lastIndexOf('\n', e - 1) + 1);
     let k = ls, at = -1;
-    for (; k < e; k++) { if (src[k] === '\\') { k++; continue; } if (src[k] === '%') { at = k; break; } }
+    for (; k < e; k++) {
+      if (src[k] === '\\') {
+        // (a % in \verb|..| or an address, \url{..}, is no comment)
+        const v = /^\\(?:verb\*?|lstinline)([^A-Za-z\s*{])/.exec(src.slice(k, k + 12)), u = !v && /^\\(?:url|href|path)\s*\{[^{}\n]*\}/.exec(src.slice(k, k + 400));
+        const z = v ? src.indexOf(v[1], k + v[0].length) : u ? k + u[0].length - 1 : -1;
+        if (z > k && z < e) { k = z; continue; }
+        k++; continue;
+      }
+      if (src[k] === '%') { at = k; break; }
+    }
     if (at < 0) return e;
     e = at;
   }

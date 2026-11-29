@@ -62,6 +62,9 @@ ok('a part that ends with a comment closes before it', () => {
   const src = 'One line\n% note\n\nTwo 5\\% x % tail\n\n%---\n% only notes\n\nLast.';
   const r = wrapEdits(src, 0, src.length, { cmd: 'textbf' });
   assert.equal(applyEdits(src, r.edits), '\\textbf{One line}\n% note\n\n\\textbf{Two 5\\% x} % tail\n\n%---\n% only notes\n\n\\textbf{Last.}');
+  // (a % in \verb or an address is no comment: review nit 3)
+  const vb = 'It calls \\verb+50%+ and \\url{a.b/%20} here.';
+  assert.equal(applyEdits(vb, wrapEdits(vb, 0, vb.length, { cmd: 'textbf' }).edits), '\\textbf{It calls \\verb+50%+ and \\url{a.b/%20} here.}');
   const one = 'Words here % a note\n';
   assert.equal(applyEdits(one, wrapEdits(one, 0, one.length, { cmd: 'emph' }).edits), '\\emph{Words here} % a note\n');
 });
