@@ -718,7 +718,7 @@ export function segmentsOf(src, a, b) {
     if (c === '\\' && open.length && /^\\par(?![A-Za-z])/.test(src.slice(i, i + 5))) { for (const o of open) o.par = true; cuts.push([i, i + 4]); i += 3; continue; }
     // (\verb and the like no command's argument may hold, "\verb illegal in argument": they stay
     // out of the wrapper, as a \par does; round 5, the corpus's booka4)
-    const vm = c === '\\' ? /^\\(?:verb\*?|Verb|lstinline|mintinline\s*\{[^{}]*\})(?![A-Za-z])/.exec(src.slice(i, i + 40)) : null;
+    const vm = c === '\\' ? /^\\(?:verb\*?|(?:Verb|lstinline)(?:\[[^\]\n]*\])?|mintinline(?:\[[^\]\n]*\])?\s*\{[^{}]*\})(?![A-Za-z])/.exec(src.slice(i, i + 120)) : null;
     if (vm) {
       const q = i + vm[0].length, d = src[q];
       const z = d === '{' ? closeBy(src, q, b) - 1 : d && !/[\s*a-zA-Z]/.test(d) ? src.indexOf(d, q + 1) : -1;
