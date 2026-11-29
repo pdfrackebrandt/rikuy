@@ -797,6 +797,10 @@ body.pdf-on #pdfpane { display: flex; }
 /* display math */
 .it.dm { text-align: center; text-indent: 0; }
 .sheet .katex { font-size: 1em; text-rendering: auto; }
+/* (a formula in a line no taller than its letters' boxes, KaTeX's struts: its own 1.2 line height
+   made the line with α + β = γ in it 1.3 px taller than the others, where TeX keeps every baseline
+   the same distance apart; a fraction's struts still open the lines round it, as TeX's lineskip) */
+.sheet .atom.m > .katex { line-height: 1; }
 .sheet .katex-display { margin: 0; }
 .it.dm .katex-display > .katex { max-width: 100%; }
 .merr, .mloading { font-family: var(--font-doc-tt); font-size: .85em; color: #A33A26; background: #FBEEEA; padding: 0 .2em; border-radius: 2px; white-space: pre-wrap; }

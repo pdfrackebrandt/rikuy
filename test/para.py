@@ -832,12 +832,12 @@ def r1_shots(p):
 
 
 # Every baseline of a paragraph the same distance apart, as TeX sets them: words in bold, italic,
-# typewriter and sans serif, and the TeX and LaTeX logos, made their lines taller (the faces'
+# typewriter and sans serif, the TeX and LaTeX logos and a formula of letters made their lines taller (the faces'
 # heights above and below the baseline differed, and the logo's letters were raised and lowered in
 # the line), 2 to 4 px each in the opening document.
 LEADING = D(' '.join(['Plain words run on here with %s inside them and then go on for a while longer so that the line breaks.' % x for x in (
     '\\textbf{bold words}', '\\texttt{typed code}', '\\textit{italic words}', '\\textsf{sans words}', '\\TeX{} and \\LaTeX{}', '\\textbf{\\texttt{bold code}}',
-    '\\texttt{Ctrl+B}', '\\emph{a stress}', '\\textsc{Small Caps}', '\\LaTeXe{} and Xe\\LaTeX{}')] * 2))
+    '\\texttt{Ctrl+B}', '\\emph{a stress}', '\\textsc{Small Caps}', '\\LaTeXe{} and Xe\\LaTeX{}', '$\\alpha + \\beta = \\gamma$', '$f(x) = x^2 + y_i$')] * 2))
 
 
 def leading(page):
@@ -847,7 +847,7 @@ def leading(page):
       const at = new Set(), face = getComputedStyle(p).fontFamily;
       for (const s of p.querySelectorAll('span.t')) { const c = getComputedStyle(s); if (s.closest('.atom') || c.fontFamily !== face || c.fontWeight !== '400' || c.fontStyle !== 'normal' || c.fontVariantCaps !== 'normal') continue; for (const b of s.getClientRects()) if (b.width > 2) at.add(Math.round(b.bottom * 10) / 10); }
       const k = [...at].sort((a, b) => a - b); return { lh, lines: k.length, d: k.slice(1).map((v, i) => Math.round((v - k[i]) * 100) / 100) }; }""")
-    check('every line of a paragraph with bold, italic, typewriter, sans, small caps and the logos the same height (%.2f px; %d lines)' % (r['lh'], r['lines']),
+    check('every line of a paragraph with bold, italic, typewriter, sans, small caps, the logos and inline formulas the same height (%.2f px; %d lines)' % (r['lh'], r['lines']),
           r['lines'] >= 8 and all(abs(x - r['lh']) <= 0.35 for x in r['d']), r)
 
 
