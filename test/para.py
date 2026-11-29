@@ -364,6 +364,36 @@ def r5_userenv(page):
         check('R5: and TeX\'s PDF (%s) prints the same in the same order' % eng, c['ok'] and all(p >= 0 for p in pp) and pp == sorted(pp), (pp, pt[:200]))
 
 
+def r5_indent2(page):
+    """The indent after an environment as each class and package sets it: \par after a list gives it back,
+    the AMS classes' theorems (amsthm built in) indent after them, report's and the titlepage option's
+    abstract (a page of its own) too, a \newenvironment named like a theorem is a group (indent after), one
+    wrapping itemize is a list (none), a figure between a list and the text changes nothing. TeX's PDF sets
+    the same (pdfLaTeX; the first case on XeLaTeX and LuaLaTeX too)."""
+    cases = [
+        ('\\par after a list', D('Lead text.\n\\begin{itemize}\n\\item x\n\\end{itemize}\n\\par\nMarkone text.\n\\begin{equation}\nx\n\\end{equation}\n\\par\nMarktwo text.'), {'Markone': True, 'Marktwo': True}),
+        ('amsart\'s theorem', D('Lead text.\n\\begin{theorem}\nx\n\\end{theorem}\nMarkone text.', '\\newtheorem{theorem}{Theorem}\n', '\\documentclass{amsart}'), {'Markone': True}),
+        ('report\'s abstract', D('\\begin{abstract}\nx\n\\end{abstract}\nMarkone text.', '', '\\documentclass{report}'), {'Markone': True}),
+        ('a \\newenvironment named remark, and one wrapping itemize', D('Lead text.\n\\begin{remark}\nx\n\\end{remark}\nMarkone text.\n\\begin{mylist}\n\\item x\n\\end{mylist}\nMarktwo text.',
+                                                     '\\newenvironment{remark}{\\par\\textbf{Remark.}}{\\par}\n\\newenvironment{mylist}{\\begin{itemize}}{\\end{itemize}}\n'), {'Markone': True, 'Marktwo': False}),
+        ('a figure between a list and the text', D('Lead text.\n\\begin{itemize}\n\\item x\n\\end{itemize}\n\\begin{figure}[h]\n\\centering\nPicture\n\\caption{Cap}\n\\end{figure}\nMarkone text.'), {'Markone': False}),
+    ]
+    has_tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm'))
+    for k, (name, doc, want) in enumerate(cases):
+        # (a word at the margin to measure from: \\noindent Zero, as the page's first paragraph)
+        doc = doc.replace('\\begin{document}\n', '\\begin{document}\n\\noindent Zero.\n\n')
+        load_doc(page, doc); settle(page, 300)
+        got = page.evaluate("(ws) => Object.fromEntries(ws.map((w) => { const p = [...document.querySelectorAll('#pages .it.p')].find((e) => e.textContent.trim().startsWith(w)); return [w, p ? p.classList.contains('ind') && !p.classList.contains('cont') : null]; }))", list(want))
+        check('R5: the indent after an environment, %s: %s' % (name, want), got == want, got)
+        if not has_tex: continue
+        for eng in (('pdflatex', 'xelatex', 'lualatex') if k == 0 else ('pdflatex',)):
+            c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+            W = [w for pg in c['words'] for w in pg]
+            left = next((w[0] for w in W if w[4] == 'Zero.'), 0)
+            pdf = {w[4]: w[0] - left > 5 for w in W if w[4] in want}
+            check('R5: and TeX\'s PDF (%s, %s) indents the same' % (eng, name), c['ok'] and pdf == want, (pdf, want))
+
+
 def hinting(p):
     """A Chromium that hints its fonts in full (CI's runner did): the page's words keep TeX's
     widths, not widths rounded to whole pixels, so the page puts them where TeX does"""
@@ -906,7 +936,7 @@ def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_blindtext, r5_userenv):
+        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_indent2, r5_blindtext, r5_userenv):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

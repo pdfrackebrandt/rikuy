@@ -133,7 +133,7 @@ const SECDEPTH = { ...SECTIONS, book: -2, none: -10, all: 10 };
 // commands that end a line of text: an environment followed by one stands alone (Builder.flow)
 const BLOCK_CMDS = /^(par|item|maketitle|tableofcontents|listoffigures|listoftables|newpage|clearpage|cleardoublepage|pagebreak|appendix|frontmatter|mainmatter|backmatter|bibliography|printbibliography|bigskip|medskip|smallskip|vspace|input|include|subfile|hrule|caption|captionof)$/;
 const LIST_ENVS = new Set(['itemize', 'enumerate', 'description', 'compactitem', 'compactenum', 'inparaenum', 'asparaenum', 'enumerate*', 'itemize*', 'description*', 'dinglist', 'dingautolist', 'Pilist', 'Piautolist']);
-const ENDPE = /^(itemize|enumerate|description|compactitem|compactenum|compactdesc|asparaitem|asparaenum|asparadesc|dinglist|dingautolist|Pilist|Piautolist|list|trivlist|quote|quotation|verse|center|flushleft|flushright|verbatim\*?|Verbatim|BVerbatim|LVerbatim|lstlisting|minted|tabbing|abstract|mdframed|thebibliography)$/;
+const ENDPE = /^(itemize|enumerate|description|compactitem|compactenum|compactdesc|asparaitem|asparaenum|asparadesc|dinglist|dingautolist|Pilist|Piautolist|list|trivlist|quote|quotation|verse|center|flushleft|flushright|verbatim\*?|Verbatim|LVerbatim|lstlisting|minted|tabbing|mdframed|thebibliography)$/;
 // blindtext's filler in the document's language (English or German where babel or polyglossia sets
 // it, Latin's lorem ipsum otherwise), and the sentences its \Blindtext puts before the second, third
 // and fourth of every four paragraphs, as the package prints them
@@ -1165,6 +1165,8 @@ class Builder {
       case 'definecolor': this.defColor(nd, ctx); break;
       case 'documentclass': {
         O.cls = A(1).trim() || 'article';
+        // (the AMS classes load amsthm themselves)
+        if (/^ams(art|book|proc)$/.test(O.cls)) O.amsthm = true;
         // (letter.cls: no indent, 0.7em between paragraphs)
         if (O.cls === 'letter') { O.parindent = 0; O.parskip = 0.7; }
         this.classOpts(A(0));
@@ -1701,9 +1703,17 @@ class Builder {
   // no indent. amsthm's theorems and proofs end with \@endpefalse, so the paragraph after them is
   // indented; a minipage, a float, a box or multicols leave it alone.
   endsPar(name) {
+    const O = this.opts;
+    // (the abstract of a class that sets it on a title page of its own ends with that page, not a list)
+    if (name === 'abstract') return !O.titlepage && /^(article|extarticle|scrartcl)$/.test(O.cls);
     if (ENDPE.test(name) || this.listsOf().newlist[name]) return true;
+    // (a \newenvironment ends as what its opening opens: a list, a quote, a trivlist; else a group)
+    const ud = this.envDefs.get(name);
+    if (ud) { const m = /\\begin\s*\{([^{}]{1,40})\}/.exec(ud.begin || ''); return /\\(?:list|trivlist)\b/.test(ud.begin || '') || (!!m && m[1] !== name && this.endsPar(m[1])); }
+    // (LaTeX's own theorems are trivlists; amsthm's, built into the AMS classes too, end with
+    // \@endpefalse: an indent after them; a proof is amsthm's, or a class's trivlist without it)
     const base = name.replace(/\*$/, '');
-    return !this.opts.amsthm && name !== 'proof' && (this.thms.has(name) || this.thms.has(base) || !!DEFAULT_THMS[base]);
+    return !O.amsthm && (name === 'proof' || this.thms.has(name) || this.thms.has(base) || !!DEFAULT_THMS[base]);
   }
 
   // ---- top level ---------------------------------------------------------------
@@ -1914,7 +1924,8 @@ class Builder {
             if (env.top && !u.sig) u.sig = this.sig.join('\u0001');
             units.push(u);
           }
-          cont = !!nd.math || this.endsPar(nd.name);
+          // (a float is no part of the paragraph's flow: what a list before it left stands after it)
+          if (!/^(figure|table|wrapfigure|wraptable|SCfigure|SCtable|sidewaysfigure|sidewaystable|marginfigure|margintable)\*?$/.test(nd.name)) cont = !!nd.math || this.endsPar(nd.name);
           afterHeading = false;
           if (nd.math) { /* continuation */ }
         }
@@ -1948,7 +1959,8 @@ class Builder {
           afterHeading = true;
           continue;
         }
-        if (name === 'par') { flushPara(); continue; }
+        // (\par, as a blank line, gives the indent back after a list or a display: \@doendpe's \par)
+        if (name === 'par') { flushPara(); cont = false; continue; }
         if (name === 'noindent') { if (!para.some((n) => !(n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) && n.t !== 'comment')) { paraNoIndent = true; para = []; seen = 0; shows = false; } continue; }
         if (name === 'centering' || name === 'raggedright' || name === 'raggedleft') {
           align = name === 'centering' ? 'center' : name === 'raggedright' ? 'left' : 'right';
