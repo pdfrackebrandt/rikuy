@@ -35,11 +35,25 @@ const NOT_SHOWN = /(^|\s)(envtag|ghostp|gh|fnrule|folio|mk-layer|cm-layer|katex-
 // (sizes, spaces, alignment marks and an environment's \begin and \end taken out first, which the
 // linear format has no need of, its rows parted by semicolons; a command it has no form for, a
 // document's own \R, stays as written. A display's name keeps its number: "Equation (1): ...")
+// (accents, \top and the letter styles the linear format writes as characters: x̂, ẋ, X⊤, 𝔼;
+// \mathbf{v} and the other fonts as their letters)
+const ACCENT = { hat: '\u0302', widehat: '\u0302', bar: '\u0304', overline: '\u0305', dot: '\u0307', ddot: '\u0308', tilde: '\u0303', widetilde: '\u0303', vec: '\u20D7', check: '\u030C', breve: '\u0306', acute: '\u0301', grave: '\u0300' };
+const BB = { C: 'ℂ', H: 'ℍ', N: 'ℕ', P: 'ℙ', Q: 'ℚ', R: 'ℝ', Z: 'ℤ' };
+const bb = (t) => t.replace(/[A-Z]/g, (c) => BB[c] || String.fromCodePoint(0x1D538 + c.charCodeAt(0) - 65)).replace(/[a-z]/g, (c) => String.fromCodePoint(0x1D552 + c.charCodeAt(0) - 97));
+function plainer(t) {
+  for (let i = 0; i < 4; i++) {
+    t = t.replace(/\\mathbb\s*\{([A-Za-z]+)\}/g, (m, x) => bb(x)).replace(/\\mathbb\s*([A-Za-z])/g, (m, x) => bb(x))
+      .replace(/\\(?:mathbf|boldsymbol|bm|mathrm|mathit|mathsf|mathtt|mathcal|mathscr|mathfrak|operatorname)\s*\{([^{}]*)\}/g, '$1')
+      .replace(/\\(hat|widehat|bar|overline|dot|ddot|tilde|widetilde|vec|check|breve|acute|grave)\s*\{([^{}]*)\}/g, (m, a, x) => x + ACCENT[a])
+      .replace(/\\(hat|bar|dot|ddot|tilde|vec|check|breve|acute|grave)\s*(\\[A-Za-z]+|[A-Za-z0-9])/g, (m, a, x) => x + ACCENT[a]);
+  }
+  return t.replace(/\\top(?![A-Za-z])/g, '⊤').replace(/\\bot(?![A-Za-z])/g, '⊥');
+}
 function linear(label) {
   const m = /^(Equations? [^:]*: )?([\s\S]*)$/.exec(label);
   const rows = m[2].replace(/\\(?:begin|end)\s*\{[^{}]*\}(?:\{[^{}]*\})?/g, ' ').split(/\\\\(?:\[[^\]]*\])?/).map((r) => r.trim()).filter(Boolean);
   try {
-    return (m[1] || '') + rows.map((r) => toLinear(r.replace(/\\(?:[bB]igg?[lrm]?|left|right|middle)(?![A-Za-z])\s*/g, '').replace(/\\[,;:! ]|\\q?quad(?![A-Za-z])|&/g, ' '))
+    return (m[1] || '') + rows.map((r) => toLinear(plainer(r).replace(/\\(?:[bB]igg?[lrm]?|left|right|middle)(?![A-Za-z])\s*/g, '').replace(/\\[,;:! ]|\\q?quad(?![A-Za-z])|&/g, ' '))
       .replace(/\\([{}%$#&_|])/g, '$1').replace(/\s+/g, ' ')).join('; ');
   } catch (e) { return label; }
 }
@@ -52,6 +66,8 @@ function pageWords(B) {
     if (NOT_SHOWN.test(cl) || (n.classList.contains('chr') && n.classList.contains('hy'))) return;
     const role = n.getAttribute('role'), name = n.getAttribute('aria-label');
     if ((role === 'img' || role === 'figure') && name) { out += ' ' + name + ' '; return; }
+    // (a footnote's mark raised, as the page sets it: "note¹ and", not "note1 and")
+    if (n.classList.contains('a-fn')) { out += n.textContent.replace(/[0-9]/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]); return; }
     // (a formula as Word's linear format writes it, α+β=γ, max_(c∈C) u(c))
     if (role === 'math' && name) { out += ' ' + linear(name) + ' '; return; }
     for (const c of n.childNodes) walk(c);
