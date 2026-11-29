@@ -1293,7 +1293,7 @@ class Builder {
       // (KOMA-Script's subtitle, under the title: the title block's Subtitle, R2)
       case 'subtitle': this.meta.subtitle = { nd, ctx, a: nd.args.find((x) => x && x.nodes) || null }; break;
       // (the letter class's sender: \address and \signature, printed by \opening and \closing)
-      case 'address': case 'signature': if (O.cls === 'letter') this.meta[nd.name] = { nd, ctx, a: nd.args.find((x) => x && !x.o) || null }; break;
+      case 'address': case 'signature': case 'name': if (O.cls === 'letter') this.meta[nd.name] = { nd, ctx, a: nd.args.find((x) => x && !x.o) || null }; break;
       case 'setcounter': if (A(0).trim() === 'secnumdepth') { O.secnumdepth = parseInt(A(1), 10); O.secnumdepthSet = true; } else if (A(0).trim() === 'maxsecnumdepth') O.maxsecnumdepth = parseInt(A(1), 10); break;
       // memoir's own: by a sectioning name, none or all
       case 'setsecnumdepth': { const v = SECDEPTH[A(0).trim()]; if (v != null) { O.secnumdepth = v; O.secnumdepthSet = true; } break; }
@@ -2105,7 +2105,7 @@ class Builder {
           afterHeading = false; cont = false;
           continue;
         }
-        if (this.opts.cls === 'letter' && (name === 'address' || name === 'signature') && !paraShows()) { this.meta[name] = { nd, ctx, a: nd.args.find((x) => x && !x.o) || null }; continue; }
+        if (this.opts.cls === 'letter' && (name === 'address' || name === 'signature' || name === 'name') && !paraShows()) { this.meta[name] = { nd, ctx, a: nd.args.find((x) => x && !x.o) || null }; continue; }
         const pageCounter = (name === 'setcounter' || name === 'addtocounter') && this.argText(ctx, nd.args[0]).trim() === 'page';
         if (name === 'thispagestyle' || name === 'pagestyle' || name === 'pagenumbering' || pageCounter) {
           const a = this.argText(ctx, nd.args[pageCounter ? 1 : 0]).trim();
@@ -3218,6 +3218,11 @@ class Builder {
   // \ps as it is, \encl and \cc as "encl: " and "cc: " hanging. The page has no number.
   letterBlock(nd, ctx, env) {
     const items = [], fns = [], m = this.meta;
+    // (each letter starts a page of its own, numbered 1: \newpage and \c@page\@ne; on its first page
+    // TeX's .00006fil above the letter against \raggedbottom's .0001fil below share what is left)
+    this.c.letter = (this.c.letter || 0) + 1;
+    if (this.c.letter > 1) items.push({ type: 'pagebreak', odd: false, column: false });
+    items.push({ type: 'pagemark', mark: { page: 1 } }, { type: 'space', pt: 0, fill: true, share: 0.375 });
     let seg = [];
     const para = (inl, cls, x = {}) => items.push({ type: 'p', inl, indent: false, cls: 'ltr ' + cls, ctx: 'p', f: ctx.f, dir: this.dirOf(), ...x });
     const flush = () => { if (!seg.length) return; for (const u of this.flow(seg, ctx, { ...env, top: false, noIndentFirst: true })) { items.push(...u.items); fns.push(...u.fns); } seg = []; };
@@ -3239,7 +3244,7 @@ class Builder {
       }
       if (n.t === 'cmd' && n.name === 'closing' && a) {
         flush();
-        const sig = m.signature && m.signature.a ? metaWords(m.signature) : [];
+        const sig = m.signature && m.signature.a ? metaWords(m.signature) : m.name && m.name.a ? metaWords(m.name) : [];
         para([...words(a), { k: 'br' }, ...sig], 'ltr-close' + (home ? ' ltr-half' : ''));
         continue;
       }
@@ -3252,8 +3257,8 @@ class Builder {
       seg.push(n);
     }
     flush();
-    if (!items.length) items.push(this.emptyPara(ctx, nd.be, ''));
-    this.use('ltr' + home + JSON.stringify([m.address && m.address.nd.s, m.signature && m.signature.nd.s, m.date && m.date.nd.s]));
+    if (!items.some((x) => x.type === 'p')) items.push(this.emptyPara(ctx, nd.be, ''));
+    this.use('ltr' + home + this.c.letter + JSON.stringify([m.address && m.address.nd.s, m.signature && m.signature.nd.s, m.name && m.name.nd.s, m.date && m.date.nd.s]));
     return { f: ctx.f, s: nd.s, e: nd.e, items, fns };
   }
 

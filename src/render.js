@@ -546,6 +546,8 @@ export class Renderer {
         item.sbEm = 0;
         // \vspace*{\fill}: what the page has left (src/layout.js)
         if (it.fill) item.fill = true;
+        // (a share of what the page has left, not all of it: letter.cls's top of a letter's first page)
+        if (it.fill && it.share) item.fillShare = Math.max(0, Math.min(1, +it.share || 0));
         break;
       }
       case 'pagebreak': {

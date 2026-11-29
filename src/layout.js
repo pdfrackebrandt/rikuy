@@ -130,9 +130,12 @@ export function geometry(opts) {
     tw = Math.min(P.w - 2 * IN, tw0 * cols);
     tw = trunc(tw);
     th = Math.floor((P.h - 3.5 * IN) / bs) * bs + pt;
+    // (letter.cls: its own height of text, \topmargin 27pt, \headsep 45pt, \footskip 25pt)
+    const L = opts.cls === 'letter' && !X ? { 10: 550, 11: 541.4, 12: 548.5 }[pt] : null;
+    if (L) { th = L; hs = 45; fs = 25; }
     if (two) { ml = IN + trunc(0.4 * (P.w - tw) - IN); mlE = IN + trunc(0.6 * (P.w - tw) - IN); }
     else ml = mlE = IN + trunc((P.w - tw) / 2 - IN);
-    const topmargin = trunc((P.h - 2 * IN - hh - hs - th - fs) / 2);
+    const topmargin = L ? 27 : trunc((P.h - 2 * IN - hh - hs - th - fs) / 2);
     mt = IN + topmargin + hh + hs;
   }
   const pg = opts.page || {};
@@ -805,7 +808,8 @@ export class Layout {
       for (const e of pg.entries) {
         const el = pieceEl(e);
         el.style.marginTop = e.sb ? e.sb.toFixed(2) + 'px' : '';
-        el.style.height = e.it.fill && fill ? fill.toFixed(2) + 'px' : e.it.fill ? '' : el.style.height;
+        const fh = e.it.fillShare != null ? fill * pg.entries.filter((x) => x.it.fill).length * e.it.fillShare : fill;
+        el.style.height = e.it.fill && fh ? fh.toFixed(2) + 'px' : e.it.fill ? '' : el.style.height;
         if (!e.band) { els.push(el); band = null; continue; }
         if (band !== e.band) {
           band = e.band;

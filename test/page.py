@@ -1091,12 +1091,36 @@ def r5_letter(page):
         check('R5: TeX\'s PDF (%s) prints the same parts in the same order and no page number' % eng, c['ok'] and all(x >= 0 for x in o) and o == sorted(o) and not re.search(r'form\s+1\s*$', t.strip()), list(zip(LETTER_WORDS, o)))
 
 
+LETTERS = ('\\documentclass{letter}\n\\name{Jane Roe}\n\\address{1 Main Street \\\\ Town}\n\\date{2 May 2026}\n\\begin{document}\n\\begin{letter}{Mr Smith \\\\ Road 2}\n\\opening{Dear Sir,}\nFirst letter body.\n'
+           '\\closing{Yours,}\n\\end{letter}\n\\begin{letter}{Ms Brown \\\\ Lane 3}\n\\opening{Dear Madam,}\nSecond letter body.\n\\closing{Regards,}\n\\end{letter}\n\\end{document}\n')
+
+
+def r5_letter2(page):
+    """letter.cls: every letter on a page of its own, signed by \name where there is no \signature; its
+    text block as the class sets it (\textheight 550pt, \topmargin 27pt, \headsep 45pt at 10pt), and on
+    a letter's page TeX's .00006fil over it against \raggedbottom's .0001fil under it. The recipient's
+    first line stands where TeX's PDF has it on the sheet (within 6pt across, 10pt down; pdfLaTeX, XeLaTeX, LuaLaTeX)."""
+    load_doc(page, LETTERS); settle(page, 400)
+    got = page.evaluate("""() => { const px = window.rikuy.px, P = [...document.querySelectorAll('#pages > .page')];
+      const at = (w) => { for (const [k, p] of P.entries()) { const sp = [...p.querySelectorAll('span.t')].find((s) => s.textContent.includes(w)); if (sp) { const b = sp.getBoundingClientRect(), r = p.getBoundingClientRect(); return [k + 1, (b.left - r.left) / px, (b.top - r.top) / px]; } } return null; };
+      return { n: P.length, smith: at('Mr Smith'), brown: at('Ms Brown'), sigs: P.map((p) => p.textContent.includes('Jane Roe')), g: window.rikuy.layout.g }; }""")
+    check('R5: two letters on two pages, each signed Jane Roe (\\name); the class\'s text height and top', got['n'] == 2 and got['smith'][0] == 1 and got['brown'][0] == 2 and got['sigs'] == [True, True] and abs(got['g']['th'] - 550) < 0.5, got)
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + LETTERS)
+        BPT = 72.27 / 72
+        w = next(((k + 1, x[0] * BPT, x[1] * BPT) for k, pg in enumerate(c['words']) for x in pg if x[4] == 'Smith'), None)
+        mr = next(((k + 1, x[0] * BPT, x[1] * BPT) for k, pg in enumerate(c['words']) for x in pg if x[4] == 'Mr'), None)
+        ok = c['ok'] and len(c['words']) == 2 and mr and mr[0] == 1 and abs(mr[1] - got['smith'][1]) < 6 and abs(mr[2] - got['smith'][2]) < 10 and 'Jane Roe' in c['txt'][1]
+        check('R5: TeX\'s PDF (%s): two pages, signed Jane Roe, the recipient where the page has it' % eng, ok, (len(c['words']), mr, got['smith']))
+
+
 def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         for f in (margins_size_orientation, breaks, columns, line_numbers_and_more, header_footer, background, page_setup_dialog, agents_and_keys,
-                  r1_marks_and_lines, r1_docinfo, r1_background, r1_landscape, r1_review, long_document, compile_pdf, verifier_pdf, r1_page_pdf, hunt, r3_matter, r5_letter):
+                  r1_marks_and_lines, r1_docinfo, r1_background, r1_landscape, r1_review, long_document, compile_pdf, verifier_pdf, r1_page_pdf, hunt, r3_matter, r5_letter, r5_letter2):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

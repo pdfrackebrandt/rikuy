@@ -35,7 +35,7 @@ export const SIG = own({
   // subcaption's box, subfig's \subfloat, the subfigure package's \subfigure and \subtable, \subref
   subcaptionbox: 'omoom', subfloat: 'oom', subfigure: 'oom', subtable: 'oom', subref: 'm',
   // the letter class's parts of a letter
-  opening: 'm', closing: 'm', signature: 'm', ps: 'm', encl: 'm', cc: 'm',
+  opening: 'm', closing: 'm', signature: 'm', name: 'm', ps: 'm', encl: 'm', cc: 'm',
   // LaTeX's picture mode: what \put places, and its lines and arrows in a line of text too
   put: 'pm', multiput: 'ppmm', line: 'pm', vector: 'pm',
   // blindtext's filler: how many times, and how many paragraphs
