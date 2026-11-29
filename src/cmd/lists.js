@@ -463,6 +463,19 @@ export const methods = {
     // to its words ("\item Two\begin{enumerate}"), numbered (a), (b).
     const LM = /^\s*\\begin\s*\{(itemize|enumerate)\}(?:\[[^\]\n]*\])?\s*(\\item(?![A-Za-z@])[\s\S]*?)\s*\\end\s*\{\1\}\s*$/.exec(t);
     const parts = LM && !/\\(?:begin|end)\b|(^|[^\\])%/.test(LM[2]) ? LM[2].split(/\\item(?![A-Za-z@])[ \t]*/).slice(1).map((x) => x.trim()) : null;
+    // (in an item's label of its own, a description's term, only words on one line: a pasted
+    // list's items, or paragraphs, run on in it. A list went inside the brackets, "\item[Bra
+    // \begin{enumerate}...o]", and TeX stopped: found by test/lists.py r5_fuzz)
+    if (parts || /\n/.test(t)) {
+      const src = this.src(f);
+      let X = null;
+      for (const B of this.renderer.blocks) if (B.f === f && B.s <= at && at <= B.e && (!X || B.s > X.s)) X = B;
+      const ch = X ? chainAt(readLists(src, X.s, X.e, this.model && this.model.userSigs), at) : [], I = ch[ch.length - 1], it = I && I.L.items[I.k];
+      if (it && it.lab && at >= it.lab.is && at <= it.lab.ie) {
+        const w = (parts && parts.every((x) => x && !/[[\]{}%\\]/.test(x)) ? parts.join(' ') : t).replace(/\s*\n\s*/g, ' ').trim();
+        return /\\(?:begin|end|item|par)\b|[[\]]/.test(w) ? '' : w;
+      }
+    }
     if (parts && parts.length && parts.every((x) => x && !x.startsWith('[') && !/\n[ \t]*\n/.test(x))) {
       const src = this.src(f);
       let X = null;

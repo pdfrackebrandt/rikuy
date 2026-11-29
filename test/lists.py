@@ -1180,6 +1180,9 @@ def r5_edges(page):
         dd = E3.replace('\\item Two\n', '\\item Two' + tail + '\n')
         load_doc(page, dd); click_text(page, 'Two', 3); paste('X\nY', '<ol><li>X</li><li>Y</li></ol>')
         check('r5_edges: a list pasted at an item\'s end before %s: no empty item' % name, want in src(page) and not re.search(r'\\item\s*(%|\\label|\n)', src(page)), src(page)[40:])
+    # (fuzz) a list or paragraphs pasted in a description's term run on in it as words
+    load_doc(page, D3); click_text(page, 'Bravo', 3); paste('Pp\nQq', '<ol><li>Pp</li><li>Qq</li></ol>')
+    check('r5_edges: a list pasted in a description\'s term: its words run on in the term, no list in the brackets', '\\item[BraPp Qqvo] words two' in src(page), src(page)[40:])
     # (review B6) Enter on a list's only empty item keeps its comment lines
     s = do(WRAP('Hello.\n\n\\begin{itemize}\n  % keep: the points go here\n  \\item \n\\end{itemize}\n\nTail.'), ('Tail', 0), ['ArrowUp', 'Enter'], 'X')
     check('r5_edges: Enter on a list\'s only empty item: its comment line stays where the list stood', s == WRAP('Hello.\n\n% keep: the points go here\n\nX\n\nTail.'), s[30:])
