@@ -1127,7 +1127,26 @@ def caret_kept(page):
     check('a selection made backwards stays backwards: Shift+Left grows it at its start', bool(c) and c[0] < i and c[1] == i + 10, [c, i])
 
 
-SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept}
+def r5_pageref(page):
+    """\\pageref{key} is the number of the page its \\label is on (it was the label's section number),
+    \\pageref{LastPage} the last page's; the same numbers as TeX's PDF on pdfLaTeX, XeLaTeX and LuaLaTeX."""
+    para = ' '.join(['Words of a paragraph that runs on for a while to fill the page with lines.'] * 8)
+    body = ('\\section{Start}\\label{sec:s}\nEnd is on page \\pageref{sec:e} of \\pageref{LastPage}.\n\n' + '\n\n'.join([para] * 14) +
+            '\n\n\\section{End}\\label{sec:e}\nEnd on \\pageref{sec:e}, start on \\pageref{sec:s}, figure on \\pageref{fig:f}.\n\n\\begin{figure}[h]\n\\centering\nPicture\n\\caption{One}\\label{fig:f}\n\\end{figure}\n')
+    doc = D(body, '\\usepackage{lastpage}\n')
+    load_doc(page, doc); settle(page, 400)
+    n = page.evaluate("() => document.querySelectorAll('#pages > .page').length")
+    got = page.evaluate("() => [...document.querySelectorAll('#pages .a-ref')].map((e) => e.textContent)")
+    text = page.evaluate("() => document.querySelector('#pages').textContent.replace(/\\s+/g, ' ')")
+    check('R5: \\pageref gives the page its label is on, not its number: the end section on the last page, the start on 1', n >= 2 and got == [str(n), str(n), '1', str(n)] and 'End is on page %d of %d.' % (n, n) in text, (n, got))
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+        t = re.sub(r'\s+', ' ', c['text'])
+        check('R5: TeX\'s PDF (%s) prints the same page numbers' % eng, c['ok'] and c['pages'] == n and 'End is on page %d of %d.' % (n, n) in t and 'End on %d, start on 1, figure on %d.' % (n, n) in t, (c['pages'], n, re.findall(r'(End[^.]*\.)', t)))
+
+
+SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref}
 
 def main():
     want = sys.argv[1:]

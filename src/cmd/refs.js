@@ -829,9 +829,9 @@ export const methods = {
   // the page numbers of the lists of figures and tables (by their captions) and of the index
   // (by where each \index stands), from the pages as they are laid out: never stale
   refPages(plan) {
-    const caps = this.root.querySelectorAll('.toc-p[data-cap]'), ixs = this.root.querySelectorAll('.idx-p');
+    const caps = this.root.querySelectorAll('.toc-p[data-cap]'), ixs = this.root.querySelectorAll('.idx-p'), prs = this.root.querySelectorAll('.a-ref[data-pg]');
     this.fnPerPage();
-    if (!caps.length && !ixs.length) return;
+    if (!caps.length && !ixs.length && !prs.length) return;
     const capPage = new Map();
     // (a caption's page as the page prints its number: i, ii in a book's front matter; the list's
     // own rows carry the caption's key too, and are not where it stands)
@@ -878,6 +878,13 @@ export const methods = {
       const pg = el && el.closest('.page');
       return pg ? pageNo.get(pg) || null : null;
     };
+    // (\pageref{key}: the page its \label is on, as the page prints its number)
+    for (const x of prs) {
+      const L = this.model && this.model.labels ? this.model.labels.get(x.dataset.pg) : null;
+      const n = L && L.at != null ? pageOf(L.f, L.at) : null;
+      const v = n != null ? printed(n) : '??';
+      if (x.textContent !== v) x.textContent = v;
+    }
     // (an index row's entries from the model as it is now, the page's block reused or not)
     const rows = new Map(), RB = this.renderer.blocks;
     for (const x of ixs) {

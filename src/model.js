@@ -697,6 +697,8 @@ function incremental(project, hint) {
   // the last build made, whose target stood before it, and a reference after it in the paragraph
   // reads that, not the empty target of a builder that saw nothing before)
   B.labels = new Map(hint.labels);
+  // (where the paragraph built again has its \labels now: Builder.label notes them here)
+  B.seenAt = new Map();
   if (H.refIndex) B._refIndex = H.refIndex;
   B.dir = it.dir || 'ltr';
   B.userSigs = userSigs;
@@ -749,6 +751,17 @@ function incremental(project, hint) {
     // words hold none)
     for (const k of ['captions', 'endnotes', 'indexEntries']) if (hint[k]) r[k] = hint[k].map((x) => (x.f === f && x.s >= U.e ? { ...x, s: x.s + d } : x));
     if (hint.ixAt != null && hint.ixFile === f && hint.ixAt >= U.e) r.ixAt = hint.ixAt + d;
+    // (where each \label stands, for \pageref: those after the paragraph move with it, those in it
+    // are where the paragraph built again found them)
+    if (hint.labels) {
+      const L = new Map();
+      for (const [k, v] of hint.labels) {
+        if (v.f !== f || v.at == null || v.at < U.s) L.set(k, v);
+        else if (v.at >= U.e) L.set(k, { ...v, at: v.at + d });
+        else L.set(k, B.seenAt.has(k) ? { ...v, at: B.seenAt.get(k) } : v);
+      }
+      r.labels = L;
+    }
     if (hint.docBody) r.docBody = { ...hint.docBody, e: hint.docBody.e + d };
   }
   Object.defineProperty(r, '_incr', { value: { main: f, files: new Map(files), tree: nodes, sigKey: H.sigKey, userSigs, failed, keys: H.keys, bibItems: H.bibItems, refIndex: B._refIndex || H.refIndex, fontFams: H.fontFams || null } });
@@ -1523,10 +1536,14 @@ class Builder {
     this.c.equation++;
     return this.withinPrefix('equation') + this.c.equation;
   }
-  label(key, ctx) {
+  // (at: where the \label stands in its file, for \pageref's page: App.refPages; a macro's text
+  // maps its offsets back to the file's)
+  label(key, ctx, s) {
     key = key.trim();
     const t = this.lastTarget || { num: '', kind: 'section' };
-    if (!this.labels.has(key)) this.labels.set(key, { ...t, f: ctx.f });
+    const at = s == null ? null : ctx.pm ? ctx.pm[s] : s;
+    if (!this.labels.has(key)) this.labels.set(key, { ...t, f: ctx.f, ...(at != null ? { at } : {}) });
+    if (this.seenAt && at != null && !this.seenAt.has(key)) this.seenAt.set(key, at);
   }
   // ---- (B9) contents, lists, notes and the index ---------------------------------------------
   // The contents' entries: the headings of the build before down to tocdepth (the starred ones
@@ -1720,7 +1737,7 @@ class Builder {
       // Skip paragraphs with no visible content.
       if (ns.every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && (INVIS.has(n.name) || n.name === 'label')))) {
         // labels still need registering
-        for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
+        for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx, n.s); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
         return;
       }
       if (env.top) this.sig = [];
@@ -1736,7 +1753,7 @@ class Builder {
             const set = {};
             for (const n of inner) { const x = n !== tabs[0] && this.tableSetting(n, ctx); if (x) set[x.key] = x.value; }
             const t = this.tabular(tabs[0], ctx, [], set);
-            for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
+            for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx, n.s); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
             units.push({ f: ctx.f, s: ns[0].s, e: ns[ns.length - 1].e, items: [{ type: 'float', kind: 'inline', parts: [t], f: ctx.f }], fns: t.fns || [], sig: env.top ? this.sig.join('\u0001') : '' });
             return;
           }
@@ -3015,7 +3032,7 @@ class Builder {
       if (!para.length) return;
       const ns = para; para = [];
       if (ns.every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && INVIS.has(n.name)))) {
-        for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
+        for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx, n.s); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
         return;
       }
       const inl = this.inl(ns, ctx, fns);
@@ -3082,7 +3099,7 @@ class Builder {
         row.cells.push(cell);
         return;
       }
-      if (gapOnly(ns)) { for (const x of ns) if (x.t === 'cmd' && x.name === 'label') this.label(this.argText(ctx, x.args[0]), ctx); } else { para = ns; flushP(); }
+      if (gapOnly(ns)) { for (const x of ns) if (x.t === 'cmd' && x.name === 'label') this.label(this.argText(ctx, x.args[0]), ctx, x.s); } else { para = ns; flushP(); }
       row = { type: 'row', cells: [cell], align: align || dflt, fill: gapOnly(ns) && gapOf(ns).fill, e: n.e };
       parts.push(row);
     };
@@ -3183,7 +3200,7 @@ class Builder {
         if (n.t === 'env' && this.dirEnv(n, ctx)) { flushP(); const was = this.dir; this.dir = this.dirEnv(n, ctx).dir || was; walk(n.nodes); flushP(); this.dir = was; continue; }
         if (n.t === 'env' && n.name === 'tablenotes') { flushP(); const r = this.container(n, ctx, env, { cls: 'z-footnotesize', noIndentFirst: true }); parts.push(...r.items); fns.push(...r.fns); continue; }
         if (n.t === 'cmd' && n.name === 'resizebox' && n.args[2]) { walk(n.args[2].nodes); continue; }
-        if (n.t === 'cmd' && n.name === 'label') { this.label(this.argText(ctx, n.args[0]), ctx); continue; }
+        if (n.t === 'cmd' && n.name === 'label') { this.label(this.argText(ctx, n.args[0]), ctx, n.s); continue; }
         if (n.t === 'env' && n.math) { flushP(); parts.push(this.displayMath(n, ctx, n.name)); continue; }
         if (n.t === 'math' && n.display) { flushP(); parts.push(this.displayMath(n, ctx, null)); continue; }
         // a TikZ picture in a figure (Shape Format's and Chart Format's Position): drawn as in the
@@ -3311,7 +3328,7 @@ class Builder {
       if (!lt || r.empty || r.cells.length !== 1) return null;
       const vis = r.cells[0].filter((x) => !blankN(x)), c = vis.find((x) => x.t === 'cmd' && x.name === 'caption');
       if (!c || !vis.every((x) => x === c || (x.t === 'cmd' && x.name === 'label'))) return null;
-      for (const x of vis) if (x !== c) this.label(this.argText(ctx, x.args[0]), ctx);
+      for (const x of vis) if (x !== c) this.label(this.argText(ctx, x.args[0]), ctx, x.s);
       const a = c.args[1], kids = a ? this.inl(a.nodes, ctx, fns) : [];
       if (a && !kids.length) kids.push({ k: 'seg', f: ctx.f, t: '\u200b', map: [a.is, a.is], ph: true });
       if (!c.star && !listed && !(c.args[0] && !this.argText(ctx, c.args[0]).trim())) {
@@ -3500,7 +3517,7 @@ class Builder {
           else if (info.tag) tag = info.tag;
         } else if (info.tag != null) tag = info.tag;
         else if (!star && !info.notag && t.trim() !== '') tag = this.eqNumber();
-        for (const key of info.labels) { this.lastTarget = { num: tag || '', kind: 'equation' }; this.label(key, ctx); }
+        for (const key of info.labels) { this.lastTarget = { num: tag || '', kind: 'equation' }; this.label(key, ctx, nd.s); }
         if (base === 'eqnarray') t = t.replace(/&\s*([^&]*?)\s*&/, '&$1 ');
         out.push(t + (tag != null ? ' \\tag{' + tag + '}' : ''));
         if (tag != null) tags.push(tag);
@@ -3529,7 +3546,7 @@ class Builder {
     const info = this.rowInfo(inner, ctx);
     let tag = info.tag;
     if (tag == null && !star && !info.notag) tag = this.eqNumber();
-    for (const key of info.labels) { this.lastTarget = { num: tag || '', kind: 'equation' }; this.label(key, ctx); }
+    for (const key of info.labels) { this.lastTarget = { num: tag || '', kind: 'equation' }; this.label(key, ctx, nd.s); }
     const tex = info.tex + (tag != null ? ' \\tag{' + tag + '}' : '');
     if (tag != null) tags.push(tag);
     this.use('M' + tags.join(','));
@@ -3993,10 +4010,13 @@ class Builder {
         return { key, L };
       });
       const text = this.refText(name, parts);
-      out.push(this.atom(ctx, { k: 'ref', s: nd.s, e: nd.e, text, key: A(0).trim(), cmd: name, missing: parts.some((p) => !p.L) }));
+      // (\pageref: the number of the page its label is on, written in once the pages are laid out,
+      // App.refPages, as TeX writes it from the .aux)
+      const pg = name === 'pageref' && parts.length === 1 && parts[0].L && parts[0].L.at != null;
+      out.push(this.atom(ctx, { k: 'ref', s: nd.s, e: nd.e, text: pg ? '?' : text, key: A(0).trim(), cmd: name, missing: parts.some((p) => !p.L), ...(pg ? { pg: true } : {}) }));
       return false;
     }
-    if (name === 'label') { this.label(A(0), ctx); return false; }
+    if (name === 'label') { this.label(A(0), ctx, nd.s); return false; }
     // (R1) a running head's mark: nothing in the text (src/layout.js marks)
     if (name === 'markboth' || name === 'markright') return false;
     if (name === 'index' || name === 'addcontentsline') { this.refMark(nd, ctx); return false; }
