@@ -32,6 +32,8 @@ export const SIG = own({
   labelcref: 'm', label: 'm',
   url: 'v', href: 'vm', hyperref: 'om', hypertarget: 'mm', hyperlink: 'mm', nolinkurl: 'v',
   includegraphics: 'om', rikuywidget: 'omm', caption: 'om', captionof: 'mom', subcaption: 'om',
+  // subcaption's box, subfig's \subfloat, the subfigure package's \subfigure and \subtable, \subref
+  subcaptionbox: 'omoom', subfloat: 'oom', subfigure: 'oom', subtable: 'oom', subref: 'm',
   item: 'o', title: 'om', author: 'om', date: 'm', and: '',
   vspace: 'm', hspace: 'm', setlength: 'mm', addtolength: 'mm', setcounter: 'mm', addtocounter: 'mm',
   stepcounter: 'm', refstepcounter: 'm', newcounter: 'mo',

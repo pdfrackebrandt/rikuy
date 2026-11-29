@@ -565,12 +565,7 @@ export class Renderer {
         item.mark = it.mark;
         break;
       }
-      case 'rule': {
-        el.classList.add('hrule');
-        el.contentEditable = 'false';
-        item.sbEm = 0.5;
-        break;
-      }
+      case 'rule': s.innerHTML = ''; break;
       default:
         return null;
     }
@@ -607,6 +602,20 @@ export class Renderer {
       // (a float style's label: algorithm's ruled "Algorithm 1" in bold, then a space)
       else if (!p.star) { d.appendChild(chr((lab ? lab + (p.num ? ' ' + p.num : '') : p.num) + (p.sep != null ? p.sep : ': '), p.bold ? 'caplab caplab-b' : 'caplab')); d.dataset.cap = p.kind + ':' + (p.num || ''); }
       this.inl(p.inl, d);
+      return d;
+    }
+    if (p.type === 'row') {
+      // (subfigures and minipages side by side: each its share of the line, its gap before it, the
+      // row spread to the margins by \hfill; t, c, b: their tops, middles or bottoms in line)
+      const d = div('fp fp-row al-' + (p.align || 'center'));
+      if (p.fill) d.classList.add('fill');
+      for (const c of p.cells) {
+        const e = div('fp-cell v-' + (c.pos || 'c') + (c.tight ? ' tight' : ''));
+        if (c.w && /^[\d.]+(%|em)$/.test(c.w)) e.style.width = c.w;
+        if (c.gap && !p.fill) e.style.marginLeft = Math.min(20, c.gap) + 'em';
+        for (const q of c.parts) e.appendChild(this.floatPart(q));
+        d.appendChild(e);
+      }
       return d;
     }
     if (p.type === 'tabular') {
@@ -928,7 +937,14 @@ export class Renderer {
         s.innerHTML = '&#8203;';
         break;
       }
-      case 'rule': s.innerHTML = ''; break;
+      case 'rule': {
+        // \rule[raise]{width}{height}: a box of ink standing on the baseline, as TeX draws it (a
+        // width of the line's a share of it; nothing where a length is not read)
+        s.innerHTML = '';
+        const w = cssLength(x.w || ''), h = lengthPtOf(x.h || '', 0), r = x.raise ? lengthPtOf(x.raise, 0) : 0;
+        if (w && h > 0) { s.classList.add('inked'); s.style.width = w; s.style.height = ptCss(Math.min(h, 2000)); if (r) s.style.verticalAlign = ptCss(Math.max(-2000, Math.min(r, 2000))); }
+        break;
+      }
       case 'img': {
         const url = this.app.assetURL(x.file);
         const w = inBox(imgWidth(x.opts), x.box);

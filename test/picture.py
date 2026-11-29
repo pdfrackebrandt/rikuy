@@ -1126,12 +1126,64 @@ def r3_insert(page):
     check('r3 Insert Picture at a \\noindent paragraph\'s start: before it, \\noindent with its words', src(page) == N.replace('\\section{Head}\n', '\\section{Head}\n\n' + PIC + '\n\n'), body(page))
 
 
+# ---- R5: subfigures side by side, as TeX sets them ----------------------------------------------------
+SUBS = {
+    'subcaption': ('\\usepackage{graphicx}\n\\usepackage{subcaption}\n',
+                   '\\begin{figure}[h]\n\\centering\n\\begin{subfigure}[b]{0.45\\textwidth}\n\\centering\n\\rule{2cm}{1cm}\n\\caption{Left part}\\label{fig:l}\n\\end{subfigure}\n\\hfill\n'
+                   '\\begin{subfigure}[b]{0.45\\textwidth}\n\\centering\n\\rule{2cm}{1cm}\n\\caption{Right part}\n\\end{subfigure}\n\\caption{Both parts}\\label{fig:b}\n\\end{figure}\n'
+                   '\\begin{figure}[h]\n\\centering\n\\subcaptionbox{Box one\\label{fig:c}}{\\rule{1cm}{1cm}}\n\\subcaptionbox{Box two}{\\rule{1cm}{1cm}}\n\\caption{Boxes}\n\\end{figure}\n'
+                   '\\begin{table}[h]\n\\centering\n\\begin{subtable}{0.4\\textwidth}\\centering\n\\begin{tabular}{c}a\\end{tabular}\n\\caption{Tab A}\n\\end{subtable}\n'
+                   '\\begin{subtable}{0.4\\textwidth}\\centering\n\\begin{tabular}{c}b\\end{tabular}\n\\subcaption{Tab B}\n\\end{subtable}\n\\caption{Tables}\n\\end{table}\n'
+                   'See \\ref{fig:l}, \\ref{fig:b}, \\ref{fig:c}, \\subref{fig:l}.',
+                   ['(a) Left part', '(b) Right part', '(a) Box one', '(b) Box two', '(a) Tab A', '(b) Tab B'], 'See 1a, 1, 2a, a.'),
+    'subfig': ('\\usepackage{graphicx}\n\\usepackage{subfig}\n',
+               '\\begin{figure}[h]\n\\centering\n\\subfloat[First one]{\\rule{2cm}{1cm}\\label{fig:x}}\n\\hfill\n\\subfloat[Second one]{\\rule{2cm}{1cm}}\n\\caption{Subfig parts}\\label{fig:y}\n\\end{figure}\n'
+               'See \\ref{fig:x}, \\ref{fig:y}, \\subref{fig:x}.', ['(a) First one', '(b) Second one'], 'See 1a, 1, (a).'),
+    'subfigure': ('\\usepackage{graphicx}\n\\usepackage{subfigure}\n',
+                  '\\begin{figure}[h]\n\\centering\n\\subfigure[Old one]{\\rule{2cm}{1cm}\\label{fig:x}}\n\\quad\n\\subfigure[Old two]{\\rule{2cm}{1cm}}\n\\caption{Subfigure parts}\n\\end{figure}\nSee \\ref{fig:x}.',
+                  ['(a) Old one', '(b) Old two'], 'See 1(a).'),
+}
+
+
+def r5_subfigures(page):
+    """subcaption's subfigure and subtable environments, \\subcaption and \\subcaptionbox, subfig's \\subfloat
+    and the subfigure package's \\subfigure: drawn side by side with their (a), (b) captions and the
+    main caption under them, \\ref and \\subref as TeX prints them; each pair of sub captions on one
+    line in TeX's PDF too (pdfLaTeX, XeLaTeX and LuaLaTeX for subcaption)."""
+    has_tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm'))
+    for name, (pre, body, caps, refs) in SUBS.items():
+        doc = WRAP(body, pre)
+        load_doc(page, doc); settle(page, 300)
+        got = page.evaluate("""() => [...document.querySelectorAll('#pages .fp-cell > .cap')].map((c) => { const b = c.getBoundingClientRect(); return [c.textContent.replace(/[\\u200b\\u00a0]/g, ' ').replace(/\\s+/g, ' ').trim(), Math.round(b.top), Math.round(b.left)]; })""")
+        text = page.evaluate("() => document.querySelector('#pages').textContent.replace(/[\\u200b]/g, '').replace(/\\u00a0/g, ' ')")
+        pairs = [got[k:k + 2] for k in range(0, len(got), 2)]
+        check('R5 %s: the sub captions (a), (b) drawn under their boxes, each pair side by side on one line' % name,
+              [g[0] for g in got] == caps and all(len(q) == 2 and abs(q[0][1] - q[1][1]) < 4 and q[0][2] < q[1][2] for q in pairs), got)
+        check('R5 %s: \\ref and \\subref as TeX prints them: %s' % (name, refs), refs in text, text[-80:])
+        if not has_tex: continue
+        for eng in (('pdflatex', 'xelatex', 'lualatex') if name == 'subcaption' else ('pdflatex',)):
+            c = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let b = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) b += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: btoa(b) }; }""",
+                              ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+            words = []
+            if c['pdf']:
+                import tempfile, subprocess
+                f = tempfile.NamedTemporaryFile(suffix='.pdf', delete=False); f.write(base64.b64decode(c['pdf'])); f.close()
+                bb = subprocess.run(['pdftotext', '-bbox', f.name, '-'], capture_output=True, text=True).stdout
+                os.unlink(f.name)
+                words = [(float(m[0]), float(m[1]), m[2]) for m in re.findall(r'<word xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>([^<]*)</word>', bb)]
+            labs = [w for w in words if w[2] in ('(a)', '(b)')]
+            flat = re.sub(r'\s+', '', ' '.join(w[2] for w in words))
+            ok = c['ok'] and len(labs) == len(caps) and all(abs(labs[k][1] - labs[k + 1][1]) < 5 and labs[k][0] < labs[k + 1][0] for k in range(0, len(labs), 2)) and refs.replace(' ', '') in flat
+            check('R5 %s: TeX\'s PDF (%s) sets each pair of sub captions on one line, left then right, and prints %s' % (name, eng, refs), ok, (c['ok'], labs, flat[-60:]))
+    page.set_default_timeout(30000)
+
+
 def run():
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         asset(page)
         names = sys.argv[1:]
-        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert):
+        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert, r5_subfigures):
             if names and f.__name__ not in names:
                 continue
             try: f(page)

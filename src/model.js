@@ -126,7 +126,7 @@ const CITE_CMDS = new Set(['cite', 'citet', 'citep', 'citealt', 'citealp', 'cite
 // nothing (acronym's \acused and \acreset, acro's \acuse, glossaries' \glsadd, \glsreset, \glsunset)
 const GLS_CMDS = /^(?:[aA]c(?:[slf]|fi)?p?\*?|ac[sl]u|[iI]ac|[gG]ls(?:pl)?|GLS(?:pl)?|[gG]ls(?:text|first|plural|firstplural|name|symbol|desc|useri)|GLS(?:text|name)|[aA]cr(?:short|long|full)(?:pl)?|ACR(?:short|long|full)(?:pl)?|[gG]lsentry(?:name|text|short|long|plural|symbol|desc)|[gG]lsxtr(?:short|long|full)(?:pl)?|glsadd|acused|acuse|acreset|glsreset|glsunset)$/;
 const GLS_SILENT = /^(?:glsadd|acused|acuse|acreset|glsreset|glsunset)$/;
-const REF_CMDS = new Set(['ref', 'eqref', 'pageref', 'cref', 'Cref', 'autoref', 'nameref', 'vref', 'Vref', 'labelcref']);
+const REF_CMDS = new Set(['ref', 'eqref', 'pageref', 'cref', 'Cref', 'autoref', 'nameref', 'vref', 'Vref', 'labelcref', 'subref']);
 const SECTIONS = { part: -1, chapter: 0, section: 1, subsection: 2, subsubsection: 3, paragraph: 4, subparagraph: 5 };
 // memoir's \setsecnumdepth{…} names
 const SECDEPTH = { ...SECTIONS, book: -2, none: -10, all: 10 };
@@ -1146,6 +1146,8 @@ class Builder {
         for (const p of pk) {
           if (p === 'siunitx') Object.assign(this.siOpts, siOptions(op));
           if (p === 'amsthm') O.amsthm = true;
+          if (p === 'subfigure') O.subfigure = true;
+          if (p === 'subcaption') O.subcaption = true;
           if (p === 'natbib') {
             O.natbib = true;
             if (/numbers/.test(op)) O.forceNumeric = true;
@@ -3036,24 +3038,100 @@ class Builder {
       const F = RR.floats && Object.prototype.hasOwnProperty.call(RR.floats, kind) ? RR.floats[kind] : null;
       return F ? F.name : undefined;
     };
+    // (subfigures, subtables, minipages and \subfloat's boxes stand side by side on a line of the
+    // float, as TeX sets boxes in a paragraph: a row of cells, each its share of the line, until a
+    // blank line, a \\ or words between them end the line. What stands between two of them is
+    // their gap: \hfill spreads the row to the margins, \quad and \hspace a space, a line's end one
+    // space)
+    let row = null;
+    const GAP = /^(hfill|hspace|quad|qquad|enspace|enskip|thinspace|space|,|;|:|medskip|smallskip|bigskip|vfill|centering|label)$/;
+    const gapOnly = (ns) => ns.every((x) => x.t === 'comment' || (x.t === 'text' && !ctx.src.slice(x.s, x.e).replace(/~/g, ' ').trim()) || (x.t === 'special' && x.ch === '~') || (x.t === 'cmd' && GAP.test(x.name)));
+    const gapOf = (ns) => {
+      let em = 0, fill = false;
+      for (const x of ns) {
+        if (x.t === 'cmd' && (x.name === 'hfill' || (x.name === 'hspace' && /\\(fill|stretch)/.test(this.argText(ctx, x.args[x.args.length - 1]))))) fill = true;
+        else if (x.t === 'cmd' && x.name === 'hspace') { const v = parseLen(this.argText(ctx, x.args[x.args.length - 1]), this.opts.pt); if (typeof v === 'number') em += v / this.opts.pt; }
+        else if (x.t === 'cmd' && (x.name === 'quad' || x.name === 'qquad')) em += x.name === 'quad' ? 1 : 2;
+        else if (x.t === 'cmd' && (x.name === 'enspace' || x.name === 'enskip')) em += 0.5;
+        else if ((x.t === 'text' && /\s|~/.test(ctx.src.slice(x.s, x.e))) || (x.t === 'special' && x.ch === '~')) em = Math.max(em, 0.333);
+      }
+      return { em, fill };
+    };
+    // one box of the row: what walk draws of its nodes, under its own alignment, as a cell
+    const cellOf = (wArg, posArg, body) => {
+      const wasBox = this.box, wasAlign = align;
+      if (wArg) this.box = this.boxIn(ctx, wArg);
+      const k = parts.length;
+      try { body(); flushP(); } finally { this.box = wasBox; align = wasAlign; }
+      const inner = parts.splice(k);
+      const t = wArg ? this.argText(ctx, wArg).trim() : '';
+      const m = /^([\d.]*)\s*\\(linewidth|textwidth|columnwidth|hsize)$/.exec(t);
+      const v = m ? null : t && parseLen(t, this.opts.pt);
+      const w = m ? Math.min(100, (m[1] === '' ? 1 : parseFloat(m[1]) || 0) * 100) + '%' : typeof v === 'number' ? (v / this.opts.pt) + 'em' : null;
+      const pos = posArg ? this.argText(ctx, posArg).trim()[0] : null;
+      return { parts: inner, w, pos: pos === 't' || pos === 'b' ? pos : 'c' };
+    };
+    const addCell = (cell, n) => {
+      const ns = para; para = [];
+      if (row && parts[parts.length - 1] === row && gapOnly(ns)) {
+        const g = gapOf(ns);
+        // (the line's end a command's optional arguments read past is a space all the same)
+        cell.gap = !ns.length && row.e != null && /\s/.test(ctx.src.slice(row.e, n.s)) ? 0.333 : g.em;
+        row.e = n.e;
+        if (g.fill) row.fill = true;
+        row.cells.push(cell);
+        return;
+      }
+      if (gapOnly(ns)) { for (const x of ns) if (x.t === 'cmd' && x.name === 'label') this.label(this.argText(ctx, x.args[0]), ctx); } else { para = ns; flushP(); }
+      row = { type: 'row', cells: [cell], align: align || dflt, fill: gapOnly(ns) && gapOf(ns).fill, e: n.e };
+      parts.push(row);
+    };
+    // a sub caption: (a), (b) in the float; \ref gives 1a (the subfigure package's 1(a)), \subref (a)
+    // (the step comes first, so a \label in the caption, or in \subfloat's body before it, is its)
+    const subStep = () => {
+      subN++;
+      const sub = alph(subN);
+      this.lastTarget = { num: (num || this.withinPrefix(kind) + (this.c[kind] + 1)) + (this.opts.subfigure ? '(' + sub + ')' : sub), kind, sub };
+      this.use('Fs' + subN);
+      return sub;
+    };
+    const subCap = (a1, star, sub) => {
+      if (!star && sub == null) sub = subStep();
+      const kids = a1 ? this.inl(a1.nodes, ctx, fns) : [];
+      if (a1 && !kids.length) kids.push({ k: 'seg', f: ctx.f, t: '\u200b', map: [a1.is, a1.is], ph: true });
+      parts.push({ type: 'caption', kind: 'sub', num: star ? '' : sub, ...(star ? { star: true } : {}), inl: kids, f: ctx.f, ctx: 'cap', dir: this.dirOf() });
+    };
     const walk = (nodes) => {
       for (const [i, n] of nodes.entries()) {
-        if (n.t === 'par') { flushP(); continue; }
+        if (n.t === 'par') { flushP(); row = null; continue; }
+        // (a line's end between boxes, \\: the next box starts a row of its own)
+        if (n.t === 'cmd' && (n.name === '\\' || n.name === 'newline') && row && parts[parts.length - 1] === row && gapOnly(para)) { para = []; row = null; continue; }
         // (B2) \centering, \raggedleft, \raggedright; with none TeX sets a float's parts at the left
         // margin (a float's \parindent is 0)
         if (n.t === 'cmd' && (n.name === 'centering' || n.name === 'raggedleft' || n.name === 'raggedright')) { align = n.name === 'centering' ? 'center' : n.name === 'raggedleft' ? 'right' : 'left'; continue; }
         if (n.t === 'env' && (n.name === 'center' || n.name === 'centering' || n.name === 'flushleft' || n.name === 'flushright')) { flushP(); const was = align; align = n.name === 'center' || n.name === 'centering' ? 'center' : n.name === 'flushleft' ? 'left' : 'right'; walk(n.nodes); flushP(); align = was; continue; }
         // (\centerline{...}: its words a centred line of their own)
         if (n.t === 'cmd' && n.name === 'centerline' && n.args && n.args[0] && n.args[0].nodes) { flushP(); const was = align; align = 'center'; para = [...n.args[0].nodes]; flushP(); align = was; continue; }
-        if (n.t === 'cmd' && n.name === 'caption' && subDepth > 0 && !n.star) {
-          // (B9: subcaption's (a), (b); \ref to it gives 1a, the float's number to come: review M4)
+        if (n.t === 'cmd' && ((n.name === 'caption' && subDepth > 0 && !n.star) || n.name === 'subcaption')) {
+          // (B9: subcaption's (a), (b); \ref to it gives 1a, the float's number to come: review M4;
+          // \subcaption is \caption inside a subfigure, a sub caption wherever it stands)
           flushP();
-          subN++;
-          const a1 = n.args[1], kids = a1 ? this.inl(a1.nodes, ctx, fns) : [];
-          if (a1 && !kids.length) kids.push({ k: 'seg', f: ctx.f, t: '\u200b', map: [a1.is, a1.is], ph: true });
-          this.lastTarget = { num: (num || this.withinPrefix(kind) + (this.c[kind] + 1)) + alph(subN), kind };
-          this.use('Fs' + subN);
-          parts.push({ type: 'caption', kind: 'sub', num: alph(subN), inl: kids, f: ctx.f, ctx: 'cap', dir: this.dirOf() });
+          subCap(n.args[1], n.star);
+          continue;
+        }
+        // \subcaptionbox[entry]{caption}[width][pos]{body} (subcaption), \subfloat[entry][caption]{body}
+        // (subfig) and \subfigure[caption]{body}, \subtable (subfigure): a box of the row, its caption
+        // under it; with no width its caption is as wide as what it holds
+        if (n.t === 'cmd' && (n.name === 'subcaptionbox' || n.name === 'subfloat' || n.name === 'subfigure' || n.name === 'subtable') && n.args[n.args.length - 1] && !n.args[n.args.length - 1].o) {
+          const box = n.name === 'subcaptionbox';
+          const cap = box ? n.args[1] : n.args[1] || n.args[0];
+          const body = n.args[n.args.length - 1];
+          // (a box in a line stands on its last line's baseline: their bottoms in line; only
+          // \subcaptionbox wraps its caption to what it holds, \subfloat's is as wide as its words)
+          const cell = cellOf(box ? n.args[2] : null, null, () => { subDepth++; try { const sub = cap ? subStep() : null; walk(body.nodes); flushP(); if (cap) subCap(cap, false, sub); } finally { subDepth--; } });
+          cell.pos = 'b';
+          if (box && !n.args[2]) cell.tight = true;
+          addCell(cell, n);
           continue;
         }
         if (n.t === 'cmd' && n.name === 'captionsetup' && !(n.args[0] && n.args[0].o) && n.args.length) {
@@ -3093,15 +3171,14 @@ class Builder {
         { const st = this.tableSetting(n, ctx); if (st && (st.key !== 'size' || nodes.slice(i + 1, i + 40).some((x) => x.t === 'env' && /^(tabular|tabularx|tabular\*|tabulary|longtable)$/.test(x.name)))) { (tset = tset || {})[st.key] = st.value; continue; } }
         // (B7) a table csvsimple sets from a data file of the project: drawn from the file
         if (n.t === 'cmd' && /^csvauto(book)?tabular$/.test(n.name) && n.args[1]) { const t = this.csvTable(n, ctx); if (t) { flushP(); if ((align || dflt) !== 'center') t.falign = align || dflt; parts.push(t); continue; } }
-        if (n.t === 'env' && /^(minipage|subfigure|subtable|threeparttable|adjustbox|small|footnotesize|scriptsize)$/.test(n.name)) {
+        if (n.t === 'env' && /^(minipage|subfigure|subtable)$/.test(n.name)) {
           // (a minipage's or a subfigure's pictures are a share of its width, not of the page's)
-          const wasBox = this.box;
-          if (/^(minipage|subfigure|subtable)$/.test(n.name)) this.box = this.boxIn(ctx, n.args.filter((x) => x && !x.o).pop());
-          const sub = /^sub(figure|table)$/.test(n.name);
-          if (sub) subDepth++;
-          try { flushP(); walk(n.nodes); flushP(); } finally { this.box = wasBox; if (sub) subDepth--; }
+          const sub = n.name !== 'minipage';
+          const wArg = n.args.filter((x) => x && !x.o).pop(), posArg = n.args[0] && n.args[0].o ? n.args[0] : null;
+          addCell(cellOf(wArg, posArg, () => { if (sub) subDepth++; try { walk(n.nodes); } finally { if (sub) subDepth--; } }), n);
           continue;
         }
+        if (n.t === 'env' && /^(threeparttable|adjustbox|small|footnotesize|scriptsize)$/.test(n.name)) { flushP(); walk(n.nodes); flushP(); continue; }
         // a language or direction environment around a figure's parts: they run its way
         if (n.t === 'env' && this.dirEnv(n, ctx)) { flushP(); const was = this.dir; this.dir = this.dirEnv(n, ctx).dir || was; walk(n.nodes); flushP(); this.dir = was; continue; }
         if (n.t === 'env' && n.name === 'tablenotes') { flushP(); const r = this.container(n, ctx, env, { cls: 'z-footnotesize', noIndentFirst: true }); parts.push(...r.items); fns.push(...r.fns); continue; }
@@ -4219,6 +4296,8 @@ class Builder {
       const L = p.L;
       const n = L.num || '??';
       if (cmd === 'eqref') return '(' + n + ')';
+        // (subcaption's prints the letter alone, subfig's and the subfigure package's in parentheses)
+      if (cmd === 'subref') return L.sub ? (this.opts.subcaption ? L.sub : '(' + L.sub + ')') : n;
       if (cmd === 'ref' || cmd === 'pageref' || cmd === 'vref' || cmd === 'labelcref') return n;
       if (cmd === 'nameref') return n;
       let nm = names[L.name === 'appendix' ? 'appendix' : L.kind];
