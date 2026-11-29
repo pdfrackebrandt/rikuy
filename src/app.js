@@ -4409,6 +4409,17 @@ class App {
       const r = sel.rangeCount ? sel.getRangeAt(0) : null, A = this.allSel;
       if (!r || r.startContainer !== A.sc || r.startOffset !== A.so || r.endContainer !== A.ec || r.endOffset !== A.eo) this.allSel = null;
     }
+    // A formula in the selection: one plain highlight over it (app.css m-insel), as Word draws a
+    // selected equation, where the browser drew a patchwork of its glyphs' boxes, each its own
+    // height with white between them
+    {
+      const r = inRoot && !sel.isCollapsed ? sel.getRangeAt(0) : null, now = new Set();
+      if (r) { const c = r.commonAncestorContainer, host = c.nodeType === 1 ? c : c.parentElement; for (const m of host.querySelectorAll('.atom.m, .atom.dm')) if (r.intersectsNode(m)) now.add(m); }
+      // (the ones marked kept, so a caret moving or a key typed queries nothing)
+      for (const m of this.mathInSel || []) if (!now.has(m)) m.classList.remove('m-insel');
+      for (const m of now) if (!m.classList.contains('m-insel')) m.classList.add('m-insel');
+      this.mathInSel = now.size ? [...now] : null;
+    }
     if (!inRoot) { this.hideBubble(); return; }
     // the page's caret or selection by its place in the source, while the page has the focus: a
     // pane, a dialog or a list that took the focus gives it back there (src/ribbon.js

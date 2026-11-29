@@ -691,6 +691,10 @@ body.pdf-on #pdfpane { display: flex; }
 .mhost { position: absolute; left: 0; top: 0; width: var(--tw); visibility: hidden; pointer-events: none; contain: layout style; z-index: -1; }
 .mhost .fns { margin: 0; }
 ::selection { background: #B6D5EE; color: inherit; }
+/* a formula in the selection (marked in app.js onSelChange): the selection's colour over it whole,
+   not the browser's patchwork of its glyphs' boxes; a formula selected on its own keeps .sel's frame */
+#pages .atom.m-insel:not(.sel) .katex { background: #B6D5EE; }
+#pages .atom.m-insel:not(.sel) .katex *::selection, #pages .atom.m-insel:not(.sel) .katex::selection { background: transparent; }
 
 /* items */
 .it { position: relative; }

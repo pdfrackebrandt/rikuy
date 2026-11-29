@@ -4,7 +4,7 @@ light and dark. Each part says what Word does and checks that Rikuy does it. Scr
 $RIKUY_SHOTS (default /tmp/ux-shots).
 
 Run: cd test && python3 ux.py [part ...]   (no part: all of them)"""
-import os, sys
+import os, sys, base64
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from browser import TIMERS, frame, settle, tap, until, open_page, load_doc, click_text, select_text, src, check, results
 from playwright.sync_api import sync_playwright
@@ -1547,6 +1547,31 @@ def box_tab(page, w):
     page.keyboard.press('Escape'); settle(page, 200)
 
 
+
+MATH_SEL = '\\documentclass{article}\n\\begin{document}\nFirst words, then $\\alpha + \\beta = \\gamma$ in the line and on.\n\\begin{equation}\n  V(k) = \\max_{c} \\bigl\\{ u(c) + \\beta V(k) \\bigr\\}\n\\end{equation}\nLast words here.\n\\end{document}\n'
+# (the share of pure white pixels in a PNG, read in the page: CI has no Pillow)
+WHITE = """async (s) => { const b = await createImageBitmap(new Blob([Uint8Array.from(atob(s), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+  const c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d'); g.drawImage(b, 0, 0); const d = g.getImageData(0, 0, b.width, b.height).data; let n = 0, white = 0;
+  for (let i = 0; i < d.length; i += 4) { n++; if (d[i] > 245 && d[i + 1] > 245 && d[i + 2] > 245) white++; } return Math.round(white / n * 1000) / 1000; }"""
+
+
+def math_selection(page, w):
+    """A selection across formulas, as Word draws it: one plain highlight over each formula, where
+    the browser drew a patchwork of its glyphs' boxes, white between them (the spaces round + and
+    =, the limits under max)."""
+    load_doc(page, MATH_SEL); settle(page, 300)
+    page.evaluate("""() => { const sp = [...document.querySelectorAll('#pages span.t')], a = sp.find((x) => x.textContent.includes('First words')), z = sp.find((x) => x.textContent.includes('Last words'));
+      const r = document.createRange(); r.setStart(a.firstChild, 0); r.setEnd(z.firstChild, 4); document.getElementById('pages').focus(); getSelection().removeAllRanges(); getSelection().addRange(r); }""")
+    settle(page, 200)
+    out = []
+    for sel in ('#pages .atom.m .katex-html', '#pages .atom.dm .katex-html'):
+        b = page.locator(sel).first.bounding_box()
+        png = page.screenshot(clip={'x': b['x'], 'y': b['y'] + b['height'] * 0.3, 'width': b['width'], 'height': max(2, b['height'] * 0.4)})
+        out.append(page.evaluate(WHITE, base64.b64encode(png).decode()))
+    shot(page, 'math-selection-' + w.replace(' ', '').replace(',', '-'))
+    check(f'a selection over an inline formula and a display: each highlighted whole, no white between its glyphs ({w})', all(x < 0.02 for x in out), out)
+
+
 PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'keyboard_caret': (keyboard_caret, [(390, False), (360, True)]),
          'desktop_input': (desktop_input, [(1366, False)]),
@@ -1583,7 +1608,8 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'phone_dialogs': (phone_dialogs, [(390, False), (360, True)]),
          'tab_picker': (tab_picker, [(390, False), (360, True)]),
          'ios_autocorrect': (ios_autocorrect, [(390, False)]),
-         'box_tab': (box_tab, [(1366, False)])}
+         'box_tab': (box_tab, [(1366, False)]),
+         'math_selection': (math_selection, [(1366, False), (1920, True)])}
 
 
 # the parts that meet a phone's own default, Mobile View (the others open in Print Layout, as the suites written for it do)
