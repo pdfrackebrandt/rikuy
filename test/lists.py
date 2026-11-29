@@ -1180,6 +1180,11 @@ def r5_edges(page):
         dd = E3.replace('\\item Two\n', '\\item Two' + tail + '\n')
         load_doc(page, dd); click_text(page, 'Two', 3); paste('X\nY', '<ol><li>X</li><li>Y</li></ol>')
         check('r5_edges: a list pasted at an item\'s end before %s: no empty item' % name, want in src(page) and not re.search(r'\\item\s*(%|\\label|\n)', src(page)), src(page)[40:])
+    # (fuzz) a list nested at a description item's start: its first line holds the term too
+    load_doc(page, WRAP('\\begin{description}\n  \\item[Alpha] words\n  \\item[Bra]\\begin{enumerate}\n  \\item Pp\n  \\item Qq\n\\end{enumerate}\n\\end{description}')); click_text(page, 'Pp', 1)
+    check('r5_edges: a list nested right after a description\'s term: the term on its first line, as TeX sets it', page_flat(page).startswith('AlphawordsBra1.Pp2.Qq') and page_labels(page) == [('1.', 0), ('2.', 1)] and page.evaluate("(() => { const t = document.querySelector('#pages .dlbl-outer'), l = [...document.querySelectorAll('#pages .lbl-enum')][0]; return !!t && Math.abs(t.getBoundingClientRect().top - l.getBoundingClientRect().top) < 3; })()"), page_flat(page))
+    click_text(page, 'Bra', 2); page.keyboard.type('X'); settle(page, 200)
+    check('r5_edges: and the term takes what is typed', '\\item[BrXa]' in src(page), src(page)[40:])
     # (fuzz) a list or paragraphs pasted in a description's term run on in it as words
     load_doc(page, D3); click_text(page, 'Bravo', 3); paste('Pp\nQq', '<ol><li>Pp</li><li>Qq</li></ol>')
     check('r5_edges: a list pasted in a description\'s term: its words run on in the term, no list in the brackets', '\\item[BraPp Qqvo] words two' in src(page), src(page)[40:])
@@ -1235,9 +1240,12 @@ def pdf_labels(pdf):
             else: rows.append([y, [t]])
         for _, ts in rows:
             line += 1
-            for tok in ' '.join(ts).split():
-                if not LABEL.match(tok): break
-                out.append((tok, line))
+            # (a description's term may stand first, "Term 1. Sub": skipped up to the labels after
+            # it; never a theorem's head, "Theorem 1.", whose number is no label)
+            toks, seen = ' '.join(ts).split(), False
+            for i, tok in enumerate(toks):
+                if LABEL.match(tok) and not (i and toks[0] == 'Theorem'): seen = True; out.append((tok, line))
+                elif seen or i > 2: break
     # (the lines numbered from the first with a label, as the page's are)
     first = out[0][1] if out else 0
     seen, n, res = {}, -1, []

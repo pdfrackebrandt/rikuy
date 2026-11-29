@@ -250,7 +250,8 @@ export class Renderer {
         // own columns, read before its own, as TeX sets "2. (a) Sub": src/model.js listBlock)
         if (it.outer) for (const o of it.outer) {
           const lab = document.createElement('span');
-          lab.className = 'lbl lbl-' + (o.labelKind || 'item') + ' lbl-outer';
+          // (a description's term from the outer margin, bold, its words to edit as on its own line)
+          lab.className = o.labelKind === 'desc' ? 'lbl lbl-outer dlbl-outer' : 'lbl lbl-' + (o.labelKind || 'item') + ' lbl-outer';
           lab.style.setProperty('--depth', o.depth);
           if (o.lm) { lab.style.insetInlineStart = o.lm.lab + 'em'; lab.style.width = (o.lm.w + o.lm.sep) + 'em'; lab.style.paddingInlineEnd = o.lm.sep + 'em'; }
           this.inl(o.label, lab);

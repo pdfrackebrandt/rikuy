@@ -709,6 +709,7 @@ body.pdf-on #pdfpane { display: flex; }
 .it.split-b .lbl, .it.split-b .envtag { display: none; }
 .lbl { text-align-last: end; position: absolute; top: 0; inset-inline-start: calc((var(--depth, 1) - 1) * 2.5em); width: 2.5em; padding-inline-end: .5em; text-align: end; text-indent: 0; box-sizing: border-box; user-select: none; }
 .lbl-bib { width: 2.2em; }
+.lbl.dlbl-outer { width: auto; text-align: start; text-align-last: auto; padding-inline-end: 0; font-weight: bold; user-select: text; }
 .dlbl { font-weight: bold; }
 .it.p[data-ctx="li"] .dlbl { margin-inline-start: -1.6em; }
 .pad-after { padding-bottom: .8em; }

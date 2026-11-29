@@ -2898,9 +2898,9 @@ class Builder {
       // (a list nested at the item's start, its words none: that list's first item keeps its own
       // label and place, and this item's label is drawn on that same line, in its own column, as
       // TeX sets it ("2. (a) Sub"); the nested item's "(a)" was drawn as this item's "2.", and its
-      // keys acted on this item. A description's term, words of the line, gets a line of its own)
+      // keys acted on this item. A description's term too: TeX sets "Term 1. Sub" on one line)
       const firstP = its[0] && its[0].type === 'p' && !its[0].li ? its[0] : null;
-      const nestedP = !firstP && kind !== 'desc' && !optA && its[0] && its[0].type === 'p' && its[0].li && its[0].label && its[0].labelKind !== 'desc' ? its[0] : null;
+      const nestedP = !firstP && (kind === 'desc' ? !!optA : !optA) && its[0] && its[0].type === 'p' && its[0].li && its[0].label && its[0].labelKind !== 'desc' ? its[0] : null;
       const itemEnd = it.nodes.length ? it.nodes[it.nodes.length - 1].e : it.cmd.e;
       const meta = { kind, itemS: it.cmd.s, itemE: itemEnd, listS: nd.s, listE: nd.e, cmdE: it.cmd.e, empty: !its.length };
       if (lm) for (const x of its) if (x.lmPad == null) { x.lmPad = lm.text; if (x === firstP) x.lm = lm; }
