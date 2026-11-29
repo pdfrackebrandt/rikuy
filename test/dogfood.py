@@ -25,7 +25,8 @@ Round five, a second sweep of real documents (`real2`): a selection over a headi
 nested lists, deleted or typed over, takes whole the commands, items and lists it holds; italic
 over paragraphs with comment lines between them closes each wrapper before the comments;
 enumitem's (\\Roman{*}) labels drawn (I), (II); Backspace and Delete where a word is hyphenated
-over a page's end take one letter; cells cleared from a bold word, bold over \\verb and \\multicolumn.
+over a page's end take one letter; cells cleared from a bold word, bold over \\verb and \\multicolumn,
+and a file read in inside a figure drawn as one thing.
 
   python3 dogfood.py [part ...]   parts: formula arrows textfield styles table caption cite paste
                                   split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real real2
@@ -1078,7 +1079,13 @@ def real2(page):
     s_ = src(page)
     check('real2: bold leaves \\verb out and goes inside \\multicolumn', '\\verb+strcpy+' in s_ and '\\textbf{\\verb' not in s_ and '\\multicolumn{2}{c}{\\textbf{Outcome}}' in s_, s_[s_.find('\\begin{doc'):][:300])
     three(page, s_, 'real2 bold over \\verb and \\multicolumn', ('strcpy', 'Outcome'))
-
+    # A file read in inside a figure is one thing on the page, its name no words: Bold over the figure
+    # made \input{fi\textbf{gures/plot}}, and TeX found no file (the corpus's pdfa-paper)
+    Di = {'main.tex': DOC.replace('Agent income here.', 'Words before.\n\n\\begin{figure}[h]\n\\centering\n\\input{figures/plot}\n\\caption{Training error}\n\\end{figure}\n\nWords after.'), 'figures/plot.tex': 'A plotted line.\n'}
+    load_doc(page, Di)
+    txt = page.evaluate("document.getElementById('pages').innerText")
+    chips = page.evaluate("[...document.querySelectorAll('#pages .atom')].map((e) => e.textContent)")
+    check('real2: \\input in a figure is one thing on the page, its name no words to edit', 'figures/plot' not in page.evaluate("[...document.querySelectorAll('#pages span.t:not(.ph)')].map((e) => e.textContent).join(' ')"), (txt[:200], chips[:4]))
 
 
 with sync_playwright() as p:

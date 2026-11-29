@@ -3813,6 +3813,16 @@ class Builder {
       return false;
     }
     if (name === 'label') { this.label(A(0), ctx); return false; }
+    // (round 5) a file read in where words go (in a figure, a cell, a line): its name is no words of
+    // the page but one thing, as a paragraph's own \input is when its file is not here. Drawn as
+    // words, Bold over a figure made \input{fi\textbf{gures/plot}} and TeX found no file (the
+    // corpus's pdfa-paper)
+    if ((name === 'input' || name === 'include') && nd.args[0] && nd.args[0].nodes) {
+      acc.flush();
+      const path = A(0), here = this.resolveFile(path, ctx.f, false);
+      out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: '\\' + name + '{' + path + '}', title: here ? 'The file ' + path + ', read in here' : 'File not loaded. Open it alongside the main file.', err: !here }));
+      return false;
+    }
     // (R1) a running head's mark: nothing in the text (src/layout.js marks)
     if (name === 'markboth' || name === 'markright') return false;
     if (name === 'index' || name === 'addcontentsline') { this.refMark(nd, ctx); return false; }
