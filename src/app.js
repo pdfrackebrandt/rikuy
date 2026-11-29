@@ -2476,7 +2476,8 @@ class App {
         if (e < 0) break;
         z = e;
       }
-      if (z > k + m[0].length && z <= b && isBalanced(src, k, z)) { gone.push([k, z]); k = z - 1; } else k += m[0].length - 1;
+      // (one that draws nothing, a heading's \label, an \index entry, stays, as before)
+      if (z > k + m[0].length && z <= b && isBalanced(src, k, z) && vr.some(([s, e]) => s < z && e > k)) { gone.push([k, z]); k = z - 1; } else k += m[0].length - 1;
     }
     // So does an environment, a list or a list's item that lies whole inside it, its \begin, \end
     // and \item with it: only the paragraphs in them went, and a selection from a list item over
