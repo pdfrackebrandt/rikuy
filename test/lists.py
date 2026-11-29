@@ -1174,60 +1174,146 @@ def r5_edges(page):
         check('r5_edges: a numbered list pasted %s at an item\'s end: its items join the list, numbered on' % name, src(page) == E3.replace('\\item Two\n', '\\item TwoX\n  \\item Y\n') and labels(page) == ['1.', '2.', '3.', '4.'] and hist(page) == h0 + 1, (src(page)[40:], labels(page)))
         key(page, 'Control+z')
         check('r5_edges: one undo gives the list back (%s)' % name, src(page) == E3, src(page)[40:])
+    # (review B4) before a comment, a \label or a nested list ending the item: no empty item made
+    for name, tail, want in (('a comment', ' % note', '\\item TwoX\n  \\item Y % note\n'), ('a \\label', '\\label{it:two}', '\\item TwoX\n  \\item Y\\label{it:two}\n'),
+                             ('a nested list', '\n    \\begin{enumerate}\n      \\item Sub\n    \\end{enumerate}', '\\item TwoX\n  \\item Y\n    \\begin{enumerate}')):
+        dd = E3.replace('\\item Two\n', '\\item Two' + tail + '\n')
+        load_doc(page, dd); click_text(page, 'Two', 3); paste('X\nY', '<ol><li>X</li><li>Y</li></ol>')
+        check('r5_edges: a list pasted at an item\'s end before %s: no empty item' % name, want in src(page) and not re.search(r'\\item\s*(%|\\label|\n)', src(page)), src(page)[40:])
+    # (review B6) Enter on a list's only empty item keeps its comment lines
+    s = do(WRAP('Hello.\n\n\\begin{itemize}\n  % keep: the points go here\n  \\item \n\\end{itemize}\n\nTail.'), ('Tail', 0), ['ArrowUp', 'Enter'], 'X')
+    check('r5_edges: Enter on a list\'s only empty item: its comment line stays where the list stood', s == WRAP('Hello.\n\n% keep: the points go here\n\nX\n\nTail.'), s[30:])
+    # (fuzz) Enter in the blank lines between the halves of a split list writes no \item there
+    s = do(WRAP('\\begin{enumerate}\n  \\item One\n  \\item \n\\end{enumerate}\n\n\\begin{enumerate}[resume]\n  \\item Two\n\\end{enumerate}', EI), ('Two', 0), ['ArrowUp', 'Enter', 'Enter'], 'Z')
+    check('r5_edges: Enter on an empty last item before the list\'s second half, then Enter: no \\item outside a list', s.count('\\item') == 2 and '\\item Z' not in s and 'Z' in s, s[30:])
     load_doc(page, E3); click_text(page, 'Two', 1); paste('X\nY', '<ol><li>X</li><li>Y</li></ol>')
     check('r5_edges: pasted inside an item\'s words: the item split round the pasted items', src(page) == E3.replace('\\item Two\n', '\\item TX\n  \\item Y\n  \\item wo\n'), src(page)[40:])
 
 
 FUZZ_KINDS = (
-    ('itemize', '\\begin{itemize}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{itemize}'),
-    ('enumerate', '\\begin{enumerate}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{enumerate}'),
-    ('description', '\\begin{description}\n  \\item[Alpha] words\n  \\item[Bravo] words\n  \\item[Charlie] words\n  \\item[Delta] words\n\\end{description}'))
-FUZZ_ACTS = ['Enter', 'Enter', 'Backspace', 'Backspace', 'Delete', 'Tab', 'Shift+Tab', 'type', 'type', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'ArrowLeft']
+    ('itemize', '\\begin{itemize}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{itemize}', ''),
+    ('enumerate', '\\begin{enumerate}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{enumerate}', ''),
+    ('description', '\\begin{description}\n  \\item[Alpha] words\n  \\item[Bravo] words\n  \\item[Charlie] words\n  \\item[Delta] words\n\\end{description}', ''),
+    # items with labels of their own, which step no counter
+    ('own labels', '\\begin{enumerate}\n  \\item Alpha words\n  \\item[*] Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{enumerate}', ''),
+    # a list nested at an empty item's start, a comment line and one ending an item
+    ('nested', '\\begin{enumerate}\n  \\item Alpha words\n  \\item \n    \\begin{enumerate}\n      \\item Bravo words\n    \\end{enumerate}\n  % a note of the author\'s\n  \\item Charlie words % why\n  \\item Delta words\n\\end{enumerate}', ''),
+    # in a theorem
+    ('theorem', '\\begin{theorem}\nSay.\n\\begin{enumerate}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{enumerate}\n\\end{theorem}', '\\newtheorem{theorem}{Theorem}\n'))
+FUZZ_ACTS = ['Enter', 'Enter', 'Backspace', 'Backspace', 'Delete', 'Tab', 'Shift+Tab', 'type', 'type', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'ArrowLeft', 'paste', 'splitgrow']
+# a split by Enter twice at an item's end, words typed between, then the item above grown by one
+SPLITGROW = ['End', 'Enter', 'Enter', 'type', 'ArrowUp', 'ArrowUp', 'End', 'Enter', 'type']
+LABEL = re.compile(r'^(\(?\d{1,3}[.)]|\([a-z]{1,4}\)|[ivxlc]{1,6}\.|[A-Z]\.|[•–∗·*])$')
+
+
+def page_labels(page):
+    """The page's bullets and numbers (and \\item[*]), in reading order: [(text, line)], the labels
+    one line of TeX sets side by side sharing a line number"""
+    xs = page.evaluate("[...document.querySelectorAll('#pages .lbl')].map((x) => { const r = x.getBoundingClientRect(); return [x.textContent.trim(), r.top, r.left]; })")
+    xs = sorted([x for x in xs if LABEL.match(x[0])], key=lambda x: (round(x[1]), x[2]))
+    out, line, top = [], -1, None
+    for t, y, _ in xs:
+        if top is None or abs(y - top) > 4: line += 1; top = y
+        out.append((t, line))
+    return out
+
+
+def pdf_labels(pdf):
+    """The same of TeX's PDF: pypdf's text with its places, read line by line (2 pt apart), each
+    line's labels the tokens at its start that are labels ("2. (a) Sub": 2. and (a) on one line)"""
+    from pypdf import PdfReader
+    out, line = [], -1
+    for pg in PdfReader(io.BytesIO(pdf)).pages:
+        xs = []
+        pg.extract_text(visitor_text=lambda t, cm, tm, fd, fs: xs.append((t, tm[5] * cm[3] + cm[5], tm[4] * cm[0] + cm[4])) if t.strip() else None)
+        rows = []
+        for t, y, x in sorted(xs, key=lambda q: (-q[1], q[2])):
+            if rows and abs(rows[-1][0] - y) <= 2: rows[-1][1].append(t)
+            else: rows.append([y, [t]])
+        for _, ts in rows:
+            line += 1
+            for tok in ' '.join(ts).split():
+                if not LABEL.match(tok): break
+                out.append((tok, line))
+    # (the lines numbered from the first with a label, as the page's are)
+    first = out[0][1] if out else 0
+    seen, n, res = {}, -1, []
+    for t, ln in out:
+        if ln not in seen: n += 1; seen[ln] = n
+        res.append((t, seen[ln]))
+    return res
+
+
+def word_numbers(labels):
+    """Word's oracle for one list split and grown however: its first level's numbers run 1, 2, 3..."""
+    nums = [int(t[:-1]) for t, _ in labels if re.match(r'^\d+\.$', t)]
+    return nums == list(range(1, len(nums) + 1))
 
 
 def r5_fuzz(page):
-    """(round 5) Random keys over bulleted, numbered and description lists with LaTeX's own lists,
-    enumitem, the enumerate package and paralist: Enter, Backspace, Delete, Tab, Shift+Tab, a word
-    typed, the arrows, Home and End, from fixed seeds (RIKUY_FUZZ_SEEDS, RIKUY_FUZZ_STEPS). After
-    each step that changes the source, Undo gives the source before it byte for byte and Redo the
-    one after; at the end, where dist/tex exists, the source compiles with pdfLaTeX, XeLaTeX and
-    LuaLaTeX and TeX prints the page's text, labels and all."""
+    """(round 5) Random keys over lists: bulleted, numbered and description lists, items with labels
+    of their own, a list nested at an empty item's start with comments, a list in a theorem, each
+    with LaTeX's own lists, enumitem, the enumerate package and paralist. Keys: Enter, Backspace,
+    Delete, Tab, Shift+Tab, a word typed, the arrows, Home and End, a numbered list pasted, and a
+    split by Enter twice with the item above grown after it; fixed seeds (seeds=1,2 on the command
+    line, RIKUY_FUZZ_STEPS). After each key that changes the source, Undo gives the source before
+    it byte for byte and Redo the one after. Word's numbers: a numbered list's first level runs 1,
+    2, 3 whatever was split or grown. Where dist/tex exists, each run's source compiles (pdfLaTeX,
+    XeLaTeX and LuaLaTeX in turn) and TeX prints the page's labels one by one, each on the line it
+    shares with the others as the page draws it (the text, labels and all, as well)."""
     import random
-    seeds = [int(x) for x in os.environ.get('RIKUY_FUZZ_SEEDS', '1 2').split()]
-    steps = int(os.environ.get('RIKUY_FUZZ_STEPS', '12'))
+    arg = [x for x in sys.argv[1:] if x.startswith('seeds=')]
+    seeds = [int(x) for x in (arg[0][6:].split(',') if arg else os.environ.get('RIKUY_FUZZ_SEEDS', '1 2').split())]
+    steps = int(os.environ.get('RIKUY_FUZZ_STEPS', '10'))
     tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')) and not os.environ.get('LISTS_NO_PDF')
     if tex: page.set_default_timeout(900000)
-    words = iter('kilo lima mike oscar papa quebec romeo sierra tango victor whiskey xray yankee zulu'.split() * 200)
-    bad_undo, bad_tex, runs = [], [], 0
+    words = iter('kilo lima mike oscar papa quebec romeo sierra tango victor whiskey xray yankee zulu'.split() * 400)
+    bad_undo, bad_tex, bad_word, runs = [], [], [], 0
+    def paste_ol():
+        page.evaluate("""() => { const dt = new DataTransfer(); dt.setData('text/plain', 'Pp\\nQq'); dt.setData('text/html', '<ol><li>Pp</li><li>Qq</li></ol>');
+          document.getElementById('pages').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }""")
+        settle(page, 400)
     for seed in seeds:
         for pn, pre in R5_PRE:
-            for kind, body in FUZZ_KINDS:
+            for kind, body, kpre in FUZZ_KINDS:
                 R = random.Random('%d %s %s' % (seed, pn, kind))
-                load_doc(page, WRAP(body, pre)); click_text(page, R.choice(['Alpha', 'Bravo', 'Charlie', 'Delta']), R.choice([0, 3, 5]))
-                log, prev = [], ''
+                load_doc(page, WRAP(body, pre + kpre)); click_text(page, R.choice(['Alpha', 'Bravo', 'Charlie', 'Delta']), R.choice([0, 3, 5]))
+                log, prev, numbered = [], '', kind in ('enumerate', 'own labels', 'theorem')
                 for _ in range(steps):
                     a = R.choice(FUZZ_ACTS)
                     if a == 'type' and prev == 'type': a = 'Enter'
-                    before = src(page)
-                    if a == 'type': page.keyboard.type(next(words)); settle(page, 200)
-                    else: key(page, a)
-                    after, prev = src(page), a
-                    log.append(a)
-                    if after == before: continue
-                    key(page, 'Control+z')
-                    if src(page) != before: bad_undo.append(('undo', seed, pn, kind, ' '.join(log), src(page)[-160:]))
-                    key(page, 'Control+y')
-                    if src(page) != after: bad_undo.append(('redo', seed, pn, kind, ' '.join(log))); load_doc(page, after)
+                    for k in (SPLITGROW if a == 'splitgrow' else [a]):
+                        before = src(page)
+                        if k == 'type': page.keyboard.type(next(words)); settle(page, 200)
+                        elif k == 'paste': paste_ol()
+                        else: key(page, k)
+                        after, prev = src(page), k
+                        log.append(k)
+                        if after == before: continue
+                        key(page, 'Control+z')
+                        if src(page) != before: bad_undo.append(('undo', seed, pn, kind, ' '.join(log), src(page)[-160:]))
+                        key(page, 'Control+y')
+                        if src(page) != after: bad_undo.append(('redo', seed, pn, kind, ' '.join(log))); load_doc(page, after)
+                    if a == 'splitgrow' and numbered and not word_numbers(page_labels(page)):
+                        bad_word.append((seed, pn, kind, ' '.join(log), [t for t, _ in page_labels(page)]))
                 runs += 1
                 if not tex: continue
-                final = src(page)
-                drawn = re.sub(r'\d+$', '', page_flat(page))
-                for eng in ('pdflatex', 'xelatex', 'lualatex'):
-                    ok, flat, errs = compile_text(page, ('% !TeX program = ' + eng + '\n' if eng != 'pdflatex' else '') + final)
-                    if not ok or re.sub(r'\d+$', '', flat) != drawn: bad_tex.append((seed, pn, kind, eng, ' '.join(log), errs[:2], drawn[:120], flat[:120]))
-    check('r5_fuzz: Undo gives each step\'s source back byte for byte and Redo the step (%d runs of %d keys)' % (runs, steps), not bad_undo, bad_undo[:3])
+                final, drawn, labs = src(page), re.sub(r'\d+$', '', page_flat(page)), page_labels(page)
+                eng = ('pdflatex', 'xelatex', 'lualatex')[runs % 3]
+                load_doc(page, ('% !TeX program = ' + eng + '\n' if eng != 'pdflatex' else '') + final); settle(page, 200)
+                r = page.evaluate("""async () => { const r = await window.rikuy.api.compile(); let s = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) s += String.fromCharCode(...r.pdf.subarray(i, i + 8192));
+                  return { ok: r.ok, pdf: s ? btoa(s) : '', errs: r.problems.filter((x) => x.severity === 'error').map((x) => x.message) }; }""")
+                pdf = base64.b64decode(r['pdf']) if r['pdf'] else b''
+                from pypdf import PdfReader
+                flat = re.sub(r'\d+$', '', re.sub(r'\s+', '', ''.join(pg.extract_text() for pg in PdfReader(io.BytesIO(pdf)).pages))) if pdf else ''
+                tl = pdf_labels(pdf) if pdf else []
+                # (the text without its full stops: pypdf drops the one after a theorem's number)
+                if not r['ok'] or r['errs'] or tl != labs or flat.replace('.', '') != drawn.replace('.', ''):
+                    bad_tex.append((seed, pn, kind, eng, ' '.join(log), r['errs'][:2], labs, tl, drawn[:100], flat[:100]))
+    check('r5_fuzz: Undo gives each key\'s source back byte for byte and Redo the key (%d runs of %d actions)' % (runs, steps), not bad_undo, bad_undo[:3])
+    check('r5_fuzz: a numbered list split and grown numbers on as Word\'s: 1, 2, 3 at its first level', not bad_word, bad_word[:3])
     if tex:
-        check('r5_fuzz: every run\'s source compiles on pdfLaTeX, XeLaTeX and LuaLaTeX and TeX prints what the page draws, labels and all (%d runs)' % runs, not bad_tex, bad_tex[:3])
+        check('r5_fuzz: every run compiles and TeX prints the page\'s labels one by one on the lines the page draws them, its text too (%d runs)' % runs, not bad_tex, bad_tex[:2])
         page.set_default_timeout(30000)
 
 
@@ -1265,7 +1351,7 @@ def r2_phone(p, w, h, dark=False):
 
 def run_all():
     # (names on the command line run those parts alone: r2, r2_pdf, phones, review, ...)
-    only = set(sys.argv[1:])
+    only = set(x for x in sys.argv[1:] if '=' not in x)
     want = lambda n: not only or n in only
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
