@@ -536,6 +536,10 @@ def webpage(p):
     check('web page: no request out from the page itself (no src or href to anywhere but itself and Rikuy)', not re.search(r'(?:src|href)="(?!data:|#|https://rikuy\.test/)', re.sub(r'srcdoc="[^"]*"', '', html)), re.findall(r'(?:src|href)="[^"]{0,40}', re.sub(r'srcdoc="[^"]*"', '', html))[:5])
     check('web page: the hand written widget\'s script is not in it', 'EVIL_WIDGET' not in html)
     check('web page: its math set by KaTeX, the paper\'s fonts inside', 'class="katex"' in html and '@font-face{font-family:"KaTeX_Main"' in html and 'Paper Modern Serif' in html)
+    # (and the paper's heights above and below the baseline with them: a line with bold or code in it
+    # stood taller than the others in the exported page)
+    faces = re.findall(r'@font-face\{font-family:"Paper Modern Serif";[^}]*\}', html)
+    check('web page: the paper\'s faces with its heights (ascent-override, descent-override)', faces and all('ascent-override:93.5%' in f and 'descent-override:25%' in f for f in faces), [re.sub(r'url\([^)]*\)', 'url(…)', f) for f in faces[:2]])
     link = re.search(r'<a href="([^"]+)" rel="noopener">Open in Rikuy</a>', html)
     check('web page: an Open in Rikuy link with the source', link is not None and '#share=' in link.group(1))
     # (and 360 px wide on a desktop browser: a display equation inside a paragraph, outside any
