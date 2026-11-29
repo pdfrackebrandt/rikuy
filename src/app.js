@@ -3206,7 +3206,8 @@ class App {
     // (a caret drawn in a list's last item but standing in the source after the list's \end, where
     // Enter twice at the list's end left it: Enter there is a paragraph's, as Word's after a list.
     // It wrote \item outside any list, TeX's "Lonely \item")
-    const liOut = kind === 'li' && itemEl && itemEl.dataset.li ? (() => { const [, , , le] = itemEl.dataset.li.split(','), B = BLOCKS.get(+itemEl.dataset.b); return !!B && c.collapsed && c.f === B.f && p > +le + B.base; })() : false;
+    // (or before its \begin: drawn at the start of a list's first item, in the blank lines above it)
+    const liOut = kind === 'li' && itemEl && itemEl.dataset.li ? (() => { const [, , ls, le] = itemEl.dataset.li.split(','), B = BLOCKS.get(+itemEl.dataset.b); return !!B && c.collapsed && c.f === B.f && (p >= +le + B.base || p < +ls + B.base); })() : false;
     if (kind === 'li' && itemEl && itemEl.dataset.li && !liOut) {
       const [is, ie, ls, le, cmdE, lkind] = itemEl.dataset.li.split(',');
       const B = BLOCKS.get(+itemEl.dataset.b);
