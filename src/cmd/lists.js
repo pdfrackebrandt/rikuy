@@ -470,7 +470,11 @@ export const methods = {
       const ch = X ? chainAt(readLists(src, X.s, X.e, this.model && this.model.userSigs), at) : [], I = ch[ch.length - 1], it = I && I.L.items[I.k];
       if (it && I.L.editable && I.L.kind !== 'desc' && at >= (it.lab ? it.lab.e : it.s + 5) && at <= it.e && isBalanced(src, it.cmdE, at)) {
         const NL = /\r\n/.test(src) ? '\r\n' : '\n', ind = indentAt(src, it.s) ?? '  ';
-        const rest = src.slice(at, it.e).trim();
+        // (the item's words after the caret go on in an item of their own; a comment, a \label or a
+        // list nested there is no words: they stay after the last pasted item, a nested list under
+        // it as Word's, and no empty item is made for them: review B4)
+        const upto = it.lists.length && it.lists[0].s >= at ? it.lists[0].s : it.e;
+        const rest = src.slice(at, upto).replace(/(^|[^\\])%[^\n]*/g, '$1').replace(/\\label\s*\{[^{}]*\}/g, '').trim();
         return parts[0] + parts.slice(1).map((x) => NL + ind + '\\item ' + x).join('') + (rest ? NL + ind + '\\item ' : '');
       }
     }
