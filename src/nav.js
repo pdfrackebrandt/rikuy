@@ -12,6 +12,7 @@ import { openMenu } from './ui/kit.js';
 import { openFindDialog } from './ui/finddialog.js';
 import { flash } from './motion.js';
 import { context, blockText } from './find.js';
+import { toLinear } from './unimath.js';
 
 const SVG = (paths) => '<svg viewBox="0 0 20 20" aria-hidden="true">' + paths + '</svg>';
 const ICON = {
@@ -24,6 +25,42 @@ const VIEWS = [['headings', 'Headings'], ['pages', 'Pages'], ['results', 'Result
 // what the Results view can list beside the search's hits (Word's "Find: Graphics, Tables, ...")
 const OBJS = [['figure', 'Figures'], ['table', 'Tables'], ['equation', 'Equations'], ['footnote', 'Footnotes'], ['comment', 'Comments']];
 const SEARCH_OPTS = [['matchCase', 'Match case'], ['wholeWord', 'Find whole words only'], ['wildcards', 'Use wildcards'], ['regex', 'Use regular expressions'], ['source', 'In LaTeX source']];
+
+// The words a block shows, as the page draws them, for its row in the Outline view: a citation's
+// and a reference's label, a logo by its name (LaTeX, not its letters), a formula by its MathML's
+// text (α+β=γ, without the LaTeX the MathML keeps beside it), a figure by its description. Find's
+// text (blockText) has the source's own characters alone: rows built from it lost every citation,
+// logo and formula ("Knuth (1984) designed TeX around" read "designed around").
+const NOT_SHOWN = /(^|\s)(envtag|ghostp|gh|fnrule|folio|mk-layer|cm-layer|katex-html)(\s|$)/;
+// (sizes, spaces, alignment marks and an environment's \begin and \end taken out first, which the
+// linear format has no need of, its rows parted by semicolons; a command it has no form for, a
+// document's own \R, stays as written. A display's name keeps its number: "Equation (1): ...")
+function linear(label) {
+  const m = /^(Equations? [^:]*: )?([\s\S]*)$/.exec(label);
+  const rows = m[2].replace(/\\(?:begin|end)\s*\{[^{}]*\}(?:\{[^{}]*\})?/g, ' ').split(/\\\\(?:\[[^\]]*\])?/).map((r) => r.trim()).filter(Boolean);
+  try {
+    return (m[1] || '') + rows.map((r) => toLinear(r.replace(/\\(?:[bB]igg?[lrm]?|left|right|middle)(?![A-Za-z])\s*/g, '').replace(/\\[,;:! ]|\\q?quad(?![A-Za-z])|&/g, ' '))
+      .replace(/\\([{}%$#&_|])/g, '$1').replace(/\s+/g, ' ')).join('; ');
+  } catch (e) { return label; }
+}
+function pageWords(B) {
+  let out = '';
+  const walk = (n) => {
+    if (n.nodeType === 3) { out += n.data; return; }
+    if (n.nodeType !== 1 || n.hidden || n.tagName === 'annotation' || n.getAttribute('aria-hidden') === 'true') return;
+    const cl = typeof n.className === 'string' ? n.className : '';
+    if (NOT_SHOWN.test(cl) || (n.classList.contains('chr') && n.classList.contains('hy'))) return;
+    const role = n.getAttribute('role'), name = n.getAttribute('aria-label');
+    if ((role === 'img' || role === 'figure') && name) { out += ' ' + name + ' '; return; }
+    // (a formula as Word's linear format writes it, α+β=γ, max_(c∈C) u(c))
+    if (role === 'math' && name) { out += ' ' + linear(name) + ' '; return; }
+    for (const c of n.childNodes) walk(c);
+    // (a list's label is set off from its item's words by a space, as the page sets it apart)
+    if (/^(DIV|P|TD|TH|LI|BR)$/.test(n.tagName) || n.classList.contains('lbl')) out += ' ';
+  };
+  for (const it of B.items) if (it.el) walk(it.el);
+  return out.replace(/[\s￼­]+/g, ' ').trim();
+}
 
 export const nav = {
   // ---- outline and problems -------------------------------------------------------------
@@ -463,7 +500,7 @@ export const nav = {
           const x = this.navRows[i], r = rows[i], key = keys[i], b = x.row.querySelector('.nv-txt');
           if (this.navSel === x.key) this.navSel = key;
           x.B = r.B; x.key = key; x.row.dataset.key = key;
-          if (b) { b.dataset.key = key; const words = blockText(r.B).text.replace(/[\n\uFFFC\s]+/g, ' ').trim(); b.textContent = words.slice(0, this.navFirst ? 200 : 2000); }
+          if (b) { b.dataset.key = key; b.textContent = pageWords(r.B).slice(0, this.navFirst ? 200 : 2000); }
         }
         const byKey = new Map(rows.map((r) => [keyOf(r), r]));
         for (const x of this.navRows) { const r = byKey.get(x.key); if (r) { x.h = r.h; x.k = r.k; } }
@@ -542,8 +579,7 @@ export const nav = {
         b.setAttribute('role', 'treeitem'); b.setAttribute('aria-level', String(depth + 2));
         // (the page's own words, as text: the first line, or all of it; a formula or a figure by
         // what the page draws for it)
-        const words = blockText(r.B).text.replace(/[\n￼\s]+/g, ' ').trim();
-        b.textContent = (words || r.B.items.map((it) => it.el.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ')).slice(0, this.navFirst ? 200 : 2000);
+        b.textContent = pageWords(r.B).slice(0, this.navFirst ? 200 : 2000);
         b.addEventListener('click', () => { this.navSel = key; this.goTo(x.B.f, x.B.s); });
         row.append(b);
       }
