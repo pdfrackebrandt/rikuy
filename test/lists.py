@@ -1228,7 +1228,7 @@ FUZZ_KINDS = (
     ('nested', '\\begin{enumerate}\n  \\item Alpha words\n  \\item \n    \\begin{enumerate}\n      \\item Bravo words\n    \\end{enumerate}\n  % a note of the author\'s\n  \\item Charlie words % why\n  \\item Delta words\n\\end{enumerate}', ''),
     # in a theorem
     ('theorem', '\\begin{theorem}\nSay.\n\\begin{enumerate}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{enumerate}\n\\end{theorem}', '\\newtheorem{theorem}{Theorem}\n'))
-FUZZ_ACTS = ['Enter', 'Enter', 'Backspace', 'Backspace', 'Delete', 'Tab', 'Shift+Tab', 'type', 'type', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'ArrowLeft', 'paste', 'splitgrow']
+FUZZ_ACTS = ['Enter', 'Enter', 'Backspace', 'Backspace', 'Delete', 'Tab', 'Shift+Tab', 'type', 'type', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'ArrowLeft', 'paste', 'splitgrow', 'splitgrow', 'seldel', 'seldel', 'pastenest']
 # a split by Enter twice at an item's end, words typed between, then the item above grown by one
 SPLITGROW = ['End', 'Enter', 'Enter', 'type', 'ArrowUp', 'ArrowUp', 'End', 'Enter', 'type']
 LABEL = re.compile(r'^(\(?\d{1,3}[.)]|\([a-z]{1,4}\)|[ivxlc]{1,6}\.|[A-Z]\.|[•–∗·*])$')
@@ -1275,6 +1275,49 @@ def pdf_labels(pdf):
     return res
 
 
+def page_label_places(page):
+    """Where the page draws the first label of each line: [(text, x, y)] in pt from the page's
+    corner (x of the label's first glyph, y of its bottom), the page's px made pt by its width"""
+    return page.evaluate("""() => { const pg = document.querySelector('#pages .page'), P = pg.getBoundingClientRect(), k = (P.width / (window.rikuy.paperWidthPt ? window.rikuy.paperWidthPt() : 612));
+      const out = []; let top = null;
+      for (const x of document.querySelectorAll('#pages .lbl')) { const t = x.textContent.trim(); if (!/^(\\(?\\d{1,3}[.)]|\\([a-z]{1,4}\\)|[ivxlc]{1,6}\\.|[A-Z]\\.|[•–∗·*])$/.test(t)) continue;
+        const n = [...x.querySelectorAll('*'), x].map((e) => [...e.childNodes].find((c) => c.nodeType === 3 && c.data.trim())).find(Boolean); if (!n) continue;
+        const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect();
+        if (top != null && Math.abs(b.top - top) <= 4) continue; top = b.top;
+        out.push([t, (b.left - P.left) / k, (b.bottom - P.top) / k]); }
+      return out; }""")
+
+
+def pdf_label_places(pdf):
+    """The same of TeX's PDF: each line's first label, its x and its baseline's y from the top, pt"""
+    from pypdf import PdfReader
+    out = []
+    for pg in PdfReader(io.BytesIO(pdf)).pages[:1]:
+        H = float(pg.mediabox.height)
+        xs = []
+        pg.extract_text(visitor_text=lambda t, cm, tm, fd, fs: xs.append((t, tm[5] * cm[3] + cm[5], tm[4] * cm[0] + cm[4])) if t.strip() else None)
+        rows = []
+        for t, y, x in sorted(xs, key=lambda q: (-q[1], q[2])):
+            if rows and abs(rows[-1][0] - y) <= 2: rows[-1][1].append((t, x))
+            else: rows.append([y, [(t, x)]])
+        for y, ts in rows:
+            tok = ts[0][0].split()[0] if ts[0][0].split() else ''
+            if LABEL.match(tok): out.append((tok, ts[0][1], H - y))
+    return out
+
+
+def places_agree(a, b, tx=3.0, ty=8.0):
+    """Whether two lists of (text, x, y) agree: the same labels; each line's x, from the first's,
+    within tx (a label a level off is 20 pt off); each line's step down from the one before within
+    ty: a line the page added or left out is 12 pt or more, while the page's list spacing is
+    within 7 pt of TeX's itemsep, parsep and topsep (seen: 3 pt between items, 7 between lists)"""
+    if [t for t, _, _ in a] != [t for t, _, _ in b] or not a:
+        return [t for t, _, _ in a] == [t for t, _, _ in b]
+    for i in range(1, len(a)):
+        if abs((a[i][1] - a[0][1]) - (b[i][1] - b[0][1])) > tx or abs((a[i][2] - a[i - 1][2]) - (b[i][2] - b[i - 1][2])) > ty: return False
+    return True
+
+
 def word_numbers(labels):
     """Word's oracle for one list split and grown however: its first level's numbers run 1, 2, 3..."""
     nums = [int(t[:-1]) for t, _ in labels if re.match(r'^\d+\.$', t)]
@@ -1300,10 +1343,11 @@ def r5_fuzz(page):
     if tex: page.set_default_timeout(900000)
     words = iter('kilo lima mike oscar papa quebec romeo sierra tango victor whiskey xray yankee zulu'.split() * 400)
     bad_undo, bad_tex, bad_word, runs = [], [], [], 0
-    def paste_ol():
-        page.evaluate("""() => { const dt = new DataTransfer(); dt.setData('text/plain', 'Pp\\nQq'); dt.setData('text/html', '<ol><li>Pp</li><li>Qq</li></ol>');
-          document.getElementById('pages').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }""")
+    def paste_ol(html='<ol><li>Pp</li><li>Qq</li></ol>', text='Pp\nQq'):
+        page.evaluate("""([h, t]) => { const dt = new DataTransfer(); dt.setData('text/plain', t); dt.setData('text/html', h);
+          document.getElementById('pages').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }""", [html, text])
         settle(page, 400)
+    bad_pair = []
     for seed in seeds:
         for pn, pre in R5_PRE:
             for kind, body, kpre in FUZZ_KINDS:
@@ -1313,14 +1357,19 @@ def r5_fuzz(page):
                 for _ in range(steps):
                     a = R.choice(FUZZ_ACTS)
                     if a == 'type' and prev == 'type': a = 'Enter'
-                    for k in (SPLITGROW if a == 'splitgrow' else [a]):
+                    # (seldel: a selection by Shift and the arrows or End, one to three keys, deleted)
+                    seq = SPLITGROW if a == 'splitgrow' else [R.choice(['Shift+ArrowDown', 'Shift+ArrowUp', 'Shift+End', 'Shift+ArrowRight']) for _ in range(R.randint(1, 3))] + [R.choice(['Backspace', 'Delete'])] if a == 'seldel' else [a]
+                    for k in seq:
                         before = src(page)
                         if k == 'type': page.keyboard.type(next(words)); settle(page, 200)
                         elif k == 'paste': paste_ol()
+                        elif k == 'pastenest': paste_ol('<ul><li>Nn<ol><li>Aa</li><li>Bb</li><li>Cc</li></ol></li></ul>', 'Nn\nAa\nBb\nCc')
                         else: key(page, k)
                         after, prev = src(page), k
                         log.append(k)
                         if after == before: continue
+                        # (a save and its \setcounter, always both or neither: keepSavedPairs)
+                        if any(after.count('\\xdef\\rkenum' + r + '{') != after.count('{\\rkenum' + r + '}') for r in ('i', 'ii', 'iii', 'iv')): bad_pair.append((seed, pn, kind, ' '.join(log), after[-240:]))
                         key(page, 'Control+z')
                         if src(page) != before: bad_undo.append(('undo', seed, pn, kind, ' '.join(log), src(page)[-160:]))
                         key(page, 'Control+y')
@@ -1329,7 +1378,7 @@ def r5_fuzz(page):
                         bad_word.append((seed, pn, kind, ' '.join(log), [t for t, _ in page_labels(page)]))
                 runs += 1
                 if not tex: continue
-                final, drawn, labs = src(page), re.sub(r'\d+$', '', page_flat(page)), page_labels(page)
+                final, drawn, labs, places = src(page), re.sub(r'\d+$', '', page_flat(page)), page_labels(page), page_label_places(page)
                 eng = ('pdflatex', 'xelatex', 'lualatex')[runs % 3]
                 load_doc(page, ('% !TeX program = ' + eng + '\n' if eng != 'pdflatex' else '') + final); settle(page, 200)
                 r = page.evaluate("""async () => { const r = await window.rikuy.api.compile(); let s = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) s += String.fromCharCode(...r.pdf.subarray(i, i + 8192));
@@ -1338,11 +1387,14 @@ def r5_fuzz(page):
                 from pypdf import PdfReader
                 flat = re.sub(r'\d+$', '', re.sub(r'\s+', '', ''.join(pg.extract_text() for pg in PdfReader(io.BytesIO(pdf)).pages))) if pdf else ''
                 tl = pdf_labels(pdf) if pdf else []
-                # (the text without its full stops: pypdf drops the one after a theorem's number)
-                if not r['ok'] or r['errs'] or tl != labs or flat.replace('.', '') != drawn.replace('.', ''):
-                    bad_tex.append((seed, pn, kind, eng, ' '.join(log), r['errs'][:2], labs, tl, drawn[:100], flat[:100]))
+                # (the text without its full stops: pypdf drops the one after a theorem's number; and
+                # where: each line's first label across and down, as the page drew it)
+                pp, tp = places, pdf_label_places(pdf) if pdf else []
+                if not r['ok'] or r['errs'] or tl != labs or flat.replace('.', '') != drawn.replace('.', '') or not places_agree(pp, tp):
+                    bad_tex.append((seed, pn, kind, eng, ' '.join(log), r['errs'][:2], labs, tl, drawn[:100], flat[:100], [(t, round(x), round(y)) for t, x, y in pp], [(t, round(x), round(y)) for t, x, y in tp]))
     check('r5_fuzz: Undo gives each key\'s source back byte for byte and Redo the key (%d runs of %d actions)' % (runs, steps), not bad_undo, bad_undo[:3])
     check('r5_fuzz: a numbered list split and grown numbers on as Word\'s: 1, 2, 3 at its first level', not bad_word, bad_word[:3])
+    check('r5_fuzz: no key leaves a save without its \\setcounter or the other way', not bad_pair, bad_pair[:3])
     if tex:
         check('r5_fuzz: every run compiles and TeX prints the page\'s labels one by one on the lines the page draws them, its text too (%d runs)' % runs, not bad_tex, bad_tex[:2])
         page.set_default_timeout(30000)
