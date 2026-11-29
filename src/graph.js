@@ -1306,8 +1306,12 @@ export function graphKit() {
     };
     // the sliders' values, in the line over the plot, right: the picture says what it shows, in
     // the PDF too
-    const parts = s.sliders.map((q) => [q.name, fmtStep(q.name in vals ? vals[q.name] : q.value, q.step)]), sr = sliderRuns(parts);
-    const srW = parts.length ? runsW(g, sr, 12, true) + 18 : 0;
+    const all = s.sliders.map((q) => [q.name, fmtStep(q.name in vals ? vals[q.name] : q.value, q.step)]), sr = sliderRuns(all);
+    const srW0 = all.length ? runsW(g, sr, 12, true) : 0;
+    // (where they do not fit beside the y label, on a figure as narrow as a phone's, the values
+    // are left to the sliders under the plot, which show them too, rather than run into the label)
+    const parts = all.length && L + pw - srW0 >= (yShort ? L + ylW / 2 + 10 : L + 4) ? all : [];
+    const srW = parts.length ? srW0 + 18 : 0;
     // The legend: each series' swatch and its formula, in a corner of the plot no curve passes;
     // else in rows over the plot (three at most: the first beside the y label and the sliders'
     // values); else in the corner fewest cross
@@ -1322,12 +1326,14 @@ export function graphKit() {
       const corner = () => [[L + 8, T + 4], [L + pw - 6 - lw, T + 4], [L + 8, T + ph - 6 - lh], [L + pw - 6 - lw, T + ph - 6 - lh]].map(([x, y]) => [x, y, hits(x, y, lw, lh)]).reduce((a, b) => (b[2] < a[2] ? b : a));
       box = corner();
       if (box[2]) {
-        const R0 = [], hx0 = yShort ? L + ylW / 2 + 14 : L;
+        const R0 = [[]], hx0 = yShort ? L + ylW / 2 + 14 : L;
         let x = hx0, end = L + pw - srW;
         for (const it of items) {
           const w = it.w + 21;
-          if (x > (R0.length > 1 ? L : hx0) && x + w > end) { if (R0.length === 3) break; x = L; end = L + pw; R0.push([]); }
-          if (!R0.length) R0.push([]);
+          // (an entry that does not fit goes to the next row; the first row may be left without
+          // one, as the y label and the sliders' values are on it: on a narrow figure, a phone's,
+          // its first entry was drawn there all the same, over the sliders' values)
+          if ((R0.length === 1 || R0[R0.length - 1].length) && x + w > end) { if (R0.length === 3) break; x = L; end = L + pw; R0.push([]); }
           R0[R0.length - 1].push([it, x]);
           x += w + 16;
         }
@@ -1515,10 +1521,14 @@ export function graphKit() {
       let best = null;
       [[-8 - w, -6 - h], [8, 6], [8, -6 - h], [-8 - w, 6], [10, -h / 2], [-10 - w, -h / 2], [-w / 2, -10 - h], [-w / 2, 10]].forEach(([dx, dy], k) => {
         const x = px + dx, y = py + dy;
-        const out = x < L + 2 || x + w > L + pw || y < T || y + h > T + ph - 2;
-        const score = hits(x, y, w, h) * 10 + (out ? 1000 : 0) + (meets(x, y, w, h) ? 500 : 0) + k;
+        // (out of the plot by how far: on a narrow plot every place is out, and the nearest is
+        // the one to take)
+        const over = Math.max(0, L + 2 - x) + Math.max(0, x + w - L - pw) + Math.max(0, T - y) + Math.max(0, y + h - T - ph + 2);
+        const score = hits(x, y, w, h) * 10 + (over ? 1000 + over : 0) + (meets(x, y, w, h) ? 500 : 0) + k;
         if (!best || score < best[2]) best = [x, y, score];
       });
+      // and never past the picture's edge, where it would be cut
+      best[0] = Math.max(1, Math.min(best[0], W - w - 1));
       taken.push([best[0], best[1], w, h]);
       g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'top';
       put(g, r, () => g.tex.label(S.label), best[0], best[1], 12);
@@ -1677,7 +1687,9 @@ export function graphKit() {
         }
       }
       // the sliders under the plot, from its left edge to its right
-      const m = '2px ' + Math.round(W - geo.L - geo.pw) + 'px 0 ' + Math.round(geo.L) + 'px';
+      // (on a figure as narrow as a phone's, the whole width, as the style sheet has it: the
+      // plot's is too little for a slider and its value)
+      const m = W <= 240 ? '' : '2px ' + Math.round(W - geo.L - geo.pw) + 'px 0 ' + Math.round(geo.L) + 'px';
       if (row.style.margin !== m) row.style.margin = m;
       // (the time each frame took, for test/graphs.py's budget: 16 ms on a phone while a slider
       // moves; the full drawing once it rests)
@@ -1917,6 +1929,9 @@ const STYLE = [
   '.rk-dk body { color: #e4e7eb; }',
   '.rk-dk output { color: #a9b2bc; }',
   '.rk-dk button { color: #8cc4f2; }',
+  // (a figure as narrow as a phone's, 150 px: the sliders take the whole width and Reset goes
+  // under them, where beside them it stood between two rows and pushed their values past the edge)
+  '@media (max-width: 240px) { #rk-s { grid-template-columns: minmax(0, 1fr); margin: 2px 4px 0; } #rk-reset { justify-self: end; } .rk-r { gap: 6px; } }',
   // (the page shows a widget at its zoom, about 0.75 on a phone: 58 px here are 44 on the screen)
   '@media (pointer: coarse) { .rk-r { min-height: 58px; } input[type=range] { height: 58px; } button { min-height: 58px; min-width: 58px; font-size: 15px; } }',
   ''

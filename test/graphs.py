@@ -14,7 +14,8 @@ file, its graphs live in sandboxed frames under a policy that allows Rikuy's scr
 script from the document, no sideways scroll on a phone, an Open in Rikuy link that opens the
 source; every slider by keyboard (arrows, Page Up and Down, Home, End) and a phase portrait's
 start by arrow keys; a slider frame under 16 ms on a phone's speed (CPU 4x slower, 390 px) with
-no long task over 50 ms while dragging; phones at 390 and 360 px with touch and 44 px targets.
+no long task over 50 ms while dragging; phones at 390 and 360 px with touch and 44 px targets;
+the opening graph in a phone's Mobile View, its sliders, values and Reset inside its frame (narrow).
 Screenshots in $RIKUY_SHOTS (default /tmp/graph-shots) at 1920, 1366 and 390 px, light and dark."""
 import os, sys, re, json, base64, subprocess, tempfile, shutil, statistics
 sys.path.insert(0, os.path.dirname(__file__))
@@ -663,6 +664,22 @@ def phones(p):
         browser.close()
 
 
+def narrow(p):
+    """The opening graph as a phone shows it (Mobile View, a frame 145 to 157 px wide): its sliders
+    and Reset inside the frame, Reset under them."""
+    for w, h in ((390, 844), (360, 740)):
+        browser, page, errors = open_page(p, w, h, touch=True, layout='mobile')
+        page.wait_for_function('document.querySelectorAll("#wlayer iframe.rk-widget").length === 1', timeout=15000)
+        fr = running(page, 1500)
+        r = fr.evaluate("""() => { const W = document.documentElement.clientWidth, rows = [...document.querySelectorAll('.rk-r')].map((e) => e.getBoundingClientRect()),
+          outs = [...document.querySelectorAll('.rk-r output')].map((e) => e.getBoundingClientRect().right), b = document.getElementById('rk-reset').getBoundingClientRect();
+          return { W, last: Math.max(...rows.map((x) => x.bottom)), reset: [b.left, b.top, b.right], outs }; }""")
+        check('narrow %d: the sliders\' values stay inside the frame (%d px wide)' % (w, r['W']), max(r['outs']) <= r['W'] + 0.5, r)
+        check('narrow %d: Reset under the sliders, inside the frame, not between two rows' % w, r['reset'][1] >= r['last'] - 0.5 and r['reset'][2] <= r['W'] + 0.5, r)
+        check('narrow %d: no console errors' % w, not errors, errors[:3])
+        browser.close()
+
+
 def shots(p):
     """The coordinator's screenshots: the opening document, the dialog, a phase portrait."""
     for w, h in ((1920, 1080), (1366, 860), (390, 844)):
@@ -709,7 +726,7 @@ def run():
                 check('%s runs to its end' % fn.__name__, False, repr(e)[:300])
             check('no console errors (%s)' % fn.__name__, not [e for e in errors if 'tree.wasm' not in e and 'TeX' not in e], errors[:4])
             browser.close()
-        for fn in (webpage, speed, phones, shots):
+        for fn in (webpage, speed, phones, narrow, shots):
             if not want or fn.__name__ in want:
                 try:
                     fn(p)
