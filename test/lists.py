@@ -1141,6 +1141,19 @@ def r5_edges(page):
     check('r5_edges: a list nested at an empty item\'s start keeps its own label: 1. 2. (a) 3.', labels(page) == ['1.', '2.', '(a)', '3.'], labels(page))
     key(page, 'End'); page.keyboard.type('X'); settle(page, 200)
     check('r5_edges: and its keys act on the nested item', '\\item SubX' in src(page), src(page)[30:])
+    # a numbered list pasted into a numbered item joins its list, numbered on (it went in nested,
+    # glued to the item's words, numbered (a), (b))
+    def paste(t, h=None):
+        page.evaluate('''([t, h]) => { const dt = new DataTransfer(); dt.setData('text/plain', t); if (h) dt.setData('text/html', h);
+          document.getElementById('pages').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }''', [t, h])
+        settle(page, 400)
+    for name, t, h in (('from a web page', 'X\nY', '<ol><li>X</li><li>Y</li></ol>'), ('as "1. " lines', '1. X\n2. Y', None)):
+        load_doc(page, E3); click_text(page, 'Two', 3); h0 = hist(page); paste(t, h)
+        check('r5_edges: a numbered list pasted %s at an item\'s end: its items join the list, numbered on' % name, src(page) == E3.replace('\\item Two\n', '\\item TwoX\n  \\item Y\n') and labels(page) == ['1.', '2.', '3.', '4.'] and hist(page) == h0 + 1, (src(page)[40:], labels(page)))
+        key(page, 'Control+z')
+        check('r5_edges: one undo gives the list back (%s)' % name, src(page) == E3, src(page)[40:])
+    load_doc(page, E3); click_text(page, 'Two', 1); paste('X\nY', '<ol><li>X</li><li>Y</li></ol>')
+    check('r5_edges: pasted inside an item\'s words: the item split round the pasted items', src(page) == E3.replace('\\item Two\n', '\\item TX\n  \\item Y\n  \\item wo\n'), src(page)[40:])
 
 
 FUZZ_KINDS = (

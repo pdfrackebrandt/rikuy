@@ -457,6 +457,23 @@ export const methods = {
   // as paragraphs of the one item, under its words with no bullet. t as it will be written, at
   // at: t again, or with its blank lines made \item.
   listPaste(f, at, t) {
+    // A list pasted into an item (from a web page, Word's numbered paragraphs, "1. " lines): its
+    // items join the item's list, the first one's words at the caret, numbered on, as Word gives
+    // pasted list paragraphs the list's numbers. It went in as a list nested in the item, glued
+    // to its words ("\item Two\begin{enumerate}"), numbered (a), (b).
+    const LM = /^\s*\\begin\s*\{(itemize|enumerate)\}(?:\[[^\]\n]*\])?\s*(\\item(?![A-Za-z@])[\s\S]*?)\s*\\end\s*\{\1\}\s*$/.exec(t);
+    const parts = LM && !/\\(?:begin|end)\b|(^|[^\\])%/.test(LM[2]) ? LM[2].split(/\\item(?![A-Za-z@])[ \t]*/).slice(1).map((x) => x.trim()) : null;
+    if (parts && parts.length && parts.every((x) => x && !x.startsWith('[') && !/\n[ \t]*\n/.test(x))) {
+      const src = this.src(f);
+      let X = null;
+      for (const B of this.renderer.blocks) if (B.f === f && B.s <= at && at <= B.e && (!X || B.s > X.s)) X = B;
+      const ch = X ? chainAt(readLists(src, X.s, X.e, this.model && this.model.userSigs), at) : [], I = ch[ch.length - 1], it = I && I.L.items[I.k];
+      if (it && I.L.editable && I.L.kind !== 'desc' && at >= (it.lab ? it.lab.e : it.s + 5) && at <= it.e && isBalanced(src, it.cmdE, at)) {
+        const NL = /\r\n/.test(src) ? '\r\n' : '\n', ind = indentAt(src, it.s) ?? '  ';
+        const rest = src.slice(at, it.e).trim();
+        return parts[0] + parts.slice(1).map((x) => NL + ind + '\\item ' + x).join('') + (rest ? NL + ind + '\\item ' : '');
+      }
+    }
     if (!/\n[ \t]*\n/.test(t) || /\\(?:begin|end|item|part|chapter|(?:sub)*section|(?:sub)?paragraph|par)\b|(^|[^\\])%/.test(t)) return t;
     const src = this.src(f);
     let X = null;
