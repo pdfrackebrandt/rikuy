@@ -1250,6 +1250,7 @@ SUBS2 = {
     'three 0.3\\textwidth subfigures with \\hfill': ('\\usepackage{subcaption}\n', '\\begin{subfigure}[b]{0.3\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{A}\\end{subfigure}\\hfill\n\\begin{subfigure}[b]{0.3\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{B}\\end{subfigure}\\hfill\n\\begin{subfigure}[b]{0.3\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{C}\\end{subfigure}'),
     'two [b] boxes with \\hfill, and \\quad': ('\\usepackage{subcaption}\n', '\\begin{subfigure}[b]{0.2\\textwidth}\\centering\\rule{1cm}{2cm}\\caption{A}\\end{subfigure}\\hfill\n\\begin{subfigure}[b]{0.2\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{B}\\end{subfigure}\\\\\n\\begin{subfigure}[b]{0.2\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{C}\\end{subfigure}\\quad\n\\begin{subfigure}[b]{0.2\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{D}\\end{subfigure}'),
     '[t] boxes of a tall and a low picture': ('\\usepackage{subcaption}\n', '\\begin{subfigure}[t]{0.3\\textwidth}\\centering\\rule{2cm}{3cm}\\caption{A}\\end{subfigure}\n\\begin{subfigure}[t]{0.3\\textwidth}\\centering\\rule{2cm}{1cm}\\caption{B}\\end{subfigure}'),
+    '[b] boxes, one with a caption of four lines': ('\\usepackage{subcaption}\n', '\\begin{subfigure}[b]{0.3\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{short}\\end{subfigure}\\hfill\n\\begin{subfigure}[b]{0.3\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{A long caption that runs on over four lines of this narrow box, as it must}\\end{subfigure}'),
     '\\subfloat with a long caption': ('\\usepackage{subfig}\n', '\\subfloat[A rather long caption that must wrap somewhere]{\\rule{2cm}{3cm}}\\hfill\n\\subfloat[Short]{\\rule{2cm}{1cm}}'),
 }
 
@@ -1281,7 +1282,8 @@ def r5_subfigures2(page):
                 os.unlink(f.name)
                 W = [(float(m[0]) * 72.27 / 72, float(m[1]) * 72.27 / 72, m[2]) for m in re.findall(r'xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>([^<]*)<', bb)]
             ref = next((w for w in W if w[2] == 'Ref.'), None)
-            labs = [(w[2], w[0] - ref[0], w[1] - ref[1]) for w in W if re.match(r'^\([a-d]\)$', w[2])] if ref else []
+            labs = sorted([(w[2], w[0] - ref[0], w[1] - ref[1]) for w in W if re.match(r'^\([a-d]\)$', w[2])]) if ref else []
+            got = sorted(got)
             # (across within 4 pt; down, the labels TeX sets on one line on one line here, and the rows in its order)
             same = lambda L: [[abs(L[i][2] - L[j][2]) < 2 for j in range(len(L))] for i in range(len(L))]
             ok = c['ok'] and len(labs) == len(got) and all(a[0] == b[0] and abs(a[1] - b[1]) < 4 for a, b in zip(got, labs)) and same(got) == same(labs)

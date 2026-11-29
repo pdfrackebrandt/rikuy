@@ -815,6 +815,9 @@ body.pdf-on #pdfpane { display: flex; }
 /* ([t] lines up the boxes' first baselines, [b] their last, as TeX's \vtop and \vbox) */
 .fp-cell { min-width: 0; box-sizing: border-box; } .fp-cell.v-t { align-self: first baseline; } .fp-cell.v-b { align-self: last baseline; }
 /* (\subcaptionbox with no width, \subfloat, \subfigure: as wide as what it holds, its caption wrapped to that) */
+/* (a caption in a box is a block as wide as its words: its last line is the box's last baseline, which
+   [b] lines up, where a table's would be its first) */
+.fp-cell > .cap { display: block; width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; }
 .fp-cell.tight > .cap { display: block; width: 0; min-width: 100%; text-align: center; }
 .cap { display: table; margin: .7em auto 0; text-align: justify; text-indent: 0; hyphens: auto; }
 .caplab-b { font-weight: bold; }
