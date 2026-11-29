@@ -28,7 +28,8 @@ enumitem's (\\Roman{*}) labels drawn (I), (II); Backspace and Delete where a wor
 over a page's end take one letter; cells cleared from a bold word, bold over \\verb and \\multicolumn,
 and a file read in inside a figure drawn as one thing; \\lipsum's and nomencl's arguments no words;
 paragraphs pasted into a letter's closing or a frame's title on one line; cells copied on the page
-pasted into a cell with their formulas.
+pasted into a cell with their formulas; a paragraph joined into a heading leaves \\goodbreak after it and
+\\protects a fragile command.
 
   python3 dogfood.py [part ...]   parts: formula arrows textfield styles table caption cite paste
                                   split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real real2
@@ -1133,6 +1134,17 @@ def real2(page):
     last = s_[s_.rfind('\\begin{tabular}{ll}'):]
     check('real2: cells of two tables pasted into a cell keep their formulas as LaTeX', '$S_1 = \\{\\overline{A}BC\\}$' in last and '$C \\nrightarrow D$' in last and '\u203e' not in s_ and '\u219b' not in s_, last[:220])
     three(page, s_, 'real2 cells pasted with formulas', ('Falsch',))
+    # Delete at a heading's end joins the paragraph under it, as Word's: a layout command of the
+    # paragraph (\goodbreak, which is \par) stays out of the heading, after it, and a command not known
+    # to be robust gets \protect, as a moving argument needs; joined as they were, TeX stopped
+    # ("Paragraph ended before \HyPsd@@ProtectSpacesFi", "Undefined control sequence" at
+    # \end{document}: the corpus's Proseminar paper and manual)
+    Dh = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath,hyperref}\n\\makeatletter\\def\\keys#1{\\fbox{#1}}\\makeatother').replace('Agent income here.', '\\tableofcontents\n\n\\section{Sprungtypen}\nDie beiden Sprungtypen werden erklärt.\n\\goodbreak\nDrücke \\keys{Tab} und \\textbf{fett} hier.')
+    load_doc(page, Dh)
+    click_text(page, 'Sprungtypen', 11); k.press('Delete'); settle(page, 300)
+    s_ = src(page)
+    check('real2: Delete at a heading\'s end joins the paragraph, \\goodbreak after it, \\keys protected', '\\section{Sprungtypen Die beiden Sprungtypen werden erklärt. Drücke \\protect\\keys{Tab} und \\textbf{fett} hier.} \\goodbreak' in ' '.join(s_.split()) and '\n\n' not in s_[s_.find('\\section'):s_.find('\\goodbreak')], s_[s_.find('\\section'):][:200])
+    three(page, s_, 'real2 paragraph joined into a heading', ('Sprungtypen Die beiden',))
 
 
 with sync_playwright() as p:
