@@ -142,3 +142,17 @@ if (bad) process.exitCode = 1;
   console.log('ensuremath', fails.length ? 'FAIL ' + fails.join('; ') : 'ok');
   if (fails.length) process.exitCode = 1;
 }
+
+// beamer's \subject and \keywords go into the PDF's properties only, no slide prints them; the page
+// drew "Computer Science" (round 5: the corpus's Basic talk). KOMA-Script's \subject still shows.
+{
+  const fails = [];
+  const words = (cls) => {
+    const s = '\\documentclass{' + cls + '}\n\\begin{document}\n\\subject{Computer Science}\n\\keywords{alpha}\n\\frame{\\titlepage}\nWords here.\n\\end{document}\n';
+    return (JSON.stringify(buildModel({ files: new Map([['main.tex', s]]), main: 'main.tex' }).blocks).match(/"t":"[^"]*"/g) || []).join(' ');
+  };
+  if (/Computer Science|alpha/.test(words('beamer'))) fails.push('beamer draws \\subject or \\keywords');
+  if (!/Computer Science/.test(words('scrartcl'))) fails.push('scrartcl lost its \\subject');
+  console.log('beamer subject', fails.length ? 'FAIL ' + fails.join('; ') : 'ok');
+  if (fails.length) process.exitCode = 1;
+}

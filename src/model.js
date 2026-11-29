@@ -1284,6 +1284,10 @@ class Builder {
   }
 
   // \definecolor{name}{HTML}{C00000}: the name stands for that colour on the page
+  // (round 5) beamer's \subject and \keywords go into the PDF's properties only: no slide prints
+  // them. The page drew "Computer Science" where TeX's PDF has nothing (the corpus's Basic talk)
+  pdfInfoOnly(name) { return (name === 'subject' || name === 'keywords') && this.opts.cls === 'beamer'; }
+
   defColor(nd, ctx) {
     const name = this.argText(ctx, nd.args[0]).trim();
     const v = colorValue(this.argText(ctx, nd.args[1]), this.argText(ctx, nd.args[2]));
@@ -1654,7 +1658,7 @@ class Builder {
     const startUnit = () => { if (env.top) this.sig = []; };
     let pendingSig = null;
     // nothing of it shows on the page
-    const blank = (n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && (INVIS.has(n.name) || n.name === 'label'));
+    const blank = (n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && (INVIS.has(n.name) || n.name === 'label' || this.pdfInfoOnly(n.name)));
     // A language, direction or CJK environment around some words of a line (text before it, or
     // after it before the paragraph ends) stays in that line, as TeX sets it; alone, or holding
     // paragraphs, it is a block of its own.
@@ -1680,7 +1684,7 @@ class Builder {
       seen = 0; shows = false;
       if (!ns.length) return;
       // Skip paragraphs with no visible content.
-      if (ns.every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && (INVIS.has(n.name) || n.name === 'label')))) {
+      if (ns.every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && (INVIS.has(n.name) || n.name === 'label' || this.pdfInfoOnly(n.name))))) {
         // labels still need registering
         for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
         return;
@@ -3981,7 +3985,7 @@ class Builder {
     }
     // vertical space inside a line (\title{\vspace{-1.5em}...}, a box's \smallskip) has no width: TeX
     // ends the paragraph or ignores it, and the page shows nothing either
-    if (INVIS.has(name) || nd.def || name === 'vspace' || name === 'smallskip' || name === 'medskip' || name === 'bigskip') return false;
+    if (INVIS.has(name) || nd.def || name === 'vspace' || name === 'smallskip' || name === 'medskip' || name === 'bigskip' || this.pdfInfoOnly(name)) return false;
     // (marginnote's \marginnote[left page's text]{text}[offset]: its offset after the text, drawn as words "[0cm]")
     if (name === 'marginpar' || name === 'todo' || name === 'marginnote') {
       acc.flush();
