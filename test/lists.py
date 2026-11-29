@@ -1014,6 +1014,87 @@ def r2_nested(page):
     check('r2_nested: with CRLF line ends', src(page) == C.replace('One\r\n  \\begin{enumerate}\r\n    \\item Alef\r\n', 'One Alef\r\n  \\begin{enumerate}\r\n'), repr(src(page)[40:]))
 
 
+def compile_text(page, doc):
+    """doc compiled in the page: (ok, the first page's text with no spaces, TeX's errors)"""
+    from pypdf import PdfReader
+    load_doc(page, doc); settle(page, 200)
+    r = page.evaluate("""async () => { const r = await window.rikuy.api.compile(); let s = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) s += String.fromCharCode(...r.pdf.subarray(i, i + 8192));
+      return { ok: r.ok, pdf: s ? btoa(s) : '', errs: r.problems.filter((x) => x.severity === 'error').map((x) => x.message) }; }""")
+    text = ''.join(pg.extract_text() for pg in PdfReader(io.BytesIO(base64.b64decode(r['pdf']))).pages) if r['pdf'] else ''
+    return r['ok'] and not r['errs'], re.sub(r'\s+', '', text), r['errs']
+
+
+E3B = '\\begin{enumerate}\n  \\item One\n  \\item Two\n  \\item Three\n\\end{enumerate}'
+R5_PRE = (('LaTeX\'s own', ''), ('enumitem', EI), ('the enumerate package', '\\usepackage{enumerate}\n'), ('paralist', '\\usepackage{paralist}\n'))
+
+
+def r5_split(page):
+    """(round 5) Enter twice at a numbered item's end splits the list round an empty paragraph; Word
+    numbers on after it. With the enumerate package or paralist (where enumitem would break their
+    lists) the second half started at 1 again, and Continue Numbering was off there. Backspace in
+    that empty paragraph, or in the one left where its words were deleted, joins the halves, as
+    Word's: the split and its [resume] stayed, the paragraph's place gone but the list two."""
+    for name, pre in R5_PRE:
+        d = WRAP(E3B, pre)
+        load_doc(page, d); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter')
+        split = src(page)
+        check('r5_split (%s): Enter twice at the second item\'s end, the list goes on numbering after the empty paragraph' % name, labels(page) == ['1.', '2.', '3.'] and ('resume' in split) == (name in ('LaTeX\'s own', 'enumitem')) and ('setcounter{enumi}{2}' in split) == (name not in ('LaTeX\'s own', 'enumitem')), (labels(page), split[30:]))
+        check('r5_split (%s): never enumitem beside the enumerate package or paralist' % name, ('enumitem' in split) == (name in ('LaTeX\'s own', 'enumitem')), split[:120])
+        h0 = hist(page); key(page, 'Backspace')
+        check('r5_split (%s): Backspace in the empty paragraph joins the halves, the source as before the split byte for byte' % name, src(page) == d, src(page)[30:])
+        check('r5_split (%s): one step, the page numbers 1, 2, 3' % name, hist(page) == h0 + 1 and labels(page) == ['1.', '2.', '3.'], (hist(page) - h0, labels(page)))
+        page.keyboard.type('X'); settle(page, 200)
+        check('r5_split (%s): the caret at the end of the item above' % name, src(page) == d.replace('Two', 'TwoX'), src(page)[30:])
+        key(page, 'Control+z'); key(page, 'Control+z')
+        check('r5_split (%s): Undo gives the split back byte for byte' % name, src(page) == split, src(page)[30:])
+        # the empty paragraph's words typed, then deleted letter by letter: Backspace again
+        load_doc(page, d); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); page.keyboard.type('Mid'); settle(page, 200)
+        for _ in range(4): key(page, 'Backspace')
+        check('r5_split (%s): words typed there and deleted, then Backspace: one list again' % name, src(page) == d, src(page)[30:])
+        # Delete in the empty paragraph: the caret at the next item's start
+        load_doc(page, d); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); key(page, 'Delete'); page.keyboard.type('Y'); settle(page, 200)
+        check('r5_split (%s): Delete in the empty paragraph joins them too, the caret at the next item\'s start' % name, src(page) == d.replace('Three', 'YThree'), src(page)[30:])
+    # a bulleted list and a list with its own start join back as well
+    load_doc(page, L3); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); key(page, 'Backspace')
+    check('r5_split: a bulleted list split and joined back byte for byte', src(page) == L3, src(page)[30:])
+    S5 = WRAP('\\begin{enumerate}[start=5]\n  \\item One\n  \\item Two\n  \\item Three\n\\end{enumerate}', EI)
+    load_doc(page, S5); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter')
+    check('r5_split: a list starting at 5 split goes on at 7', '[start=7]' in src(page) and labels(page) == ['5.', '6.', '7.'], (src(page)[60:], labels(page)))
+    key(page, 'Backspace')
+    check('r5_split: and joined back byte for byte', src(page) == S5, src(page)[30:])
+    # two lists that do not go on from each other: Backspace in the place between joins nothing
+    R = WRAP('\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\\begin{enumerate}\n  \\item Uno\n\\end{enumerate}')
+    load_doc(page, R); click_text(page, 'Uno', 0); key(page, 'Backspace')
+    check('r5_split: Backspace at the start of a list numbered from 1 again after another: its number goes, it is not joined to that list', '\\item Uno' not in src(page) and '\\item Two\n\\end{enumerate}\nUno' in src(page).replace('  \\item Two', '\\item Two'), src(page)[30:])
+    # Continue Numbering and Restart at 1 where enumitem cannot be added
+    two = '\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\nBetween.\n\n\\begin{enumerate}\n  \\item Three\n\\end{enumerate}'
+    for name, pre in R5_PRE[2:]:
+        d = WRAP(two, pre)
+        roundtrip(page, d, ('Three', 1), 'list-continue', d.replace('\\begin{enumerate}\n  \\item Three', '\\begin{enumerate}\n  \\setcounter{enumi}{2}\n  \\item Three'),
+                  off_command='list-restart', label='r5_split: Continue Numbering beside %s' % name)
+        load_doc(page, d.replace('\\begin{enumerate}\n  \\item Three', '\\begin{enumerate}\n  \\setcounter{enumi}{2}\n  \\item Three')); click_text(page, 'Three', 1)
+        check('r5_split: and the page goes on: 3. (%s)' % name, labels(page) == ['1.', '2.', '3.'], labels(page))
+        load_doc(page, d.replace('\\begin{enumerate}\n  \\item Three', '\\begin{enumerate}\n  \\setcounter{enumi}{4}\n  \\item Three')); click_text(page, 'Three', 1)
+        check('r5_split: a \\setcounter that is no continuation is not shown as one, and Continue Numbering is on (%s)' % name, state(page, 'list-continue')[:2] == [True, False] and state(page, 'list-restart')[0] is True, (state(page, 'list-continue'), state(page, 'list-restart')))
+    # the Set Numbering Value dialog reads a \setcounter continuation as Continue
+    load_doc(page, WRAP(two.replace('\\begin{enumerate}\n  \\item Three', '\\begin{enumerate}\n  \\setcounter{enumi}{2}\n  \\item Three'), '\\usepackage{enumerate}\n')); click_text(page, 'Three', 1); run(page, 'list-value')
+    dl = page.get_by_role('dialog', name='Set Numbering Value')
+    check('r5_split: Set Numbering Value shows Continue from previous list beside the enumerate package', dl.get_by_role('radio', name='Continue from previous list').is_checked())
+    page.keyboard.press('Escape'); settle(page, 150)
+    # compiled: TeX numbers the halves as the page does, on the three engines
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')) or os.environ.get('LISTS_NO_PDF'):
+        print('SKIP r5_split\'s compiles: no TeX tree in %s' % DIST)
+        return
+    page.set_default_timeout(900000)
+    for name, pre in R5_PRE:
+        load_doc(page, WRAP(E3B, pre)); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); page.keyboard.type('Mid'); settle(page, 200)
+        d, drawn = src(page), labels(page)
+        for eng in ('pdflatex', 'xelatex', 'lualatex'):
+            ok, flat, errs = compile_text(page, ('% !TeX program = ' + eng + '\n' if eng != 'pdflatex' else '') + d)
+            check('r5_split (%s, %s): the split compiles and TeX numbers 1. 2. Mid 3. as the page does' % (name, eng), ok and '1.One2.TwoMid3.Three' in flat and drawn == ['1.', '2.', '3.'], (errs[:2], flat[:80], drawn))
+    page.set_default_timeout(30000)
+
+
 def r2_phone(p, w, h, dark=False):
     """Picture Bullet and Adjust List Indents on a phone: from the bullet library's menu by taps,
     the dialogs on the screen with 44 px controls, no sideways scroll; screenshots"""
@@ -1052,7 +1133,7 @@ def run_all():
     want = lambda n: not only or n in only
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested):
+        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested, r5_split):
             if not want(f.__name__): continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

@@ -969,6 +969,67 @@ export function splitHead(src, L, k) {
   const open = f.startFrom === 'opt' ? optWith(src, L, { start: n === 1 ? null : String(n), resume: null, 'resume*': null }) : keepOpts(src, L);
   return { open, setup };
 }
+// The options and set up of a list split off list L after its first k items that goes on numbering
+// from them, as Word's list split by a paragraph without a number does: where L writes its start
+// itself, that start carried on (splitHead); else, where enumitem is the document's way (mech),
+// its resume, which counts on from L whatever is later added to it; else (the enumerate package,
+// paralist, beamer: enumitem would break their lists) LaTeX's own \setcounter with the number
+// L's k items reach. With the enumerate package the list after the paragraph started at 1 again.
+// { open, setup, pkgs }
+export function continueHead(src, L, k, mech) {
+  const h = splitHead(src, L, k);
+  if (L.kind !== 'enum') return { ...h, pkgs: [] };
+  const f = formatOf(src, L, null);
+  if (f.startFrom) return { ...h, pkgs: [] };
+  if (mech === 'enumitem') return { open: h.open ? h.open.replace(/\]$/, ', resume]') : '[resume]', setup: h.setup, pkgs: ['enumitem'] };
+  const n = f.start + k - 1, it = L.items[Math.min(k, L.items.length - 1)];
+  const line = '\\setcounter{enum' + ROMAN[f.level] + '}{' + n + '}';
+  return { open: h.open, setup: n === 0 ? h.setup : h.setup ? line + crlf(src, '\n') + (it ? indentAt(src, it.s) ?? '' : '') + h.setup : line, pkgs: [] };
+}
+// The number a numbered list's last item has (LaTeX's counter after it), where the list says it
+// itself: its start, its own \setcounter or LaTeX's 1, and its items (one with a label of its own
+// counts none); null where it goes on from another list (resume)
+export function lastNumber(src, L, cfg) {
+  if (L.kind !== 'enum') return null;
+  const f = formatOf(src, L, cfg);
+  if (f.resume) return null;
+  return f.start - 1 + L.items.filter((x) => !x.lab).length;
+}
+// Two lists one after the other with only spaces and blank lines between, the second going on from
+// the first as one split off it does (continueHead, splitHead; Continue Numbering's resume): the
+// edit that makes them one list again, the second's items under the first's, its \end{} and its
+// \begin{} with their options and set up gone; null where they are not such a pair. As Word joins
+// a list split by an empty paragraph when Backspace takes that paragraph: the split and its
+// [resume] stayed, the paragraph's place gone but the list still two.
+export function joinEdit(src, A, B, cfg) {
+  if (!A || !B || A.name !== B.name || !A.editable || !B.editable || !A.closed || !B.closed || !A.items.length || !B.items.length) return null;
+  if ((A.parent ? A.parent.L.s + ':' + A.parent.k : '') !== (B.parent ? B.parent.L.s + ':' + B.parent.k : '')) return null;
+  const last = A.items[A.items.length - 1];
+  if (/\S/.test(src.slice(last.e, A.es)) || /\S/.test(src.slice(A.e, B.s))) return null;
+  // (a comment ending the first list's last item runs to its line's end: the next \item after it)
+  if (/%/.test(src.slice(last.s, last.e).replace(/\\./g, ''))) return null;
+  const k = A.items.length, h = splitHead(src, A, k);
+  const own = B.opt ? src.slice(B.opt.s, B.opt.e) : '', setup = B.setupE > B.be ? src.slice(B.be, B.setupE).trim() : '';
+  const bare = (t) => t.replace(/\\setcounter\s*\{\s*enum(?:iv|i{1,3})\s*\}\s*\{[^{}\n]{0,20}\}/g, '').replace(/\s+/g, ' ').trim();
+  let goesOn = false;
+  if (A.kind !== 'enum') goesOn = own === h.open && setup === h.setup;
+  else {
+    const fB = formatOf(src, B, cfg);
+    const opts = B.opt ? optWith(src, B, { start: null, resume: null, 'resume*': null }) : '';
+    if (opts !== optWith(src, A, { start: null, resume: null, 'resume*': null }) || bare(setup) !== bare(h.setup)) return null;
+    const n = lastNumber(src, A, cfg);
+    // (resume goes on from the list before wherever its count stood; a number of its own must be
+    // the one after the first list's last)
+    goesOn = (fB.resume === true && !fB.resumeName) || (!fB.resume && n != null && fB.start === n + 1 && (fB.startFrom != null || n === 0));
+  }
+  if (!goesOn) return null;
+  return { s: last.e, e: B.items[0].s, t: crlf(src, '\n') + (indentAt(src, B.items[0].s) ?? '') };
+}
+// Whether any of these texts asks enumitem for anything: its commands, a list's options (a short
+// label too: with enumitem loaded it is an option), its inline lists. Where none does after a join
+// took the [resume] a split wrote, the \usepackage{enumitem} line that split added goes too.
+const ENUMITEM_USE = /\\(?:setlist|newlist|renewlist|setenumerate|setitemize|setdescription|SetLabelAlign|SetEnumitemKey|SetEnumitemValue|SetEnumerateShortLabel|AddEnumerateCounter|AddEnumerateCounter\*|restartlist|setlistdepth|EnumitemId)(?![A-Za-z@])|\\begin\s*\{\s*(?:itemize|enumerate|description)\s*\*?\s*\}\s*\[|\\begin\s*\{\s*(?:itemize|enumerate|description)\s*\*\s*\}/;
+export const usesEnumitem = (texts) => texts.some((t) => typeof t === 'string' && ENUMITEM_USE.test(stripComments(t.slice(0, MAX * 4))));
 // a list's options without its start and continuation, as a list split off it takes them
 function keepOpts(src, L) { return optWith(src, L, { start: null, resume: null, 'resume*': null }); }
 // a list's options in brackets with keys changed (none left: no brackets)

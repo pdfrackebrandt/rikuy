@@ -3615,6 +3615,10 @@ class App {
       this.ribbonSoon();
       return true;
     }
+    // (between the two halves of a list Enter split: Word's Backspace or Delete takes the empty
+    // paragraph and the list is one again, src/cmd/lists.js listJoinPlan; the split stayed)
+    const J = how !== 'undo' && !g.pend && !g.tex && g.style !== 'latex' && this.listJoinPlan ? this.listJoinPlan(g.f, g.pos, how === 'back') : null;
+    if (J) { this.removeGhost(); this.closeGroup(); this.commit(J.edits, J.caret, 'list'); this.closeGroup(); this.ribbonSoon(); return true; }
     const nx = how === 'del' && !(kept || over) && !(g.before || g.tex === 'before') ? this.ghostSide(true) : null, next = Array.isArray(nx) ? nx : null;
     this.removeGhost();
     if (kept || over) back();

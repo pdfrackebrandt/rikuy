@@ -463,4 +463,42 @@ ok('R2: Adjust List Indents as enumitem\'s leftmargin, labelwidth and labelsep; 
   assert.equal(its[1].label[0].text, '–');
 });
 
+ok('a list split by an unnumbered paragraph goes on numbering with each package, and the two halves join back byte for byte (round 5)', () => {
+  const E = '\\begin{enumerate}\n  \\item One\n  \\item Two\n  \\item Three\n\\end{enumerate}\n';
+  const L = X.readLists(E)[0];
+  // the head of the list split off after two items
+  assert.deepEqual(X.continueHead(E, L, 2, 'enumitem'), { open: '[resume]', setup: '', pkgs: ['enumitem'] });
+  assert.deepEqual(X.continueHead(E, L, 2, 'short'), { open: '', setup: '\\setcounter{enumi}{2}', pkgs: [] });
+  assert.deepEqual(X.continueHead(E, L, 2, 'paralist'), { open: '', setup: '\\setcounter{enumi}{2}', pkgs: [] });
+  const S = '\\begin{enumerate}[start=5]\n  \\item One\n  \\item Two\n\\end{enumerate}\n';
+  assert.deepEqual(X.continueHead(S, X.readLists(S)[0], 1, 'enumitem'), { open: '[start=6]', setup: '', pkgs: [] });
+  const C = '\\begin{enumerate}[(a)]\n  \\renewcommand{\\labelenumii}{x}\n  \\item One\n  \\item Two\n\\end{enumerate}\n';
+  assert.deepEqual(X.continueHead(C, X.readLists(C)[0], 1, 'short'), { open: '[(a)]', setup: '\\setcounter{enumi}{1}\n  \\renewcommand{\\labelenumii}{x}', pkgs: [] });
+  assert.deepEqual(X.continueHead(L3, X.readLists(L3)[0], 1, 'short'), { open: '', setup: '', pkgs: [] });
+  // the halves join: Enter's split, and lists written so by hand
+  const join = (t) => { const [A, B] = X.readLists(t); const e = X.joinEdit(t, A, B, cfg0); return e && ap(t, e); };
+  const back = '\\begin{enumerate}\n  \\item One\n  \\item Two\n  \\item Three\n\\end{enumerate}\n';
+  for (const t of ['\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\n\\begin{enumerate}[resume]\n  \\item Three\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\n\n\n\\begin{enumerate}\n  \\setcounter{enumi}{2}\n  \\item Three\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\\begin{enumerate}[start=3]\n  \\item Three\n\\end{enumerate}\n']) assert.equal(join(t), back, t);
+  assert.equal(join('\\begin{itemize}\n  \\item One\n\\end{itemize}\n\n\\begin{itemize}\n  \\item Two\n\\end{itemize}\n'), '\\begin{itemize}\n  \\item One\n  \\item Two\n\\end{itemize}\n');
+  assert.equal(join('\\begin{enumerate}[start=5]\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}[start=6]\n  \\item Two\n\\end{enumerate}\n'), '\\begin{enumerate}[start=5]\n  \\item One\n  \\item Two\n\\end{enumerate}\n');
+  assert.equal(join(('\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}[resume]\n  \\item Two\n\\end{enumerate}\n').replace(/\n/g, '\r\n')), '\\begin{enumerate}\r\n  \\item One\r\n  \\item Two\r\n\\end{enumerate}\r\n');
+  // two lists that do not go on from each other stay two: a restart, another kind, other labels,
+  // words between, a number that is not the next, a comment ending the first
+  for (const t of ['\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}\n  \\item Two\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{itemize}\n  \\item Two\n\\end{itemize}\n',
+    '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}[label=(\\alph*), resume]\n  \\item Two\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\nWords.\n\\begin{enumerate}[resume]\n  \\item Two\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}\n  \\setcounter{enumi}{4}\n  \\item Two\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One % note\n\\end{enumerate}\n\n\\begin{enumerate}[resume]\n  \\item Two\n\\end{enumerate}\n',
+    '\\begin{itemize}\n  \\item One\n\\end{itemize}\n\n\\begin{itemize}[label=-]\n  \\item Two\n\\end{itemize}\n']) assert.equal(join(t), null, t);
+  // what LaTeX's counter has after a list, and enumitem's use read in a document
+  assert.equal(X.lastNumber(E, L, cfg0), 3);
+  assert.equal(X.lastNumber(S, X.readLists(S)[0], cfg0), 6);
+  assert.equal(X.lastNumber('\\begin{enumerate}[resume]\n\\item A\n\\end{enumerate}', X.readLists('\\begin{enumerate}[resume]\n\\item A\n\\end{enumerate}')[0], cfg0), null);
+  assert.equal(X.usesEnumitem(['\\begin{enumerate}\n\\item A\n\\end{enumerate}\n% \\setlist{nosep}\n']), false);
+  for (const t of ['\\setlist{nosep}', '\\begin{itemize}[nosep]', '\\begin{enumerate*}', '\\newlist{steps}{enumerate}{1}']) assert.equal(X.usesEnumitem(['x', t]), true, t);
+});
+
 console.log('lists: ' + n + ' groups of checks passed');

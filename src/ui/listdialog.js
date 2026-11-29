@@ -290,9 +290,11 @@ export function openNumberDialog(app) {
 export function openValueDialog(app) {
   const at = app.ribbonAt(), I = at && app.listAt(at), f = I && I.L ? I.fmt : null;
   return form(app, 'Set Numbering Value', (body) => {
-    const how = radios('Numbering', [['new', 'Start new list'], ['continue', 'Continue from previous list']], f && f.resume ? 'continue' : 'new');
+    // (enumitem's resume, or beside the enumerate package a \setcounter going on from the list before)
+    const cont = !!f && I.L.kind === 'enum' && app.listContinued(I);
+    const how = radios('Numbering', [['new', 'Start new list'], ['continue', 'Continue from previous list']], cont ? 'continue' : 'new');
     // (only where there is a numbered list before this one to go on from)
-    if (!(f && f.resume) && !enabled(app, 'list-continue', at)) how.R.continue.disabled = true;
+    if (!cont && !enabled(app, 'list-continue', at)) how.R.continue.disabled = true;
     const start = countField('ld-value', 'Set value to', f ? f.start : 1);
     const sl = mk('label', 'ld-f'); sl.append(mk('span', 'ld-l', 'Set value to'), start);
     const pv = preview();
