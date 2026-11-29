@@ -1202,8 +1202,9 @@ FUZZ_KINDS = (
     ('itemize', '\\begin{itemize}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{itemize}', ''),
     ('enumerate', '\\begin{enumerate}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{enumerate}', ''),
     ('description', '\\begin{description}\n  \\item[Alpha] words\n  \\item[Bravo] words\n  \\item[Charlie] words\n  \\item[Delta] words\n\\end{description}', ''),
-    # items with labels of their own, which step no counter
-    ('own labels', '\\begin{enumerate}\n  \\item Alpha words\n  \\item[*] Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{enumerate}', ''),
+    # items with labels of their own, which step no counter (a word: a "*" made words by Backspace
+    # starts a line of TeX's text as a label would)
+    ('own labels', '\\begin{enumerate}\n  \\item Alpha words\n  \\item[Note:] Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{enumerate}', ''),
     # a list nested at an empty item's start, a comment line and one ending an item
     ('nested', '\\begin{enumerate}\n  \\item Alpha words\n  \\item \n    \\begin{enumerate}\n      \\item Bravo words\n    \\end{enumerate}\n  % a note of the author\'s\n  \\item Charlie words % why\n  \\item Delta words\n\\end{enumerate}', ''),
     # in a theorem
