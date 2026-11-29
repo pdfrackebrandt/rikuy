@@ -12,7 +12,7 @@
    "commands": [
     {"name": "The Equation tab (what it writes compiled on the three engines)", "argv": ["python3", "eqtab.py"], "p95": 151.9, "n": 1},
     {"name": "The preamble's format gives the pass an ordinary compile gives", "argv": ["python3", "preamble.py"], "p95": 82.7, "n": 1},
-    {"name": "References (contents, lists, notes, sources, the bibliography, captions, cross references, the index, links) compiled with pdfLaTeX, XeLaTeX and LuaLaTeX, biblatex with biber (and R5: what the page draws of page references and footnote marks against TeX's PDF)", "argv": ["python3", "refs.py", "compiled", "r5_pageref", "r5_footmarks", "r5_pageref2"], "p95": 34.1, "n": 1},
+    {"name": "References (contents, lists, notes, sources, the bibliography, captions, cross references, the index, links) compiled with pdfLaTeX, XeLaTeX and LuaLaTeX, biblatex with biber (and R5: what the page draws of page references and footnote marks against TeX's PDF)", "argv": ["python3", "refs.py", "compiled", "r5_pageref", "r5_footmarks", "r5_pageref2", "r5_fnpct"], "p95": 34.1, "n": 1},
     {"name": "The outline, then the PDF has the heading at the level it was given", "argv": ["python3", "outline.py"], "p95": 43.9, "n": 1},
     {"name": "Every format of the Font group compiles in the page", "argv": ["python3", "font.py", "compiles"], "p95": 10.3, "n": 1},
     {"name": "Review, and the copy with markup (changes, todonotes) compiled in the page", "argv": ["python3", "review.py"], "p95": 50.6, "n": 1}

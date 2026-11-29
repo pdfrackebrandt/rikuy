@@ -175,6 +175,30 @@ function picObject(t, x, y, ul, fs) {
   if (!/^\\(qbezier|bezier|graphpaper|multiput|put)\b/.test(t)) { const s = texToPlain(t).trim(); if (s) return { t: 'text', x, y, text: s.slice(0, 400), fs }; }
   return null;
 }
+// fnpct: a full stop, comma, semicolon or colon right after footnote marks goes before them
+// ("word.\u00b9"), and a space between two marks goes; the run's words keep their places in the source
+function fnpctSwap(out) {
+  for (let i = 0; i < out.length; i++) {
+    if (!out[i] || out[i].k !== 'fn') continue;
+    let j = i + 1;
+    for (;;) {
+      const x = out[j];
+      if (x && x.k === 'fn') { j++; continue; }
+      if (x && x.k === 'chr' && x.cls === 'fnsep') { j++; continue; }
+      if (x && x.k === 'seg' && /^\s+$/.test(x.t) && out[j + 1] && out[j + 1].k === 'fn') { out.splice(j, 1); continue; }
+      break;
+    }
+    const n = out[j];
+    if (n && n.k === 'seg' && typeof n.t === 'string' && /^[.,;:]/.test(n.t) && Array.isArray(n.map) && n.map.length === 2 * n.t.length) {
+      const p = { ...n, t: n.t[0], map: n.map.slice(0, 2) };
+      if (n.t.length > 1) out[j] = { ...n, t: n.t.slice(1), map: n.map.slice(2) }; else out.splice(j, 1);
+      out.splice(i, 0, p);
+      j++;
+    }
+    i = j;
+  }
+  return out;
+}
 // pifont's ZapfDingbats (\ding{n}, \Pisymbol{pzd}{n}): the character Unicode has for each of its
 // slots, as Adobe's table (zdingbat.txt) gives it; '' where TeX's pzdr has none (127, 128 to 160,
 // 240, 255: TeX prints nothing there, "Missing character" in its log)
@@ -1209,6 +1233,7 @@ class Builder {
           if (p === 'lastpage' || p === 'pageslts' || p === 'zref-lastpage') O.lastpage = true;
           // (footmisc's multiple and fnpct: two footnote marks side by side print a comma between)
           if ((p === 'footmisc' && /(^|,)\s*multiple\s*(,|$)/.test(op)) || p === 'fnpct') O.fnMultiple = true;
+          if (p === 'fnpct') O.fnpct = true;
           if (p === 'natbib') {
             O.natbib = true;
             if (/numbers/.test(op)) O.forceNumeric = true;
@@ -3845,7 +3870,7 @@ class Builder {
   // forgotten at its paragraph's end: dollarOpen, below)
   inl(nodes, ctx, fns, out = []) {
     this.inlDepth = (this.inlDepth || 0) + 1;
-    try { return this.inlBody(nodes, ctx, fns, out); } finally { if (!--this.inlDepth) this.dollarOpen = false; }
+    try { const r = this.inlBody(nodes, ctx, fns, out); if (this.opts.fnpct) fnpctSwap(r); return r; } finally { if (!--this.inlDepth) this.dollarOpen = false; }
   }
   inlBody(nodes, ctx, fns, out = []) {
     const acc = new Acc(out, ctx);

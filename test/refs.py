@@ -1187,7 +1187,23 @@ def r5_pageref2(page):
         check('R5: TeX\'s PDF (%s) prints the same kinds: the pages its own headings are on, ?? for LastPage' % eng, c['ok'] and m and m.group(1) == m.group(3) and m.group(2) == m.group(4) and m.group(1) != '??' and m.group(2) != '??', pdf[:160])
 
 
-SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2}
+def r5_fnpct(page):
+    """fnpct: a full stop after footnote marks goes before them ("Eee.5", "Fff.6,7"), a space between two
+    marks goes ("Ccc34"), two side by side take a comma ("Aaa1,2"), as TeX's PDF prints them (pdfLaTeX,
+    XeLaTeX, LuaLaTeX)."""
+    doc = D('Aaa\\footnote{a}\\footnote{b} and Ccc\\footnote{c} \\footnote{d} and Eee\\footnote{e}. Fff\\footnote{f}\\footnote{g}.', '\\usepackage{fnpct}\n')
+    load_doc(page, doc); settle(page, 200)
+    t = page.evaluate("() => document.querySelector('#pages .it.p').textContent.replace(/[\\u200b\\s]+/g, '')")
+    want = 'Aaa1,2andCcc34andEee.5Fff.6,7'
+    check('R5: fnpct\'s marks drawn as it prints them: ' + want, t.startswith(want), t)
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+        flat = re.sub(r'\s+', '', c['text'])
+        check('R5: and TeX\'s PDF (%s) prints %s' % (eng, want), c['ok'] and flat.startswith(want), flat[:40])
+
+
+SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2, 'r5_fnpct': r5_fnpct}
 
 def main():
     want = sys.argv[1:]
