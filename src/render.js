@@ -654,8 +654,11 @@ export class Renderer {
       if (p.size && /^(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)$/.test(p.size)) t.classList.add('z-' + p.size);
       const covered = new Map();
       let rowNo = 0;
-      p.rows.forEach((r, ri) => {
+      const drawRow = (r, ri) => {
         const tr = document.createElement('tr');
+        // (a longtable's head and foot for the pages it runs on to: drawn hidden, put on those pages
+        // by the layout, src/layout.js pieces; seen there, never edited there)
+        if (r.rep) { tr.classList.add(r.rep); tr.inert = true; }
         // (two whole rules in one gap, \hline\hline: a double rule)
         if (r.rules.filter((x) => !x.range && x.kind !== 'space').length > 1) tr.classList.add('r-dbl');
         for (const rule of r.rules) {
@@ -712,7 +715,13 @@ export class Renderer {
         });
         while (col < ncol) { tr.appendChild(document.createElement('td')); col++; }
         tb.appendChild(tr);
-      });
+      };
+      if (p.repHead || p.repFoot) {
+        (p.repHead || []).forEach((r, ri) => drawRow({ ...r, rep: 'lt-rh' }, ri));
+        (p.repFoot || []).forEach((r, ri) => drawRow({ ...r, rep: 'lt-rf' }, ri + 1));
+        covered.clear(); rowNo = 0;
+      }
+      p.rows.forEach(drawRow);
       // partial rules (cmidrule) apply to the row below
       t.appendChild(tb);
       wrap.appendChild(t);

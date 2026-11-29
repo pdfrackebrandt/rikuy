@@ -928,6 +928,8 @@ body.pdf-on #pdfpane { display: flex; }
 .it.dm.atom:hover, .it.raw.atom:hover { box-shadow: 0 0 0 1px rgba(43, 116, 176, .28); }
 .a-fn { font-size: .72em; vertical-align: .55em; line-height: 0; padding: 0 .05em; }
 .chr.fnsep { font-size: .72em; vertical-align: .55em; line-height: 0; }
+/* a longtable's head and foot for the pages it runs on to (src/layout.js pieces) */
+tr.lt-rh, tr.lt-rf { display: none; } tr.lt-show { display: table-row; }
 .a-chip { font-family: var(--font-mono); font-size: .74em; color: #4A5562; background: #EEF1F4; padding: .05em .3em; border-radius: 3px; white-space: nowrap; }
 .a-chip.plain { font: inherit; background: none; padding: 0; color: inherit; }
 .a-chip.note { background: #FFF4C2; color: #6A5500; }

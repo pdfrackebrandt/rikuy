@@ -1001,8 +1001,8 @@ def r5_longtable(page):
     steps the table counter (a float after two is Table 3); a \\label in it gives its number. Then the
     same in TeX's PDF on pdfLaTeX, XeLaTeX and LuaLaTeX."""
     load_doc(page, LT); settle(page, 200)
-    rows = page.evaluate("() => [...document.querySelectorAll('#pages table.tab')].map((t) => [...t.rows].map((r) => r.textContent.replace(/\\u200b/g, '').trim()))")
-    text = page.evaluate("() => document.querySelector('#pages').textContent.replace(/\\u200b/g, '').replace(/\\u00a0/g, ' ')")
+    rows = page.evaluate("() => [...document.querySelectorAll('#pages table.tab')].map((t) => [...t.rows].filter((r) => !r.matches('.lt-rh, .lt-rf')).map((r) => r.textContent.replace(/\\u200b/g, '').trim()))")
+    text = page.evaluate("() => document.querySelector('#pages').innerText.replace(/\\u200b/g, '').replace(/[\\u00a0\\s]+/g, ' ')")
     check('R5: a longtable\'s caption row is drawn "Table 1: Long data", its continued caption not on the first page', rows and rows[0][0] == 'Table 1: Long data' and 'continued' not in text, rows[:2])
     check('R5: its head once, then the rows, then the foot\'s rule at the end', rows and [r for r in rows[0] if r] == ['Table 1: Long data', 'HAHB', 'r1r2', 'r3r4'] and rows[0][-1] == '', rows[:1])
     check('R5: \\caption* has no number; each longtable steps the counter, so the float after two is Table 3; \\ref gives 1',
@@ -1015,6 +1015,38 @@ def r5_longtable(page):
         t = re.sub(r'\s+', ' ', r['text'])
         check('R5: in TeX\'s PDF (%s) the same: Table 1: Long data, no continued caption, No number here, Table 3, Table 1 referenced' % eng,
               r['ok'] and all(w.replace(' ', '') in t.replace(' ', '') for w in ('Table 1: Long data', 'No number here', 'Table 3: Float table', 'See Table 1.')) and 'continued' not in t, {'ok': r['ok'], 'problems': r['problems'], 'text': t[:300]})
+
+
+LT_LONG = WRAP('Intro.\n\\begin{longtable}{ll}\n\\caption{Long data}\\\\\n\\hline\nHA & HB \\\\\n\\hline\n\\endfirsthead\n\\caption[]{Long data (continued)}\\\\\n\\hline\nHA & HB \\\\\n\\hline\n\\endhead\n'
+               '\\hline\n\\multicolumn{2}{r}{FOOTcont}\\\\\n\\endfoot\n\\hline\n\\endlastfoot\n' + ''.join('Row %d & value %d \\\\\n' % (k, k) for k in range(1, 90)) + '\\end{longtable}\nAfter.', '\\usepackage{longtable}\n')
+COMPILE_JS = "async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let b = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) b += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: btoa(b) }; }"
+
+
+def r5_longtable_pages(page):
+    """A longtable over pages: its \\endhead (the continued caption and the head row) at the top of every
+    page after the first, its \\endfoot at the foot of every page but the last, \\endlastfoot once at the end;
+    nothing past a sheet's text block. TeX's PDF repeats them the same way (pdfLaTeX, XeLaTeX, LuaLaTeX)."""
+    load_doc(page, LT_LONG); settle(page, 400)
+    got = page.evaluate("""() => { const P = [...document.querySelectorAll('#pages > .page')];
+      return { n: P.length, txt: P.map((p) => p.innerText.replace(/\\s+/g, ' ')), over: P.some((p) => [...p.querySelectorAll('table')].some((t) => t.getBoundingClientRect().bottom > p.getBoundingClientRect().bottom - 40)) }; }""")
+    n, txt = got['n'], got['txt']
+    cont = [t.count('Long data (continued)') for t in txt]
+    foot = [t.count('FOOTcont') for t in txt]
+    check('R5: a longtable over %d pages repeats its head ("(continued)" and HA HB) on each page after the first and its foot on each page but the last' % n,
+          n >= 2 and cont == [0] + [1] * (n - 1) and foot == [1] * (n - 1) + [0] and all(t.count('HA HB') == 1 for t in txt) and not got['over'], (n, cont, foot, got['over']))
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    import base64, subprocess, tempfile
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        page.set_default_timeout(600000)
+        r = page.evaluate(COMPILE_JS, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + LT_LONG)
+        page.set_default_timeout(30000)
+        pages = []
+        if r['pdf']:
+            f = tempfile.NamedTemporaryFile(suffix='.pdf', delete=False); f.write(base64.b64decode(r['pdf'])); f.close()
+            pages = [re.sub(r'\s+', '', x) for x in subprocess.run(['pdftotext', f.name, '-'], capture_output=True, text=True).stdout.split('\f') if x.strip()]
+            os.unlink(f.name)
+        m = len(pages)
+        check('R5: TeX\'s PDF (%s) repeats them the same way over its %d pages' % (eng, m), r['ok'] and m >= 2 and [x.count('Longdata(continued)') for x in pages] == [0] + [1] * (m - 1) and [x.count('FOOTcont') for x in pages] == [1] * (m - 1) + [0], [x[:60] for x in pages])
 
 
 # ---- R3: alt text, the Height and Width boxes, phones ------------------------------------------------------
@@ -1094,7 +1126,7 @@ def run():
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         names = sys.argv[1:]
-        for f in (inserting, tabs_and_trips, keys_and_select, cell_edges, cell_lines, updown, formula_cells, paste_cells, caption_enter, caret_after_ops, the_rest, drawing, reviewed, verified, compiled, r3_tables, r5_longtable):
+        for f in (inserting, tabs_and_trips, keys_and_select, cell_edges, cell_lines, updown, formula_cells, paste_cells, caption_enter, caret_after_ops, the_rest, drawing, reviewed, verified, compiled, r3_tables, r5_longtable, r5_longtable_pages):
             if names and f.__name__ not in names:
                 continue
             try: f(page)

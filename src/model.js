@@ -3538,13 +3538,16 @@ class Builder {
       const empty = row.cells.every((c) => c.every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim())));
       if (!empty || pendingRules.length) rows.push({ ...row, empty });
     }
-    let order = rows.map((r, i) => i);
+    let order = rows.map((r, i) => i), rep = null;
     if (lt && marks.length) {
       const part = rows.map(() => 'body');
       let from = 0;
       for (const m of marks) { for (let i = from; i < m.at; i++) part[i] = m.name; from = Math.max(from, m.at); }
       const has = (k) => marks.some((m) => m.name === k), foot = has('endlastfoot') ? 'endlastfoot' : 'endfoot';
       const first = (k) => k === 'body' || k === 'endfirsthead' || (k === 'endhead' && !has('endfirsthead'));
+      // (the head of every page it runs on to, \endhead's, and the foot of every page but its last,
+      // \endfoot's: the layout puts them there)
+      rep = { head: order.filter((i) => part[i] === 'endhead'), foot: order.filter((i) => part[i] === 'endfoot') };
       order = order.filter((i) => first(part[i])).concat(order.filter((i) => part[i] === foot));
     }
     // (a longtable's \caption row: "Table n: words" across the table, centred, as \LT@makecaption
@@ -3565,17 +3568,23 @@ class Builder {
       }
       return { inl: c.star ? kids : [{ k: 'chr', text: 'Table ' + ltNum + ': ', cls: 'caplab' }, ...kids], span: cols.length, align: 'c', bg: null, rowbg: null, cap: true };
     };
-    const outRows = order.filter((i) => !rows[i].killed).map((i) => {
+    const rowOut = (i) => {
       const r = rows[i];
       const cap = capRow(r);
       if (cap) return { rules: r.rulesAbove, empty: false, cells: [cap] };
       // (each cell knows its column, for the column's own bold, colour and alignment)
       let col = 0;
       return { rules: r.rulesAbove, empty: r.empty, cells: r.empty ? [] : r.cells.map((c) => { const x = this.tableCell(c, ctx, fns, col, cols); col += x.span; return x; }) };
-    });
+    };
+    const outRows = order.filter((i) => !rows[i].killed).map(rowOut);
+    // (the repeated rows' notes are the shown rows' own: drawn again, numbered once)
+    const repOf = (list) => { if (!list.length) return null; const keep = fns.length, out = list.filter((i) => !rows[i].killed).map(rowOut); fns.length = keep; return out; };
+    const repHead = rep ? repOf(rep.head) : null, repFoot = rep ? repOf(rep.foot) : null;
     if (lt) this.lastTarget = saveT;
     // the columns stay in their order; the words in the cells run the way the text around runs
     const t = { type: 'tabular', cols, rows: outRows, f: ctx.f, s: nd.s, e: nd.e, fns, dir: this.dirOf() };
+    if (repHead) t.repHead = repHead;
+    if (repFoot) t.repFoot = repFoot;
     // (G2) a tabularx's width, which its X columns fill: a share of the line or a length
     if ((nd.name === 'tabularx' || nd.name === 'tabular*') && nd.args[0] && nd.args[0] !== specArg) t.width = this.argText(ctx, nd.args[0]).trim().slice(0, 60);
     if (set) Object.assign(t, set);
