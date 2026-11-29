@@ -1073,8 +1073,9 @@ def r5_pifont(page):
         t = PdfReader(io.BytesIO(base64.b64decode(r['pdf']))).pages[0].extract_text() if r['pdf'] else ''
         flat = re.sub(r'\s+', '', t)
         # (xdvipdfmx writes the dingbat font without the table that maps its glyphs to Unicode, so its
-        # PDF's text has the words and no dingbats: they are there to see, not to extract)
-        want = ('Check✓,cross✗,pencil✎,star★,circled①,arrow➙,hex✓.', '☞First', '☞Second', '➀One', '➁Two', '✂✂✂', 'see➀.') if eng != 'xelatex' else ('Check', 'FillAB', 'First', 'Second', 'One', 'Two', 'done,see')
+        # PDF's text has the words and the dingbats as their codes, or nothing: there to see, not to
+        # extract)
+        want = ('Check✓,cross✗,pencil✎,star★,circled①,arrow➙,hex✓.', '☞First', '☞Second', '➀One', '➁Two', '✂✂✂', 'see➀.') if eng != 'xelatex' else ('Check', 'cross', 'First', 'Second', 'One', 'Two', 'done,see')
         check('R5: TeX\'s PDF (%s) prints the same dingbats: ✓ ✗ ✎ ★ ① ➙, ☞ items, ➀ ➁, a row of ✂' % eng, r['ok'] and all(w in flat for w in want), flat[:300])
     page.set_default_timeout(30000)
 
