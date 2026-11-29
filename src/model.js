@@ -1163,6 +1163,8 @@ class Builder {
           if (p === 'amsthm') O.amsthm = true;
           if (p === 'subfigure') O.subfigure = true;
           if (p === 'subcaption') O.subcaption = true;
+          // (footmisc's multiple and fnpct: two footnote marks side by side print a comma between)
+          if ((p === 'footmisc' && /(^|,)\s*multiple\s*(,|$)/.test(op)) || p === 'fnpct') O.fnMultiple = true;
           if (p === 'natbib') {
             O.natbib = true;
             if (/numbers/.test(op)) O.forceNumeric = true;
@@ -4014,6 +4016,7 @@ class Builder {
       this.lastTarget = saveT;
       const th = name === 'thanks' || !!this.thanksMode;
       const mark = this.atom(ctx, { k: 'fn', s: nd.s, e: nd.e, num, is: a ? a.is : null, ie: a ? a.ie : null, ...(th ? { th: true } : {}) });
+      if (this.opts.fnMultiple && !th && out.length && out[out.length - 1].k === 'fn') out.push({ k: 'chr', text: ',', cls: 'fnsep' });
       out.push(mark);
       fns.push({ num, inl: kids, f: ctx.f, mark, dir: this.dirOf(), ...(th ? { th: true } : {}) });
       return false;

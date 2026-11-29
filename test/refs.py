@@ -1146,7 +1146,25 @@ def r5_pageref(page):
         check('R5: TeX\'s PDF (%s) prints the same page numbers' % eng, c['ok'] and c['pages'] == n and 'End is on page %d of %d.' % (n, n) in t and 'End on %d, start on 1, figure on %d.' % (n, n) in t, (c['pages'], n, re.findall(r'(End[^.]*\.)', t)))
 
 
-SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref}
+def r5_footmarks(page):
+    """Two footnote marks side by side: "12" in plain LaTeX and KOMA, "1,2" with footmisc's multiple or
+    fnpct, as TeX's PDF prints them (footmisc on pdfLaTeX, XeLaTeX and LuaLaTeX)."""
+    body = 'Word\\footnote{A}\\footnote{B} and more\\footnote{C}.'
+    cases = (('article', '', '12'), ('article', '\\usepackage[multiple]{footmisc}\n', '1,2'), ('article', '\\usepackage{fnpct}\n', '1,2'), ('scrartcl', '', '12'))
+    has_tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm'))
+    for cls, pre, want in cases:
+        doc = D(body, pre, '\\documentclass{%s}' % cls)
+        load_doc(page, doc); settle(page, 200)
+        t = page.evaluate("() => document.querySelector('#pages .it.p').textContent.replace(/[\\u200b\\s]+/g, '')")
+        check('R5: two footnote marks side by side drawn "%s" (%s%s)' % (want, cls, ' ' + pre.strip() if pre else ''), t.startswith('Word' + want + 'and'), t)
+        if not has_tex: continue
+        for eng in (('pdflatex', 'xelatex', 'lualatex') if 'footmisc' in pre else ('pdflatex',)):
+            c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+            flat = re.sub(r'\s+', '', c['text'])
+            check('R5: and TeX\'s PDF (%s, %s%s) prints "Word%s"' % (eng, cls, ' ' + pre.strip() if pre else '', want), c['ok'] and flat.startswith('Word' + want + 'and'), flat[:40])
+
+
+SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks}
 
 def main():
     want = sys.argv[1:]
