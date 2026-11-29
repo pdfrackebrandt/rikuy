@@ -249,9 +249,16 @@ def view_tab(page):
     check('Draft: the pages run on, no gap between them', g == 0 and ev(page, "document.getElementById('rw-draft').getAttribute('aria-pressed')") == 'true', g)
     page.get_by_role('button', name='Print Layout', exact=True).click(); settle(page, 400, full=True)
     check('Print Layout: the pages apart again', 'pg-draft' not in ev(page, 'document.body.className'))
+    px0 = ev(page, 'window.rikuy.px')
     page.get_by_role('button', name='Side to Side', exact=True).click(); settle(page, 500, full=True)
     r = ev(page, "(() => { const p = [...document.querySelectorAll('.page')]; const a = p[0].getBoundingClientRect(), b = p[1].getBoundingClientRect(); return [Math.round(a.top - b.top), b.left > a.right]; })()")
     check('Side to Side: the pages in a row', r == [0, True], r)
+    # as Word's: two whole pages in the window, whatever the zoom was (at the page's 125 % the second
+    # ran past the window's edge and both past its foot), and that zoom back when it is left
+    r = ev(page, "(() => { const p = [...document.querySelectorAll('.page')], d = document.getElementById('desk').getBoundingClientRect(), a = p[0].getBoundingClientRect(), b = p[1].getBoundingClientRect(); return [a.left >= d.left - 1, a.top >= d.top - 1, b.right <= d.right + 1, Math.max(a.bottom, b.bottom) <= d.bottom + 1]; })()")
+    check('Side to Side: the first two pages whole in the window', r == [True, True, True, True], r)
+    page.get_by_role('button', name='Side to Side', exact=True).click(); settle(page, 500, full=True)
+    check('Side to Side off: the zoom it was turned on at, back', abs(ev(page, 'window.rikuy.px') - px0) < 0.005, [px0, ev(page, 'window.rikuy.px')])
     page.get_by_role('button', name='Multiple pages', exact=True).click(); settle(page, 700, full=True)
     r = ev(page, "(() => { const p = [...document.querySelectorAll('.page')], d = document.getElementById('desk').getBoundingClientRect(); const a = p[0].getBoundingClientRect(), b = p[1].getBoundingClientRect(); return [Math.abs(a.top - b.top) < 2, b.right <= d.right + 1, a.bottom <= d.bottom + 60]; })()")
     check('Multiple pages: two pages side by side, both in the window', r == [True, True, True], r)

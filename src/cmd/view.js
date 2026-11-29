@@ -511,11 +511,36 @@ export const methods = {
   setPagesAcross(how) {
     // (pages across are pages: Web Layout has none)
     if (how && this.webOn()) this.setWeb(false);
+    const wasSide = cls().contains('pg-side');
     cls().toggle('pg-side', how === 'side');
     cls().toggle('pg-grid', how === 'grid');
     if (how) cls().remove('pg-draft');
-    this.prefs.pages = how || 0; this.savePrefs();
+    this.prefs.pages = how || 0;
+    // Side to Side as Word's: two whole pages in the window, whatever the zoom was (at 125 % the
+    // second page ran past the window's edge and both past its foot); leaving it gives that zoom back
+    if (how === 'side' && !wasSide) {
+      this.prefs.sideZoom = this.prefs.zoom;
+      this.savePrefs();
+      this.fitSide();
+    } else if (how !== 'side' && wasSide && this.prefs.sideZoom != null) {
+      const z = this.prefs.sideZoom;
+      delete this.prefs.sideZoom;
+      this.savePrefs();
+      if (z === 'fit') { this.prefs.zoom = 'fit'; this.savePrefs(); if (this.computePx()) this.relayout(true); this.zoomShow(); } else if (typeof z === 'number') { this.zoomTo(z, null); this.zoomShow(); }
+    } else this.savePrefs();
     this.ribbonSync();
+  },
+  // the zoom that sets two pages side by side in the window, the first at its top
+  fitSide() {
+    const g = this.layout && this.layout.g;
+    if (!g) return false;
+    const D = this.desk, padY = window.innerWidth <= 520 ? 50 : 88, padX = 56;
+    const byH = (D.clientHeight - padY) / (g.ph * PX_PER_PT);
+    const byW = (D.clientWidth - padX - 22) / (2 * g.pw * PX_PER_PT);
+    this.zoomTo(Math.max(0.25, Math.min(byH, byW)), null);
+    this.desk.scrollTop = 0;
+    this.zoomShow();
+    return true;
   },
   // One page: a whole sheet in the window's height; Multiple pages: two (or more) across
   zoomPages(n) {
