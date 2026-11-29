@@ -25,7 +25,7 @@ Round five, a second sweep of real documents (`real2`): a selection over a headi
 nested lists, deleted or typed over, takes whole the commands, items and lists it holds; italic
 over paragraphs with comment lines between them closes each wrapper before the comments;
 enumitem's (\\Roman{*}) labels drawn (I), (II); Backspace and Delete where a word is hyphenated
-over a page's end take one letter.
+over a page's end take one letter; cells cleared from a bold word.
 
   python3 dogfood.py [part ...]   parts: formula arrows textfield styles table caption cite paste
                                   split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real real2
@@ -1058,6 +1058,17 @@ def real2(page):
             settle(page, 150)
             before = src(page); k.press(key); settle(page, 300); after = src(page)
             check('real2: ' + key + ' where a word is hyphenated over a page\'s end takes one letter', len(before) - len(after) == 1 and before[:want] + before[want + 1:] == after, (len(before) - len(after), sp))
+    # A selection from inside a bold word of a table's first cell into the next row, deleted: that
+    # cell is cleared whole, its braces with it; "m}" went from \textbf{Raum}, and TeX read on to the
+    # file's end (the corpus's wohnungsuebergabe-protokoll)
+    Dt = DOC.replace('Agent income here.', '\\begin{tabular}{|l|l|}\n\\hline\n\\textbf{Raum} & \\textbf{Inventar} \\\\ \\hline\nZimmer & Schreibtisch \\\\ \\hline\n\\end{tabular}')
+    load_doc(page, Dt)
+    select_between(page, 'Raum', 3, 'Schreibtisch', 4); settle(page, 150)
+    k.press('Delete'); settle(page, 300)
+    s_ = src(page)
+    check('real2: a selection over cells from inside a bold word clears the cells, braces balanced', '\\hline\n &  \\\\ \\hline\n & tisch \\\\ \\hline' in s_ or '\\hline\n &  \\\\ \\hline\n &  \\\\ \\hline' in s_, s_[s_.find('\\begin{tab'):][:200])
+    three(page, s_, 'real2 cells cleared from a bold word', ())
+
 
 
 with sync_playwright() as p:

@@ -643,6 +643,16 @@ export function blockTabular(src, a, b) {
 // or cuts over a selection writes at a and counts on nothing before a going (a cell's words before
 // a, or a whole cell of the block before it, stay; as the block's cells after b's cell do).
 // [{ s, e }] in order, or null where it is not one.
+// whether [s, e) of src opens and closes its braces itself (\{ and \} are no braces)
+function braced(src, s, e) {
+  let d = 0;
+  for (let k = s; k < e; k++) {
+    if (src[k] === '\\') { k++; continue; }
+    if (src[k] === '{') d++;
+    else if (src[k] === '}' && --d < 0) return false;
+  }
+  return d === 0;
+}
 export function clearCells(src, a, b) {
   const o = overCells(src, a, b);
   if (!o) return null;
@@ -654,7 +664,13 @@ export function clearCells(src, a, b) {
     if (!row || row.kind !== 'row') continue;
     for (const c of row.cells) {
       if (c.col < R.c0 || c.col + c.span - 1 > R.c1) continue;
-      const [s0, e0] = cellWords(c), s = Math.max(s0, a), e = Math.min(e0, end);
+      const [s0, e0] = cellWords(c);
+      let s = Math.max(s0, a), e = Math.min(e0, end);
+      // (a selection starting inside a format of the first cell, \textbf{Ra|um}, takes that cell's
+      // words whole, as Word's selection over cells takes whole cells: its part reached past the
+      // closing brace, "m}" went, and TeX read on to the file's end; round 5: the corpus's
+      // wohnungsuebergabe-protokoll)
+      if (!braced(src, s, e)) { s = s0; e = e0; }
       if (e > s) out.push({ s, e });
     }
   }
