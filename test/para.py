@@ -292,6 +292,36 @@ def page_x(page, word):
       const r = document.createRange(), i = sp.textContent.indexOf(w); r.setStart(sp.firstChild, i); r.setEnd(sp.firstChild, i + w.length); const b = r.getBoundingClientRect(), pb = sp.closest('.pb, .flow').getBoundingClientRect();
       return { l: (b.left - pb.left) / px, r: (b.right - pb.left) / px, w: pb.width / px }; }''', word)
 
+# ---- R5: which paragraphs TeX indents after an environment ------------------------------------------
+R5_ENVS = ('itemize', 'quote', 'center', 'verbatim', 'equation', 'align', 'theorem', 'tcolorbox')
+
+
+def r5_indent(page):
+    """Text right after \\end{itemize}, a quote, center, verbatim or a display (no blank line) goes on
+    with no indent; after a blank line it is indented, displays too; after a LaTeX theorem none,
+    after amsthm's one an indent; after a tcolorbox an indent. The page draws each as TeX's PDF sets
+    it, on pdfLaTeX, XeLaTeX and LuaLaTeX."""
+    body = []
+    for e in R5_ENVS:
+        inner = '\\item x' if e == 'itemize' else 'x'
+        body.append('Before %s.\n\\begin{%s}\n%s\n\\end{%s}\nAfter%s text.\n\nPlain %s.\n\\begin{%s}\n%s\n\\end{%s}\n\nBlank%s text.\n' % (e, e, inner, e, e, e, e, inner, e, e))
+    for thm in ('', '\\usepackage{amsthm}\n'):
+        doc = D('\n'.join(body), '\\usepackage{amsmath}\n\\usepackage{tcolorbox}\n' + thm + '\\newtheorem{theorem}{Theorem}\n')
+        load_doc(page, doc); settle(page, 300)
+        got = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#pages .it.p')].filter((e) => /^(After|Blank)[a-z]/.test(e.textContent)).map((e) => [e.textContent.split(' ')[0], e.classList.contains('ind') && !e.classList.contains('cont')]))")
+        tex_ind = {'Aftertheorem': bool(thm), 'Aftertcolorbox': True}
+        want = {('After' if k < len(R5_ENVS) else 'Blank') + R5_ENVS[k % len(R5_ENVS)]: tex_ind.get(('After' if k < len(R5_ENVS) else 'Blank') + R5_ENVS[k % len(R5_ENVS)], k >= len(R5_ENVS)) for k in range(2 * len(R5_ENVS))}
+        check('R5: the page indents the paragraph after an environment as TeX does (%s): none right after a list, a quote, center, verbatim or a display, one after a blank line' % ('amsthm' if thm else 'LaTeX\'s theorems'),
+              got == want, {k: (got.get(k), v) for k, v in want.items() if got.get(k) != v})
+        if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): continue
+        for eng in (('pdflatex', 'xelatex', 'lualatex') if thm else ('pdflatex',)):
+            c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+            W = [w for pg in c['words'] for w in pg]
+            left = min((w[0] for w in W), default=0)
+            pdf = {w[4]: w[0] - left > 5 for w in W if re.match(r'^(After|Blank)[a-z]+$', w[4])}
+            check('R5: and TeX\'s PDF (%s, %s) indents the same paragraphs' % (eng, 'amsthm' if thm else 'LaTeX\'s theorems'), c['ok'] and pdf == want, {k: (pdf.get(k), v) for k, v in want.items() if pdf.get(k) != v})
+
+
 def hinting(p):
     """A Chromium that hints its fonts in full (CI's runner did): the page's words keep TeX's
     widths, not widths rounded to whole pixels, so the page puts them where TeX does"""
@@ -834,7 +864,7 @@ def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf):
+        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

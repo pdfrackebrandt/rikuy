@@ -133,6 +133,7 @@ const SECDEPTH = { ...SECTIONS, book: -2, none: -10, all: 10 };
 // commands that end a line of text: an environment followed by one stands alone (Builder.flow)
 const BLOCK_CMDS = /^(par|item|maketitle|tableofcontents|listoffigures|listoftables|newpage|clearpage|cleardoublepage|pagebreak|appendix|frontmatter|mainmatter|backmatter|bibliography|printbibliography|bigskip|medskip|smallskip|vspace|input|include|subfile|hrule|caption|captionof)$/;
 const LIST_ENVS = new Set(['itemize', 'enumerate', 'description', 'compactitem', 'compactenum', 'inparaenum', 'asparaenum', 'enumerate*', 'itemize*', 'description*']);
+const ENDPE = /^(itemize|enumerate|description|compactitem|compactenum|compactdesc|asparaitem|asparaenum|asparadesc|dinglist|dingautolist|Pilist|Piautolist|list|trivlist|quote|quotation|verse|center|flushleft|flushright|verbatim\*?|Verbatim|BVerbatim|LVerbatim|lstlisting|minted|tabbing|abstract|mdframed|thebibliography)$/;
 const DEFAULT_THMS = {
   theorem: 'Theorem', lemma: 'Lemma', proposition: 'Proposition', corollary: 'Corollary', definition: 'Definition',
   assumption: 'Assumption', remark: 'Remark', example: 'Example', claim: 'Claim', conjecture: 'Conjecture',
@@ -1119,6 +1120,7 @@ class Builder {
         const op = A(0);
         for (const p of pk) {
           if (p === 'siunitx') Object.assign(this.siOpts, siOptions(op));
+          if (p === 'amsthm') O.amsthm = true;
           if (p === 'natbib') {
             O.natbib = true;
             if (/numbers/.test(op)) O.forceNumeric = true;
@@ -1602,6 +1604,15 @@ class Builder {
 
   // ---- signatures for block reuse -------------------------------------------
   use(x) { if (this.sig) this.sig.push(String(x)); }
+  // An environment LaTeX ends with \@endparenv (its lists, quotes, centre, verbatim, tabbing, a
+  // listing, LaTeX's own theorems): text right after its \end, with no blank line, goes on with
+  // no indent. amsthm's theorems and proofs end with \@endpefalse, so the paragraph after them is
+  // indented; a minipage, a float, a box or multicols leave it alone.
+  endsPar(name) {
+    if (ENDPE.test(name) || this.listsOf().newlist[name]) return true;
+    const base = name.replace(/\*$/, '');
+    return !this.opts.amsthm && name !== 'proof' && (this.thms.has(name) || this.thms.has(base) || !!DEFAULT_THMS[base]);
+  }
 
   // ---- top level ---------------------------------------------------------------
   top(nodes, ctx) {
@@ -1748,7 +1759,9 @@ class Builder {
     let over = null;
     for (let k = 0; k < nodes.length; k++) {
       const nd = over && over.has(k) ? over.get(k) : nodes[k];
-      if (nd.t === 'par') { flushPara(); continue; }
+      // (a blank line ends what a display or a list left: the paragraph after it is indented, as
+      // \@doendpe's \par gives TeX's indent back)
+      if (nd.t === 'par') { flushPara(); if (!para.length) cont = false; continue; }
       if (nd.t === 'include') continue;
       // A LaTeX paragraph (src/styles.js): the mark's line, then everything to the next blank
       // line, shown as its source. In the document's own text only (its body, the files it
@@ -1807,7 +1820,7 @@ class Builder {
             if (env.top && !u.sig) u.sig = this.sig.join('\u0001');
             units.push(u);
           }
-          if (nd.math) cont = true; else { cont = false; }
+          cont = !!nd.math || this.endsPar(nd.name);
           afterHeading = false;
           if (nd.math) { /* continuation */ }
         }
