@@ -3237,9 +3237,12 @@ class App {
           while (a > 0 && /[ \t\r\n]/.test(src[a - 1])) a--;
           while (z < src.length && /[ \t\r\n]/.test(src[z])) z++;
           const alone = this.listAlone(f, L0, listEnd), mid = a > 0 && z < src.length && /\n[ \t\r]*\n/.test(src.slice(a, L0) + src.slice(listEnd, z));
-          const tt = mid && alone ? NL + NL : a > 0 && z < src.length ? NL : '';
+          // (its comment lines and \label stay where the list stood: they went with it, review B6)
+          const keep = src.slice(L0, listEnd).split(/\r?\n/).map((x) => x.trim()).filter((x) => /^%/.test(x) || /^\\label\s*\{[^{}]*\}$/.test(x));
+          const kept = keep.length ? keep.join(NL) : '';
+          const tt = kept ? (a > 0 ? (mid && alone ? NL + NL : NL) : '') + kept + (z < src.length ? (mid && alone ? NL + NL : NL) : '') : mid && alone ? NL + NL : a > 0 && z < src.length ? NL : '';
           this.commit([{ f, s: a, e: z, t: tt }], { f, p: a, bias: -1 }, 'enter');
-          if (alone) { this.ghostAt(f, a + (tt ? NL.length : 0)); if (this.ghost) this.ghost.place = true; }
+          if (alone) { this.ghostAt(f, a + (kept ? tt.length - (z < src.length ? (mid ? NL.length * 2 : NL.length) : 0) : tt ? NL.length : 0)); if (this.ghost) this.ghost.place = true; }
           return;
         }
         const removed = e - s2;
