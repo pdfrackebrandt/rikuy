@@ -4312,7 +4312,12 @@ class App {
     // \section{Intro\section{Background}...} or a list in a heading stopped TeX. A footnote or a
     // bold word holds paragraphs, displays and lists: there it goes as it is.)
     // (and the title, author and date: \title's argument takes no paragraph break either)
-    if (latex && !whole && el && el.closest && el.closest('td, th, .it.h, .cap, .it.ttl')) latex = oneLineLatex(latex, !!el.closest('td, th'));
+    // (and copied LaTeX put in any argument that takes no paragraph, where Enter refuses one
+    // (wrapBreak): a letter's \closing, a frame's title, a caption outside a float. Its paragraphs
+    // went in as they were, and TeX stopped, "Paragraph ended before \closing was complete";
+    // round 5: the corpus's internet-sonderkuendigung, and a frame pasted into a frame's title)
+    const noPar = !!latex && inArg && !fmtOnly && /\n[ \t]*\n|\\begin\s*\{/.test(latex) && !!el && this.wrapBreak(el, c.f, at0).refuse;
+    if (latex && !whole && el && el.closest && (el.closest('td, th, .it.h, .cap, .it.ttl') || noPar)) latex = oneLineLatex(latex, !!el.closest('td, th'));
     else if (latex && inArg) latex = headingsAsWords(latex);
     const pre = this.src(this.main).split(/\\begin\s*\{document\}/)[0];
     const o = { prev: src[at0 - 1] || ' ', hyperref: /\\usepackage(\[[^\]]*\])?\{[^}]*hyperref/.test(pre), booktabs: /\\usepackage(\[[^\]]*\])?\{[^}]*booktabs/.test(pre), inlineOnly: inline,
