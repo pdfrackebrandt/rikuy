@@ -903,7 +903,7 @@ export class Renderer {
       case 'ref':
         s.textContent = x.text; rec.key = x.key; rec.cmd = x.cmd; if (x.missing) s.classList.add('miss');
         // (\pageref: its page is written in after the layout, as an index's are: App.refPages)
-        if (x.pg) { s.dataset.pg = x.key; B.pageNums = 'idx'; }
+        if (x.pg) { s.dataset.pg = x.key; if (x.pre) s.dataset.pre = x.pre; B.pageNums = 'idx'; }
         break;
       case 'fn': s.classList.add('fnm'); if (x.th) s.classList.add('fn-th'); s.textContent = x.num; rec.num = x.num; rec.fnIndex = B.fns.findIndex((f) => f.num === x.num && !f.claimed); if (rec.fnIndex >= 0) B.fns[rec.fnIndex].claimed = true; break;
       case 'en': s.classList.add('fnm', 'enm'); s.textContent = x.num; rec.num = x.num; break;

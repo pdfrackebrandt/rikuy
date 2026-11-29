@@ -126,7 +126,7 @@ const CITE_CMDS = new Set(['cite', 'citet', 'citep', 'citealt', 'citealp', 'cite
 // nothing (acronym's \acused and \acreset, acro's \acuse, glossaries' \glsadd, \glsreset, \glsunset)
 const GLS_CMDS = /^(?:[aA]c(?:[slf]|fi)?p?\*?|ac[sl]u|[iI]ac|[gG]ls(?:pl)?|GLS(?:pl)?|[gG]ls(?:text|first|plural|firstplural|name|symbol|desc|useri)|GLS(?:text|name)|[aA]cr(?:short|long|full)(?:pl)?|ACR(?:short|long|full)(?:pl)?|[gG]lsentry(?:name|text|short|long|plural|symbol|desc)|[gG]lsxtr(?:short|long|full)(?:pl)?|glsadd|acused|acuse|acreset|glsreset|glsunset)$/;
 const GLS_SILENT = /^(?:glsadd|acused|acuse|acreset|glsreset|glsunset)$/;
-const REF_CMDS = new Set(['ref', 'eqref', 'pageref', 'cref', 'Cref', 'autoref', 'nameref', 'vref', 'Vref', 'labelcref', 'subref']);
+const REF_CMDS = new Set(['ref', 'eqref', 'pageref', 'cref', 'Cref', 'autoref', 'nameref', 'vref', 'Vref', 'labelcref', 'subref', 'cpageref', 'Cpageref']);
 const SECTIONS = { part: -1, chapter: 0, section: 1, subsection: 2, subsubsection: 3, paragraph: 4, subparagraph: 5 };
 // memoir's \setsecnumdepth{…} names
 const SECDEPTH = { ...SECTIONS, book: -2, none: -10, all: 10 };
@@ -951,7 +951,7 @@ class Builder {
     this.depthLimit = 0;
     this.opts = {
       cls: 'article', paper: 'letter', pt: 10, margins: null, spread: 1, parskip: 0, parindent: null,
-      lang: 'en', citeStyle: 'numeric', natbib: false, biblatex: false, bibstyle: 'plain', numberSecs: true,
+      lastpage: false, lang: 'en', citeStyle: 'numeric', natbib: false, biblatex: false, bibstyle: 'plain', numberSecs: true,
       secnumdepth: 3, cleveref: false, twocolumn: false, titlepage: false, sort: true, aysep: ','
     };
     this.included = new Set();
@@ -1206,6 +1206,7 @@ class Builder {
           if (p === 'amsthm') O.amsthm = true;
           if (p === 'subfigure') O.subfigure = true;
           if (p === 'subcaption') O.subcaption = true;
+          if (p === 'lastpage' || p === 'pageslts' || p === 'zref-lastpage') O.lastpage = true;
           // (footmisc's multiple and fnpct: two footnote marks side by side print a comma between)
           if ((p === 'footmisc' && /(^|,)\s*multiple\s*(,|$)/.test(op)) || p === 'fnpct') O.fnMultiple = true;
           if (p === 'natbib') {
@@ -1591,7 +1592,7 @@ class Builder {
   label(key, ctx, s) {
     key = key.trim();
     const t = this.lastTarget || { num: '', kind: 'section' };
-    const at = s == null ? null : ctx.pm ? ctx.pm[s] : s;
+    const at = s == null ? null : ctx.pm ? (ctx.pm[s] >= 0 ? ctx.pm[s] : ctx.at != null && ctx.at >= 0 ? ctx.at : null) : s;
     if (!this.labels.has(key)) this.labels.set(key, { ...t, f: ctx.f, ...(at != null ? { at } : {}) });
     if (this.seenAt && at != null && !this.seenAt.has(key)) this.seenAt.set(key, at);
   }
@@ -4266,8 +4267,10 @@ class Builder {
       const text = this.refText(name, parts);
       // (\pageref: the number of the page its label is on, written in once the pages are laid out,
       // App.refPages, as TeX writes it from the .aux)
-      const pg = name === 'pageref' && parts.length === 1 && parts[0].L && parts[0].L.at != null;
-      out.push(this.atom(ctx, { k: 'ref', s: nd.s, e: nd.e, text: pg ? '?' : text, key: A(0).trim(), cmd: name, missing: parts.some((p) => !p.L), ...(pg ? { pg: true } : {}) }));
+      // (cleveref's \cpageref and \Cpageref: "page" and the number)
+      const pc = /^[cC]pageref$/.test(name);
+      const pg = (name === 'pageref' || pc) && parts.length === 1 && parts[0].L && parts[0].L.at != null;
+      out.push(this.atom(ctx, { k: 'ref', s: nd.s, e: nd.e, text: pg ? '?' : pc ? '??' : text, key: A(0).trim(), cmd: name, missing: parts.some((p) => !p.L), ...(pg ? { pg: true, ...(pc ? { pre: name === 'Cpageref' ? 'Page ' : 'page ' } : {}) } : {}) }));
       return false;
     }
     if (name === 'label') { this.label(A(0), ctx, nd.s); return false; }
@@ -4479,7 +4482,8 @@ class Builder {
       this.depthLimit++;
       try {
         const exp = expandMacro(ctx, nd, M);
-        const sub = { f: ctx.f, src: exp.src, pm: exp.pm };
+        // (at: where the call stands in the file, for what the macro's own text writes there, a \label)
+        const sub = { f: ctx.f, src: exp.src, pm: exp.pm, at: ctx.pm ? ctx.at ?? -1 : nd.s };
         const subNodes = parse(exp.src, { userSigs: this.userSigs });
         const kids = this.inl(subNodes, sub, fns);
         this.use('x' + name);

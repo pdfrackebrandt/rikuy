@@ -858,7 +858,9 @@ export const methods = {
       if (!L) return null;
       let lo = 0, hi = L.length - 1, k = -1;
       while (lo <= hi) { const m = (lo + hi) >> 1; if (L[m].s <= s) { k = m; lo = m + 1; } else hi = m - 1; }
-      if (k < 0 || s > L[k].e) return null;
+      // (a place between two blocks, a \label alone in its paragraph: the block after it, where
+      // TeX's next words go, as \pageref has it)
+      if (k < 0 || s > L[k].e) { if (k + 1 >= L.length) return null; k++; s = L[k].s; }
       const B = L[k];
       if (!starts.has(B)) starts.set(B, B.segs.map((g, i) => [g && g.rel && g.rel.length && (g.f || B.f) === f ? B.base + g.rel[0] : -1, i]).filter((x) => x[0] >= 0).sort((a, b) => a[0] - b[0]));
       const S = starts.get(B);
@@ -882,7 +884,7 @@ export const methods = {
     for (const x of prs) {
       const L = this.model && this.model.labels ? this.model.labels.get(x.dataset.pg) : null;
       const n = L && L.at != null ? pageOf(L.f, L.at) : null;
-      const v = n != null ? printed(n) : '??';
+      const v = (x.dataset.pre || '') + (n != null ? printed(n) : '??');
       if (x.textContent !== v) x.textContent = v;
     }
     // (an index row's entries from the model as it is now, the page's block reused or not)

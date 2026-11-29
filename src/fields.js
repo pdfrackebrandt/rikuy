@@ -38,7 +38,8 @@ const two = (n) => String(n).padStart(2, '0');
 // layout puts it there (fld: 'page' | 'pages', src/layout.js fillFields).
 export function fieldText(M, name, nd, A) {
   if (name === 'thepage') return { text: '1', fld: 'page', word: 'PAGE', title: 'Page (\\thepage): the number of the page it stands on' };
-  if (name === 'pageref' && A(0).trim() === 'LastPage') return { text: '1', fld: 'pages', word: 'NUMPAGES', title: 'NumPages (\\pageref{LastPage}): how many pages there are' };
+  // (LastPage is lastpage's label: without the package TeX knows no such label and prints ??)
+  if (name === 'pageref' && A(0).trim() === 'LastPage') return M.opts && M.opts.lastpage === false ? { text: '??', title: '\\pageref{LastPage} needs the lastpage package' } : { text: '1', fld: 'pages', word: 'NUMPAGES', title: 'NumPages (\\pageref{LastPage}): how many pages there are' };
   if (Object.hasOwn(SEC_LEVEL, name)) {
     const level = SEC_LEVEL[name];
     let text = '0';

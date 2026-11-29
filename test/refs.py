@@ -1164,7 +1164,30 @@ def r5_footmarks(page):
             check('R5: and TeX\'s PDF (%s, %s%s) prints "Word%s"' % (eng, cls, ' ' + pre.strip() if pre else '', want), c['ok'] and flat.startswith('Word' + want + 'and'), flat[:40])
 
 
-SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks}
+def r5_pageref2(page):
+    """\pageref to a label alone in its paragraph after a heading, and to one a macro of the document's own
+    writes, gives the page (it gave ??); cleveref's \cpageref and \Cpageref "page 2" and "Page 2";
+    \pageref{LastPage} without lastpage ?? as TeX prints it. The same as TeX's PDF (pdfLaTeX, XeLaTeX, LuaLaTeX)."""
+    para = ' '.join(['Words of a paragraph that runs on for a while to fill the page with lines.'] * 8)
+    body = ('\\noindent A=\\pageref{sec:a} MAC=\\pageref{s:Beta} C=\\cpageref{sec:a} D=\\Cpageref{s:Beta} L=\\pageref{LastPage}.\n\n' + '\n\n'.join([para] * 10) +
+            '\n\n\\section{Alpha}\n\n\\label{sec:a}\n\n' + para + '\n\n' + '\n\n'.join([para] * 10) + '\n\n\\mysec{Beta}\nZeta words. ' + para)
+    doc = D(body, '\\usepackage{cleveref}\n\\newcommand{\\mysec}[1]{\\section{#1}\\label{s:#1}}\n')
+    load_doc(page, doc); settle(page, 400)
+    pages = page.evaluate("() => [...document.querySelectorAll('#pages > .page')].map((p) => p.textContent)")
+    pa = next((k + 1 for k, t in enumerate(pages) if re.search(r'1\W*Alpha', t)), None)
+    pb = next((k + 1 for k, t in enumerate(pages) if 'Zeta' in t), None)
+    t = re.sub(r'\s+', ' ', pages[0])
+    want = 'A=%s MAC=%s C=page %s D=Page %s L=??.' % (pa, pb, pa, pb)
+    check('R5: \\pageref to a label alone in its paragraph and to a macro\'s label gives their pages, \\cpageref "page n", LastPage without lastpage ??: ' + want, pa and pb and want in t, t[:120])
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+        pdf = re.sub(r'\s+', ' ', c['text'])
+        m = re.search(r'A=(\S+) MAC=(\S+) C=page (\S+) D=Page (\S+) L=\?\?\.', pdf)
+        check('R5: TeX\'s PDF (%s) prints the same kinds: the pages its own headings are on, ?? for LastPage' % eng, c['ok'] and m and m.group(1) == m.group(3) and m.group(2) == m.group(4) and m.group(1) != '??' and m.group(2) != '??', pdf[:160])
+
+
+SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2}
 
 def main():
     want = sys.argv[1:]
