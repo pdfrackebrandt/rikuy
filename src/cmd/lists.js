@@ -410,9 +410,10 @@ export const methods = {
   listJoinAfter(at, f, src, p) {
     const X = this.listJoinable(at.B, at.it);
     if (!X || p > X.ws || p < X.s || /\S/.test(src.slice(p, X.ws))) return false;
-    const m = /\\end\s*\{(itemize|enumerate)\}\s*$/.exec(src.slice(Math.max(0, X.s - 300), X.s));
+    // (a split's save after \end, \xdef\rkenumi{...}, stands between: src/lists.js keepSavedPairs)
+    const m = /\\end\s*\{(itemize|enumerate)\}(?:\\xdef\\rkenum(?:iv|i{1,3})\{\\the\\value\{enum(?:iv|i{1,3})\}\})?\s*$/.exec(src.slice(Math.max(0, X.s - 300), X.s));
     if (!m) return false;
-    const end = X.s - (m[0].length - m[0].trimEnd().length);
+    const end = Math.max(0, X.s - 300) + m.index + /^\\end\s*\{(?:itemize|enumerate)\}/.exec(m[0])[0].length;
     let Y = null;
     for (const B of this.renderer.blocks) if (B.f === f && B.s < end && B.e >= end && (!Y || B.s > Y.s)) Y = B;
     const L = Y && allLists(readLists(src, Y.s, Y.e, this.model && this.model.userSigs)).find((x) => x.e === end);
@@ -652,8 +653,8 @@ export const methods = {
     // enumitem's resume as Continue Numbering writes it, else beside the enumerate package or
     // paralist LaTeX's \setcounter: there it started at 1 again)
     const h = continueHead(src, L, k, this.listMech());
-    const end = NL + ind + '\\end{' + L.name + '}' + NL;
-    const t = end + NL + ind + (h.before ? h.before + NL + ind : '') + '\\begin{' + L.name + '}' + h.open + NL + (h.setup ? iind + h.setup + NL : '') + iind;
+    const end = NL + ind + '\\end{' + L.name + '}' + (h.save || '') + NL;
+    const t = end + NL + ind + '\\begin{' + L.name + '}' + h.open + NL + (h.setup ? iind + h.setup + NL : '') + iind;
     const n0 = this.src(f).length;
     // (enumitem added for the split, in this project: a join that takes its last use takes it too)
     // (a second split keeps the first's mark: review nit 7)
@@ -684,12 +685,12 @@ export const methods = {
   listJoinPlan(f, pos, back) {
     const src = this.src(f);
     // (only between a list's \end and a list's \begin: a keystroke anywhere else reads no blocks)
-    if (!/\\end\s*\{[A-Za-z]+\}\s*$/.test(src.slice(Math.max(0, pos - 100), pos)) || !/^\s*\\begin\s*\{/.test(unsaved(src.slice(pos, pos + 160)))) return null;
+    if (!/\\end\s*\{[A-Za-z]+\}\s*$/.test(unsaved(src.slice(Math.max(0, pos - 160), pos))) || !/^\s*\\begin\s*\{/.test(unsaved(src.slice(pos, pos + 160)))) return null;
     let X = null, Y = null, W = null;
     for (const B of this.renderer.blocks) {
       // (the empty paragraph itself, where its words were deleted, is no list)
       if (B.f !== f || !/\S/.test(src.slice(B.s, B.e))) continue;
-      if (B.e <= pos && !/\S/.test(src.slice(B.e, pos)) && (!X || B.s > X.s)) X = B;
+      if (B.e <= pos && !/\S/.test(unsaved(src.slice(B.e, pos))) && (!X || B.s > X.s)) X = B;
       if (B.s >= pos && !/\S/.test(unsaved(src.slice(pos, B.s))) && (!Y || B.s < Y.s)) Y = B;
       // (or both halves in one block: a list split inside a theorem or a quote)
       if (B.s < pos && pos < B.e && (!W || B.s > W.s)) W = B;
@@ -697,7 +698,7 @@ export const methods = {
     const [from, to] = X && Y && X !== Y ? [X.s, Y.e] : W ? [W.s, W.e] : [-1, -1];
     if (from < 0) return null;
     const sigs = this.model && this.model.userSigs, all = allLists(readLists(src, from, to, sigs));
-    const A = all.filter((L) => L.e <= pos && !/\S/.test(src.slice(L.e, pos))).pop();
+    const A = all.filter((L) => L.e <= pos && !/\S/.test(unsaved(src.slice(L.e, pos)))).pop();
     const B = all.find((L) => L.s >= pos && !/\S/.test(unsaved(src.slice(pos, L.s))));
     const e = A && B && A.e <= pos && B.s >= pos ? joinEdit(src, A, B, this.listCfg()) : null;
     if (!e) return null;
@@ -933,7 +934,7 @@ export const methods = {
     // (TeX's counter saved before the list and set from it, so it numbers on whatever the list
     // before becomes: lists.js saveEdits)
     if (this.listMech() !== 'enumitem' && !I.fmt.resume) {
-      const r = on ? saveEdits(I.src, I.L, this.listCfg()) : null;
+      const r = on ? saveEdits(I.src, I.L, this.listCfg(), this.listPrev(I)) : null;
       if (!r || !r.edits.length) return false;
       return this.listCommit(I.f, r.edits, r.pkgs, this.listCaret(I.f, r.edits, at.c.a, at.c.b));
     }

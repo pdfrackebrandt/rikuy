@@ -58,6 +58,7 @@ import { installWebMcp } from './webmcp.js';
 import { TOOLS, agentTools, callTool as callAgentTool, describeCommand } from './agent.js';
 import * as kit from './ui/kit.js';
 import { usePackages, hasPackage, usePackage, preambleEnd, stripComments, packages, docClass, pickMain, groupEnd } from './preamble.js';
+import { keepSavedPairs } from './lists.js';
 import { LATEX_MARK, lineStart as lineAt, isEnvStyle, envOf, THM_STYLES, titleInfo } from './styles.js';
 import { tableAt, cellAt as tableCellAt, colAlign, clipToCell, clearCells, blockTabular } from './table.js';
 import { eolAt } from './blockenv.js';
@@ -1529,6 +1530,10 @@ class App {
       if (G.why && !G.edits.length && !raw.length) { if (caret) this.restoreCaret(caret); return; }
       if (G.edits !== page) edits = [...raw, ...G.edits];
       if (G.moved && caret && caret.f != null) { caret = { ...caret }; for (const k of ['p', 'selA', 'selB']) if (caret[k] != null) { const q = G.moved(caret.f, caret[k]); if (q != null) caret[k] = q; } }
+      // (a split list's save and the \setcounter set from it kept a pair, its halves joined where
+      // the paragraph between went whole: src/lists.js keepSavedPairs)
+      const P = keepSavedPairs(this.files, edits, /^(type|del|replace|paste|cut|delete|list)$/.test(kind || ''));
+      if (P.moved) { edits = P.edits; if (caret && caret.f != null) { caret = { ...caret }; for (const k of ['p', 'selA', 'selB']) if (caret[k] != null) { const q = P.moved(caret.f, caret[k]); if (q != null) caret[k] = q; } } }
     }
     if (!/^(restore|reject|merge|other-tab|api)$/.test(kind || '')) ({ edits, caret } = crlfKept(this.files, edits, caret));
     const swaps = (blobs || []).map(({ name, blob }) => ({ name, before: this.assetBlobs.get(name) || null, after: blob }));
