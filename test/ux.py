@@ -1164,6 +1164,14 @@ def empty_panes(page, w):
             page.click('#rf-none-open')
         check(f'Open there asks for a file ({w})', fc.value is not None)
     page.keyboard.press('Escape')
+    # the Spelling pane with nothing to check says so, as Word's does: no empty Suggestions box and
+    # no row of greyed buttons under the message
+    settle(page, 300); click_text(page, 'one paragraph', 2); until(page, SPELLED)
+    run_cmd(page, 'spelling'); settle(page, 500)
+    sp = page.evaluate("[...document.querySelectorAll('#sp-pane .sp-sl, #sp-pane .sp-list, #sp-pane button:not(.pop-x)')].filter((e) => e.checkVisibility()).map((e) => e.className + ' ' + e.textContent.trim().slice(0, 20))")
+    lab = page.evaluate("document.querySelector('#sp-pane .sp-lab').textContent")
+    check(f'the Spelling pane with no errors: its message, no empty Suggestions box, no greyed buttons ({w})', lab.startswith('No spelling') and not sp, [lab, sp])
+    page.keyboard.press('Escape'); settle(page, 200)
 
 
 

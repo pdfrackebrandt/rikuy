@@ -2551,6 +2551,9 @@ html.pic-drag, html.pic-drag body { touch-action: none; overscroll-behavior: non
 .sp-ctx .sp-w { color: #c4162f; text-decoration: underline wavy #d7263d; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .sp-sl { font-size: 12px; color: var(--mute); margin-bottom: -5px; }
 .sp-list { display: flex; flex-direction: column; max-height: 152px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 3px; background: var(--panel); }
+#sp-pane.sp-clear .sp-sl, #sp-pane.sp-clear .sp-list, #sp-pane.sp-clear .fr-btns { display: none; }
+#sp-pane.sp-clear .sp-lab { font-weight: 600; color: var(--ink-ui); }
+#sp-pane.sp-clear .sp-ctx { padding: 0; border: 0; background: none; font: 13px/1.45 var(--font-ui); color: var(--mute); }
 .sp-opt { text-align: left; border: 0; background: transparent; padding: 5px 8px; border-radius: 5px; font: 13px var(--font-ui); color: var(--ink-ui); cursor: pointer; }
 .sp-opt:hover { background: color-mix(in srgb, var(--blue) 9%, transparent); }
 .sp-opt[aria-selected="true"] { background: color-mix(in srgb, var(--blue) 17%, transparent); color: var(--blue-ink); font-weight: 600; }

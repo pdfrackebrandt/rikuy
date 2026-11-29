@@ -102,6 +102,9 @@ function render(app) {
   const n = all.length;
   const gOn = !!(app.grammarOn && app.grammarOn());
   P.d.querySelector('#sp-title').textContent = gOn ? 'Spelling and Grammar' : 'Spelling';
+  // (nothing to check: what Word's pane says then, the message alone; no empty Suggestions box and
+  // no row of greyed buttons under it, app.css)
+  P.d.classList.toggle('sp-clear', !x);
   P.list.replaceChildren();
   P.pick = null; P.pickSg = null;
   for (const b of [P.bOnce, P.bAll, P.bAdd, P.bChange, P.bChangeAll, P.bPrev, P.bNext]) b.disabled = !x;
