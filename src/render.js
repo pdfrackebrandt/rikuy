@@ -918,6 +918,13 @@ export class Renderer {
       case 'sp': {
         if (x.w === 'fill') s.classList.add('fill'); else s.style.width = x.w;
         if (x.dots) s.classList.add('dots'); else if (x.rule) s.classList.add('rulefill');
+        // (pifont's \dingfill: the dingbat centred in a box every 0.2in, as many whole ones as fit)
+        else if (x.glyph) {
+          const w = Math.max(0.2, Math.min(20, +x.tile || 1.4454)) * 10;
+          s.classList.add('ding');
+          s.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 " + w.toFixed(2) + " 10'><text x='" + (w / 2).toFixed(2) + "' y='8.6' font-size='10' text-anchor='middle'>" + esc(x.glyph) + '</text></svg>') + '")';
+          s.style.backgroundSize = (w / 10).toFixed(3) + 'em 1em';
+        }
         s.innerHTML = '&#8203;';
         break;
       }

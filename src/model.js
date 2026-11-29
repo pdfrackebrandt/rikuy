@@ -132,8 +132,33 @@ const SECTIONS = { part: -1, chapter: 0, section: 1, subsection: 2, subsubsectio
 const SECDEPTH = { ...SECTIONS, book: -2, none: -10, all: 10 };
 // commands that end a line of text: an environment followed by one stands alone (Builder.flow)
 const BLOCK_CMDS = /^(par|item|maketitle|tableofcontents|listoffigures|listoftables|newpage|clearpage|cleardoublepage|pagebreak|appendix|frontmatter|mainmatter|backmatter|bibliography|printbibliography|bigskip|medskip|smallskip|vspace|input|include|subfile|hrule|caption|captionof)$/;
-const LIST_ENVS = new Set(['itemize', 'enumerate', 'description', 'compactitem', 'compactenum', 'inparaenum', 'asparaenum', 'enumerate*', 'itemize*', 'description*']);
+const LIST_ENVS = new Set(['itemize', 'enumerate', 'description', 'compactitem', 'compactenum', 'inparaenum', 'asparaenum', 'enumerate*', 'itemize*', 'description*', 'dinglist', 'dingautolist', 'Pilist', 'Piautolist']);
 const ENDPE = /^(itemize|enumerate|description|compactitem|compactenum|compactdesc|asparaitem|asparaenum|asparadesc|dinglist|dingautolist|Pilist|Piautolist|list|trivlist|quote|quotation|verse|center|flushleft|flushright|verbatim\*?|Verbatim|BVerbatim|LVerbatim|lstlisting|minted|tabbing|abstract|mdframed|thebibliography)$/;
+// pifont's ZapfDingbats (\ding{n}, \Pisymbol{pzd}{n}): the character Unicode has for each of its
+// slots, as Adobe's table (zdingbat.txt) gives it; '' where the font has none
+export function zapf(n) {
+  if (!(n >= 32 && n <= 254)) return '';
+  const X = { 0x25: 0x260E, 0x2A: 0x261B, 0x2B: 0x261E, 0x48: 0x2605, 0x6C: 0x25CF, 0x6E: 0x25A0, 0x73: 0x25B2, 0x74: 0x25BC, 0x75: 0x25C6, 0x77: 0x25D7,
+    0xA8: 0x2663, 0xA9: 0x2666, 0xAA: 0x2665, 0xAB: 0x2660, 0xD5: 0x2192, 0xD6: 0x2194, 0xD7: 0x2195 };
+  let u = X[n];
+  if (u == null) {
+    if (n === 32) u = 32;
+    else if (n <= 0x7E) u = 0x26E0 + n;
+    else if (n >= 0x80 && n <= 0x8D) u = 0x2768 + n - 0x80;
+    else if (n >= 0xA1 && n <= 0xA7) u = 0x26C0 + n;
+    else if (n >= 0xAC && n <= 0xB5) u = 0x2460 + n - 0xAC;
+    else if (n >= 0xB6 && n <= 0xD4) u = 0x2776 + n - 0xB6;
+    else if (n >= 0xD8 && n <= 0xEF) u = 0x2798 + n - 0xD8;
+    else if (n >= 0xF1 && n <= 0xFE) u = 0x27B1 + n - 0xF1;
+  }
+  return u ? String.fromCodePoint(u) : '';
+}
+// a number as \char reads it: 46, '56 (octal), "2E (hex), `x (a character's code); NaN otherwise
+function charNum(t) {
+  t = String(t).trim();
+  const m = /^(?:(\d{1,5})|'([0-7]{1,6})|"([0-9A-Fa-f]{1,5})|`\\?(.))$/.exec(t);
+  return !m ? NaN : m[1] ? +m[1] : m[2] ? parseInt(m[2], 8) : m[3] ? parseInt(m[3], 16) : m[4].codePointAt(0);
+}
 const DEFAULT_THMS = {
   theorem: 'Theorem', lemma: 'Lemma', proposition: 'Proposition', corollary: 'Corollary', definition: 'Definition',
   assumption: 'Assumption', remark: 'Remark', example: 'Example', claim: 'Claim', conjecture: 'Conjecture',
@@ -2053,6 +2078,18 @@ class Builder {
         }
         if (name === 'item' && env.list) { para.push(nd); continue; }
         if (name === 'caption' && env.float) { para.push(nd); continue; }
+        // (pifont's \dingline{n}: a paragraph of its own, the dingbat's leaders between 0.5in at
+        // each side: \par\noindent\hspace{0.5in}\Pifill{pzd}{n}\hspace{0.5in}\par)
+        if ((name === 'dingline' || name === 'Piline') && nd.args[name === 'Piline' ? 1 : 0] && (name === 'dingline' || this.argText(ctx, nd.args[0]).trim() === 'pzd')) {
+          const g = zapf(charNum(this.argText(ctx, nd.args[name === 'Piline' ? 1 : 0])));
+          if (g) {
+            flushPara();
+            const half = (36.135 / this.opts.pt) + 'em';
+            const inl = [this.atom(ctx, { k: 'sp', s: nd.s, e: nd.e, w: half }), this.atom(ctx, { k: 'sp', s: nd.s, e: nd.e, w: 'fill', glyph: g, tile: 14.454 / this.opts.pt }), this.atom(ctx, { k: 'sp', s: nd.s, e: nd.e, w: half })];
+            units.push({ f: ctx.f, s: nd.s, e: nd.e, items: [{ type: 'p', inl, indent: false, ctx: 'p', f: ctx.f, dir: this.dirOf() }], fns: [], sig: 'dl' + g });
+            continue;
+          }
+        }
         if (name === 'hrule' || name === 'hline') {
           flushPara();
           units.push({ f: ctx.f, s: nd.s, e: nd.e, items: [{ type: 'rule' }], fns: [], sig: 'hr' });
@@ -2803,7 +2840,13 @@ class Builder {
   listBlock(nd, ctx, env) {
     const name = this.listsOf().newlist[nd.name] || nd.name.replace(/\*$/, '');
     const depth = (env.listDepth || 0) + 1;
-    const kind = /enum/.test(name) ? 'enum' : name === 'description' ? 'desc' : 'item';
+    // (pifont's lists: dinglist's and Pilist's items each labelled by the dingbat, dingautolist's
+    // and Piautolist's numbered by the dingbats from the one given on, \ref giving the dingbat)
+    const pi = /^(ding|Pi)(auto)?list$/.exec(nd.name);
+    const piFont = pi && pi[1] === 'Pi' ? this.argText(ctx, nd.args[0]).trim() : 'pzd';
+    const piN = pi ? charNum(this.argText(ctx, nd.args[pi[1] === 'Pi' ? 1 : 0])) : NaN;
+    const piGlyph = (k) => (piFont === 'pzd' ? zapf(piN + k) : '') || '•';
+    const kind = pi ? (pi[2] ? 'enum' : 'item') : /enum/.test(name) ? 'enum' : name === 'description' ? 'desc' : 'item';
     // (a list of enumitem's \newlist counts its own depth, \enitdp@<name>: the standard lists' depths
     // are not stepped by it, nor its by them: review B6)
     const ownList = this.listsOf().newlist[nd.name] ? nd.name : null;
@@ -2854,7 +2897,7 @@ class Builder {
       }
     }
     const first = count + 1;
-    const bullet = kind === 'item' ? (F && bulletGlyph(F.label)) ?? ['•', '–', '∗', '·'][(level - 1) % 4] : null;
+    const bullet = kind === 'item' ? (pi ? piGlyph(0) : (F && bulletGlyph(F.label)) ?? ['•', '–', '∗', '·'][(level - 1) % 4]) : null;
     // (R2) a picture as the bullet (Define New Bullet › Picture: \includegraphics[height=..]{file}),
     // drawn as the picture, shown and never edited there
     const picM = kind === 'item' && F && F.label && bulletGlyph(F.label) == null ? PIC_LABEL.exec(F.label) : null;
@@ -2885,12 +2928,12 @@ class Builder {
       if (kind === 'enum') {
         let star = F.label || '\\arabic*.';
         if (F.star && env.enumLabel) star = env.enumLabel.replace(/[{}]/g, '') + star;
-        const text = numText(star, count, vals);
+        const text = pi ? piGlyph(count - 1) : numText(star, count, vals);
         label = [{ k: 'chr', text }];
         // \ref gives enumitem's ref= or its label as written, else LaTeX's \theenumi with the
         // levels above it (1a, 1(a)i), each level's \theenum in its own style
         const own = F.from === 'opt' || F.from === 'setlist';
-        const ref = F.ref != null ? numText(F.ref, count, vals) : own ? text : theRef(level, [...vals.slice(0, level - 1), count], [...thes.slice(0, level - 1), F.theStar]);
+        const ref = pi ? text : F.ref != null ? numText(F.ref, count, vals) : own ? text : theRef(level, [...vals.slice(0, level - 1), count], [...thes.slice(0, level - 1), F.theStar]);
         if (!optA) listTarget = { num: ref, kind: 'item' };
         this.lastTarget = listTarget;
       }
@@ -3996,6 +4039,17 @@ class Builder {
       if (name === 'hfill') w = 'fill';
       out.push(this.atom(ctx, { k: 'sp', s: nd.s, e: nd.e, w }));
       return false;
+    }
+    // pifont: \ding{n} and \Pisymbol{pzd}{n} are the dingbat; \dingfill and \Pifill its leaders, one
+    // every 0.2in across the gap (\leaders\hbox{\makebox[0.2in]{..}}\hfill)
+    if (name === 'ding' || name === 'dingfill' || ((name === 'Pisymbol' || name === 'Pifill') && A(0).trim() === 'pzd')) {
+      const g = zapf(charNum(A(name[0] === 'P' ? 1 : 0)));
+      if (g) {
+        acc.flush();
+        if (/fill$/.test(name)) out.push(this.atom(ctx, { k: 'sp', s: nd.s, e: nd.e, w: 'fill', glyph: g, tile: 14.454 / this.opts.pt }));
+        else out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: g, plain: true, title: ctx.src.slice(nd.s, nd.e) }));
+        return false;
+      }
     }
     if (name === 'hrulefill' || name === 'dotfill') {
       acc.flush();

@@ -1046,13 +1046,46 @@ def r2_phone(p, w, h, dark=False):
         browser.close()
 
 
+# ---- R5: pifont's dingbats and their lists, as TeX prints them -----------------------------------------
+PIFONT = WRAP('Check \\ding{51}, cross \\ding{55}, pencil \\ding{46}, star \\ding{72}, circled \\ding{172}, arrow \\ding{217}, hex \\ding{"33}.\n\n\\dingline{34}\n\n'
+              'Fill A\\dingfill{43}B\n\n\\begin{dinglist}{43}\n\\item First\n\\item Second\n\\end{dinglist}\n\\begin{dingautolist}{192}\n\\item One\\label{it:one}\n\\item Two\n\\end{dingautolist}\n'
+              '\\Pisymbol{pzd}{51} done, see \\ref{it:one}.', '\\usepackage{pifont}\n')
+
+
+def r5_pifont(page):
+    """\\ding{n} is drawn as its dingbat (✓ ✗ ✎ ★ ① ➙), never its number; \\dingline and \\dingfill as a
+    row of them; dinglist's items each labelled by the dingbat, dingautolist's numbered ➀ ➁ (\\ref too).
+    TeX's PDF reads the same on pdfLaTeX, XeLaTeX and LuaLaTeX."""
+    load_doc(page, PIFONT); settle(page, 300)
+    text = page.evaluate("() => document.querySelector('#pages .page').textContent.replace(/[\\u200b\\u00a0]/g, ' ')")
+    check('R5: \\ding{n} drawn as its dingbat, not its number: ✓ ✗ ✎ ★ ① ➙, and "33 as ✓', 'Check ✓, cross ✗, pencil ✎, star ★, circled ①, arrow ➙, hex ✓.' in text and '46' not in text, text[:160])
+    check('R5: dinglist\'s items labelled ☞, dingautolist\'s ➀ ➁, \\ref to an item its dingbat', labels(page)[-4:] == ['☞', '☞', '➀', '➁'] and 'see ➀.' in text, [labels(page), text[-60:]])
+    fills = page.evaluate("() => [...document.querySelectorAll('#pages .a-sp.fill.ding')].map((e) => [e.getBoundingClientRect().width, decodeURIComponent(getComputedStyle(e).backgroundImage)])")
+    check('R5: \\dingline and \\dingfill drawn as a row of the dingbat across their gap', len(fills) == 2 and '✂' in fills[0][1] and '☞' in fills[1][1] and all(w > 200 for w, _ in fills), [(w, b[-40:]) for w, b in fills])
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')):
+        print('SKIP pifont in the PDF: no TeX tree in %s' % DIST)
+        return
+    from pypdf import PdfReader
+    page.set_default_timeout(900000)
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        r = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let s = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) s += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: s ? btoa(s) : '' }; }""",
+                          ('% !TeX program = ' + eng + '\n' if eng != 'pdflatex' else '') + PIFONT)
+        t = PdfReader(io.BytesIO(base64.b64decode(r['pdf']))).pages[0].extract_text() if r['pdf'] else ''
+        flat = re.sub(r'\s+', '', t)
+        # (xdvipdfmx writes the dingbat font without the table that maps its glyphs to Unicode, so its
+        # PDF's text has the words and no dingbats: they are there to see, not to extract)
+        want = ('Check✓,cross✗,pencil✎,star★,circled①,arrow➙,hex✓.', '☞First', '☞Second', '➀One', '➁Two', '✂✂✂', 'see➀.') if eng != 'xelatex' else ('Check', 'FillAB', 'First', 'Second', 'One', 'Two', 'done,see')
+        check('R5: TeX\'s PDF (%s) prints the same dingbats: ✓ ✗ ✎ ★ ① ➙, ☞ items, ➀ ➁, a row of ✂' % eng, r['ok'] and all(w in flat for w in want), flat[:300])
+    page.set_default_timeout(30000)
+
+
 def run_all():
     # (names on the command line run those parts alone: r2, r2_pdf, phones, review, ...)
     only = set(sys.argv[1:])
     want = lambda n: not only or n in only
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested):
+        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested, r5_pifont):
             if not want(f.__name__): continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])
