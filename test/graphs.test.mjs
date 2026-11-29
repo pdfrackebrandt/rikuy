@@ -306,18 +306,35 @@ ok('a figure as narrow as a phone\'s: no label over the line above the plot, non
       return k in o ? o[k] : () => {};
     }, set(o, k, v) { o[k] = v; return true; } });
     const v = K.defaults(s);
-    K.paint(g, s, K.compute(s, v), K.ranges(s), v, W, H, null, null);
+    const geo = K.paint(g, s, K.compute(s, v), K.ranges(s), v, W, H, null, null);
+    out.T = geo.T;
     return out;
   };
   const bad = [];
-  for (const [id, s] of [['saving', saving], ...TEMPLATES.map((t) => [t.id, K.normalize(t.spec)])]) {
+  for (const [id, s] of [['saving', saving], ...[...TEMPLATES, ...GALLERY].map((t) => [t.id, K.normalize(t.spec)])]) {
     for (let W = 145; W <= 420; W += 5) {
       const b = boxes(s, W, Math.max(Math.round(W * s.aspect), Math.round(Math.min(W * 1.1, 260))));
       for (const x of b) if (x[1] < -0.5 || x[2] > W + 0.5) bad.push([id, W, 'cut', x[0]]);
-      for (const p of b) if (p[3] < 26) for (const q of b) if (q !== p && p[1] < q[2] + 3 && q[1] < p[2] + 3 && p[3] < q[4] - 1 && q[3] < p[4] - 1) bad.push([id, W, 'over', p[0], q[0]]);
+      // (every line over the plot, the plot's top as the picture has it: the legend's third row too)
+      for (const p of b) if (p[3] < b.T) for (const q of b) if (q !== p && p[1] < q[2] + 3 && q[1] < p[2] + 3 && p[3] < q[4] - 1 && q[3] < p[4] - 1) bad.push([id, W, 'over', p[0], q[0]]);
     }
   }
   assert.deepEqual(bad.slice(0, 6), []);
+});
+
+ok('the PDF\'s picture of a narrow graph keeps every slider\'s value (it has no sliders)', () => {
+  // Where the values do not fit beside the y label they take a row of their own: a Solow graph at
+  // 0.48\linewidth, 220 px, once lost "s = 0.3, α = 0.33, ..." from TeX's picture
+  const missing = [];
+  for (const t of [...TEMPLATES, ...GALLERY]) {
+    const s = K.normalize(t.spec);
+    if (!s.sliders.length) continue;
+    for (let W = 160; W <= 600; W += 20) {
+      const pgf = graphPGF(s, W);
+      for (const q of s.sliders) if (!pgf.includes(' = ' + K.fmtStep(q.value, q.step) + '$')) missing.push([t.id, W, q.name]);
+    }
+  }
+  assert.deepEqual(missing.slice(0, 6), []);
 });
 
 console.log('graphs: ' + n + ' groups passed');
