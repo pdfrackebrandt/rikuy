@@ -992,7 +992,8 @@ export class Renderer {
         // \rule[raise]{width}{height}: a box of ink standing on the baseline, as TeX draws it (a
         // width of the line's a share of it; nothing where a length is not read)
         s.innerHTML = '';
-        const w = cssLength(x.w || ''), h = lengthPtOf(x.h || '', 0), r = x.raise ? lengthPtOf(x.raise, 0) : 0;
+        const fs = this.model.opts.pt || 10, wpt = /\\/.test(x.w || '') ? null : lengthPtOf(x.w || '', 0, fs);
+        const w = wpt != null ? (wpt > 0 ? ptCss(Math.min(wpt, 2000)) : null) : cssLength(x.w || ''), h = lengthPtOf(x.h || '', 0, fs), r = x.raise ? lengthPtOf(x.raise, 0, fs) : 0;
         if (w && h > 0) { s.classList.add('inked'); s.style.width = w; s.style.height = ptCss(Math.min(h, 2000)); if (r) s.style.verticalAlign = ptCss(Math.max(-2000, Math.min(r, 2000))); }
         break;
       }
@@ -1138,12 +1139,14 @@ Renderer.prototype.picDraw = function (s, img, B) {
 };
 const ptCss = (pt) => 'calc(var(--pt) * ' + (Math.round(pt * 100) / 100) + ' * 1px)';
 const clampN = (v, m = 50) => (Number.isFinite(v) ? Math.max(-m, Math.min(m, v)) : 1);
-function lengthPtOf(t, lw) {
-  const m = /^([\d.]*)\s*(\\(?:linewidth|textwidth|columnwidth|hsize)|cm|mm|in|pt|bp|em)$/.exec(String(t).trim());
+// (fs: the type's size, for em and ex, as Computer Modern has them: 1em the size, 1ex 0.43 of it;
+// a sign as TeX reads one, \rule[-3pt] lowered)
+function lengthPtOf(t, lw, fs = 10) {
+  const m = /^([-+]?)\s*([\d.]*)\s*(\\(?:linewidth|textwidth|columnwidth|hsize)|cm|mm|in|pt|bp|em|ex)$/.exec(String(t).trim());
   if (!m) return null;
-  const f = m[1] === '' ? 1 : parseFloat(m[1]);
+  const f = (m[1] === '-' ? -1 : 1) * (m[2] === '' ? 1 : parseFloat(m[2]));
   if (!Number.isFinite(f)) return null;
-  return m[2][0] === '\\' ? f * lw : f * { cm: 28.4528, mm: 2.84528, in: 72.27, pt: 1, bp: 72.27 / 72, em: 10 }[m[2]];
+  return m[3][0] === '\\' ? f * lw : f * { cm: 28.4528, mm: 2.84528, in: 72.27, pt: 1, bp: 72.27 / 72, em: fs, ex: 0.43 * fs }[m[3]];
 }
 // a wrapfigure's width as CSS: a share of the line, or a length that follows the zoom
 function cssLength(t) {

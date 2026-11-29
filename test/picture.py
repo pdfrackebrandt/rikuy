@@ -1288,12 +1288,45 @@ def r5_subfigures2(page):
             check('R5 %s: each caption label where TeX\'s PDF (%s) has it' % (name, eng), ok, ([(a, round(x, 1), round(y, 1)) for a, x, y in got], [(a, round(x, 1), round(y, 1)) for a, x, y in labs]))
 
 
+def r5_rule2(page):
+    """\rule[-3pt]{1cm}{10pt} stands 3pt below the baseline, \rule{2em}{1ex} is 2em by 1ex of the
+    document's type (they were drawn on the baseline and not at all), as TeX's PDF has them (pdftoppm at
+    one pixel a point)."""
+    doc = WRAP('\\noindent\\rule{1cm}{10pt}\\hspace{1cm}\\rule[-3pt]{1cm}{10pt}\\hspace{1cm}\\rule{2em}{1ex}\\hspace{1cm}x', '')
+    load_doc(page, doc); settle(page, 300)
+    got = page.evaluate("() => [...document.querySelectorAll('#pages .a-rule')].map((e) => { const b = e.getBoundingClientRect(); return [b.width / window.rikuy.px, b.height / window.rikuy.px, b.bottom / window.rikuy.px]; })")
+    ok = len(got) == 3 and abs(got[1][2] - got[0][2] - 3) < 0.6 and abs(got[2][0] - 20) < 0.6 and abs(got[2][1] - 4.3) < 0.6
+    check('R5: \\rule[-3pt] 3pt below the baseline, \\rule{2em}{1ex} 20 by 4.3pt', ok, got)
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    import tempfile, subprocess
+    import numpy as np
+    page.set_default_timeout(600000)
+    c = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let b = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) b += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: btoa(b) }; }""", doc)
+    page.set_default_timeout(30000)
+    d = tempfile.mkdtemp()
+    open(d + '/r.pdf', 'wb').write(base64.b64decode(c['pdf']))
+    subprocess.run(['pdftoppm', '-r', '72.27', '-gray', '-f', '1', '-l', '1', d + '/r.pdf', d + '/r'], check=True)
+    raw = open(d + '/' + [f for f in os.listdir(d) if f.endswith('.pgm')][0], 'rb').read()
+    hdr = raw.split(b'\n', 3); w, h = map(int, hdr[1].split()); img = np.frombuffer(hdr[3][:w * h], dtype=np.uint8).reshape(h, w) < 80
+    cols = np.where(img.sum(axis=0) > 2)[0]
+    runs, start = [], None
+    for k in range(len(cols)):
+        if start is None: start = cols[k]
+        if k == len(cols) - 1 or cols[k + 1] != cols[k] + 1: runs.append((start, cols[k])); start = None
+    boxes = []
+    for a, b in runs[:3]:
+        rows = np.where(img[:, a:b + 1].any(axis=1))[0]
+        boxes.append((b - a + 1, rows.max() - rows.min() + 1, rows.max()))
+    ok = c['ok'] and len(boxes) == 3 and abs(boxes[1][2] - boxes[0][2] - 3) < 1.5 and abs(boxes[2][0] - 20) < 1.5 and abs(boxes[2][1] - 4.3) < 1.5
+    check('R5: TeX\'s PDF has them the same: 3pt lower, 20 by 4.3pt', ok, boxes)
+
+
 def run():
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         asset(page)
         names = sys.argv[1:]
-        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert, r5_subfigures, r5_rule, r5_picture, r5_subfigures2):
+        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert, r5_subfigures, r5_rule, r5_picture, r5_subfigures2, r5_rule2):
             if names and f.__name__ not in names:
                 continue
             try: f(page)
