@@ -3129,14 +3129,15 @@ class Builder {
     // one box of the row: what walk draws of its nodes, under its own alignment, as a cell
     const cellOf = (wArg, posArg, body) => {
       const wasBox = this.box, wasAlign = align;
-      if (wArg) this.box = this.boxIn(ctx, wArg);
-      const k = parts.length;
-      try { body(); flushP(); } finally { this.box = wasBox; align = wasAlign; }
-      const inner = parts.splice(k);
       const t = wArg ? this.argText(ctx, wArg).trim() : '';
       const m = /^([\d.]*)\s*\\(linewidth|textwidth|columnwidth|hsize)$/.exec(t);
       const v = m ? null : t && parseLen(t, this.opts.pt);
       const w = m ? Math.min(100, (m[1] === '' ? 1 : parseFloat(m[1]) || 0) * 100) + '%' : typeof v === 'number' ? (v / this.opts.pt) + 'em' : null;
+      // (a cell drawn its own width is its pictures' \linewidth: their share is of it, not of the line)
+      if (w) this.box = null; else if (wArg) this.box = this.boxIn(ctx, wArg);
+      const k = parts.length;
+      try { body(); flushP(); } finally { this.box = wasBox; align = wasAlign; }
+      const inner = parts.splice(k);
       const pos = posArg ? this.argText(ctx, posArg).trim()[0] : null;
       return { parts: inner, w, pos: pos === 't' || pos === 'b' ? pos : 'c' };
     };

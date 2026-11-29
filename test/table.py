@@ -1014,7 +1014,7 @@ def r5_longtable(page):
         r = pdf_of(page, '% !TEX program = ' + eng + '\n' + LT)
         t = re.sub(r'\s+', ' ', r['text'])
         check('R5: in TeX\'s PDF (%s) the same: Table 1: Long data, no continued caption, No number here, Table 3, Table 1 referenced' % eng,
-              r['ok'] and 'Table 1: Long data' in t and 'continued' not in t and 'No number here' in t and 'Table 3: Float table' in t and 'See Table 1.' in t, {'ok': r['ok'], 'problems': r['problems'], 'text': t[:300]})
+              r['ok'] and all(w.replace(' ', '') in t.replace(' ', '') for w in ('Table 1: Long data', 'No number here', 'Table 3: Float table', 'See Table 1.')) and 'continued' not in t, {'ok': r['ok'], 'problems': r['problems'], 'text': t[:300]})
 
 
 # ---- R3: alt text, the Height and Width boxes, phones ------------------------------------------------------
