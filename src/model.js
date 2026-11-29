@@ -1321,6 +1321,8 @@ class Builder {
       // (KOMA-Script's subtitle, under the title: the title block's Subtitle, R2)
       case 'subtitle': this.meta.subtitle = { nd, ctx, a: nd.args.find((x) => x && x.nodes) || null }; break;
       // (the letter class's sender: \address and \signature, printed by \opening and \closing)
+      // (a counter reset by another, \newcounter{exa}[section]: Builder.userEnv)
+      case 'newcounter': if (nd.args[1] && nd.args[1].o) (this.ucParent || (this.ucParent = {}))[A(0).trim()] = A(1).trim(); break;
       case 'address': case 'signature': case 'name': if (O.cls === 'letter') this.meta[nd.name] = { nd, ctx, a: nd.args.find((x) => x && !x.o) || null }; break;
       case 'setcounter': if (A(0).trim() === 'secnumdepth') { O.secnumdepth = parseInt(A(1), 10); O.secnumdepthSet = true; } else if (A(0).trim() === 'maxsecnumdepth') O.maxsecnumdepth = parseInt(A(1), 10); break;
       // memoir's own: by a sectioning name, none or all
@@ -2780,49 +2782,45 @@ class Builder {
     return r;
   }
 
-  // What a \newenvironment's opening prints, as TeX runs it: the counters it steps (\stepcounter,
-  // \refstepcounter, which a \label inside then names) and their numbers where \theX, \arabic{X} and
-  // the like stand; an \item[label] of a list it opens is the label and what follows it; commands
-  // that print nothing go; #1 is the optional argument given (its words editable there), #2 on the
-  // groups the body starts with. Drawn before the first paragraph, or as a paragraph of its own
-  // where the opening ends with \par. null where the opening prints nothing.
+  // What a \newenvironment's opening prints, as TeX runs it, and nothing else: its counters stepped
+  // (\stepcounter, \refstepcounter, which a \label inside then names; reset when a \newcounter[parent]
+  // parent moved) and their numbers where \theX, \arabic{X} and the like stand; #1 the optional
+  // argument given or its default (its words editable there), #2 on the groups the body starts with.
+  // The opening is read by the parser and only what prints is kept: words, formulas, formats, a list
+  // item's label, characters, references, the document's own commands; a command that prints nothing
+  // goes with the arguments it takes, an environment it opens (minipage, tcolorbox, a list) with its
+  // options, leaving what it holds. Drawn before the first paragraph, or as a paragraph of its own
+  // where the opening ends with \par. null where nothing prints.
   userEnv(nd, ctx, env, ud) {
     let B = String(ud.begin || '').slice(0, 4000);
     if (!/[A-Za-z0-9]/.test(B.replace(/\\[A-Za-z@]+\*?|#\d/g, ''))) return null;
-    const stepped = [];
+    const stepped = [], par0 = { section: 1, chapter: 0, subsection: 2, subsubsection: 3 };
     for (const m of B.matchAll(/\\(ref)?stepcounter\s*\{([^{}]{1,40})\}/g)) {
-      const k = 'u:' + m[2].trim();
+      const name = m[2].trim(), k = 'u:' + name, parent = (this.ucParent || {})[name];
+      if (parent) {
+        const pv = Object.prototype.hasOwnProperty.call(par0, parent) ? this.secNum(par0[parent]) : String(this.c['u:' + parent] || 0);
+        if (this.c[k + '@'] !== pv) { this.c[k] = 0; this.c[k + '@'] = pv; }
+      }
       this.c[k] = (this.c[k] || 0) + 1;
-      stepped.push({ name: m[2].trim(), ref: !!m[1], n: this.c[k] });
+      stepped.push({ name, ref: !!m[1], n: this.c[k] });
     }
     const val = (name, style) => this.counterText(this.c['u:' + name] || 0, style);
     // (\theX as the document defines it, else arabic)
     B = B.replace(/\\the([A-Za-z@]{1,40})/g, (all, name) => { if (this.c['u:' + name] == null) return all; const M = this.textMacros.get('the' + name); return M && !M.nargs ? M.body : '\\arabic{' + name + '}'; });
     B = B.replace(/\\(arabic|roman|Roman|alph|Alph)\s*\{([^{}]{1,40})\}/g, (all, st, name) => (this.c['u:' + name.trim()] == null ? all : val(name.trim(), st)));
-    const it = /\\item\s*\[/.exec(B);
-    if (it) {
-      let d = 0, k = it.index + it[0].length;
-      for (; k < B.length; k++) { if (B[k] === '{') d++; else if (B[k] === '}') d--; else if (B[k] === ']' && d <= 0) break; }
-      B = B.slice(it.index + it[0].length, k) + ' ' + B.slice(k + 1);
-    }
-    const par = /\\par\b[^]*$/.test(B) && !/[A-Za-z0-9]/.test(B.slice(B.search(/\\par\b[^]*$/)).replace(/\\[A-Za-z@]+\*?|[{}\s%]/g, ''));
-    // (what prints nothing: lists and environments it opens, spacing, breaks, counters, labels, settings)
-    B = B.replace(/\\begin\s*\{(?:list|trivlist)\}\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}\s*){0,2}/g, ' ').replace(/\\(?:begin|end)\s*\{[^{}]{1,40}\}/g, ' ')
-      .replace(/\\(?:(?:ref)?stepcounter|setcounter|addtocounter|label|vspace\*?|hspace\*?|setlength|addtolength|color|par|noindent|indent|nobreak|goodbreak|smallskip|medskip|bigskip|centering|raggedright|raggedleft|item|ignorespaces|leavevmode|newline|linebreak|pagebreak|nopagebreak|samepage)\b\s*(?:\{[^{}]{0,200}\}\s*){0,2}/g, ' ');
-    const plain = B.replace(/#\d/g, 'x').replace(/\\[A-Za-z@]+\*?/g, '').replace(/[{}\s~]/g, '');
-    if (!plain) return null;
-    // #1 from the optional argument, #2 on from the groups the body starts with
+    // #1 from the optional argument or its default, #2 on from the groups the body starts with
     const opt = nd.args[0] && nd.args[0].o ? nd.args[0] : null;
-    const argv = [opt ? { text: ctx.src.slice(opt.is, opt.ie), at: opt.is } : { text: '', at: -1 }];
-    let nodes = nd.nodes, k0 = 0;
-    for (let a = opt ? 1 : 0; a < (ud.nargs || 0); a++) {
+    const dflt = opt ? null : this.envDefault(nd.name);
+    const argv = [opt ? { text: ctx.src.slice(opt.is, opt.ie), at: opt.is } : { text: dflt || '', at: -1 }];
+    const nodes = nd.nodes;
+    let k0 = 0;
+    for (let a = opt || dflt != null ? 1 : 0; a < (ud.nargs || 0); a++) {
       while (k0 < nodes.length && (nodes[k0].t === 'comment' || (nodes[k0].t === 'text' && !ctx.src.slice(nodes[k0].s, nodes[k0].e).trim()))) k0++;
       const g = nodes[k0];
       if (!g || g.t !== 'group') break;
       argv[a] = { text: ctx.src.slice(g.s + 1, g.e - 1), at: g.s + 1 };
       k0++;
     }
-    if (!opt && (ud.nargs || 0) >= 1) argv.unshift(...[]);
     const src = [], pm = [];
     for (let k = 0; k < B.length && src.length < 4000; k++) {
       if (B[k] === '#' && /\d/.test(B[k + 1] || '')) {
@@ -2833,12 +2831,39 @@ class Builder {
       }
       src.push(B[k]); pm.push(-1);
     }
-    pm.push(-1);
+    // (one space more at the end: the space after an item's label)
+    const sp = src.length;
+    src.push(' '); pm.push(-1); pm.push(-1);
     const text = src.join(''), sub = { f: ctx.f, src: text, pm: Int32Array.from(pm) };
+    const KEEP = /^(textbf|textit|emph|textsc|textsf|texttt|textrm|textup|textsl|textmd|textnormal|underline|uline|mbox|text|ensuremath|ref|eqref|pageref|cref|Cref|autoref|nameref|thepart|thechapter|thesection|thesubsection|thesubsubsection|bfseries|itshape|scshape|sffamily|ttfamily|rmfamily|upshape|slshape|mdseries|normalfont|em|tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)$/;
+    let par = false, printed = false;
+    const F = (ns) => {
+      const out = [];
+      for (const n of ns) {
+        if (n.t === 'text') { out.push(n); if (text.slice(n.s, n.e).trim()) { printed = true; par = false; } }
+        else if (n.t === 'math') { out.push(n); printed = true; par = false; }
+        else if (n.t === 'special') { if (n.ch === '~') out.push(n); }
+        else if (n.t === 'group' && n.nodes) out.push({ ...n, nodes: F(n.nodes) });
+        else if (n.t === 'env' && n.nodes && !n.raw) out.push(...F(n.nodes));
+        else if (n.t === 'cmd') {
+          const name = n.name;
+          if (name === 'par') { if (printed) par = true; }
+          else if (name === 'item') { if (n.args[0] && n.args[0].o) { out.push(...F(n.args[0].nodes || [])); out.push({ t: 'text', s: sp, e: sp + 1 }); } }
+          else if (KEEP.test(name) || this.textMacros.has(name) || CHARS[name] != null || ACCENTS[name] != null) {
+            out.push({ ...n, args: (n.args || []).map((a) => (a && a.nodes ? { ...a, nodes: F(a.nodes) } : a)) });
+            if (!/^(bfseries|itshape|scshape|sffamily|ttfamily|rmfamily|upshape|slshape|mdseries|normalfont|em|tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)$/.test(name) && (CHARS[name] == null || CHARS[name].trim())) { printed = true; par = false; }
+          }
+        }
+      }
+      return out;
+    };
+    let kept;
+    try { kept = F(parse(text, { userSigs: this.userSigs })); } catch (e) { return null; }
+    if (!printed) return null;
     const fns = [];
-    const kids = this.inl(parse(text, { userSigs: this.userSigs }), sub, fns);
+    const kids = this.inl(kept, sub, fns);
     trimInl(kids);
-    if (!kids.length) return null;
+    if (!kids.length || !(this.plain(kids).trim() || kids.some((x) => x.k === 'math'))) return null;
     const saveT = this.lastTarget, last = stepped.filter((x) => x.ref).pop();
     if (last) this.lastTarget = { num: String(last.n), kind: last.name };
     this.use('ue' + JSON.stringify(stepped) + text);
@@ -2850,6 +2875,17 @@ class Builder {
     else r.items.unshift({ type: 'p', inl: [], lead, indent: false, cls: env.cls || '', ctx: 'p', f: ctx.f, dir: this.dirOf() });
     r.fns.push(...fns);
     return r;
+  }
+  // a \newenvironment's optional argument's default, \newenvironment{name}[n][default], read from the
+  // project's files where it is defined (the parser keeps no default for an environment)
+  envDefault(name) {
+    const C = this.envDflts || (this.envDflts = new Map());
+    if (C.has(name)) return C.get(name);
+    const re = new RegExp('\\\\(?:re)?newenvironment\\*?\\s*\\{\\s*' + name.replace(/[^A-Za-z0-9@*]/g, '').replace(/\*/g, '\\*') + '\\s*\\}\\s*\\[\\s*\\d\\s*\\]\\s*\\[([^\\]]{0,200})\\]');
+    let v = null;
+    for (const t of this.files.values()) { if (typeof t !== 'string') continue; const m = re.exec(t.slice(0, 400000)); if (m) { v = m[1]; break; } }
+    C.set(name, v);
+    return v;
   }
 
   // (R1) tabbing: each line a paragraph of the page, its fields at the stops (src/layout.js

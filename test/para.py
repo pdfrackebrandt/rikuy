@@ -394,6 +394,31 @@ def r5_indent2(page):
             check('R5: and TeX\'s PDF (%s, %s) indents the same' % (eng, name), c['ok'] and pdf == want, (pdf, want))
 
 
+def r5_userenv2(page):
+    r"""A document's own environment draws only what its opening prints: none of a minipage's width, a
+    tcolorbox's options, adjustwidth's lengths or \hspace*'s; the optional argument's default where none
+    is given; a counter reset by its \newcounter[section] parent. As TeX's PDF prints it (pdfLaTeX,
+    XeLaTeX, LuaLaTeX)."""
+    pre = ('\\usepackage{tcolorbox}\n\\usepackage{changepage}\n\\newcounter{exa}[section]\n\\newenvironment{exa}{\\refstepcounter{exa}\\par\\noindent\\textbf{Example \\theexa.} }{\\par}\n'
+           '\\newenvironment{mybox}{\\begin{minipage}{0.5\\textwidth}}{\\end{minipage}}\n\\newenvironment{tb}{\\begin{tcolorbox}[colback=red!5]}{\\end{tcolorbox}}\n'
+           '\\newenvironment{aw}{\\begin{adjustwidth}{1cm}{1cm}}{\\end{adjustwidth}}\n\\newenvironment{myskip}{\\hspace*{2em}}{}\n\\newenvironment{memo}[1][Dflt]{\\textbf{Memo #1.} }{}\n')
+    body = ('\\section{One}\n\\begin{exa}Aaa.\\end{exa}\n\\begin{exa}Bbb.\\end{exa}\n\\section{Two}\n\\begin{exa}Ccc.\\end{exa}\n\n\\begin{memo}Hhh.\\end{memo}\n\n\\begin{memo}[Given]Iii.\\end{memo}\n\n'
+            '\\begin{mp}Ddd.\\end{mp}\n\n\\begin{tb}Eee.\\end{tb}\n\n\\begin{aw}Fff.\\end{aw}\n\n\\begin{hs}Ggg.\\end{hs}')
+    doc = D(body, pre)
+    load_doc(page, doc); settle(page, 300)
+    t = page.evaluate("() => [...document.querySelectorAll('#pages .it.p, #pages .it.h')].map((e) => e.textContent).join(' ').replace(/\\s+/g, ' ')")
+    want = ['Example 1. Aaa.', 'Example 2. Bbb.', 'Example 1. Ccc.', 'Memo Dflt. Hhh.', 'Memo Given. Iii.', 'Ddd.', 'Eee.', 'Fff.', 'Ggg.']
+    pos = [t.find(w) for w in want]
+    bad = [x for x in ('0.5', 'colback', '1cm', '2em') if x in t]
+    check('R5: own environments draw only what their openings print, the default argument, a counter reset by its section', all(p >= 0 for p in pos) and pos == sorted(pos) and not bad, (pos, bad, t[:300]))
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+        pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in c['words'] for w in pg))
+        pp = [pt.find(w) for w in want]
+        check('R5: and TeX\'s PDF (%s) prints the same and none of those' % eng, c['ok'] and all(p >= 0 for p in pp) and pp == sorted(pp) and not [x for x in ('0.5', 'colback', '1cm', '2em') if x in pt], (pp, pt[:300]))
+
+
 def hinting(p):
     """A Chromium that hints its fonts in full (CI's runner did): the page's words keep TeX's
     widths, not widths rounded to whole pixels, so the page puts them where TeX does"""
@@ -936,7 +961,7 @@ def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_indent2, r5_blindtext, r5_userenv):
+        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_indent2, r5_blindtext, r5_userenv, r5_userenv2):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])
