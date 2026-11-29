@@ -603,6 +603,9 @@ export function formatOf(src, L, cfg, lv) {
     f.series = name(o.kv.series);
     f.resumeName = typeof f.resume === 'string' && f.resume !== 'resume*' ? f.resume.replace(/^\{([\s\S]*)\}$/, '$1').trim().slice(0, 60) : name(o.kv['resume*']);
     if (f.resumeName) { f.resume = o.kv['resume*'] ? 'resume*' : true; f.series = f.series || f.resumeName; }
+    // (the continuation a split writes where enumitem cannot be added: \setcounter{enumi}{\rkenumi}
+    // with \rkenumi saved from LaTeX's counter just before the list, TeX's own count, read as resume)
+    if (!f.resume && c && c.value === '\\rkenum' + ROMAN[level]) { f.resume = 'saved'; f.savedAt = { s: c.s, e: c.e, vs: c.vs, ve: c.ve }; }
     // what \ref gives: enumitem's ref= (else its label, as written); LaTeX's own lists \theenumi
     // with the levels above it (\theenumi in this level's terms: a \renewcommand, the enumerate
     // package's style, LaTeX's arabic, alph, roman, Alph)
@@ -739,6 +742,13 @@ function startEdits0(src, L, n, cfg, mech) {
   if (L.kind !== 'enum') return null;
   n = Math.round(n);
   if (!(n >= 0 && n <= maxStart(f))) return null;
+  // (a saved continuation, continueHead's: its line before the list goes, its \setcounter takes
+  // the number or goes)
+  if (f.resume === 'saved') {
+    const cut = savedLine(src, L), edits = cut ? [cut] : [];
+    edits.push(n === 1 ? lineCut(src, f.savedAt.s, f.savedAt.e) : { s: f.savedAt.vs, e: f.savedAt.ve, t: String(n - 1) });
+    return { edits, pkgs: [] };
+  }
   const edits = [], pkgs = [];
   const drop = { resume: null, 'resume*': null };
   if (f.startFrom === 'counter') {
@@ -964,27 +974,54 @@ export function splitHead(src, L, k) {
   const f = L.kind === 'enum' ? formatOf(src, L, null) : null;
   let setup = L.setupE > L.be ? src.slice(L.be, L.setupE).trim() : '';
   if (!f) return { open: keepOpts(src, L), setup };
-  const n = f.start + k, level = f.level;
+  // (an item with a label of its own, \item[*], steps no counter)
+  const n = f.start + L.items.slice(0, k).filter((x) => !x.lab).length, level = f.level;
   setup = setup.replace(/\\setcounter\s*\{\s*enum(?:iv|i{1,3})\s*\}\s*\{[^{}\n]{0,20}\}[ \t]*(?:\r?\n[ \t]*)?/, f.startFrom === 'counter' && n !== 1 ? '\\setcounter{enum' + ROMAN[level] + '}{' + (n - 1) + '}\n' : '').trim();
   const open = f.startFrom === 'opt' ? optWith(src, L, { start: n === 1 ? null : String(n), resume: null, 'resume*': null }) : keepOpts(src, L);
   return { open, setup };
 }
 // The options and set up of a list split off list L after its first k items that goes on numbering
-// from them, as Word's list split by a paragraph without a number does: where L writes its start
-// itself, that start carried on (splitHead); else, where enumitem is the document's way (mech),
-// its resume, which counts on from L whatever is later added to it; else (the enumerate package,
-// paralist, beamer: enumitem would break their lists) LaTeX's own \setcounter with the number
-// L's k items reach. With the enumerate package the list after the paragraph started at 1 again.
-// { open, setup, pkgs }
+// from them, as Word's list split by a paragraph without a number does, counted by TeX so that
+// items added to the first half later number the second on: where enumitem is the document's way
+// (mech), its resume (a start of L's own goes: resume counts on from it); else (the enumerate
+// package, paralist, beamer: enumitem would break their lists) LaTeX's counter saved just before
+// the list (before: \xdef\rkenumi{\the\value{enumi}}, on a line of its own) and set from it as
+// the list's first line (\begin zeroes enumi). With the enumerate package the list after the
+// paragraph started at 1 again; a fixed \setcounter{enumi}{2} went wrong as soon as the first half
+// grew, and its \item[*] counted. { open, setup, before, pkgs }
+export const SAVED = (level) => '\\xdef\\rkenum' + ROMAN[level] + '{\\the\\value{enum' + ROMAN[level] + '}}';
 export function continueHead(src, L, k, mech) {
-  const h = splitHead(src, L, k);
-  if (L.kind !== 'enum') return { ...h, pkgs: [] };
-  const f = formatOf(src, L, null);
-  if (f.startFrom) return { ...h, pkgs: [] };
-  if (mech === 'enumitem') return { open: h.open ? h.open.replace(/\]$/, ', resume]') : '[resume]', setup: h.setup, pkgs: ['enumitem'] };
-  const n = f.start + k - 1, it = L.items[Math.min(k, L.items.length - 1)];
-  const line = '\\setcounter{enum' + ROMAN[f.level] + '}{' + n + '}';
-  return { open: h.open, setup: n === 0 ? h.setup : h.setup ? line + crlf(src, '\n') + (it ? indentAt(src, it.s) ?? '' : '') + h.setup : line, pkgs: [] };
+  if (L.kind !== 'enum') return { ...splitHead(src, L, k), before: '', pkgs: [] };
+  const f = formatOf(src, L, null), R = ROMAN[f.level];
+  const open = keepOpts(src, L);
+  const setup = (L.setupE > L.be ? src.slice(L.be, L.setupE).trim() : '').replace(/\\setcounter\s*\{\s*enum(?:iv|i{1,3})\s*\}\s*\{[^{}\n]{0,20}\}[ \t]*(?:\r?\n[ \t]*)?/, '').trim();
+  if (mech === 'enumitem') return { open: open ? open.replace(/\]$/, ', resume]') : '[resume]', setup, before: '', pkgs: ['enumitem'] };
+  const it = L.items[Math.min(k, L.items.length - 1)], line = '\\setcounter{enum' + R + '}{\\rkenum' + R + '}';
+  return { open, setup: setup ? line + crlf(src, '\n') + (it ? indentAt(src, it.s) ?? '' : '') + setup : line, before: SAVED(f.level), pkgs: [] };
+}
+// the line before list L that saves LaTeX's counter for it (SAVED), as an edit taking it out, or null
+const SAVED_LINE = /(^|\n)([ \t]*\\xdef\\rkenum(iv|i{1,3})\{\\the\\value\{enum\3\}\}[ \t]*\r?\n)[ \t]*$/;
+export function savedLine(src, L) {
+  const from = Math.max(0, L.s - 200), m = SAVED_LINE.exec(src.slice(from, L.s));
+  if (!m) return null;
+  const s = from + m.index + m[1].length;
+  return { s, e: s + m[2].length, t: '' };
+}
+// the text between two places with the saved counter's lines taken out (a gap of spaces only?)
+export const unsaved = (t) => t.replace(/\\xdef\\rkenum(?:iv|i{1,3})\{\\the\\value\{enum(?:iv|i{1,3})\}\}/g, '');
+// Continue Numbering where enumitem is not the document's way: the counter saved before the list and
+// set from it (continueHead's form), in place of a start of its own
+export function saveEdits(src, L, cfg) {
+  if (L.kind !== 'enum') return null;
+  const f = formatOf(src, L, cfg);
+  if (f.resume || f.startFrom === 'opt') return null;
+  const ind = indentAt(src, L.s);
+  if (ind == null) return null;
+  const R = ROMAN[f.level], NL = crlf(src, '\n'), ls = src.lastIndexOf('\n', L.s - 1) + 1, line = '\\setcounter{enum' + R + '}{\\rkenum' + R + '}';
+  const edits = [{ s: ls, e: ls, t: ind + SAVED(f.level) + NL }];
+  if (f.startFrom === 'counter') edits.push({ s: f.startAt.line[0], e: f.startAt.line[1], t: line });
+  else edits.push({ s: L.be, e: L.be, t: NL + itemInd(src, L) + line });
+  return { edits, pkgs: [] };
 }
 // The number a numbered list's last item has (LaTeX's counter after it), where the list says it
 // itself: its start, its own \setcounter or LaTeX's 1, and its items (one with a label of its own
@@ -1005,7 +1042,7 @@ export function joinEdit(src, A, B, cfg) {
   if (!A || !B || A.name !== B.name || !A.editable || !B.editable || !A.closed || !B.closed || !A.items.length || !B.items.length) return null;
   if ((A.parent ? A.parent.L.s + ':' + A.parent.k : '') !== (B.parent ? B.parent.L.s + ':' + B.parent.k : '')) return null;
   const last = A.items[A.items.length - 1];
-  if (/\S/.test(src.slice(last.e, A.es)) || /\S/.test(src.slice(A.e, B.s))) return null;
+  if (/\S/.test(src.slice(last.e, A.es)) || /\S/.test(unsaved(src.slice(A.e, B.s)))) return null;
   // (a comment ending the first list's last item runs to its line's end: the next \item after it)
   if (/%/.test(src.slice(last.s, last.e).replace(/\\./g, ''))) return null;
   const k = A.items.length, h = splitHead(src, A, k);
@@ -1020,7 +1057,7 @@ export function joinEdit(src, A, B, cfg) {
     const n = lastNumber(src, A, cfg);
     // (resume goes on from the list before wherever its count stood; a number of its own must be
     // the one after the first list's last)
-    goesOn = (fB.resume === true && !fB.resumeName) || (!fB.resume && n != null && fB.start === n + 1 && (fB.startFrom != null || n === 0));
+    goesOn = ((fB.resume === true || fB.resume === 'saved') && !fB.resumeName) || (!fB.resume && n != null && fB.start === n + 1 && (fB.startFrom != null || n === 0));
   }
   if (!goesOn) return null;
   return { s: last.e, e: B.items[0].s, t: crlf(src, '\n') + (indentAt(src, B.items[0].s) ?? '') };

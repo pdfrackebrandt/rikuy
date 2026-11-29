@@ -1038,7 +1038,7 @@ def r5_split(page):
         d = WRAP(E3B, pre)
         load_doc(page, d); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter')
         split = src(page)
-        check('r5_split (%s): Enter twice at the second item\'s end, the list goes on numbering after the empty paragraph' % name, labels(page) == ['1.', '2.', '3.'] and ('resume' in split) == (name in ('LaTeX\'s own', 'enumitem')) and ('setcounter{enumi}{2}' in split) == (name not in ('LaTeX\'s own', 'enumitem')), (labels(page), split[30:]))
+        check('r5_split (%s): Enter twice at the second item\'s end, the list goes on numbering after the empty paragraph' % name, labels(page) == ['1.', '2.', '3.'] and ('resume' in split) == (name in ('LaTeX\'s own', 'enumitem')) and ('\\xdef\\rkenumi{\\the\\value{enumi}}\n\\begin{enumerate}\n  \\setcounter{enumi}{\\rkenumi}' in split) == (name not in ('LaTeX\'s own', 'enumitem')), (labels(page), split[30:]))
         check('r5_split (%s): never enumitem beside the enumerate package or paralist' % name, ('enumitem' in split) == (name in ('LaTeX\'s own', 'enumitem')), split[:120])
         h0 = hist(page); key(page, 'Backspace')
         check('r5_split (%s): Backspace in the empty paragraph joins the halves, the source as before the split byte for byte' % name, src(page) == d, src(page)[30:])
@@ -1054,12 +1054,27 @@ def r5_split(page):
         # Delete in the empty paragraph: the caret at the next item's start
         load_doc(page, d); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); key(page, 'Delete'); page.keyboard.type('Y'); settle(page, 200)
         check('r5_split (%s): Delete in the empty paragraph joins them too, the caret at the next item\'s start' % name, src(page) == d.replace('Three', 'YThree'), src(page)[30:])
+    # (review B1, B2) the first half grown after the split: Word numbers the second on, TeX too, and
+    # the halves still join; an \item[*] in the first half steps no number
+    for name, pre in R5_PRE:
+        d = WRAP(E3B, pre)
+        load_doc(page, d); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); page.keyboard.type('Mid'); settle(page, 200)
+        click_text(page, 'One', 3); key(page, 'Enter'); page.keyboard.type('New'); settle(page, 200)
+        check('r5_split (%s): the first half grown after the split, the second numbers on: 1. 2. 3. Mid 4.' % name, labels(page) == ['1.', '2.', '3.', '4.'], (labels(page), src(page)[60:]))
+        click_text(page, 'Mid', 3)
+        for _ in range(4): key(page, 'Backspace')
+        check('r5_split (%s): and the halves still join, byte for byte' % name, src(page) == d.replace('\\item One\n', '\\item One\n  \\item New\n'), src(page)[30:])
+        st = WRAP('\\begin{enumerate}\n  \\item One\n  \\item[*] Star\n  \\item Two\n  \\item Three\n\\end{enumerate}', pre)
+        load_doc(page, st); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter')
+        check('r5_split (%s): with an \\item[*] in the first half, the second goes on at 3' % name, labels(page) == ['1.', '*', '2.', '3.'], (labels(page), src(page)[60:]))
+        key(page, 'Backspace')
+        check('r5_split (%s): and joins back byte for byte' % name, src(page) == st, src(page)[30:])
     # a bulleted list and a list with its own start join back as well
     load_doc(page, L3); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); key(page, 'Backspace')
     check('r5_split: a bulleted list split and joined back byte for byte', src(page) == L3, src(page)[30:])
     S5 = WRAP('\\begin{enumerate}[start=5]\n  \\item One\n  \\item Two\n  \\item Three\n\\end{enumerate}', EI)
     load_doc(page, S5); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter')
-    check('r5_split: a list starting at 5 split goes on at 7', '[start=7]' in src(page) and labels(page) == ['5.', '6.', '7.'], (src(page)[60:], labels(page)))
+    check('r5_split: a list starting at 5 split goes on at 7, counted by TeX (resume)', '\\begin{enumerate}[resume]' in src(page) and labels(page) == ['5.', '6.', '7.'], (src(page)[60:], labels(page)))
     key(page, 'Backspace')
     check('r5_split: and joined back byte for byte', src(page) == S5, src(page)[30:])
     # two lists that do not go on from each other: Backspace in the place between joins nothing
@@ -1070,7 +1085,7 @@ def r5_split(page):
     two = '\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\nBetween.\n\n\\begin{enumerate}\n  \\item Three\n\\end{enumerate}'
     for name, pre in R5_PRE[2:]:
         d = WRAP(two, pre)
-        roundtrip(page, d, ('Three', 1), 'list-continue', d.replace('\\begin{enumerate}\n  \\item Three', '\\begin{enumerate}\n  \\setcounter{enumi}{2}\n  \\item Three'),
+        roundtrip(page, d, ('Three', 1), 'list-continue', d.replace('\\begin{enumerate}\n  \\item Three', '\\xdef\\rkenumi{\\the\\value{enumi}}\n\\begin{enumerate}\n  \\setcounter{enumi}{\\rkenumi}\n  \\item Three'),
                   off_command='list-restart', label='r5_split: Continue Numbering beside %s' % name)
         load_doc(page, d.replace('\\begin{enumerate}\n  \\item Three', '\\begin{enumerate}\n  \\setcounter{enumi}{2}\n  \\item Three')); click_text(page, 'Three', 1)
         check('r5_split: and the page goes on: 3. (%s)' % name, labels(page) == ['1.', '2.', '3.'], labels(page))
@@ -1088,10 +1103,15 @@ def r5_split(page):
     page.set_default_timeout(900000)
     for name, pre in R5_PRE:
         load_doc(page, WRAP(E3B, pre)); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); page.keyboard.type('Mid'); settle(page, 200)
+        click_text(page, 'One', 3); key(page, 'Enter'); page.keyboard.type('New'); settle(page, 200)
         d, drawn = src(page), labels(page)
         for eng in ('pdflatex', 'xelatex', 'lualatex'):
             ok, flat, errs = compile_text(page, ('% !TeX program = ' + eng + '\n' if eng != 'pdflatex' else '') + d)
-            check('r5_split (%s, %s): the split compiles and TeX numbers 1. 2. Mid 3. as the page does' % (name, eng), ok and '1.One2.TwoMid3.Three' in flat and drawn == ['1.', '2.', '3.'], (errs[:2], flat[:80], drawn))
+            check('r5_split (%s, %s): split, then the first half grown: it compiles and TeX numbers 1. 2. 3. Mid 4. as the page does' % (name, eng), ok and '1.One2.New3.TwoMid4.Three' in flat and drawn == ['1.', '2.', '3.', '4.'], (errs[:2], flat[:80], drawn))
+    # beamer, where enumerate counts with LaTeX's counter too
+    bd = '\\documentclass{beamer}\n\\begin{document}\n\\begin{frame}\n\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\nMid\n\n\\xdef\\rkenumi{\\the\\value{enumi}}\n\\begin{enumerate}\n  \\setcounter{enumi}{\\rkenumi}\n  \\item Three\n\\end{enumerate}\n\\end{frame}\n\\end{document}\n'
+    ok, flat, errs = compile_text(page, bd)
+    check('r5_split: the saved count compiles in beamer and numbers 3. after the paragraph', ok and '3.Three' in flat, (errs[:2], flat[:80]))
     page.set_default_timeout(30000)
 
 

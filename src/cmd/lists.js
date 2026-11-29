@@ -20,7 +20,7 @@ import { escapeTeX, posFromDom } from '../editor.js';
 import { openMenu } from '../ui/kit.js';
 import { $ } from '../ui/dom.js';
 import { indentEdits, indentLen, INDENT_KEYS, bulletCode, textEngine, readLists, allLists, selectedItems, restartEdit, crlf, noindentBefore, maxStart, SYMBOLS, formatOf, labelEdits, startEdits, resumeEdits, sepEdits, kindEdits, demote, promote, unlist, listFrom, autoMarker, sortEdit,
-  multilevelEdits, multilevelOf, listSetup, mechOf, levelOf, BULLETS, NUMBERS, MULTI, OWN_SYMBOLS, bulletGlyph, numText, sameBullet, sameNumber, DEFAULT, indentAt, MAX_LEVEL, splitHead, chainAt, continueHead, joinEdit, lastNumber, usesEnumitem } from '../lists.js';
+  multilevelEdits, multilevelOf, listSetup, mechOf, levelOf, BULLETS, NUMBERS, MULTI, OWN_SYMBOLS, bulletGlyph, numText, sameBullet, sameNumber, DEFAULT, indentAt, MAX_LEVEL, splitHead, chainAt, continueHead, joinEdit, lastNumber, usesEnumitem, saveEdits, unsaved } from '../lists.js';
 import { openBulletDialog, openNumberDialog, openValueDialog, openMultilevelDialog, openSortDialog, openSpacingDialog, openPictureBulletDialog, openIndentsDialog } from '../ui/listdialog.js';
 
 const ENVS = { item: 'itemize', enum: 'enumerate', desc: 'description' };
@@ -632,13 +632,22 @@ export const methods = {
     // paralist LaTeX's \setcounter: there it started at 1 again)
     const h = continueHead(src, L, k, this.listMech());
     const end = NL + ind + '\\end{' + L.name + '}' + NL;
-    const t = end + NL + ind + '\\begin{' + L.name + '}' + h.open + NL + (h.setup ? iind + h.setup + NL : '') + iind;
+    const t = end + NL + ind + (h.before ? h.before + NL + ind : '') + '\\begin{' + L.name + '}' + h.open + NL + (h.setup ? iind + h.setup + NL : '') + iind;
     const n0 = this.src(f).length;
     // (enumitem added for the split, in this project: a join that takes its last use takes it too)
-    if (h.pkgs.includes('enumitem')) this.splitEnumitem = this.listPkgs(['enumitem']).length && !hasPackage(this.src(this.main), 'enumitem', undefined, this.preambleOthers()) ? this.name : null;
+    // (a second split keeps the first's mark: review nit 7)
+    if (h.pkgs.includes('enumitem') && this.splitEnumitem !== this.name) this.splitEnumitem = this.listPkgs(['enumitem']).length && !hasPackage(this.src(this.main), 'enumitem', undefined, this.preambleOthers()) ? this.name : null;
     this.listCommit(f, [{ s: prev.e, e: next.s, t }], h.pkgs, { f, p: prev.e, bias: -1 });
     // (the package's line, written above it, moves the place)
-    this.ghostAt(f, prev.e + end.length + this.src(f).length - n0 - (t.length - (next.s - prev.e)));
+    const gp = prev.e + end.length + this.src(f).length - n0 - (t.length - (next.s - prev.e));
+    this.ghostAt(f, gp);
+    // (inside a theorem or a quote, the place is shown after the first half's last item, inside
+    // that environment's block: ghostAt finds none there)
+    if (!this.ghost) {
+      if (this.index.dirty) this.index.build();
+      const x = this.index.find(f, prev.e, -1), el = x && x.node && x.node.parentElement ? x.node.parentElement.closest('.it') : null;
+      if (el && this.root.contains(el)) this.showGhost(el, f, gp);
+    }
     if (this.ghost) this.ghost.place = true;
     return true;
   },
@@ -654,18 +663,21 @@ export const methods = {
   listJoinPlan(f, pos, back) {
     const src = this.src(f);
     // (only between a list's \end and a list's \begin: a keystroke anywhere else reads no blocks)
-    if (!/\\end\s*\{[A-Za-z]+\}\s*$/.test(src.slice(Math.max(0, pos - 100), pos)) || !/^\s*\\begin\s*\{/.test(src.slice(pos, pos + 100))) return null;
-    let X = null, Y = null;
+    if (!/\\end\s*\{[A-Za-z]+\}\s*$/.test(src.slice(Math.max(0, pos - 100), pos)) || !/^\s*\\begin\s*\{/.test(unsaved(src.slice(pos, pos + 160)))) return null;
+    let X = null, Y = null, W = null;
     for (const B of this.renderer.blocks) {
       // (the empty paragraph itself, where its words were deleted, is no list)
       if (B.f !== f || !/\S/.test(src.slice(B.s, B.e))) continue;
       if (B.e <= pos && !/\S/.test(src.slice(B.e, pos)) && (!X || B.s > X.s)) X = B;
-      if (B.s >= pos && !/\S/.test(src.slice(pos, B.s)) && (!Y || B.s < Y.s)) Y = B;
+      if (B.s >= pos && !/\S/.test(unsaved(src.slice(pos, B.s))) && (!Y || B.s < Y.s)) Y = B;
+      // (or both halves in one block: a list split inside a theorem or a quote)
+      if (B.s < pos && pos < B.e && (!W || B.s > W.s)) W = B;
     }
-    if (!X || !Y || X === Y) return null;
-    const sigs = this.model && this.model.userSigs;
-    const A = readLists(src, X.s, X.e, sigs).filter((L) => !L.parent && !/\S/.test(src.slice(L.e, X.e))).pop();
-    const B = readLists(src, Y.s, Y.e, sigs).find((L) => !L.parent && !/\S/.test(src.slice(Y.s, L.s)));
+    const [from, to] = X && Y && X !== Y ? [X.s, Y.e] : W ? [W.s, W.e] : [-1, -1];
+    if (from < 0) return null;
+    const sigs = this.model && this.model.userSigs, all = allLists(readLists(src, from, to, sigs));
+    const A = all.filter((L) => L.e <= pos && !/\S/.test(src.slice(L.e, pos))).pop();
+    const B = all.find((L) => L.s >= pos && !/\S/.test(unsaved(src.slice(pos, L.s))));
     const e = A && B && A.e <= pos && B.s >= pos ? joinEdit(src, A, B, this.listCfg()) : null;
     if (!e) return null;
     const it = B.items[0], at = back ? e.s : e.s + e.t.length + (textStart(src, it) - it.s);
@@ -897,9 +909,10 @@ export const methods = {
     if (!I) return false;
     // (beside the enumerate package, paralist or in beamer, where enumitem would break their lists:
     // LaTeX's own \setcounter at the number the list before ends at; Continue Numbering was off)
+    // (TeX's counter saved before the list and set from it, so it numbers on whatever the list
+    // before becomes: lists.js saveEdits)
     if (this.listMech() !== 'enumitem' && !I.fmt.resume) {
-      const P = on ? this.listPrev(I) : null, n = P ? lastNumber(I.src, P, this.listCfg()) : on ? null : 0;
-      const r = n == null ? null : startEdits(I.src, I.L, n + 1, this.listCfg(), this.listMech());
+      const r = on ? saveEdits(I.src, I.L, this.listCfg()) : null;
       if (!r || !r.edits.length) return false;
       return this.listCommit(I.f, r.edits, r.pkgs, this.listCaret(I.f, r.edits, at.c.a, at.c.b));
     }

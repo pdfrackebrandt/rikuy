@@ -467,20 +467,34 @@ ok('a list split by an unnumbered paragraph goes on numbering with each package,
   const E = '\\begin{enumerate}\n  \\item One\n  \\item Two\n  \\item Three\n\\end{enumerate}\n';
   const L = X.readLists(E)[0];
   // the head of the list split off after two items
-  assert.deepEqual(X.continueHead(E, L, 2, 'enumitem'), { open: '[resume]', setup: '', pkgs: ['enumitem'] });
-  assert.deepEqual(X.continueHead(E, L, 2, 'short'), { open: '', setup: '\\setcounter{enumi}{2}', pkgs: [] });
-  assert.deepEqual(X.continueHead(E, L, 2, 'paralist'), { open: '', setup: '\\setcounter{enumi}{2}', pkgs: [] });
+  // (TeX counts on: enumitem's resume, else LaTeX's counter saved before the list and set from it)
+  const SV = '\\xdef\\rkenumi{\\the\\value{enumi}}', SC = '\\setcounter{enumi}{\\rkenumi}';
+  assert.deepEqual(X.continueHead(E, L, 2, 'enumitem'), { open: '[resume]', setup: '', before: '', pkgs: ['enumitem'] });
+  assert.deepEqual(X.continueHead(E, L, 2, 'short'), { open: '', setup: SC, before: SV, pkgs: [] });
+  assert.deepEqual(X.continueHead(E, L, 2, 'paralist'), { open: '', setup: SC, before: SV, pkgs: [] });
   const S = '\\begin{enumerate}[start=5]\n  \\item One\n  \\item Two\n\\end{enumerate}\n';
-  assert.deepEqual(X.continueHead(S, X.readLists(S)[0], 1, 'enumitem'), { open: '[start=6]', setup: '', pkgs: [] });
-  const C = '\\begin{enumerate}[(a)]\n  \\renewcommand{\\labelenumii}{x}\n  \\item One\n  \\item Two\n\\end{enumerate}\n';
-  assert.deepEqual(X.continueHead(C, X.readLists(C)[0], 1, 'short'), { open: '[(a)]', setup: '\\setcounter{enumi}{1}\n  \\renewcommand{\\labelenumii}{x}', pkgs: [] });
-  assert.deepEqual(X.continueHead(L3, X.readLists(L3)[0], 1, 'short'), { open: '', setup: '', pkgs: [] });
+  assert.deepEqual(X.continueHead(S, X.readLists(S)[0], 1, 'enumitem'), { open: '[resume]', setup: '', before: '', pkgs: ['enumitem'] });
+  const C = '\\begin{enumerate}[(a)]\n  \\renewcommand{\\labelenumii}{x}\n  \\setcounter{enumi}{4}\n  \\item One\n  \\item Two\n\\end{enumerate}\n';
+  assert.deepEqual(X.continueHead(C, X.readLists(C)[0], 1, 'short'), { open: '[(a)]', setup: SC + '\n  \\renewcommand{\\labelenumii}{x}', before: SV, pkgs: [] });
+  assert.deepEqual(X.continueHead(L3, X.readLists(L3)[0], 1, 'short'), { open: '', setup: '', before: '', pkgs: [] });
+  // the saved form read as a continuation; Restart at 1 and a value of its own take it off
+  const SVD = '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n' + SV + '\n\\begin{enumerate}\n  ' + SC + '\n  \\item Two\n\\end{enumerate}\n';
+  const B2 = X.readLists(SVD)[1];
+  assert.equal(X.formatOf(SVD, B2, cfg0).resume, 'saved');
+  assert.equal(apE(SVD, X.startEdits(SVD, B2, 1, cfg0, 'short').edits), '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}\n  \\item Two\n\\end{enumerate}\n');
+  assert.equal(apE(SVD, X.startEdits(SVD, B2, 7, cfg0, 'short').edits), '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}\n  \\setcounter{enumi}{6}\n  \\item Two\n\\end{enumerate}\n');
+  const R2 = '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\nText.\n\n\\begin{enumerate}\n  \\item Two\n\\end{enumerate}\n';
+  assert.equal(apE(R2, X.saveEdits(R2, X.readLists(R2)[1], cfg0).edits), R2.replace('\\begin{enumerate}\n  \\item Two', SV + '\n\\begin{enumerate}\n  ' + SC + '\n  \\item Two'));
+  // an item with a label of its own steps no counter: the split's start counts the numbered ones
+  const ST = '\\begin{enumerate}[start=5]\n  \\item One\n  \\item[*] Star\n  \\item Two\n  \\item Three\n\\end{enumerate}\n';
+  assert.equal(X.splitHead(ST, X.readLists(ST)[0], 3).open, '[start=7]');
   // the halves join: Enter's split, and lists written so by hand
   const join = (t) => { const [A, B] = X.readLists(t); const e = X.joinEdit(t, A, B, cfg0); return e && ap(t, e); };
   const back = '\\begin{enumerate}\n  \\item One\n  \\item Two\n  \\item Three\n\\end{enumerate}\n';
   for (const t of ['\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\n\\begin{enumerate}[resume]\n  \\item Three\n\\end{enumerate}\n',
     '\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\n\n\n\\begin{enumerate}\n  \\setcounter{enumi}{2}\n  \\item Three\n\\end{enumerate}\n',
-    '\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\\begin{enumerate}[start=3]\n  \\item Three\n\\end{enumerate}\n']) assert.equal(join(t), back, t);
+    '\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\\begin{enumerate}[start=3]\n  \\item Three\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\n\\xdef\\rkenumi{\\the\\value{enumi}}\n\\begin{enumerate}\n  \\setcounter{enumi}{\\rkenumi}\n  \\item Three\n\\end{enumerate}\n']) assert.equal(join(t), back, t);
   assert.equal(join('\\begin{itemize}\n  \\item One\n\\end{itemize}\n\n\\begin{itemize}\n  \\item Two\n\\end{itemize}\n'), '\\begin{itemize}\n  \\item One\n  \\item Two\n\\end{itemize}\n');
   assert.equal(join('\\begin{enumerate}[start=5]\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}[start=6]\n  \\item Two\n\\end{enumerate}\n'), '\\begin{enumerate}[start=5]\n  \\item One\n  \\item Two\n\\end{enumerate}\n');
   assert.equal(join(('\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}[resume]\n  \\item Two\n\\end{enumerate}\n').replace(/\n/g, '\r\n')), '\\begin{enumerate}\r\n  \\item One\r\n  \\item Two\r\n\\end{enumerate}\r\n');
