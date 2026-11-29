@@ -1034,7 +1034,11 @@ def real2(page):
     # page's last letter takes the next one, Backspace at the next page's first the one before, as
     # Word's do. Delete took the rest of the paragraph with a join, Backspace all of it on the page
     # before (the corpus's index: 593 characters gone)
-    L = 'Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.'
+    # (a paragraph of one long word, its syllables apart by soft hyphens: every line of it, and so
+    # every page, ends inside the word, whatever hyphenation dictionary the browser has; a page of
+    # lorem ipsum ended inside a word only where the browser hyphenates, which a runner's did not)
+    syl = 'lo rem ip sum do lor sit am et con se te tur sa dip scing el itr sed di am non umy eir mod tem por in vi dunt'.split()
+    paras = 'Start words. ' + '\u00ad'.join(syl[i % len(syl)] for i in range(2600)) + ' end.'
     SPLIT = """() => { const pages = [...document.querySelectorAll('#pages .page')], txt = (x) => x.firstChild && x.firstChild.nodeType === 3 && x.firstChild.data.trim();
       const at = (node, off) => { const r = document.createRange(); r.setStart(node, off); r.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(r); const c = window.rikuy.caretNow(); return c && c.a; };
       document.getElementById('pages').focus();
@@ -1042,20 +1046,13 @@ def real2(page):
         const A = [...pages[i].querySelectorAll('span.t:not(.ph)')].filter(txt).pop(), B = [...pages[i + 1].querySelectorAll('span.t:not(.ph)')].filter(txt)[0];
         if (!A || !B) continue;
         const pa = at(A.firstChild, A.firstChild.data.trimEnd().length), pb = at(B.firstChild, 0);
-        if (pa != null && pa === pb && /[a-z][-\u2010\u00ad]?$/.test(A.firstChild.data.trimEnd()) && /^[a-z]/.test(B.firstChild.data)) return { i, p: pa, a: A.firstChild.data.slice(-12), b: B.firstChild.data.slice(0, 12) };
+        if (pa != null && pa === pb && /[a-z][-\u2010\u00ad]?$/.test(A.firstChild.data.trimEnd()) && /^[a-z\u00ad]/.test(B.firstChild.data)) return { i, p: pa, a: A.firstChild.data.slice(-12), b: B.firstChild.data.slice(0, 12) };
       }
       return null; }"""
-    # (where a page ends is the layout's: the first of a few documents whose page ends in a word's middle)
-    sp = None
-    for n in (3, 1, 2, 4, 5, 6, 7, 8):
-        paras = '\n\n'.join(' '.join([L] * (n + i % 3)) for i in range(12))
-        load_doc(page, '\\documentclass{article}\n\\begin{document}\n' + paras + '\n\\end{document}\n')
-        sp = page.evaluate(SPLIT)
-        if sp: break
-    # (a layout that ends none of them inside a word, as a runner's did, leaves nothing to check here)
-    if not sp:
-        print('NOTE real2: no page of the test documents ends inside a word here; the hyphenation checks are skipped')
-    else:
+    load_doc(page, '\\documentclass{article}\n\\begin{document}\n' + paras + '\n\\end{document}\n')
+    sp = page.evaluate(SPLIT)
+    check('real2: the test document\'s first page ends inside a word', sp is not None, sp)
+    if sp:
         for key, want in (('Delete', sp['p']), ('Backspace', sp['p'] - 1)):
             load_doc(page, '\\documentclass{article}\n\\begin{document}\n' + paras + '\n\\end{document}\n')
             sp = page.evaluate(SPLIT)
