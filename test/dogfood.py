@@ -21,15 +21,18 @@ Round four, real documents (`real`): Enter in the words of a command of the docu
 a word typed after an acronym's or a glossary entry's command (\\ac{KDE}, \\Gls{slp}); enumitem's
 \\newlist lists; \\marginnote's offset and \\columnseprule=.4pt drawn as no words; German quotes typed in a German document.
 
+Round five, a second sweep of real documents (`real2`): a selection over a heading, list items and
+nested lists, deleted or typed over, takes whole the commands, items and lists it holds.
+
   python3 dogfood.py [part ...]   parts: formula arrows textfield styles table caption cite paste
-                                  split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real
+                                  split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real real2
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from browser import settle, saved, until, ready, open_page, check, results, src, load_doc, click_text, ROOT
+from browser import settle, saved, until, ready, open_page, check, results, src, load_doc, click_text, select_between, ROOT
 from playwright.sync_api import sync_playwright
 
-PARTS = sys.argv[1:] or ['formula', 'arrows', 'textfield', 'styles', 'table', 'caption', 'cite', 'paste', 'split', 'filename', 'undo_words', 'enter', 'reload_undo', 'mathpkg', 'intertext', 'envlist', 'replace', 'review', 'review2', 'review3', 'real']
+PARTS = sys.argv[1:] or ['formula', 'arrows', 'textfield', 'styles', 'table', 'caption', 'cite', 'paste', 'split', 'filename', 'undo_words', 'enter', 'reload_undo', 'mathpkg', 'intertext', 'envlist', 'replace', 'review', 'review2', 'review3', 'real', 'real2']
 DIST = os.environ.get('RIKUY_DIST') or os.path.join(ROOT, 'dist')
 TEX = os.path.isdir(os.path.join(DIST, 'tex')) and any(n.endswith('.wasm') for n in os.listdir(os.path.join(DIST, 'tex')))
 
@@ -970,6 +973,39 @@ def real(page):
         want = "``Hallo''" if 'alone' in name else '\u201eHallo\u201c'
         check('real: German set by ' + name + ': ' + want, 'Text ' + want + ' und hier.' in src(page), src(page)[-80:])
         three(page, src(page), 'real quotes, ' + name)
+
+
+
+def real2(page):
+    """Round 5: a second sweep of real documents (theses, talks, letters, a CV, books, papers with
+    floats; German, Russian, Spanish, French, Chinese, Arabic), edited at random as a Word user does."""
+    k = page.keyboard
+    # A selection from a heading's words into a list item, typed over: the commands it holds whole
+    # go whole (a package's \keys{..}, \textbf{..}), as Word takes a field or a formatted word the
+    # selection holds. Their words alone went, and \keys{} drew an empty key box in TeX's PDF and
+    # "\keys" on the page (the corpus's manual)
+    D = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath}\n\\newcommand{\\keys}[1]{\\fbox{#1}}').replace('Agent income here.', '\\section{Heading words}\nPara text here.\n\n\\begin{itemize}\n\\item Item one \\keys{Ctrl} and \\textbf{bold} finish\n\\item Item two end\n\\end{itemize}')
+    load_doc(page, D)
+    select_between(page, 'Heading words', 9, 'finish', 3); settle(page, 150)
+    k.type('Q'); settle(page, 300)
+    check('real2: a selection from a heading into an item takes whole the commands it holds', '\\section{Heading wQ}\n\n\\begin{itemize}\n\\item ish\n\\item Item two end' in src(page), src(page)[-170:])
+    three(page, src(page), 'real2 commands inside a selection', ('Heading wQ', 'ish', 'Item two end'))
+    # (in one paragraph, from plain words into an italic one: \keys{A} goes, the italic stays)
+    D = D.replace('Para text here.', 'Plain \\keys{A} words \\emph{italic end} tail.')
+    load_doc(page, D)
+    select_between(page, 'Plain', 0, 'italic', 3); settle(page, 150)
+    k.press('Delete'); settle(page, 300)
+    check('real2: a selection into an italic word takes \\keys{A} whole, the italic stays', '\\section{Heading words}\n\\emph{lic end} tail.\n' in src(page), src(page)[-200:])
+    # A selection from an item over two nested lists into a letter's closing, deleted: the items and
+    # lists it holds go whole, as Word takes the paragraphs; five lists of empty \item stood, which
+    # enumitem refuses, "Misplaced \item" (the corpus's letter-dsgvo)
+    Dl = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath}\n\\usepackage[inline]{enumitem}').replace('Agent income here.', '\\begin{enumerate}\n    \\item First request here.\n    \\item Second request words:\n\n    \\begin{enumerate*}[label=(\\roman*)]\n        \\item firewall;\n        \\item audit tools;\n    \\end{enumerate*}\n    \\item Third request.\n\\end{enumerate}\n\n\\textbf{Kind regards}, Ana')
+    load_doc(page, Dl)
+    select_between(page, 'Second request', 9, 'Kind regards', 4); settle(page, 150)
+    k.press('Delete'); settle(page, 300)
+    s_ = src(page)
+    check('real2: a selection from an item over nested lists takes the items and lists it holds', '\\item Second re' in s_ and 'firewall' not in s_ and 'enumerate*' not in s_ and s_.count('\\item') == 2 and '\\textbf{ regards}, Ana' in s_, s_[s_.find('\\begin{doc'):][:260])
+    three(page, s_, 'real2 nested lists inside a selection', ('Second re', 'regards, Ana'))
 
 
 with sync_playwright() as p:

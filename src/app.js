@@ -61,6 +61,7 @@ import { usePackages, hasPackage, usePackage, preambleEnd, stripComments, packag
 import { LATEX_MARK, lineStart as lineAt, isEnvStyle, envOf, THM_STYLES, titleInfo } from './styles.js';
 import { tableAt, cellAt as tableCellAt, colAlign, clipToCell, clearCells, blockTabular } from './table.js';
 import { eolAt } from './blockenv.js';
+import { readLists, allLists } from './lists.js';
 import { shareParam, texParam, commentOnly, cleanPath, mergeProjects, merge3, vvJoin, vvHas, wideSaid } from './share.js';
 import { version as VERSION } from '../package.json';
 import { savedToken, keepToken, dropReplaced, canonicalRemote, remoteHost, legacyChoice } from './gitauth.js';
@@ -2444,7 +2445,56 @@ class App {
       if (ok(R)) gone.push(R);
       else for (const B of inside) if (R[0] <= B.s && B.e <= R[1] && ok([B.s, B.e])) gone.push([B.s, B.e]);
     }
+    // A command that lies whole inside the selection, its name and every argument, goes whole, as
+    // Word takes a formatted word or a field the selection holds: in the blocks at the selection's
+    // ends only its visible characters went, and \textbf{} or a package's \keys{} stood empty in
+    // the source, an empty key box in TeX's PDF and "\keys" on the page (round 5: the corpus's
+    // manual). What it takes is its signature (the parser's table, the document's own
+    // \newcommand); one unknown takes the groups right after it. (\item, \begin and \end stay:
+    // lists and environments are kept or taken above; comments stay, as before.)
+    let U = null;
+    const sigOf = (n) => {
+      if (SIG[n] !== undefined) return SIG[n];
+      if (!U) { U = {}; for (const t of this.files.values()) if (typeof t === 'string') scanUserSigs(t, U); }
+      return Object.prototype.hasOwnProperty.call(U, n) ? U[n] : null;
+    };
+    for (let k = a; k < b; k++) {
+      if (src[k] === '%') { const nl = src.indexOf('\n', k); k = nl < 0 ? b : nl; continue; }
+      if (src[k] !== '\\') continue;
+      const m = /^\\([A-Za-z@]+)\*?/.exec(src.slice(k, k + 80));
+      if (!m) { k++; continue; }
+      let z = k + m[0].length;
+      const S = /^(?:item|begin|end|verb|lstinline)$/.test(m[1]) ? '' : sigOf(m[1]);
+      const arg = (q) => (src[q] === '{' || src[q] === '[' ? groupEnd(src, q) : src[q] === '(' ? src.indexOf(')', q) + 1 || -1 : -1);
+      if (S == null) { for (let e; (src[z] === '{' || src[z] === '[') && (e = arg(z)) > 0;) z = e; }
+      else for (const L of S) {
+        let q = z;
+        while (q < b && /[ \t]/.test(src[q])) q++;
+        const want = L === 'o' ? '[' : L === 'p' ? '(' : '{';
+        if (src[q] !== want) { if (L === 'm' || L === 'v') break; continue; }
+        const e = arg(q);
+        if (e < 0) break;
+        z = e;
+      }
+      if (z > k + m[0].length && z <= b && isBalanced(src, k, z)) { gone.push([k, z]); k = z - 1; } else k += m[0].length - 1;
+    }
+    // So does an environment, a list or a list's item that lies whole inside it, its \begin, \end
+    // and \item with it: only the paragraphs in them went, and a selection from a list item over
+    // two nested lists into a letter's closing left five lists of empty \item standing, which
+    // enumitem refuses ("Misplaced \item": the corpus's letter-dsgvo)
+    const opened = [];
+    for (const M of src.slice(a, b).matchAll(/%[^\n]*|\\(begin|end)\s*\{([^{}\s]+)\}/g)) {
+      if (!M[1] || M[2] === 'document') continue;
+      if (M[1] === 'begin') opened.push({ name: M[2], s: a + M.index });
+      else if (opened.length && opened[opened.length - 1].name === M[2]) gone.push([opened.pop().s, a + M.index + M[0].length]);
+    }
+    for (const L of allLists(readLists(src))) {
+      if (L.e <= a || L.s >= b) continue;
+      for (const it of L.items) if (a <= it.s && it.e <= b && it.e > it.s) gone.push([it.s, it.e]);
+    }
     gone.sort((x, y) => x[0] - y[0]);
+    // (a command inside a block that goes whole is in it already; the spaces between two that go, too)
+    for (let i = 1; i < gone.length; i++) if (gone[i][0] < gone[i - 1][1] || !src.slice(gone[i - 1][1], gone[i][0]).trim()) { gone[i - 1][1] = Math.max(gone[i - 1][1], gone[i][1]); gone.splice(i--, 1); }
     const out = gone.map(([s, e]) => ({ f, s, e, t: '' }));
     for (let [s, e] of vr) {
       for (const [x, y] of gone) { if (y <= s || x >= e) continue; if (x > s) out.push({ f, s, e: x, t: '' }); s = Math.max(s, y); }
