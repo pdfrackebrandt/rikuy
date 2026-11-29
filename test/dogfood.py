@@ -22,7 +22,8 @@ a word typed after an acronym's or a glossary entry's command (\\ac{KDE}, \\Gls{
 \\newlist lists; \\marginnote's offset and \\columnseprule=.4pt drawn as no words; German quotes typed in a German document.
 
 Round five, a second sweep of real documents (`real2`): a selection over a heading, list items and
-nested lists, deleted or typed over, takes whole the commands, items and lists it holds.
+nested lists, deleted or typed over, takes whole the commands, items and lists it holds; italic
+over paragraphs with comment lines between them closes each wrapper before the comments.
 
   python3 dogfood.py [part ...]   parts: formula arrows textfield styles table caption cite paste
                                   split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real real2
@@ -1006,6 +1007,18 @@ def real2(page):
     s_ = src(page)
     check('real2: a selection from an item over nested lists takes the items and lists it holds', '\\item Second re' in s_ and 'firewall' not in s_ and 'enumerate*' not in s_ and s_.count('\\item') == 2 and '\\textbf{ regards}, Ana' in s_, s_[s_.find('\\begin{doc'):][:260])
     three(page, s_, 'real2 nested lists inside a selection', ('Second re', 'regards, Ana'))
+    # Italic over paragraphs with comment lines between them (a CV's rules of dashes): each wrapper
+    # closes before the comments its part ends with, comment lines alone get none; the closing brace
+    # went into the comment, and TeX read on to the file's end ("File ended while scanning use of
+    # \emph", the corpus's cv-curriculum-vitae); in a group that holds a \par it goes round the words
+    # inside it, \emph taking no paragraph
+    Dc = DOC.replace('Agent income here.', '{\\raggedright Software Developer\\\\\n\\textit{Building an architecture}}\n\n%----------------\n% WORK EXPERIENCE\n\n{\\raggedleft 2012\\par}\n\nTutor here % a note\n\nLast words.')
+    load_doc(page, Dc)
+    select_between(page, 'Developer', 3, 'Last words', 4); settle(page, 150)
+    k.press('Control+i'); settle(page, 300)
+    s_ = src(page)
+    check('real2: italic over paragraphs closes each part before a comment, none round comment lines alone, inside a group with a \\par', '%----------------\n% WORK EXPERIENCE\n\n{\\raggedleft \\emph{2012}\\par}' in s_ and '\\emph{Tutor here} % a note' in s_ and '\\emph{Last} words.' in s_, s_[s_.find('\\begin{doc'):][:400])
+    three(page, s_, 'real2 italic over comment lines', ('Tutor here', 'Last words.'))
 
 
 with sync_playwright() as p:

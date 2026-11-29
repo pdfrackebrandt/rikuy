@@ -11,7 +11,7 @@
 // Text from a stranger's document passes through here: every scan is bounded (src/wrap.js's own
 // limits, and the ones below), and no pattern can backtrack over unbounded text.
 
-import { GROUPS, defineGroup, groupNames, groupOf, enclosing, wrappersIn, unwrapEdits, wrapEdits, opener, diffEdit, closeOf, splitText, mapPos, LEAD } from './wrap.js';
+import { GROUPS, defineGroup, groupNames, groupOf, enclosing, wrappersIn, unwrapEdits, wrapEdits, opener, diffEdit, closeOf, splitText, mapPos, LEAD, beforeComments } from './wrap.js';
 import { usePackages, packages, preambleEnd, defines, defineOnce, docClass, kvEdits, parseKV, stripComments, lastCall } from './preamble.js';
 import { envWords, unwrapBlockEdits } from './blockenv.js';
 
@@ -702,6 +702,11 @@ function clearRuns(src, a, b, names) {
 export function segmentsOf(src, a, b) {
   const cuts = [];
   const open = [];
+  // (a group that holds a \par, {\raggedleft 2012\par}, no wrapper may hold whole: \emph and
+  // \textbf take no paragraph, "Paragraph ended before \text@command was complete", round 5: the
+  // corpus's CV. Its opening, its declarations and its closing brace are cuts, and the \par, so
+  // the wrapper goes round its words inside it)
+  const inner = (p) => { let k = bodyStart(src, p, b); for (let m, n = 0; n < 8 && (m = /^\s*\\[A-Za-z]+(?![A-Za-z])(?!\s*[{[])\s*/.exec(src.slice(k, k + 60))); n++) k += m[0].length; return Math.min(k, b); };
   for (let i = a; i < b; i++) {
     const c = src[i];
     if (c === '\\' && !open.length) {
@@ -710,15 +715,19 @@ export function segmentsOf(src, a, b) {
       const z = breakAt(src, i, b);
       if (z > i) { cuts.push([i, z]); i = z - 1; continue; }
     }
+    if (c === '\\' && open.length && /^\\par(?![A-Za-z])/.test(src.slice(i, i + 5))) { for (const o of open) o.par = true; cuts.push([i, i + 4]); i += 3; continue; }
     if (c === '\\') { i++; continue; }
     if (c === '&' && !open.length) { cuts.push([i, i + 1]); continue; }
     if (c === '%') { const z = src.indexOf('\n', i); if (z < 0 || z >= b) break; i = z; continue; }
-    if (c === '{') open.push(i);
-    else if (c === '}') { if (open.length) open.pop(); else cuts.push([i, i + 1]); }
+    if (c === '{') open.push({ p: i, par: false });
+    else if (c === '}') {
+      if (!open.length) cuts.push([i, i + 1]);
+      else { const o = open.pop(); if (o.par) cuts.push([openerStart(src, o.p, a), inner(o.p)], [i, i + 1]); }
+    }
   }
   // (a stranger's thousands of braces never closed: no parts, the selection is refused)
   if (open.length + cuts.length > 2000) return [];
-  for (const p of open) cuts.push([openerStart(src, p, a), bodyStart(src, p, b)]);
+  for (const o of open) cuts.push([openerStart(src, o.p, a), bodyStart(src, o.p, b)]);
   cuts.sort((x, y) => x[0] - y[0]);
   const out = [];
   // (the spaces next to a cut stay outside: \item \textbf{one}, not \item\textbf{ one\n})
@@ -936,7 +945,9 @@ export function paragraphParts(src, a, b) {
   for (let p = a, m, re = /\n[ \t]*\n\s*/g, n = 0; p < b && n < 2000; n++) {
     re.lastIndex = p;
     m = re.exec(src);
-    const e = m && m.index < b ? m.index : b;
+    // (a part ends before the comments it ends with: a wrapper's closing brace there was the
+    // comment's, src/wrap.js beforeComments)
+    const e = beforeComments(src, p, m && m.index < b ? m.index : b);
     if (e > p && src.slice(p, e).trim()) {
       // (a LaTeX paragraph runs from its mark to the blank line: what is before the mark is text)
       const k = markIn(src, paraStart(src, p), e);

@@ -586,4 +586,13 @@ ok('with tables: Bold again over more than 400 parts takes the bold off (a butto
   assert.ok(!F.toggle(paras, 0, paras.length, 'bold').text.includes('\\textbf'));
 });
 
+// (round 5, the corpus's CV: Italic over a stretch of a page with comment lines between its
+// paragraphs closed each wrapper after the comment, in it, and TeX read on to the file's end; and
+// \emph{{\raggedleft 2012\par}}: \emph takes no paragraph)
+ok('a wrapper over parts with comments closes before them; comment lines alone get none; it goes inside a group with a \\par', () => {
+  const src = '{\\raggedright Developer\\\\\n\\textit{Building it}} tail\n\n%------\n% WORK -0-\n\n{\\raggedleft 2012\\par}\n\nEnd % note\n\nLast here.';
+  const r = F.wrapIn(src, src.indexOf('tail'), src.indexOf('Last') + 4, 'bold', { cmd: 'textbf' });
+  assert.equal(r.text, '{\\raggedright Developer\\\\\n\\textit{Building it}} \\textbf{tail}\n\n%------\n% WORK -0-\n\n{\\raggedleft \\textbf{2012}\\par}\n\n\\textbf{End} % note\n\n\\textbf{Last} here.');
+});
+
 console.log('font: ' + n + ' groups of checks passed');

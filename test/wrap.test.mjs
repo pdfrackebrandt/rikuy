@@ -56,6 +56,16 @@ ok('a selection over paragraphs: each paragraph its own wrapper, blank lines out
   assert.equal(out.slice(r.sel.a, r.sel.b), 'two.}\n\n\\textbf{Three four.}\n\n  \\textbf{Five');
 });
 
+// (round 5, the corpus's CV: a closing brace after a comment is the comment's, and TeX read on to
+// the file's end; a part of comments alone gets no wrapper)
+ok('a part that ends with a comment closes before it', () => {
+  const src = 'One line\n% note\n\nTwo 5\\% x % tail\n\n%---\n% only notes\n\nLast.';
+  const r = wrapEdits(src, 0, src.length, { cmd: 'textbf' });
+  assert.equal(applyEdits(src, r.edits), '\\textbf{One line}\n% note\n\n\\textbf{Two 5\\% x} % tail\n\n%---\n% only notes\n\n\\textbf{Last.}');
+  const one = 'Words here % a note\n';
+  assert.equal(applyEdits(one, wrapEdits(one, 0, one.length, { cmd: 'emph' }).edits), '\\emph{Words here} % a note\n');
+});
+
 ok('a selection that crosses structure is refused', () => {
   const src = 'a \\emph{b c} d';
   assert.equal(wrapEdits(src, at(src, 'a'), at(src, 'c'), { cmd: 'textbf' }).error, 'crosses');
