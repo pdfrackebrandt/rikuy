@@ -13,6 +13,7 @@ const TEX = String.raw`\documentclass[11pt]{article}
 \author{Click here and type your name}
 \date{}
 
+% rikuy: words Rikuy LaTeX Ctrl Esc
 \begin{document}
 \maketitle
 

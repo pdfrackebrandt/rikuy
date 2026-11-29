@@ -351,6 +351,12 @@ def sample_spelling(page, w):
         pass
     st = page.evaluate("[document.getElementById('st-lang').textContent, document.getElementById('st-lang').dataset.st, (window.rikuy.sp && window.rikuy.sp.bad || []).length]")
     check(f'the sample opens with no spelling errors ({w})', st[1] == 'ok' and st[2] == 0 and 'spelling error' not in st[0], st)
+    # and Learn Rikuy, the document Help opens next: no red line under Rikuy, LaTeX, Ctrl or Esc
+    page.evaluate("window.rikuy.runCommand('help-tour')")
+    until(page, "() => /Learn Rikuy/.test(document.getElementById('pages').textContent) && window.rikuy.sp && window.rikuy.sp.planModel === window.rikuy.model && document.getElementById('st-lang').dataset.st === 'ok'", timeout=15000)
+    settle(page, 300)
+    words = page.evaluate("[...new Set((window.rikuy.sp && window.rikuy.sp.bad || []).map((x) => x.w))]")
+    check(f'Learn Rikuy opens with no spelling errors ({w})', not words, words)
 
 
 def pdf_bar(page, w):
