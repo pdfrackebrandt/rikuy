@@ -2895,7 +2895,10 @@ class Builder {
       const us = this.flow(it.nodes, ctx, sub);
       const its = [];
       for (const u of us) { its.push(...u.items); fns.push(...u.fns); }
-      const firstP = its[0] && its[0].type === 'p' ? its[0] : null;
+      // (a list nested at the item's start, its words none: that list's first item keeps its own
+      // label and place, the item gets an empty line of its own with its label; the nested item's
+      // "(a)" was drawn as this item's "2.", and its keys acted on this item: TeX prints both)
+      const firstP = its[0] && its[0].type === 'p' && !its[0].li ? its[0] : null;
       const itemEnd = it.nodes.length ? it.nodes[it.nodes.length - 1].e : it.cmd.e;
       const meta = { kind, itemS: it.cmd.s, itemE: itemEnd, listS: nd.s, listE: nd.e, cmdE: it.cmd.e, empty: !its.length };
       if (lm) for (const x of its) if (x.lmPad == null) { x.lmPad = lm.text; if (x === firstP) x.lm = lm; }
