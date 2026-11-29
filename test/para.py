@@ -322,6 +322,28 @@ def r5_indent(page):
             check('R5: and TeX\'s PDF (%s, %s) indents the same paragraphs' % (eng, 'amsthm' if thm else 'LaTeX\'s theorems'), c['ok'] and pdf == want, {k: (pdf.get(k), v) for k, v in want.items() if pdf.get(k) != v})
 
 
+# ---- R5: what a document's own environment prints as it opens ------------------------------------------
+def r5_userenv(page):
+    """A document's own environment whose opening prints words (custom-environment's "Beispiel 1:" from
+    a list's \\item[...] and its counter) draws them before its text, numbered as TeX numbers them, its
+    optional argument after them; TeX's PDF has the same (pdfLaTeX, XeLaTeX, LuaLaTeX)."""
+    pre = ('\\newcounter{examplecounter}\n\\renewcommand{\\theexamplecounter}{\\arabic{examplecounter}}\n\\newenvironment{Beispiel}[1][]{%\n\\goodbreak%\n\\refstepcounter{examplecounter}%\n'
+           '\\begin{list}{}{\\setlength{\\rightmargin}{\\leftmargin}}%\n\\item[{\\textbf{Beispiel~\\theexamplecounter:}}]#1\\par\\nobreak}{%\n\\end{list}}\n'
+           '\\newenvironment{note}{\\par\\noindent\\textit{Note.}\\ }{\\par}\n')
+    doc = D('Intro.\n\n\\begin{Beispiel}[A title]\\label{b:one}\nFirst body.\n\\end{Beispiel}\n\n\\begin{Beispiel}\nSecond body.\n\\end{Beispiel}\n\n\\begin{note}\nMind this.\n\\end{note}\n\nSee \\ref{b:one}.', pre)
+    load_doc(page, doc); settle(page, 300)
+    t = page.evaluate("() => document.querySelector('#pages').textContent.replace(/[\\u200b]/g, '').replace(/\\u00a0/g, ' ').replace(/\\s+/g, ' ')")
+    want = ['Beispiel 1: A title', 'First body.', 'Beispiel 2:', 'Second body.', 'Note. Mind this.', 'See 1.']
+    pos = [t.find(w) for w in want]
+    check('R5: a document\'s own environment draws what its opening prints, numbered: Beispiel 1: A title, Beispiel 2:, Note., and \\ref gives 1', all(p >= 0 for p in pos) and pos == sorted(pos), (pos, t[:200]))
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+        pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in c['words'] for w in pg))
+        pp = [pt.find(w) for w in want]
+        check('R5: and TeX\'s PDF (%s) prints the same in the same order' % eng, c['ok'] and all(p >= 0 for p in pp) and pp == sorted(pp), (pp, pt[:200]))
+
+
 def hinting(p):
     """A Chromium that hints its fonts in full (CI's runner did): the page's words keep TeX's
     widths, not widths rounded to whole pixels, so the page puts them where TeX does"""
@@ -864,7 +886,7 @@ def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent):
+        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_userenv):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

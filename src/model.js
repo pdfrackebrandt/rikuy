@@ -2697,10 +2697,85 @@ class Builder {
       if (r) for (const it of r.items) if (it.type === 'p') it.look = look;
       if (r) { r.plain = true; return r; }
     }
+    // An environment of the document's own whose opening prints words (a heading "Example 1:", an
+    // \item[label] of a list it opens): those words drawn before its text, its counter stepped
+    if (ud) { const r = this.userEnv(nd, ctx, env, ud); if (r) return r; }
     // Unknown environment: render content with a small tag.
     const r = this.container(nd, ctx, env, { cls: (env.cls || '') + ' unk' });
     if (r && r.items.length) r.items[0].envTag = name;
     else return { f: ctx.f, s: nd.s, e: nd.e, items: [{ type: 'raw', f: ctx.f, s: nd.s, e: nd.e, is: nd.be, ie: nd.es, text: '\\begin{' + name + '}', verb: false, name }], fns: [] };
+    return r;
+  }
+
+  // What a \newenvironment's opening prints, as TeX runs it: the counters it steps (\stepcounter,
+  // \refstepcounter, which a \label inside then names) and their numbers where \theX, \arabic{X} and
+  // the like stand; an \item[label] of a list it opens is the label and what follows it; commands
+  // that print nothing go; #1 is the optional argument given (its words editable there), #2 on the
+  // groups the body starts with. Drawn before the first paragraph, or as a paragraph of its own
+  // where the opening ends with \par. null where the opening prints nothing.
+  userEnv(nd, ctx, env, ud) {
+    let B = String(ud.begin || '').slice(0, 4000);
+    if (!/[A-Za-z0-9]/.test(B.replace(/\\[A-Za-z@]+\*?|#\d/g, ''))) return null;
+    const stepped = [];
+    for (const m of B.matchAll(/\\(ref)?stepcounter\s*\{([^{}]{1,40})\}/g)) {
+      const k = 'u:' + m[2].trim();
+      this.c[k] = (this.c[k] || 0) + 1;
+      stepped.push({ name: m[2].trim(), ref: !!m[1], n: this.c[k] });
+    }
+    const val = (name, style) => this.counterText(this.c['u:' + name] || 0, style);
+    // (\theX as the document defines it, else arabic)
+    B = B.replace(/\\the([A-Za-z@]{1,40})/g, (all, name) => { if (this.c['u:' + name] == null) return all; const M = this.textMacros.get('the' + name); return M && !M.nargs ? M.body : '\\arabic{' + name + '}'; });
+    B = B.replace(/\\(arabic|roman|Roman|alph|Alph)\s*\{([^{}]{1,40})\}/g, (all, st, name) => (this.c['u:' + name.trim()] == null ? all : val(name.trim(), st)));
+    const it = /\\item\s*\[/.exec(B);
+    if (it) {
+      let d = 0, k = it.index + it[0].length;
+      for (; k < B.length; k++) { if (B[k] === '{') d++; else if (B[k] === '}') d--; else if (B[k] === ']' && d <= 0) break; }
+      B = B.slice(it.index + it[0].length, k) + ' ' + B.slice(k + 1);
+    }
+    const par = /\\par\b[^]*$/.test(B) && !/[A-Za-z0-9]/.test(B.slice(B.search(/\\par\b[^]*$/)).replace(/\\[A-Za-z@]+\*?|[{}\s%]/g, ''));
+    // (what prints nothing: lists and environments it opens, spacing, breaks, counters, labels, settings)
+    B = B.replace(/\\begin\s*\{(?:list|trivlist)\}\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}\s*){0,2}/g, ' ').replace(/\\(?:begin|end)\s*\{[^{}]{1,40}\}/g, ' ')
+      .replace(/\\(?:(?:ref)?stepcounter|setcounter|addtocounter|label|vspace\*?|hspace\*?|setlength|addtolength|color|par|noindent|indent|nobreak|goodbreak|smallskip|medskip|bigskip|centering|raggedright|raggedleft|item|ignorespaces|leavevmode|newline|linebreak|pagebreak|nopagebreak|samepage)\b\s*(?:\{[^{}]{0,200}\}\s*){0,2}/g, ' ');
+    const plain = B.replace(/#\d/g, 'x').replace(/\\[A-Za-z@]+\*?/g, '').replace(/[{}\s~]/g, '');
+    if (!plain) return null;
+    // #1 from the optional argument, #2 on from the groups the body starts with
+    const opt = nd.args[0] && nd.args[0].o ? nd.args[0] : null;
+    const argv = [opt ? { text: ctx.src.slice(opt.is, opt.ie), at: opt.is } : { text: '', at: -1 }];
+    let nodes = nd.nodes, k0 = 0;
+    for (let a = opt ? 1 : 0; a < (ud.nargs || 0); a++) {
+      while (k0 < nodes.length && (nodes[k0].t === 'comment' || (nodes[k0].t === 'text' && !ctx.src.slice(nodes[k0].s, nodes[k0].e).trim()))) k0++;
+      const g = nodes[k0];
+      if (!g || g.t !== 'group') break;
+      argv[a] = { text: ctx.src.slice(g.s + 1, g.e - 1), at: g.s + 1 };
+      k0++;
+    }
+    if (!opt && (ud.nargs || 0) >= 1) argv.unshift(...[]);
+    const src = [], pm = [];
+    for (let k = 0; k < B.length && src.length < 4000; k++) {
+      if (B[k] === '#' && /\d/.test(B[k + 1] || '')) {
+        const a = argv[+B[k + 1] - 1];
+        if (a) for (let j = 0; j < a.text.length; j++) { src.push(a.text[j]); pm.push(a.at < 0 ? -1 : ctx.pm ? ctx.pm[a.at + j] : a.at + j); }
+        k++;
+        continue;
+      }
+      src.push(B[k]); pm.push(-1);
+    }
+    pm.push(-1);
+    const text = src.join(''), sub = { f: ctx.f, src: text, pm: Int32Array.from(pm) };
+    const fns = [];
+    const kids = this.inl(parse(text, { userSigs: this.userSigs }), sub, fns);
+    trimInl(kids);
+    if (!kids.length) return null;
+    const saveT = this.lastTarget, last = stepped.filter((x) => x.ref).pop();
+    if (last) this.lastTarget = { num: String(last.n), kind: last.name };
+    this.use('ue' + JSON.stringify(stepped) + text);
+    const r = this.container({ ...nd, nodes: nodes.slice(k0) }, ctx, env, { noIndentFirst: true });
+    this.lastTarget = saveT;
+    const lead = [{ k: 'mac', f: ctx.f, s: nd.s, e: nd.be, kids, name: nd.name, ro: true }];
+    const first = r.items[0];
+    if (!par && first && first.type === 'p') { first.lead = [...lead, { k: 'chr', text: ' ', cls: 'sp' }]; first.indent = false; }
+    else r.items.unshift({ type: 'p', inl: [], lead, indent: false, cls: env.cls || '', ctx: 'p', f: ctx.f, dir: this.dirOf() });
+    r.fns.push(...fns);
     return r;
   }
 
