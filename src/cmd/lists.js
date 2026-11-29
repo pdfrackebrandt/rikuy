@@ -621,7 +621,11 @@ export const methods = {
     const { L, k, f, src } = I, it = L.items[k];
     // (a description's too, its new item's \item[] no label: Enter there took the item out and put
     // the caret after the whole list, and the next Enter wrote \item[] outside it)
-    if (itemWords(src, it) || it.lists.length || (it.lab && /\S/.test(src.slice(it.lab.is, it.lab.ie))) || k + 1 >= L.items.length || !this.listAlone(f, L.s, L.e)) return false;
+    // (inside a theorem, a quote or a minipage too, where the list stands on lines of its own: the
+    // halves and the empty paragraph between them are that environment's; the words typed there
+    // went after the whole list, review B5)
+    const own = (p, q) => /(^|\n)[ \t]*$/.test(src.slice(Math.max(0, p - 200), p)) && /^[ \t]*(%[^\n]*)?(\r?\n|$)/.test(src.slice(q, q + 200));
+    if (itemWords(src, it) || it.lists.length || (it.lab && /\S/.test(src.slice(it.lab.is, it.lab.ie))) || k + 1 >= L.items.length || !(this.listAlone(f, L.s, L.e) || own(L.s, L.e))) return false;
     const NL = /\r\n/.test(src) ? '\r\n' : '\n';
     if (k === 0) return this.listEmptyFirst(I, f, src, NL);
     const prev = L.items[k - 1], next = L.items[k + 1];
