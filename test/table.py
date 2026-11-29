@@ -988,6 +988,35 @@ def compiled(page):
           r['ok'] and not r['problems'] and all(w.replace(' ', '') in r['text'].replace(' ', '') for w in words), {k: r[k] for k in ('ok', 'pages', 'problems')} | {'missing': [w for w in words if w.replace(' ', '') not in r['text'].replace(' ', '')]})
 
 
+# ---- R5: what the page draws of a longtable, as TeX prints it --------------------------------------------
+LT = WRAP('Some text before.\n\\begin{longtable}{ll}\n\\caption{Long data}\\label{tab:a}\\\\\n\\hline\nHA & HB \\\\\n\\hline\n\\endfirsthead\n'
+          '\\caption[]{Long data (continued)}\\\\\n\\hline\nHA & HB \\\\\n\\hline\n\\endhead\n\\hline\n\\endfoot\nr1 & r2 \\\\\nr3 & r4 \\\\\n\\end{longtable}\n'
+          '\\begin{longtable}{ll}\n\\caption*{No number here}\\\\\nwide & cell \\\\\n\\end{longtable}\n'
+          '\\begin{table}[h]\\centering\n\\begin{tabular}{l}x\\end{tabular}\n\\caption{Float table}\n\\end{table}\nSee Table~\\ref{tab:a}.', '\\usepackage{longtable}\n')
+
+
+def r5_longtable(page):
+    """A longtable's \\caption rows print "Table 1:", \\caption* none; the continued caption of a head
+    that \\endfirsthead replaces is not on the first page; the foot comes after the rows; every longtable
+    steps the table counter (a float after two is Table 3); a \\label in it gives its number. Then the
+    same in TeX's PDF on pdfLaTeX, XeLaTeX and LuaLaTeX."""
+    load_doc(page, LT); settle(page, 200)
+    rows = page.evaluate("() => [...document.querySelectorAll('#pages table.tab')].map((t) => [...t.rows].map((r) => r.textContent.replace(/\\u200b/g, '').trim()))")
+    text = page.evaluate("() => document.querySelector('#pages').textContent.replace(/\\u200b/g, '').replace(/\\u00a0/g, ' ')")
+    check('R5: a longtable\'s caption row is drawn "Table 1: Long data", its continued caption not on the first page', rows and rows[0][0] == 'Table 1: Long data' and 'continued' not in text, rows[:2])
+    check('R5: its head once, then the rows, then the foot\'s rule at the end', rows and [r for r in rows[0] if r] == ['Table 1: Long data', 'HAHB', 'r1r2', 'r3r4'] and rows[0][-1] == '', rows[:1])
+    check('R5: \\caption* has no number; each longtable steps the counter, so the float after two is Table 3; \\ref gives 1',
+          len(rows) > 1 and rows[1][0] == 'No number here' and 'Table 3: Float table' in text and 'See Table 1.' in text, [rows[1:], text[-80:]])
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')):
+        print('SKIP the longtable compiled in the page: no TeX tree in %s' % DIST)
+        return
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        r = pdf_of(page, '% !TEX program = ' + eng + '\n' + LT)
+        t = re.sub(r'\s+', ' ', r['text'])
+        check('R5: in TeX\'s PDF (%s) the same: Table 1: Long data, no continued caption, No number here, Table 3, Table 1 referenced' % eng,
+              r['ok'] and 'Table 1: Long data' in t and 'continued' not in t and 'No number here' in t and 'Table 3: Float table' in t and 'See Table 1.' in t, {'ok': r['ok'], 'problems': r['problems'], 'text': t[:300]})
+
+
 # ---- R3: alt text, the Height and Width boxes, phones ------------------------------------------------------
 def r3_tables(page):
     """A table's alt text as a "% alt:" line before it (LaTeX's tagging has no field for one): the command,
@@ -1065,7 +1094,7 @@ def run():
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         names = sys.argv[1:]
-        for f in (inserting, tabs_and_trips, keys_and_select, cell_edges, cell_lines, updown, formula_cells, paste_cells, caption_enter, caret_after_ops, the_rest, drawing, reviewed, verified, compiled, r3_tables):
+        for f in (inserting, tabs_and_trips, keys_and_select, cell_edges, cell_lines, updown, formula_cells, paste_cells, caption_enter, caret_after_ops, the_rest, drawing, reviewed, verified, compiled, r3_tables, r5_longtable):
             if names and f.__name__ not in names:
                 continue
             try: f(page)

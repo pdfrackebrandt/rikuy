@@ -3101,6 +3101,20 @@ class Builder {
     // (where each cell starts: an empty cell, && or & \\, has no node to hold the caret)
     let at = specArg ? specArg.e : nd.s;
     const pushCell = () => { cell.p0 = at; row.cells.push(cell); cell = []; };
+    // longtable: a float of its own. It steps the table counter as it starts (\LT@array's
+    // \refstepcounter), so a \label anywhere in it gives its number and its \caption rows print
+    // "Table n:"; its marks say which rows TeX prints where: the first head (\endfirsthead's, else
+    // \endhead's) at the top, the last foot (\endlastfoot's, else \endfoot's) at the end, the other
+    // head and foot only where it runs over a page, a \kill row nowhere
+    const lt = nd.name === 'longtable', marks = [], saveT = this.lastTarget;
+    let ltNum = '';
+    if (lt) {
+      if (this.c.table == null) this.c.table = 0;
+      this.c.table++;
+      ltNum = this.withinPrefix('table') + this.c.table;
+      this.lastTarget = { num: ltNum, kind: 'table' };
+      this.use('Ftable' + ltNum);
+    }
     const pushRow = (sepEnd) => {
       pushCell();
       const empty = row.cells.length === 1 && row.cells[0].every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()));
@@ -3112,6 +3126,7 @@ class Builder {
     for (const n of nd.nodes) {
       if (n.t === 'special' && n.ch === '&') { pushCell(); at = n.e; continue; }
       if (n.t === 'cmd' && (n.name === '\\' || n.name === 'tabularnewline')) { pushRow(n.e); at = n.e; continue; }
+      if (lt && n.t === 'cmd' && n.name === 'kill') { const k = rows.length; pushRow(n.e); at = n.e; if (rows.length > k) rows[k].killed = true; continue; }
       if (n.t === 'cmd' && /^(hline|toprule|midrule|bottomrule|cline|cmidrule|specialrule|addlinespace|morecmidrules|hhline)$/.test(n.name)) {
         if (cell.every((x) => x.t === 'comment' || (x.t === 'text' && !ctx.src.slice(x.s, x.e).trim())) && row.cells.length === 0) {
           const kindR = n.name === 'toprule' || n.name === 'bottomrule' ? 'heavy' : n.name === 'addlinespace' ? 'space' : 'light';
@@ -3128,6 +3143,11 @@ class Builder {
       }
       // (\noalign{…} between rows, as pandoc writes after each rule, and longtable's markers: no cell's)
       if (n.t === 'cmd' && /^(noalign|endhead|endfirsthead|endfoot|endlastfoot)$/.test(n.name) && row.cells.length === 0 && cell.every((x) => x.t === 'comment' || (x.t === 'text' && !ctx.src.slice(x.s, x.e).trim()))) {
+        // (the rules before a mark are the part's it ends: \hline\endfirsthead closes the first head)
+        if (lt && n.name !== 'noalign') {
+          if (pendingRules.length) { rows.push({ cells: [], top: [], s: at, e: n.s, rulesAbove: pendingRules, empty: true }); pendingRules = []; }
+          marks.push({ name: n.name, at: rows.length });
+        }
         cell = [];
         at = n.e;
         continue;
@@ -3141,11 +3161,42 @@ class Builder {
       const empty = row.cells.every((c) => c.every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim())));
       if (!empty || pendingRules.length) rows.push({ ...row, empty });
     }
-    const outRows = rows.map((r) => {
+    let order = rows.map((r, i) => i);
+    if (lt && marks.length) {
+      const part = rows.map(() => 'body');
+      let from = 0;
+      for (const m of marks) { for (let i = from; i < m.at; i++) part[i] = m.name; from = Math.max(from, m.at); }
+      const has = (k) => marks.some((m) => m.name === k), foot = has('endlastfoot') ? 'endlastfoot' : 'endfoot';
+      const first = (k) => k === 'body' || k === 'endfirsthead' || (k === 'endhead' && !has('endfirsthead'));
+      order = order.filter((i) => first(part[i])).concat(order.filter((i) => part[i] === foot));
+    }
+    // (a longtable's \caption row: "Table n: words" across the table, centred, as \LT@makecaption
+    // sets it; \caption* and \caption[]{..} of a head that repeats it, the same number or none)
+    const blankN = (x) => x.t === 'comment' || (x.t === 'text' && !ctx.src.slice(x.s, x.e).trim());
+    let listed = false;
+    const capRow = (r) => {
+      if (!lt || r.empty || r.cells.length !== 1) return null;
+      const vis = r.cells[0].filter((x) => !blankN(x)), c = vis.find((x) => x.t === 'cmd' && x.name === 'caption');
+      if (!c || !vis.every((x) => x === c || (x.t === 'cmd' && x.name === 'label'))) return null;
+      for (const x of vis) if (x !== c) this.label(this.argText(ctx, x.args[0]), ctx);
+      const a = c.args[1], kids = a ? this.inl(a.nodes, ctx, fns) : [];
+      if (a && !kids.length) kids.push({ k: 'seg', f: ctx.f, t: '\u200b', map: [a.is, a.is], ph: true });
+      if (!c.star && !listed && !(c.args[0] && !this.argText(ctx, c.args[0]).trim())) {
+        listed = true;
+        const sh = c.args[0] && c.args[0].nodes ? this.inl(c.args[0].nodes, ctx, []) : null;
+        this.captions.push({ kind: 'table', num: ltNum, text: this.plain(sh || kids), parts: this.tocParts(sh || kids), f: ctx.f, s: c.s });
+      }
+      return { inl: c.star ? kids : [{ k: 'chr', text: 'Table ' + ltNum + ': ', cls: 'caplab' }, ...kids], span: cols.length, align: 'c', bg: null, rowbg: null, cap: true };
+    };
+    const outRows = order.filter((i) => !rows[i].killed).map((i) => {
+      const r = rows[i];
+      const cap = capRow(r);
+      if (cap) return { rules: r.rulesAbove, empty: false, cells: [cap] };
       // (each cell knows its column, for the column's own bold, colour and alignment)
       let col = 0;
       return { rules: r.rulesAbove, empty: r.empty, cells: r.empty ? [] : r.cells.map((c) => { const x = this.tableCell(c, ctx, fns, col, cols); col += x.span; return x; }) };
     });
+    if (lt) this.lastTarget = saveT;
     // the columns stay in their order; the words in the cells run the way the text around runs
     const t = { type: 'tabular', cols, rows: outRows, f: ctx.f, s: nd.s, e: nd.e, fns, dir: this.dirOf() };
     // (G2) a tabularx's width, which its X columns fill: a share of the line or a length

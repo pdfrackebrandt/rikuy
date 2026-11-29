@@ -670,13 +670,17 @@ export class Renderer {
           const td = document.createElement('td');
           const colInfo = p.cols[col] || {};
           td.className = 'al-' + (c.align === 'p' ? 'l' : c.align);
-          if (colInfo.vl) td.classList.add('vl');
-          if (colInfo.vl > 1) td.classList.add('vl2');
           const lastCol = p.cols[col + c.span - 1] || {};
-          if (lastCol.vr) td.classList.add('vr');
-          if (lastCol.vr > 1) td.classList.add('vr2');
+          // (a longtable's caption: across the table, no column's rules)
+          if (c.cap) td.classList.add('lt-cap');
+          else {
+            if (colInfo.vl) td.classList.add('vl');
+            if (colInfo.vl > 1) td.classList.add('vl2');
+            if (lastCol.vr) td.classList.add('vr');
+            if (lastCol.vr > 1) td.classList.add('vr2');
+          }
           if (c.span > 1) td.colSpan = c.span;
-          if (colInfo.align === 'p' && colInfo.w) td.classList.add('pcol');
+          if (colInfo.align === 'p' && colInfo.w && !c.cap) td.classList.add('pcol');
           for (const pr of partial) if (col + 1 >= pr.range[0] && col + 1 <= pr.range[1]) td.classList.add(pr.kind === 'heavy' ? 'cr-heavy' : 'cr-top');
           td.dataset.ctx = 'cell';
           // a cell's words run right to left
