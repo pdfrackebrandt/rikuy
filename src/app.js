@@ -4306,7 +4306,11 @@ class App {
     const inFmts = !!fw && braceDepth(src, fw.p) === (fw.close.match(/\}/g) || []).length;
     const noteFmts = !!fw && !inFmts && !!fw.close && inNote(fw.p, (fw.close.match(/\}/g) || []).length);
     let fmtOnly = inFmts || noteFmts;
-    const inline = inArg || (!whole && !!(el && el.closest && el.closest('td, .it.h, .cap')));
+    // (an item of an inline list, enumitem's enumerate* or paralist's inparaenum, is a run of words
+    // in a line: a list or paragraphs pasted there go in as words, on the line. A list went in
+    // whole, and TeX looped without end, never making the PDF: round 5, the corpus's letter-dsgvo)
+    const inlineList = !whole && !c.ghost && allLists(readLists(src)).some((L) => L.be <= at0 && at0 <= L.es && /^(?:itemize|enumerate|description)\*$|^inpara(?:enum|item)$/.test(L.name) && !L.items.some((it) => it.lists.some((M) => M.s <= at0 && at0 <= M.e)));
+    const inline = inArg || inlineList || (!whole && !!(el && el.closest && el.closest('td, .it.h, .cap')));
     // (copied LaTeX put in a heading, a table's cell or a caption, whose argument a paragraph
     // break ends, goes in as one line: src/paste.js oneLineLatex. Pasted as it was,
     // \section{Intro\section{Background}...} or a list in a heading stopped TeX. A footnote or a
@@ -4317,7 +4321,7 @@ class App {
     // went in as they were, and TeX stopped, "Paragraph ended before \closing was complete";
     // round 5: the corpus's internet-sonderkuendigung, and a frame pasted into a frame's title)
     const noPar = !!latex && inArg && !fmtOnly && /\n[ \t]*\n|\\begin\s*\{/.test(latex) && !!el && this.wrapBreak(el, c.f, at0).refuse;
-    if (latex && !whole && el && el.closest && (el.closest('td, th, .it.h, .cap, .it.ttl') || noPar)) latex = oneLineLatex(latex, !!el.closest('td, th'));
+    if (latex && !whole && el && el.closest && (el.closest('td, th, .it.h, .cap, .it.ttl') || noPar || inlineList)) latex = oneLineLatex(latex, !!el.closest('td, th'));
     else if (latex && inArg) latex = headingsAsWords(latex);
     const pre = this.src(this.main).split(/\\begin\s*\{document\}/)[0];
     const o = { prev: src[at0 - 1] || ' ', hyperref: /\\usepackage(\[[^\]]*\])?\{[^}]*hyperref/.test(pre), booktabs: /\\usepackage(\[[^\]]*\])?\{[^}]*booktabs/.test(pre), inlineOnly: inline,
@@ -8525,14 +8529,17 @@ class App {
     this.passNo = 0;
     this.passStart = 0;
     clearInterval(this.compileTick);
+    // (the limit said as it runs, "stops by itself at 5 min", and the time left: round 5, a list pasted
+    // into an inline list made TeX loop, and the pane counted seconds with no end in sight)
+    const limit = this.texLimit || 300;
     this.compileTick = setInterval(() => {
       if (!this.passStart) return;
       const t = Math.round((Date.now() - this.passStart) / 1000);
       if (t >= 4) {
-        st.innerHTML = 'Typesetting' + (this.passNo > 1 ? ', pass ' + this.passNo : '') + '… ' + t + ' s';
+        st.innerHTML = 'Typesetting' + (this.passNo > 1 ? ', pass ' + this.passNo : '') + '… ' + t + ' s <span class="pdf-limit">(Stop, or it stops by itself at ' + (limit >= 120 ? Math.round(limit / 60) + ' min' : limit + ' s') + ')</span>';
         $('#pdf-re').textContent = 'Stop';
       }
-      if (t >= 300) { clearInterval(this.compileTick); this.stopPdf(true); }
+      if (t >= limit) { clearInterval(this.compileTick); this.stopPdf(true); }
     }, 1000);
     const bibSig = textSig('', [...this.files].filter(([n]) => /\.(bib|bibtex)$/i.test(n)));
     try {
@@ -8629,8 +8636,15 @@ class App {
         this.stopped = false;
         st.innerHTML = '<b>' + (this.engineLabel || 'TeX') + '</b> stopped';
         msg.hidden = false; msg.classList.remove('ok');
-        msg.innerHTML = '<b>Stopped after ' + Math.round((Date.now() - this.compileStart) / 1000) + ' s.</b> A loop in a macro, or a very long document, keeps TeX busy.';
+        msg.innerHTML = '<b>Stopped after ' + Math.round((Date.now() - this.compileStart) / 1000) + ' s.</b> A loop in a macro, or a very long document, keeps TeX busy.' + (this.lastPdf ? ' The PDF shown is the last one TeX made.' : '');
         said = st.textContent + '. ' + msg.textContent;
+        // (and a problem in the list, so the person sees why there is no new PDF: the last one made
+        // stays in the pane, and a script asking for the PDF reads why)
+        const why2 = (this.stopAuto ? (this.engineLabel || 'TeX') + ' ran without finishing and was stopped' : (this.engineLabel || 'TeX') + ' was stopped') + ' after ' + Math.round((Date.now() - this.compileStart) / 1000) + ' s: a loop in a macro (a list inside an inline list, a command that calls itself) or a very long document keeps it busy. The PDF shown is the last one made.';
+        this.lastCompile.failed = why2;
+        this.texIssues = [{ sev: 'error', f: this.main, p: 0, line: null, msg: why2, key: 'tex:stopped', tex: true }];
+        this.problemsSoon();
+        this.stopAuto = false;
         this.compileAgain = false;
         return;
       }
@@ -8717,7 +8731,8 @@ class App {
     if (!this.tex || !this.compiling) return;
     this.stopped = true;
     this.tex.stop();
-    if (auto) this.toast((this.engineLabel || 'TeX') + ' ran for 5 minutes without finishing, so it was stopped.', 6000);
+    this.stopAuto = !!auto;
+    if (auto) { const L = this.texLimit || 300; this.toast((this.engineLabel || 'TeX') + ' ran for ' + (L >= 120 ? Math.round(L / 60) + ' minutes' : L + ' seconds') + ' without finishing, so it was stopped.', 6000); }
   }
 
   // a different project: its PDF and pdfLaTeX's verdict start over

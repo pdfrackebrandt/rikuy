@@ -29,7 +29,8 @@ over a page's end take one letter; cells cleared from a bold word, bold over \\v
 and a file read in inside a figure drawn as one thing; \\lipsum's and nomencl's arguments no words;
 paragraphs pasted into a letter's closing or a frame's title on one line; cells copied on the page
 pasted into a cell with their formulas; a paragraph joined into a heading leaves \\goodbreak after it and
-\\protects a fragile command.
+\\protects a fragile command; a list pasted into an inline list as words; a compile that runs on stops at its
+limit, said while it runs, the last PDF kept.
 
   python3 dogfood.py [part ...]   parts: formula arrows textfield styles table caption cite paste
                                   split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real real2
@@ -1145,6 +1146,34 @@ def real2(page):
     s_ = src(page)
     check('real2: Delete at a heading\'s end joins the paragraph, \\goodbreak after it, \\keys protected', '\\section{Sprungtypen Die beiden Sprungtypen werden erklärt. Drücke \\protect\\keys{Tab} und \\textbf{fett} hier.} \\goodbreak' in ' '.join(s_.split()) and '\n\n' not in s_[s_.find('\\section'):s_.find('\\goodbreak')], s_[s_.find('\\section'):][:200])
     three(page, s_, 'real2 paragraph joined into a heading', ('Sprungtypen Die beiden',))
+    # A list pasted into an item of an inline list (enumitem's enumerate*) goes in as words on the
+    # line: it went in whole, and TeX looped without end (the corpus's letter-dsgvo). And a compile
+    # that does not end shows its limit with Stop, stops by itself there, keeps the last PDF made
+    # and lists why
+    Dl2 = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath}\n\\usepackage[inline]{enumitem}').replace('Agent income here.', 'Tools: \\begin{enumerate*}[label=(\\roman*)]\n\\item firewall;\n\\item audit tools.\n\\end{enumerate*}\n\n\\begin{itemize}\n\\item Copied one\n\\item Copied two\n\\end{itemize}')
+    load_doc(page, Dl2)
+    select_between(page, 'Copied one', 0, 'Copied two', 10); settle(page, 100)
+    k.press('Control+c'); settle(page, 150)
+    click_text(page, 'firewall', 8); k.press('Control+v'); settle(page, 300)
+    s_ = src(page)
+    inl = s_[s_.find('\\begin{enumerate*}'):s_.find('\\end{enumerate*}')]
+    check('real2: a list pasted into an item of enumerate* goes in as words on the line', 'Copied one' in inl and 'Copied two' in inl and '\\begin{itemize}' not in inl and inl.count('\\item') == 2, inl)
+    if TEX:
+        page.set_default_timeout(300000)
+        r = page.evaluate("async () => { const r = await window.rikuy.api.compile(); return [r.ok, r.problems.filter((p) => p.severity === 'error').map((p) => p.message)]; }")
+        check('real2: and it compiles', r[0] and not r[1], r)
+        page.evaluate('window.rikuy.texLimit = 8')
+        load_doc(page, Dl2.replace('\\item audit tools.', '\\item audit tools\n\\begin{enumerate}\n\\item nested\n\\end{enumerate}'))
+        page.evaluate("() => { window.__r = null; window.rikuy.api.compile().then((r) => { window.__r = { ok: r.ok, problems: r.problems.map((p) => p.message) }; }); }")
+        page.wait_for_timeout(6000)  # (the time itself is under test: the note while TeX runs)
+        note = page.evaluate("document.getElementById('pdf-status').textContent + ' | ' + document.getElementById('pdf-re').textContent")
+        check('real2: a compile running on says its limit and offers Stop', 'stops by itself at 8 s' in note and 'Stop' in note, note)
+        until(page, '() => !!window.__r', timeout=60000)
+        r = page.evaluate('window.__r')
+        kept = page.evaluate("!!window.rikuy.lastPdf && !!document.querySelector('#pdf-host canvas, #pdf-host .pdf-page, #pdf-host img')")
+        check('real2: at its limit it stops, keeps the last PDF and lists why', not r['ok'] and any('stopped' in x and 'last one made' in x for x in r['problems']) and kept, (r, kept))
+        page.evaluate('window.rikuy.texLimit = 0')
+        page.set_default_timeout(30000)
 
 
 with sync_playwright() as p:
