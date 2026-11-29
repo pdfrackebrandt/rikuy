@@ -1925,7 +1925,9 @@ const STYLE = [
   'button:hover { text-decoration: underline; }',
   'button:focus-visible { outline: 2px solid #2a78d6; outline-offset: 1px; }',
   '#rk-e { margin: 4px 40px; color: #b3261e; font: 12px system-ui, sans-serif; }',
-  '.rk-dk { color-scheme: dark; }',
+  // (the dark paper's colour, as theme() has it: a dark frame on a page that is not dark gets the
+  // browser's own near black behind it, a black box round the figure on the dark page)
+  '.rk-dk { color-scheme: dark; background: #1e2227; }',
   '.rk-dk body { color: #e4e7eb; }',
   '.rk-dk output { color: #a9b2bc; }',
   '.rk-dk button { color: #8cc4f2; }',
