@@ -25,7 +25,7 @@ Round five, a second sweep of real documents (`real2`): a selection over a headi
 nested lists, deleted or typed over, takes whole the commands, items and lists it holds; italic
 over paragraphs with comment lines between them closes each wrapper before the comments;
 enumitem's (\\Roman{*}) labels drawn (I), (II); Backspace and Delete where a word is hyphenated
-over a page's end take one letter; cells cleared from a bold word.
+over a page's end take one letter; cells cleared from a bold word, bold over \\verb and \\multicolumn.
 
   python3 dogfood.py [part ...]   parts: formula arrows textfield styles table caption cite paste
                                   split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real real2
@@ -1068,6 +1068,16 @@ def real2(page):
     s_ = src(page)
     check('real2: a selection over cells from inside a bold word clears the cells, braces balanced', '\\hline\n &  \\\\ \\hline\n & tisch \\\\ \\hline' in s_ or '\\hline\n &  \\\\ \\hline\n &  \\\\ \\hline' in s_, s_[s_.find('\\begin{tab'):][:200])
     three(page, s_, 'real2 cells cleared from a bold word', ())
+    # Bold over words with \verb in them: \verb stays out of the wrapper ("\verb illegal in
+    # argument", the corpus's booka4); over a table with a \multicolumn cell, the wrapper goes inside
+    # it ("Misplaced \omit", the corpus's causality talk)
+    Dv = DOC.replace('Agent income here.', 'It calls \\verb+strcpy+ without checks.\n\n\\begin{tabular}{lrr}\nCase & \\multicolumn{2}{c}{Outcome} \\\\\nSmall & 93 & 87 \\\\\n\\end{tabular}')
+    load_doc(page, Dv)
+    select_between(page, 'It calls', 0, 'Small', 5); settle(page, 150)
+    k.press('Control+b'); settle(page, 300)
+    s_ = src(page)
+    check('real2: bold leaves \\verb out and goes inside \\multicolumn', '\\verb+strcpy+' in s_ and '\\textbf{\\verb' not in s_ and '\\multicolumn{2}{c}{\\textbf{Outcome}}' in s_, s_[s_.find('\\begin{doc'):][:300])
+    three(page, s_, 'real2 bold over \\verb and \\multicolumn', ('strcpy', 'Outcome'))
 
 
 

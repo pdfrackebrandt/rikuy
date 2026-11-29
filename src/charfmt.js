@@ -716,6 +716,19 @@ export function segmentsOf(src, a, b) {
       if (z > i) { cuts.push([i, z]); i = z - 1; continue; }
     }
     if (c === '\\' && open.length && /^\\par(?![A-Za-z])/.test(src.slice(i, i + 5))) { for (const o of open) o.par = true; cuts.push([i, i + 4]); i += 3; continue; }
+    // (\verb and the like no command's argument may hold, "\verb illegal in argument": they stay
+    // out of the wrapper, as a \par does; round 5, the corpus's booka4)
+    const vm = c === '\\' ? /^\\(?:verb\*?|Verb|lstinline|mintinline\s*\{[^{}]*\})(?![A-Za-z])/.exec(src.slice(i, i + 40)) : null;
+    if (vm) {
+      const q = i + vm[0].length, d = src[q];
+      const z = d === '{' ? closeBy(src, q, b) - 1 : d && !/[\s*a-zA-Z]/.test(d) ? src.indexOf(d, q + 1) : -1;
+      if (z > q && z < b) { for (const o of open) o.par = true; cuts.push([i, z + 1]); i = z; continue; }
+    }
+    // (a cell's \multicolumn must come first in its cell, "Misplaced \omit" inside a wrapper: the
+    // command and its first two arguments are a cut, and the brace closing its third, so the
+    // wrapper goes round the words inside it; round 5, the corpus's causality talk)
+    const mc = c === '\\' && !open.length ? /^\\multicolumn\s*\{[^{}]*\}\s*\{[^{}]*\}\s*\{/.exec(src.slice(i, i + 120)) : null;
+    if (mc && i + mc[0].length <= b) { cuts.push([i, i + mc[0].length]); i += mc[0].length - 1; continue; }
     if (c === '\\') { i++; continue; }
     if (c === '&' && !open.length) { cuts.push([i, i + 1]); continue; }
     if (c === '%') { const z = src.indexOf('\n', i); if (z < 0 || z >= b) break; i = z; continue; }

@@ -595,4 +595,13 @@ ok('a wrapper over parts with comments closes before them; comment lines alone g
   assert.equal(r.text, '{\\raggedright Developer\\\\\n\\textit{Building it}} \\textbf{tail}\n\n%------\n% WORK -0-\n\n{\\raggedleft \\textbf{2012}\\par}\n\n\\textbf{End} % note\n\n\\textbf{Last} here.');
 });
 
+// (round 5: \verb inside a wrapper, "\verb illegal in argument" (the corpus's booka4); a cell's
+// \multicolumn inside one, "Misplaced \omit" (the corpus's causality talk))
+ok('\\verb stays out of a wrapper; a wrapper goes inside a cell\'s \\multicolumn', () => {
+  const w = (src, from, to, g = 'italic', c = 'emph') => F.wrapIn(src, src.indexOf(from), src.indexOf(to) + to.length, g, { cmd: c }).text;
+  assert.equal(w('Uses \\verb+strcpy+ calls here.', 'Uses', 'here'), '\\emph{Uses} \\verb+strcpy+ \\emph{calls here}.');
+  assert.equal(w('A {\\bf uses \\verb|x| ok} end.', 'A', 'end'), '\\emph{A} {\\bf \\emph{uses} \\verb|x| \\emph{ok}} \\emph{end}.');
+  assert.equal(w('\\begin{tabular}{lr}\nAa & \\multicolumn{2}{c}{Erfolg} \\\\\nKleine & 93 \\\\\n\\end{tabular}', 'Aa', 'Kleine'), '\\begin{tabular}{lr}\n\\emph{Aa} & \\multicolumn{2}{c}{\\emph{Erfolg}} \\\\\n\\emph{Kleine} & 93 \\\\\n\\end{tabular}');
+});
+
 console.log('font: ' + n + ' groups of checks passed');
