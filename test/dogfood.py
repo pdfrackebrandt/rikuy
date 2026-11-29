@@ -1034,8 +1034,6 @@ def real2(page):
     # Word's do. Delete took the rest of the paragraph with a join, Backspace all of it on the page
     # before (the corpus's index: 593 characters gone)
     L = 'Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.'
-    paras = '\n\n'.join(' '.join([L] * (3 + i % 3)) for i in range(12))
-    load_doc(page, '\\documentclass{article}\n\\begin{document}\n' + paras + '\n\\end{document}\n')
     SPLIT = """() => { const pages = [...document.querySelectorAll('#pages .page')], txt = (x) => x.firstChild && x.firstChild.nodeType === 3 && x.firstChild.data.trim();
       const at = (node, off) => { const r = document.createRange(); r.setStart(node, off); r.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(r); const c = window.rikuy.caretNow(); return c && c.a; };
       document.getElementById('pages').focus();
@@ -1046,7 +1044,13 @@ def real2(page):
         if (pa != null && pa === pb && /[a-z]$/.test(A.firstChild.data.trimEnd()) && /^[a-z]/.test(B.firstChild.data)) return { i, p: pa, a: A.firstChild.data.slice(-12), b: B.firstChild.data.slice(0, 12) };
       }
       return null; }"""
-    sp = page.evaluate(SPLIT)
+    # (where a page ends is the layout's: the first of a few documents whose page ends in a word's middle)
+    sp = None
+    for n in (3, 1, 2, 4, 5, 6, 7, 8):
+        paras = '\n\n'.join(' '.join([L] * (n + i % 3)) for i in range(12))
+        load_doc(page, '\\documentclass{article}\n\\begin{document}\n' + paras + '\n\\end{document}\n')
+        sp = page.evaluate(SPLIT)
+        if sp: break
     check('real2: the test document has a word hyphenated over a page\'s end', sp is not None, sp)
     if sp:
         for key, want in (('Delete', sp['p']), ('Backspace', sp['p'] - 1)):
