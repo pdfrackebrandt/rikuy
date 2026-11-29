@@ -2853,7 +2853,7 @@ class Builder {
     if ((I && INDENT_KEYS.some((k) => I[k])) || env.lmBase != null) {
       const em = (k) => { const v = I && I[k] ? parseLen(I[k], this.opts.pt) : null; return typeof v === 'number' && isFinite(v) ? Math.max(-20, Math.min(40, v / this.opts.pt)) : null; };
       const left = em('leftmargin') ?? 2.5, sep = em('labelsep') ?? 0.5, w = em('labelwidth') ?? Math.max(0, left - sep);
-      const base = env.lmBase ?? (depth - 1) * 2.5;
+      const base = env.lmBase ?? [2.5, 2.2, 1.87, 1.7, 1, 1].slice(0, depth - 1).reduce((a, b) => a + b, 0);
       lm = { text: base + left, lab: base + left - sep - w, w, sep };
     }
     // the space between items (enumitem's nosep and itemsep, \setlength{\itemsep}, \tightlist)

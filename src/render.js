@@ -8,6 +8,13 @@ import { drawRaw, drawSmart, drawIcon, smartItems } from './drawing.js';
 import { parseKV } from './preamble.js';
 // (what each part says to a screen reader and to an agent reading the accessibility tree)
 import * as A11Y from './a11y.js';
+// TeX's \leftmargin by list depth (article, report, book: \leftmargini to vi), in em; the text's
+// indent is their sum to the depth, the label's box the last one, standing at the sum before it
+export const LEFTMARGINS = [2.5, 2.2, 1.87, 1.7, 1, 1];
+function setListIndent(el, depth) {
+  const d = Math.max(1, Math.min(6, depth)), sum = (n) => LEFTMARGINS.slice(0, n).reduce((a, b) => a + b, 0);
+  el.style.setProperty('--ind', sum(d) + 'em'); el.style.setProperty('--lab-in', sum(d - 1) + 'em'); el.style.setProperty('--lab-w', LEFTMARGINS[d - 1] + 'em');
+}
 
 export const BLOCKS = new Map();
 let blockSeq = 1;
@@ -244,6 +251,9 @@ export class Renderer {
         el.dataset.ctx = it.ctx || 'p';
         if (it.depth) el.style.setProperty('--depth', it.depth);
         if (it.depth) el.classList.add('deep');
+        // (a list's text and label where TeX's \leftmargini to vi put them, by depth: 2.5em then
+        // 2.2, 1.87, 1.7, 1; at 2.5em each, a nested list's labels stood 3.6pt right of TeX's)
+        if (it.depth) setListIndent(el, it.depth);
         // (a list's own indents, enumitem's: the text's margin and the label's box, in em; R2)
         if (it.lmPad != null) el.style.paddingInlineStart = it.lmPad + 'em';
         // (the labels of items whose words start with this nested list, on its first line in their
@@ -253,6 +263,7 @@ export class Renderer {
           // (a description's term from the outer margin, bold, its words to edit as on its own line)
           lab.className = o.labelKind === 'desc' ? 'lbl lbl-outer dlbl-outer' : 'lbl lbl-' + (o.labelKind || 'item') + ' lbl-outer';
           lab.style.setProperty('--depth', o.depth);
+          setListIndent(lab, o.depth);
           if (o.lm) { lab.style.insetInlineStart = o.lm.lab + 'em'; lab.style.width = (o.lm.w + o.lm.sep) + 'em'; lab.style.paddingInlineEnd = o.lm.sep + 'em'; }
           this.inl(o.label, lab);
           el.appendChild(lab);

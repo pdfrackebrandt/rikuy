@@ -705,9 +705,9 @@ body.pdf-on #pdfpane { display: flex; }
 .al-right { text-align: right; }
 /* (sides are named by the way the text runs, inline-start and inline-end: left and right in a
    left to right paragraph, mirrored in one that carries dir="rtl") */
-.it.deep { padding-inline-start: calc(var(--depth) * 2.5em); }
+.it.deep { padding-inline-start: var(--ind, calc(var(--depth) * 2.5em)); }
 .it.split-b .lbl, .it.split-b .envtag { display: none; }
-.lbl { text-align-last: end; position: absolute; top: 0; inset-inline-start: calc((var(--depth, 1) - 1) * 2.5em); width: 2.5em; padding-inline-end: .5em; text-align: end; text-indent: 0; box-sizing: border-box; user-select: none; }
+.lbl { text-align-last: end; position: absolute; top: 0; inset-inline-start: var(--lab-in, calc((var(--depth, 1) - 1) * 2.5em)); width: var(--lab-w, 2.5em); padding-inline-end: .5em; text-align: end; text-indent: 0; box-sizing: border-box; user-select: none; }
 .lbl-bib { width: 2.2em; }
 .lbl.dlbl-outer { width: auto; text-align: start; text-align-last: auto; padding-inline-end: 0; font-weight: bold; user-select: text; }
 .dlbl { font-weight: bold; }
