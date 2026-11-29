@@ -535,8 +535,10 @@ def review(page):
     # (36 KB for the four kinds of B11; task 70's implicit curves, phase portraits, shading and
     # crossings brought it to 49 KB, its typeset labels placed off the curves, the paper's faces
     # and the dark paper to 58 KB, the hostile review's fixes (names with marks, flipped pairs,
-    # poles, areas) to 62 KB: the budget moved with them, the LaTeX writer kept out of it)
-    check('review L7: a graph\'s file in the built page holds graphKit minified, under 66 KB (%d bytes)' % size, size < 66000, size)
+    # poles, areas) to 62 KB: the budget moved with them, the LaTeX writer kept out of it; a narrow
+    # figure's lines over the plot (the sliders' values on rows of their own, a phone's sliders and
+    # Reset, labels kept inside the picture: round 5's visual review) to 66.5 KB)
+    check('review L7: a graph\'s file in the built page holds graphKit minified, under 67 KB (%d bytes)' % size, size < 67000, size)
     # M3: a hand written graph's own shape and exact range: Update with nothing touched writes nothing
     html = src(page, newest(page, 'function') + '.html').replace('"aspect": 0.5', '"aspect": 0.6')
     hand = '\\documentclass{article}\n\\usepackage{rikuy}\n\\begin{document}\nText.\n\n\\rikuywidget{plot.html}{plot.png}\n\\end{document}\n'
