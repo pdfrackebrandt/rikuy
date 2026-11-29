@@ -427,6 +427,10 @@ body.rb-collapsed .rb-top { border-bottom: 1px solid var(--line); }
 /* the File sheet is the ribbon, in the flow: it does not cover the page, so a click on the page still lands */
 body.file-open #ribbon { align-items: stretch; white-space: normal; overflow: visible; background: var(--ribbon); }
 body.file-open #rp-file { display: flex; flex: 1 1 auto; }
+/* (as tall as its commands, and the view scrolls: stretched to the window's height it stopped
+   there, its last commands running under the status bar on a 1366 x 768 laptop, past the end of
+   the scroll; at least the window's height, so its column's colour reaches the bottom) */
+@media (min-width: 861px) { body.file-open #rp-file { align-self: flex-start; min-height: 100%; } }
 body.file-open #rp-file .rb-tb { flex-direction: column; align-items: stretch; flex-wrap: nowrap; width: 100%; max-width: 880px; padding: 16px 28px 40px; box-sizing: border-box; gap: 4px; }
 body.file-open #rp-file .sep { display: none; }
 body.file-open #rp-file .rb-grp { flex-wrap: wrap; align-items: center; align-content: flex-start; width: auto; max-width: 100%; overflow: visible; padding: 8px 4px 12px; border-bottom: 1px solid var(--line); }

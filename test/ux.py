@@ -1572,6 +1572,24 @@ def math_selection(page, w):
     check(f'a selection over an inline formula and a display: each highlighted whole, no white between its glyphs ({w})', all(x < 0.02 for x in out), out)
 
 
+
+def file_short(p):
+    """File on a short window, a 1366 x 768 laptop's and 900 x 600: every command reachable by
+    scrolling the view, the column's bottom padding with it (stretched to the window's height, the
+    column stopped there and its last commands ran under the status bar, past the scroll's end);
+    on a tall window the column's colour reaches the status bar."""
+    for w, h in ((1366, 768), (900, 600), (1920, 1080)):
+        browser, page, errors = open_page(p, width=w, height=h)
+        page.click('#rt-file'); settle(page, 300)
+        g = page.evaluate("""() => { const r = document.getElementById('ribbon'); r.scrollTop = r.scrollHeight;
+          const tb = document.querySelector('#rp-file > .rb-tb'), last = [...tb.querySelectorAll('.btn')].filter((b) => b.offsetParent).pop();
+          return { last: last.getBoundingClientRect().bottom, col: tb.getBoundingClientRect().bottom, status: document.getElementById('status').getBoundingClientRect().top, name: last.textContent.trim() }; }""")
+        check(f'File at {w} x {h}: its last command ({g["name"]}) clear of the status bar once scrolled to the end', g['last'] <= g['status'] - 8, g)
+        check(f'File at {w} x {h}: its column reaches the status bar', abs(g['col'] - g['status']) <= 1, g)
+        check(f'no console errors (file_short, {w} x {h})', not errors, errors[:3])
+        browser.close()
+
+
 PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'keyboard_caret': (keyboard_caret, [(390, False), (360, True)]),
          'desktop_input': (desktop_input, [(1366, False)]),
@@ -1609,7 +1627,8 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'tab_picker': (tab_picker, [(390, False), (360, True)]),
          'ios_autocorrect': (ios_autocorrect, [(390, False)]),
          'box_tab': (box_tab, [(1366, False)]),
-         'math_selection': (math_selection, [(1366, False), (1920, True)])}
+         'math_selection': (math_selection, [(1366, False), (1920, True)]),
+         'file_short': (file_short, None)}
 
 
 # the parts that meet a phone's own default, Mobile View (the others open in Print Layout, as the suites written for it do)
