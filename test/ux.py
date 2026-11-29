@@ -313,6 +313,11 @@ def panes(page, w):
         if not touch:
             check(f'{cmd}: docked at the right, from under the ribbon to the status bar, the page beside it ({w})',
                   g and g['right'] == g['win'] and g['top'] >= g['ribbon'] - 1 and abs(g['bottom'] - g['status']) <= 1 and g['desk'] <= g['left'] + 1, g)
+            # the ribbon stays live with the focus in the pane, as Word's does (it greyed every
+            # button while the Thesaurus's box had the focus)
+            page.evaluate("(s) => { const p = document.querySelector(s), f = p.querySelector('input') || [...p.querySelectorAll('button')].find((b) => b.checkVisibility() && !b.classList.contains('pop-x')) || p.querySelector('.pop-x'); if (f) f.focus(); }", sel); settle(page, 300)
+            rb = page.evaluate("(s) => [document.activeElement && !!document.activeElement.closest(s), document.getElementById('rb-b').disabled, document.getElementById('rc-align-center').disabled]", sel)
+            check(f'{cmd}: with the focus in the pane, the ribbon\'s Bold and Center stay enabled ({w})', rb == [True, False, False], rb)
         else:
             check(f'{cmd}: a sheet inside the screen ({w})', g and g['left'] >= 0 and g['right'] <= g['win'] and g['bottom'] <= page.viewport_size['height'], g)
         page.keyboard.press('Escape') if cmd != 'styles-pane' else run_cmd(page, 'styles-pane')
