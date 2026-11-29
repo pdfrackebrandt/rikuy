@@ -282,7 +282,7 @@ def status_bar(p):
         srv.shutdown()
 
 
-PANES = (('styles-pane', '#stylespane'), ('spelling', '#sp-pane'), ('thesaurus', '.th-pane'))
+PANES = (('styles-pane', '#stylespane'), ('spelling', '#sp-pane'), ('thesaurus', '.th-pane'), ('selection-pane', '#sel-pane'))
 # (the spelling worker has answered for every word of the open document: the Spelling pane then
 # shows what it found, not what it has so far)
 SPELLED = """() => { const g = window.rikuy, S = g.sp; return !!S && !!S.plan && S.planModel === g.model && [...S.plan.words].every(([d, ws]) => S.failed.has(d) || [...ws].every((w) => S.known.has(d) && S.known.get(d).has(w))); }"""
@@ -294,7 +294,7 @@ GEOM = """(sel) => { const p = document.querySelector(sel), r = p && p.checkVisi
 
 
 def panes(page, w):
-    """Word's task panes (Styles, Editor, Thesaurus) dock at the window's right under the ribbon,
+    """Word's task panes (Styles, Editor, Thesaurus, Selection) dock at the window's right under the ribbon,
     and the page moves over: nothing of the ribbon or the page is under them. On a phone they are
     sheets at the screen's foot."""
     touch = page.evaluate("matchMedia('(pointer: coarse)').matches")
