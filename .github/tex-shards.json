@@ -26,7 +26,7 @@
     {"name": "pdfLaTeX in the PDF pane, under the host's policy", "argv": ["python3", "pdf.py"], "p95": 73.0, "n": 1},
     {"name": "Find and Replace, then the PDF has the text replaced", "argv": ["python3", "find.py"], "p95": 43.4, "n": 1},
     {"name": "The page's set up in TeX's PDF (paper size, header, line numbers) and Print (and R5: what the page draws of letters against TeX's PDF)", "argv": ["python3", "page.py", "compile_pdf", "r5_letter", "r5_letter2"], "p95": 14.4, "n": 1},
-    {"name": "Pictures and objects compiled in the page, the picture's box in the PDF against the page's (and R5: what the page draws of subfigures, rules and pictures against TeX's PDF)", "argv": ["python3", "picture.py", "compiled", "r5_subfigures", "r5_rule", "r5_picture", "r5_subfigures2", "r5_rule2"], "p95": 6.8, "n": 1},
+    {"name": "Pictures and objects compiled in the page, the picture's box in the PDF against the page's (and R5: what the page draws of subfigures, rules and pictures against TeX's PDF)", "argv": ["python3", "picture.py", "compiled", "r5_subfigures", "r5_rule", "r5_picture", "r5_subfigures2", "r5_rule2", "r5_picture2"], "p95": 6.8, "n": 1},
     {"name": "Engines and shell escape in the page", "argv": ["python3", "engines.py"], "p95": 125.0, "n": 1},
     {"name": "The graphs' PGF pictures on pdfLaTeX, XeLaTeX and LuaLaTeX, TeX's picture against the live figure in pixels", "argv": ["python3", "graphs.py", "compiles"], "p95": 17.5, "n": 1},
     {"name": "Lists, then every kind Rikuy writes compiles with pdfLaTeX, XeLaTeX and LuaLaTeX and prints the page's labels", "argv": ["python3", "lists.py"], "p95": 97.3, "n": 1}

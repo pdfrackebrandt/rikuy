@@ -1212,7 +1212,7 @@ PIC_ENV = WRAP('I have received \\line(1,0){75} Euro from Max.\n\n\\setlength{\\
 
 
 def r5_picture(page):
-    """LaTeX's picture environment drawn as TeX draws it, not shown as source: \\put, \\multiput, \\line,
+    r"""LaTeX's picture environment drawn as TeX draws it, not shown as source: \\put, \\multiput, \\line,
     \\vector, \\circle and \\circle*, \\framebox and \\makebox with their words, in \\unitlength; \\line(1,0){75}
     in a line of text a line 75pt long. The words in its boxes stand where TeX's PDF has them (within 3 pt
     of the next paragraph's first word) on pdfLaTeX, XeLaTeX and LuaLaTeX."""
@@ -1256,7 +1256,7 @@ SUBS2 = {
 
 
 def r5_subfigures2(page):
-    """What stands between subfigures is their gap (\hfill spreads them to the margins, \quad a space, \\
+    r"""What stands between subfigures is their gap (\hfill spreads them to the margins, \quad a space, \\
     a new row); [t] lines up the boxes' first baselines and [b] their last; \subfloat's caption wraps to
     the width of what it holds. Each caption's label stands across where TeX's PDF has it, within 4 pt,
     on the lines TeX puts them (pdfLaTeX; the first case on XeLaTeX and LuaLaTeX too)."""
@@ -1323,12 +1323,58 @@ def r5_rule2(page):
     check('R5: TeX\'s PDF has them the same: 3pt lower, 20 by 4.3pt', ok, boxes)
 
 
+PIC2 = WRAP('\\noindent Ref.\n\n\\noindent\\begin{picture}(200,100)\n\\put(0,10){Qtx $x^2$}\n\\put(0,30){\\line(1,0){50}}\n\\thicklines\n\\put(0,50){\\line(1,0){50}}\n\\linethickness{2pt}\n\\put(0,70){\\line(1,0){50}}\n\\thinlines\n'
+            '{\\put(60,10){\\line(1,0){50}}}\n\\put(150,50){\\oval(80,40)[t]}\n\\qbezier(60,20)(110,70)(160,20)\n\\put(100,80){\\circle{60}}\n\\put(180,80){\\circle*{20}}\n\\end{picture}\n\n'
+            '\\begin{figure}[h]\\setlength{\\unitlength}{1mm}\\centering x\\end{figure}\n\\noindent\\line(1,0){30}', '')
+
+
+def r5_picture2(page):
+    r"""The picture environment's finer parts as TeX draws them: a formula in a \put's words, \thicklines
+    (0.8pt) and \linethickness{2pt}, a \put in a group, \oval[t]'s top half, \qbezier's curve, circles
+    no bigger than LaTeX's fonts (40pt round, 15pt filled, without pict2e), and \unitlength set in a
+    figure ending with it. TeX's PDF, rasterised, has the same line weights, circles and line length."""
+    load_doc(page, PIC2); settle(page, 300)
+    got = page.evaluate("""() => { const px = window.rikuy.px, S = [...document.querySelectorAll('#pages .a-pic svg')];
+      const s = S[0], tags = s ? [...s.children].map((c) => [c.tagName, c.getAttribute('stroke-width'), c.getAttribute('r'), c.getAttribute('clip-path') ? 1 : 0]) : [];
+      return { n: S.length, tags, katex: !!(s && s.querySelector('foreignObject .katex')), inline: S[1] ? S[1].getBoundingClientRect().width / px : 0 }; }""")
+    t = got['tags']
+    widths = [x[1] for x in t if x[0] == 'line']
+    ok = got['n'] == 2 and got['katex'] and widths == ['0.4', '0.8', '2', '0.4'] and any(x[0] == 'rect' and x[3] for x in t) and any(x[0] == 'path' for x in t) and [x[2] for x in t if x[0] == 'circle'] == ['20.00', '7.50'] and abs(got['inline'] - 30) < 1
+    check('R5: the picture\'s formula, line weights, grouped \\put, oval half, curve, capped circles; \\unitlength ended with the figure', ok, got)
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    import tempfile, subprocess
+    import numpy as np
+    page.set_default_timeout(600000)
+    c = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let b = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) b += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: btoa(b) }; }""", PIC2)
+    page.set_default_timeout(30000)
+    d = tempfile.mkdtemp()
+    open(d + '/r.pdf', 'wb').write(base64.b64decode(c['pdf']))
+    R = 4  # pixels a point
+    subprocess.run(['pdftoppm', '-r', str(72.27 * R), '-gray', '-f', '1', '-l', '1', d + '/r.pdf', d + '/r'], check=True)
+    raw = open(d + '/' + [f for f in os.listdir(d) if f.endswith('.pgm')][0], 'rb').read()
+    hdr = raw.split(b'\n', 3); w, h = map(int, hdr[1].split()); img = np.frombuffer(hdr[3][:w * h], dtype=np.uint8).reshape(h, w) < 128
+    # the three lines of the picture's left: one column 20pt into them, the runs of ink down it
+    cols = np.where(img.any(axis=0))[0]; x0 = cols.min()
+    col = img[:, x0 + 20 * R]
+    runs, k = [], 0
+    while k < h:
+        if col[k]:
+            j = k
+            while j < h and col[j]: j += 1
+            runs.append((j - k) / R); k = j
+        else: k += 1
+    weights = [r for r in runs if r < 5][:4]
+    big = sorted(runs)[-1] if runs else 0
+    ok = c['ok'] and len(weights) >= 3 and abs(weights[0] - 2) < 0.6 and abs(weights[1] - 0.8) < 0.4 and abs(weights[2] - 0.4) < 0.3
+    check('R5: TeX\'s PDF has the lines 2pt, 0.8pt and 0.4pt thick', ok, runs[:8])
+
+
 def run():
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         asset(page)
         names = sys.argv[1:]
-        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert, r5_subfigures, r5_rule, r5_picture, r5_subfigures2, r5_rule2):
+        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert, r5_subfigures, r5_rule, r5_picture, r5_subfigures2, r5_rule2, r5_picture2):
             if names and f.__name__ not in names:
                 continue
             try: f(page)

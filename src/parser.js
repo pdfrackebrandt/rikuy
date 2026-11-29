@@ -37,7 +37,7 @@ export const SIG = own({
   // the letter class's parts of a letter
   opening: 'm', closing: 'm', signature: 'm', name: 'm', ps: 'm', encl: 'm', cc: 'm',
   // LaTeX's picture mode: what \put places, and its lines and arrows in a line of text too
-  put: 'pm', multiput: 'ppmm', line: 'pm', vector: 'pm',
+  put: 'pm', multiput: 'ppmm', line: 'pm', vector: 'pm', qbezier: 'oppp', bezier: 'mppp', linethickness: 'm',
   // blindtext's filler: how many times, and how many paragraphs
   blindtext: 'o', Blindtext: 'oo',
   item: 'o', title: 'om', author: 'om', date: 'm', and: '',

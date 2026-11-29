@@ -944,6 +944,9 @@ tr.lt-rh, tr.lt-rf { display: none; } tr.lt-show { display: table-row; }
 .a-sp { display: inline-block; }
 .a-rule.inked { display: inline-block; background: currentColor; max-width: 100%; }
 .a-pic { display: inline-block; line-height: 0; } .a-pic .pic-svg { overflow: visible; font-family: inherit; }
+/* (a \put's words with a formula: in a foreignObject 20pt tall whose bottom is the point, the line's
+   descent under the baseline taken back; its type the document's size in the picture's points) */
+.a-pic foreignObject { overflow: visible; } .a-pic .pic-words { display: flex; align-items: flex-end; height: 100%; white-space: nowrap; line-height: 1; transform: translateY(.22em); }
 .a-sp.fill { width: 2em; }
 .a-br { cursor: default; }
 .a-br:hover { box-shadow: none; background: none; }

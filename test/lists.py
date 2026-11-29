@@ -1081,7 +1081,7 @@ def r5_pifont(page):
 
 
 def r5_pifont2(page):
-    """\ding of a slot TeX's pzdr font has no glyph in (127, 128 to 160, 240) prints nothing, as TeX does
+    r"""\ding of a slot TeX's pzdr font has no glyph in (127, 128 to 160, 240) prints nothing, as TeX does
     (it drew parentheses for 128 to 141, the number for the others); 161 and 254 still their dingbats.
     TeX's PDF reads the same (pdfLaTeX, LuaLaTeX; XeLaTeX's PDF has no text for the font)."""
     doc = WRAP('Slots A\\ding{127}B\\ding{128}C\\ding{141}D\\ding{143}E\\ding{160}F\\ding{240}G\\ding{161}H\\ding{254}I.', '\\usepackage{pifont}\n')

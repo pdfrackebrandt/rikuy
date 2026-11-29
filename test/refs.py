@@ -1165,7 +1165,7 @@ def r5_footmarks(page):
 
 
 def r5_pageref2(page):
-    """\pageref to a label alone in its paragraph after a heading, and to one a macro of the document's own
+    r"""\pageref to a label alone in its paragraph after a heading, and to one a macro of the document's own
     writes, gives the page (it gave ??); cleveref's \cpageref and \Cpageref "page 2" and "Page 2";
     \pageref{LastPage} without lastpage ?? as TeX prints it. The same as TeX's PDF (pdfLaTeX, XeLaTeX, LuaLaTeX)."""
     para = ' '.join(['Words of a paragraph that runs on for a while to fill the page with lines.'] * 8)

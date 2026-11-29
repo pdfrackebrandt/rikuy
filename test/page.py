@@ -1096,7 +1096,7 @@ LETTERS = ('\\documentclass{letter}\n\\name{Jane Roe}\n\\address{1 Main Street \
 
 
 def r5_letter2(page):
-    """letter.cls: every letter on a page of its own, signed by \name where there is no \signature; its
+    r"""letter.cls: every letter on a page of its own, signed by \name where there is no \signature; its
     text block as the class sets it (\textheight 550pt, \topmargin 27pt, \headsep 45pt at 10pt), and on
     a letter's page TeX's .00006fil over it against \raggedbottom's .0001fil under it. The recipient's
     first line stands where TeX's PDF has it on the sheet (within 6pt across, 10pt down; pdfLaTeX, XeLaTeX, LuaLaTeX)."""

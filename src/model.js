@@ -170,8 +170,10 @@ function picObject(t, x, y, ul, fs) {
     if (!Number.isFinite(w) || !Number.isFinite(h)) return null;
     return { t: 'box', x, y, w, h, frame: m[1][0] === 'f' ? 'solid' : m[1][0] === 'd' ? 'dash' : '', pos: m[3] || '', text: texToPlain(m[4]).trim() };
   }
-  m = /^\\oval\s*\(([^()]{1,40})\)/.exec(t);
-  if (m) { const [w, h] = m[1].split(',').map((v) => parseFloat(v) * ul); return Number.isFinite(w) && Number.isFinite(h) ? { t: 'oval', x: x - w / 2, y: y - h / 2, w, h, r: Math.min(w, h, 40) / 2 } : null; }
+  // (\oval[part]: t, b, l, r or two of them, the half or the quarter drawn; its corners at most 20pt
+  // round, LaTeX's circle font's)
+  m = /^\\oval\s*(?:\[[^\]]*\]\s*)?\(([^()]{1,40})\)\s*(?:\[([tblr]{1,2})\])?/.exec(t);
+  if (m) { const [w, h] = m[1].split(',').map((v) => parseFloat(v) * ul); return Number.isFinite(w) && Number.isFinite(h) ? { t: 'oval', x: x - w / 2, y: y - h / 2, w, h, r: Math.min(w, h, 40) / 2, part: m[2] || '' } : null; }
   if (!/^\\(qbezier|bezier|graphpaper|multiput|put)\b/.test(t)) { const s = texToPlain(t).trim(); if (s) return { t: 'text', x, y, text: s.slice(0, 400), fs }; }
   return null;
 }
@@ -1231,6 +1233,7 @@ class Builder {
           if (p === 'subfigure') O.subfigure = true;
           if (p === 'subcaption') O.subcaption = true;
           if (p === 'lastpage' || p === 'pageslts' || p === 'zref-lastpage') O.lastpage = true;
+          if (p === 'pict2e') O.pict2e = true;
           // (footmisc's multiple and fnpct: two footnote marks side by side print a comma between)
           if ((p === 'footmisc' && /(^|,)\s*multiple\s*(,|$)/.test(op)) || p === 'fnpct') O.fnMultiple = true;
           if (p === 'fnpct') O.fnpct = true;
@@ -3203,37 +3206,76 @@ class Builder {
   // \unitlength where a picture stands: the last \setlength{\unitlength}{..} (or \unitlength=..) before
   // it in its file, else in the main file's preamble; 1pt, LaTeX's own, where none is
   unitAt(ctx, at) {
-    const read = (t) => { let m, last = null; const re = /\\setlength\s*\{?\s*\\unitlength\s*\}?\s*\{([^{}]{1,40})\}|\\unitlength\s*=\s*([\d.]+\s*[a-z]{2})/g; while ((m = re.exec(t))) last = m[1] || m[2]; return last; };
+    // (as TeX scopes it: an assignment inside a group or an environment that closed before the
+    // picture is gone with it, \setlength{\unitlength}{1mm} in a figure ends with the figure)
+    const live = (t, from) => {
+      let d = 0;
+      for (let k = from; k < t.length; k++) {
+        const c = t[k];
+        if (c === '\\') { if (t.startsWith('begin', k + 1)) d++; else if (t.startsWith('end', k + 1)) { if (--d < 0) return false; } k++; continue; }
+        if (c === '%') { const e = t.indexOf('\n', k); if (e < 0) break; k = e; continue; }
+        if (c === '{') d++; else if (c === '}' && --d < 0) return false;
+      }
+      return true;
+    };
+    const read = (t) => {
+      const re = /\\setlength\s*\{?\s*\\unitlength\s*\}?\s*\{([^{}]{1,40})\}|\\unitlength\s*=\s*([\d.]+\s*[a-z]{2})/g, all = [];
+      let m;
+      while ((m = re.exec(t)) && all.length < 2000) all.push([m.index + m[0].length, m[1] || m[2]]);
+      for (let k = all.length - 1; k >= 0; k--) if (live(t, all[k][0])) return all[k][1];
+      return null;
+    };
     let v = read(ctx.src.slice(Math.max(0, at - 200000), at));
     if (v == null && ctx.f !== this.project.main) { const t = this.files.get(this.project.main) || ''; const b = t.indexOf('\\begin{document}'); v = read(t.slice(0, b < 0 ? 200000 : Math.min(b, 200000))); }
     const pt = v == null ? 1 : parseLen(v.trim(), this.opts.pt);
     return typeof pt === 'number' && pt > 0 && pt < 1000 ? pt : 1;
   }
   // A picture environment as TeX draws it: its size, and what each \put and \multiput places at its
-  // point (lines, arrows, circles, framed, dashed and plain boxes with their words, ovals, words),
-  // in points from its bottom left corner; at most 2000 things
+  // point (lines, arrows, circles, framed, dashed and plain boxes with their words, ovals or parts of
+  // them, words set as the text sets them, formulas too), \qbezier's curves, in points from its bottom
+  // left corner, each line as thick as \thinlines, \thicklines or \linethickness made it there; groups
+  // walked with their own settings; at most 2000 things. Without pict2e LaTeX's circles stop at its
+  // fonts' largest: 40pt round, 15pt filled.
   picture(nd, ctx) {
-    const ul = this.unitAt(ctx, nd.s), num = (t) => t.split(',').map((x) => parseFloat(x));
+    const ul = this.unitAt(ctx, nd.s), num = (t) => t.split(',').map((x) => parseFloat(x)), fns = [];
     this.use('ul' + ul);
     const [w = 0, h = 0] = nd.args[0] ? num(this.argText(ctx, nd.args[0])) : [];
     const [ox = 0, oy = 0] = nd.args[1] ? num(this.argText(ctx, nd.args[1])) : [];
-    const items = [];
+    const items = [], P2E = !!this.opts.pict2e;
+    let lw = 0.4;
     const place = (x, y, a) => {
       const t = ctx.src.slice(a.is, a.ie).trim();
       const g = picObject(t, (x - ox) * ul, (y - oy) * ul, ul, this.opts.pt);
-      if (g && items.length < 2000) items.push(g);
+      if (!g || items.length >= 2000) return;
+      if (g.t === 'circle' && !P2E) g.r = Math.min(g.r, g.fill ? 7.5 : 20);
+      if (g.t === 'text' && a.nodes) { const kids = this.inl(a.nodes, ctx, fns); trimInl(kids); if (kids.some((k) => k.k !== 'seg' && k.k !== 'chr')) g.inl = kids; }
+      g.lw = lw;
+      items.push(g);
     };
-    for (const n of nd.nodes) {
-      if (n.t !== 'cmd' || !n.args[0] || !n.args[0].o) continue;
-      const [x, y] = num(this.argText(ctx, n.args[0]));
-      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-      if (n.name === 'put' && n.args[1]) place(x, y, n.args[1]);
-      else if (n.name === 'multiput' && n.args[1] && n.args[1].o && n.args[3]) {
-        const [dx, dy] = num(this.argText(ctx, n.args[1])), k = Math.min(500, parseInt(this.argText(ctx, n.args[2]), 10) || 0);
-        for (let i = 0; i < k && Number.isFinite(dx) && Number.isFinite(dy); i++) place(x + i * dx, y + i * dy, n.args[3]);
+    const walk = (nodes) => {
+      for (const n of nodes) {
+        if (n.t === 'group' && n.nodes) { const was = lw; walk(n.nodes); lw = was; continue; }
+        if (n.t !== 'cmd') continue;
+        if (n.name === 'thicklines') { lw = 0.8; continue; }
+        if (n.name === 'thinlines') { lw = 0.4; continue; }
+        if (n.name === 'linethickness' && n.args[0]) { const v = parseLen(this.argText(ctx, n.args[0]).trim(), this.opts.pt); if (typeof v === 'number' && v >= 0 && v < 100) lw = v; continue; }
+        if ((n.name === 'qbezier' || n.name === 'bezier') && n.args.length >= 4) {
+          const pts = n.args.slice(-3).map((a) => (a && a.o ? num(this.argText(ctx, a)) : []));
+          if (pts.every((q) => q.length === 2 && q.every(Number.isFinite)) && items.length < 2000) items.push({ t: 'qbez', pts: pts.map(([u, v]) => [(u - ox) * ul, (v - oy) * ul]), lw });
+          continue;
+        }
+        if (!n.args[0] || !n.args[0].o) continue;
+        const [x, y] = num(this.argText(ctx, n.args[0]));
+        if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+        if (n.name === 'put' && n.args[1]) place(x, y, n.args[1]);
+        else if (n.name === 'multiput' && n.args[1] && n.args[1].o && n.args[3]) {
+          const [dx, dy] = num(this.argText(ctx, n.args[1])), k = Math.min(500, parseInt(this.argText(ctx, n.args[2]), 10) || 0);
+          for (let i = 0; i < k && Number.isFinite(dx) && Number.isFinite(dy); i++) place(x + i * dx, y + i * dy, n.args[3]);
+        }
       }
-    }
-    return { w: Math.max(0, w * ul), h: Math.max(0, h * ul), oy: 0, items };
+    };
+    walk(nd.nodes);
+    return { w: Math.max(0, w * ul), h: Math.max(0, h * ul), oy: 0, items, fns };
   }
 
   // The letter class's letter, as letter.cls sets it: \opening puts the sender's address and the
@@ -3993,7 +4035,9 @@ class Builder {
             if (table && table.rows.some((r) => !r.empty)) out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: 'table', title: 'A table in a table cell. Click to edit its source.', plain: true, table }));
             else out.push(this.chip(ctx, nd.s, nd.e, 'table', 'Inline tabular'));
           } else if (nd.name === 'picture' && nd.nodes) {
-            out.push(this.atom(ctx, { k: 'pic', s: nd.s, e: nd.e, ...this.picture(nd, ctx) }));
+            const pic = this.picture(nd, ctx);
+            fns.push(...pic.fns); delete pic.fns;
+            out.push(this.atom(ctx, { k: 'pic', s: nd.s, e: nd.e, ...pic }));
           } else if (this.inCell && /^(itemize|enumerate)$/.test(nd.name) && nd.nodes && this.cellList(nd, ctx)) {
             out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: 'list', title: 'A list in a table cell. Click to edit its source.', plain: true, list: this.cellList(nd, ctx, true) }));
           } else {

@@ -1054,7 +1054,7 @@ LT_LOT = WRAP('\\listoftables\n\n\\begin{longtable}{ll}\n\\caption{First cap}\\\
 
 
 def r5_lot(page):
-    """\listoftables lists a longtable's caption with the page it is on (it had no page), as TeX's PDF
+    r"""\listoftables lists a longtable's caption with the page it is on (it had no page), as TeX's PDF
     does (pdfLaTeX, XeLaTeX, LuaLaTeX)."""
     load_doc(page, LT_LOT); settle(page, 400)
     page.evaluate('() => { window.rikuy.forceRender = true; window.rikuy.rebuild(); }'); settle(page, 400)

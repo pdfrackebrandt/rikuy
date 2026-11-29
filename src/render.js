@@ -968,16 +968,37 @@ export class Renderer {
         if (x.oy) svg.style.verticalAlign = ptCss(-Math.min(5000, +x.oy || 0));
         const el = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); svg.appendChild(e); return e; };
         const text = (t, tx, ty, anchor, base) => { const e = el('text', { x: tx.toFixed(2), y: ty, 'text-anchor': anchor, 'dominant-baseline': base, 'font-size': String(this.model.opts.pt || 10) }); e.textContent = t; };
+        let clips = 0;
         for (const g of (x.items || []).slice(0, 2000)) {
+          const sw = String(Math.max(0, Math.min(100, g.lw != null ? +g.lw : 0.4)));
+          if (g.t === 'qbez') {
+            const [a, b, c] = g.pts;
+            el('path', { d: 'M' + a[0].toFixed(2) + ' ' + Y(a[1]) + ' Q' + b[0].toFixed(2) + ' ' + Y(b[1]) + ' ' + c[0].toFixed(2) + ' ' + Y(c[1]), fill: 'none', stroke: 'currentColor', 'stroke-width': sw });
+            continue;
+          }
           if (g.t === 'line') {
-            el('line', { x1: g.x1.toFixed(2), y1: Y(g.y1), x2: g.x2.toFixed(2), y2: Y(g.y2), stroke: 'currentColor', 'stroke-width': '0.4' });
+            el('line', { x1: g.x1.toFixed(2), y1: Y(g.y1), x2: g.x2.toFixed(2), y2: Y(g.y2), stroke: 'currentColor', 'stroke-width': g.lw != null ? sw : '0.4' });
             if (g.arrow) {
               const a = Math.atan2(g.y2 - g.y1, g.x2 - g.x1), L = 3.5, Wd = 1.3, bx = g.x2 - L * Math.cos(a), by = g.y2 - L * Math.sin(a);
               const pts = [[g.x2, g.y2], [bx + Wd * Math.sin(a), by - Wd * Math.cos(a)], [bx - Wd * Math.sin(a), by + Wd * Math.cos(a)]];
               el('polygon', { points: pts.map(([u, v]) => u.toFixed(2) + ',' + Y(v)).join(' '), fill: 'currentColor' });
             }
-          } else if (g.t === 'circle') el('circle', { cx: g.cx.toFixed(2), cy: Y(g.cy), r: Math.max(0, g.r).toFixed(2), fill: g.fill ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': g.fill ? '0' : '0.4' });
-          else if (g.t === 'oval') el('rect', { x: g.x.toFixed(2), y: Y(g.y + g.h), width: Math.max(0, g.w).toFixed(2), height: Math.max(0, g.h).toFixed(2), rx: g.r.toFixed(2), fill: 'none', stroke: 'currentColor', 'stroke-width': '0.4' });
+          } else if (g.t === 'circle') el('circle', { cx: g.cx.toFixed(2), cy: Y(g.cy), r: Math.max(0, g.r).toFixed(2), fill: g.fill ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': g.fill ? '0' : sw });
+          else if (g.t === 'oval') {
+            const o = el('rect', { x: g.x.toFixed(2), y: Y(g.y + g.h), width: Math.max(0, g.w).toFixed(2), height: Math.max(0, g.h).toFixed(2), rx: g.r.toFixed(2), fill: 'none', stroke: 'currentColor', 'stroke-width': sw });
+            // (\oval[t]: the half its letters name, cut by a clip of that half; two letters, a quarter)
+            if (g.part) {
+              const p = g.part, m = 2 * (+sw + 1), cx = g.x + g.w / 2, cy = g.y + g.h / 2;
+              let x0 = g.x - m, x1 = g.x + g.w + m, y0 = g.y - m, y1 = g.y + g.h + m;
+              if (p.includes('l')) x1 = cx; if (p.includes('r')) x0 = cx; if (p.includes('t')) y0 = cy; if (p.includes('b')) y1 = cy;
+              const cp = el('clipPath', { id: 'pc' + B.id + '-' + (++clips) + '-' + Math.random().toString(36).slice(2, 8) });
+              const r = document.createElementNS(NS, 'rect');
+              r.setAttribute('x', x0.toFixed(2)); r.setAttribute('y', Y(y1)); r.setAttribute('width', Math.max(0, x1 - x0).toFixed(2)); r.setAttribute('height', Math.max(0, y1 - y0).toFixed(2));
+              cp.appendChild(r);
+              svg.insertBefore(cp, o);
+              o.setAttribute('clip-path', 'url(#' + cp.id + ')');
+            }
+          }
           else if (g.t === 'box') {
             if (g.frame) el('rect', { x: g.x.toFixed(2), y: Y(g.y + g.h), width: Math.max(0, g.w).toFixed(2), height: Math.max(0, g.h).toFixed(2), fill: 'none', stroke: 'currentColor', 'stroke-width': '0.4', ...(g.frame === 'dash' ? { 'stroke-dasharray': '2 2' } : {}) });
             if (g.text) {
@@ -985,6 +1006,16 @@ export class Renderer {
               const ty = /t/.test(p) ? Y(g.y + g.h - 3) : /b/.test(p) ? Y(g.y + 3) : Y(g.y + g.h / 2);
               text(g.text, tx, ty, /l/.test(p) ? 'start' : /r/.test(p) ? 'end' : 'middle', /t/.test(p) ? 'hanging' : /b/.test(p) ? 'auto' : 'central');
             }
+          } else if (g.t === 'text' && g.inl) {
+            // (words with a formula in them: set as the text sets them, their baseline at the point)
+            const fo = el('foreignObject', { x: g.x.toFixed(2), y: (H - g.y - 20).toFixed(2), width: '1', height: '20', overflow: 'visible' });
+            const d = document.createElement('div');
+            d.className = 'pic-words';
+            d.style.fontSize = (this.model.opts.pt || 10) + 'px';
+            const sp = document.createElement('span');
+            this.inl(g.inl, sp);
+            d.appendChild(sp);
+            fo.appendChild(d);
           } else if (g.t === 'text') text(g.text, g.x, Y(g.y), 'start', 'auto');
         }
         s.appendChild(svg);

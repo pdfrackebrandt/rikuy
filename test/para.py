@@ -365,7 +365,7 @@ def r5_userenv(page):
 
 
 def r5_indent2(page):
-    """The indent after an environment as each class and package sets it: \par after a list gives it back,
+    r"""The indent after an environment as each class and package sets it: \par after a list gives it back,
     the AMS classes' theorems (amsthm built in) indent after them, report's and the titlepage option's
     abstract (a page of its own) too, a \newenvironment named like a theorem is a group (indent after), one
     wrapping itemize is a list (none), a figure between a list and the text changes nothing. TeX's PDF sets
