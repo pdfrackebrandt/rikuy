@@ -1080,13 +1080,32 @@ def r5_pifont(page):
     page.set_default_timeout(30000)
 
 
+def r5_pifont2(page):
+    """\ding of a slot TeX's pzdr font has no glyph in (127, 128 to 160, 240) prints nothing, as TeX does
+    (it drew parentheses for 128 to 141, the number for the others); 161 and 254 still their dingbats.
+    TeX's PDF reads the same (pdfLaTeX, LuaLaTeX; XeLaTeX's PDF has no text for the font)."""
+    doc = WRAP('Slots A\\ding{127}B\\ding{128}C\\ding{141}D\\ding{143}E\\ding{160}F\\ding{240}G\\ding{161}H\\ding{254}I.', '\\usepackage{pifont}\n')
+    load_doc(page, doc); settle(page, 300)
+    t = page.evaluate("() => document.querySelector('#pages .it.p').textContent.replace(/[\\u200b\\s]/g, '')")
+    check('R5: \\ding of a slot pzdr has no glyph in draws nothing: SlotsABCDEFG❡H➾I.', t.startswith('SlotsABCDEFG❡H➾I.'), t)
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    from pypdf import PdfReader
+    page.set_default_timeout(900000)
+    for eng in ('pdflatex', 'lualatex'):
+        r = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let s = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) s += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: s ? btoa(s) : '' }; }""",
+                          ('% !TeX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+        flat = re.sub(r'\s+', '', PdfReader(io.BytesIO(base64.b64decode(r['pdf']))).pages[0].extract_text()) if r['pdf'] else ''
+        check('R5: TeX\'s PDF (%s) prints the same: SlotsABCDEFG❡H➾I.' % eng, r['ok'] and flat.startswith('SlotsABCDEFG❡H➾I.'), flat[:60])
+    page.set_default_timeout(30000)
+
+
 def run_all():
     # (names on the command line run those parts alone: r2, r2_pdf, phones, review, ...)
     only = set(sys.argv[1:])
     want = lambda n: not only or n in only
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested, r5_pifont):
+        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested, r5_pifont, r5_pifont2):
             if not want(f.__name__): continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])
