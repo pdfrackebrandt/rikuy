@@ -925,6 +925,7 @@ body.pdf-on #pdfpane { display: flex; }
 .miss { color: #A33A26; }
 .a-url, .a-verb { font-family: var(--font-doc-tt); overflow-wrap: anywhere; }
 .a-sp { display: inline-block; }
+.a-rule.inked { display: inline-block; background: currentColor; max-width: 100%; }
 .a-sp.fill { width: 2em; }
 .a-br { cursor: default; }
 .a-br:hover { box-shadow: none; background: none; }

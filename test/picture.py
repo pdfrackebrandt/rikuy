@@ -1178,12 +1178,41 @@ def r5_subfigures(page):
     page.set_default_timeout(30000)
 
 
+def r5_rule(page):
+    """\\rule{width}{height} (and \\rule[raise]{..}{..}, a share of \\linewidth) is drawn as the box of ink TeX
+    prints, its size in points as TeX's PDF has it (pdftoppm at one pixel a point)."""
+    doc = WRAP('\\noindent\\rule{2cm}{1cm} and \\rule[2pt]{0.5\\linewidth}{3pt} end.', '')
+    load_doc(page, doc); settle(page, 300)
+    got = page.evaluate("() => [...document.querySelectorAll('#pages .a-rule')].map((e) => { const b = e.getBoundingClientRect(); return [b.width / window.rikuy.px, b.height / window.rikuy.px, getComputedStyle(e).backgroundColor]; })")
+    tw = page.evaluate('() => window.rikuy.layout.g.tw')
+    check('R5: \\rule{2cm}{1cm} drawn as a box of ink 56.9 by 28.5 pt, \\rule[2pt]{0.5\\linewidth}{3pt} half the line wide',
+          len(got) == 2 and abs(got[0][0] - 56.9) < 1 and abs(got[0][1] - 28.45) < 1 and abs(got[1][0] - tw / 2) < 1.5 and abs(got[1][1] - 3) < 0.6 and got[0][2] != 'rgba(0, 0, 0, 0)', (got, tw))
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')):
+        print('SKIP \\rule in the PDF: no TeX tree in %s' % DIST)
+        return
+    import tempfile, subprocess
+    import numpy as np
+    page.set_default_timeout(600000)
+    c = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let b = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) b += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: btoa(b) }; }""", doc)
+    page.set_default_timeout(30000)
+    d = tempfile.mkdtemp()
+    open(d + '/r.pdf', 'wb').write(base64.b64decode(c['pdf']))
+    subprocess.run(['pdftoppm', '-r', '72.27', '-gray', '-f', '1', '-l', '1', d + '/r.pdf', d + '/r'], check=True)
+    pgm = [f for f in os.listdir(d) if f.endswith('.pgm')][0]
+    raw = open(d + '/' + pgm, 'rb').read()
+    hdr = raw.split(b'\n', 3); w, h = map(int, hdr[1].split()); img = np.frombuffer(hdr[3][:w * h], dtype=np.uint8).reshape(h, w)
+    cols = np.where((img < 80).sum(axis=0) > 20)[0]
+    rows = np.where((img < 80).sum(axis=1) > 40)[0]
+    big = (cols.max() - cols.min() + 1, len(rows)) if len(cols) and len(rows) else (0, 0)
+    check('R5: TeX\'s PDF draws the 2cm by 1cm box the same size (within 2 pt)', c['ok'] and abs(big[0] - 56.9) < 2 and abs(big[1] - 28.45) < 2, big)
+
+
 def run():
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         asset(page)
         names = sys.argv[1:]
-        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert, r5_subfigures):
+        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert, r5_subfigures, r5_rule):
             if names and f.__name__ not in names:
                 continue
             try: f(page)

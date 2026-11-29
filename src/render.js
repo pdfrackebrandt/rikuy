@@ -565,7 +565,12 @@ export class Renderer {
         item.mark = it.mark;
         break;
       }
-      case 'rule': s.innerHTML = ''; break;
+      case 'rule': {
+        el.classList.add('hrule');
+        el.contentEditable = 'false';
+        item.sbEm = 0.5;
+        break;
+      }
       default:
         return null;
     }

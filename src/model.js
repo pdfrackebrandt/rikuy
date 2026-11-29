@@ -4135,7 +4135,9 @@ class Builder {
     }
     if (name === 'rule') {
       acc.flush();
-      out.push(this.atom(ctx, { k: 'rule', s: nd.s, e: nd.e, w: A(0), h: A(1) }));
+      // (\rule[raise]{width}{height}: the optional raise first when it is there)
+      const m = nd.args.filter((x) => x && !x.o), o = nd.args[0] && nd.args[0].o ? this.argText(ctx, nd.args[0]) : '';
+      out.push(this.atom(ctx, { k: 'rule', s: nd.s, e: nd.e, w: m[0] ? this.argText(ctx, m[0]) : '', h: m[1] ? this.argText(ctx, m[1]) : '', raise: o }));
       return false;
     }
     if (SI_CMDS.has(name)) {
