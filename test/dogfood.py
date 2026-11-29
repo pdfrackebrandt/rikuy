@@ -23,7 +23,8 @@ a word typed after an acronym's or a glossary entry's command (\\ac{KDE}, \\Gls{
 
 Round five, a second sweep of real documents (`real2`): a selection over a heading, list items and
 nested lists, deleted or typed over, takes whole the commands, items and lists it holds; italic
-over paragraphs with comment lines between them closes each wrapper before the comments.
+over paragraphs with comment lines between them closes each wrapper before the comments;
+enumitem's (\\Roman{*}) labels drawn (I), (II).
 
   python3 dogfood.py [part ...]   parts: formula arrows textfield styles table caption cite paste
                                   split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real real2
@@ -1019,6 +1020,13 @@ def real2(page):
     s_ = src(page)
     check('real2: italic over paragraphs closes each part before a comment, none round comment lines alone, inside a group with a \\par', '%----------------\n% WORK EXPERIENCE\n\n{\\raggedleft \\emph{2012}\\par}' in s_ and '\\emph{Tutor here} % a note' in s_ and '\\emph{Last} words.' in s_, s_[s_.find('\\begin{doc'):][:400])
     three(page, s_, 'real2 italic over comment lines', ('Tutor here', 'Last words.'))
+    # enumitem's label=(\Roman{*}) is \Roman*: the page draws (I), (II) as TeX prints them; it drew
+    # the text "(\Roman*)" on every item (the corpus's facharbeit-rsa)
+    Dr = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath}\n\\usepackage{enumitem}').replace('Agent income here.', '\\begin{enumerate}[label=(\\Roman{*}),labelsep=0.5em,noitemsep]\n    \\item First step\n    \\item Second step\n\\end{enumerate}')
+    load_doc(page, Dr)
+    labs = page.evaluate("[...document.querySelectorAll('#pages .lbl')].map((e) => e.textContent.trim())")
+    check('real2: label=(\\Roman{*}) draws (I) and (II)', labs[:2] == ['(I)', '(II)'], labs)
+    three(page, Dr, 'real2 (\\Roman{*}) labels', ('(I)First step', '(II)Second step'))
 
 
 with sync_playwright() as p:
