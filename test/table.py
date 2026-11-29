@@ -1049,6 +1049,33 @@ def r5_longtable_pages(page):
         check('R5: TeX\'s PDF (%s) repeats them the same way over its %d pages' % (eng, m), r['ok'] and m >= 2 and [x.count('Longdata(continued)') for x in pages] == [0] + [1] * (m - 1) and [x.count('FOOTcont') for x in pages] == [1] * (m - 1) + [0], [x[:60] for x in pages])
 
 
+LT_LOT = WRAP('\\listoftables\n\n\\begin{longtable}{ll}\n\\caption{First cap}\\\\\na & b \\\\\n\\end{longtable}\n\n\\newpage\nSecond page.\n\n\\begin{longtable}{ll}\n\\caption[Short third]{Third cap}\\\\\nc & d \\\\\n\\end{longtable}\n'
+              '\\begin{table}[h]\\centering\n\\begin{tabular}{l}x\\end{tabular}\n\\caption{Float cap}\n\\end{table}', '\\usepackage{longtable}\n')
+
+
+def r5_lot(page):
+    """\listoftables lists a longtable's caption with the page it is on (it had no page), as TeX's PDF
+    does (pdfLaTeX, XeLaTeX, LuaLaTeX)."""
+    load_doc(page, LT_LOT); settle(page, 400)
+    page.evaluate('() => { window.rikuy.forceRender = true; window.rikuy.rebuild(); }'); settle(page, 400)
+    rows = page.evaluate("() => [...document.querySelectorAll('#pages .toc-p[data-cap]')].map((p) => [p.parentNode.textContent.replace(/\\s+/g, ' ').trim(), p.textContent])")
+    check('R5: the list of tables gives each longtable\'s caption its page: First cap 1, Short third 2, Float cap 2',
+          len(rows) == 3 and [r[1] for r in rows] == ['1', '2', '2'] and 'First cap' in rows[0][0] and 'Short third' in rows[1][0], rows)
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    import base64, subprocess, tempfile
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        page.set_default_timeout(600000)
+        r = page.evaluate(COMPILE_JS, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + LT_LOT)
+        page.set_default_timeout(30000)
+        t = ''
+        if r['pdf']:
+            f = tempfile.NamedTemporaryFile(suffix='.pdf', delete=False); f.write(base64.b64decode(r['pdf'])); f.close()
+            t = subprocess.run(['pdftotext', '-layout', f.name, '-'], capture_output=True, text=True).stdout.split('\f')[0]
+            os.unlink(f.name)
+        got = [re.search(r'%s[ .]*(\d+)\s*$' % w, t, re.M) for w in ('First cap', 'Short third', 'Float cap')]
+        check('R5: TeX\'s PDF (%s) lists them on the same pages' % eng, r['ok'] and [g.group(1) if g else None for g in got] == ['1', '2', '2'], t[:400])
+
+
 # ---- R3: alt text, the Height and Width boxes, phones ------------------------------------------------------
 def r3_tables(page):
     """A table's alt text as a "% alt:" line before it (LaTeX's tagging has no field for one): the command,
@@ -1126,7 +1153,7 @@ def run():
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         names = sys.argv[1:]
-        for f in (inserting, tabs_and_trips, keys_and_select, cell_edges, cell_lines, updown, formula_cells, paste_cells, caption_enter, caret_after_ops, the_rest, drawing, reviewed, verified, compiled, r3_tables, r5_longtable, r5_longtable_pages):
+        for f in (inserting, tabs_and_trips, keys_and_select, cell_edges, cell_lines, updown, formula_cells, paste_cells, caption_enter, caret_after_ops, the_rest, drawing, reviewed, verified, compiled, r3_tables, r5_longtable, r5_longtable_pages, r5_lot):
             if names and f.__name__ not in names:
                 continue
             try: f(page)

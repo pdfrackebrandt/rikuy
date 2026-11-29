@@ -689,7 +689,7 @@ export class Renderer {
           td.className = 'al-' + (c.align === 'p' ? 'l' : c.align);
           const lastCol = p.cols[col + c.span - 1] || {};
           // (a longtable's caption: across the table, no column's rules)
-          if (c.cap) td.classList.add('lt-cap');
+          if (c.cap) { td.classList.add('lt-cap'); if (c.capKey && !r.rep) td.dataset.cap = c.capKey; }
           else {
             if (colInfo.vl) td.classList.add('vl');
             if (colInfo.vl > 1) td.classList.add('vl2');

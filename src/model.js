@@ -3561,12 +3561,15 @@ class Builder {
       for (const x of vis) if (x !== c) this.label(this.argText(ctx, x.args[0]), ctx, x.s);
       const a = c.args[1], kids = a ? this.inl(a.nodes, ctx, fns) : [];
       if (a && !kids.length) kids.push({ k: 'seg', f: ctx.f, t: '\u200b', map: [a.is, a.is], ph: true });
+      let capKey = null;
       if (!c.star && !listed && !(c.args[0] && !this.argText(ctx, c.args[0]).trim())) {
         listed = true;
+        capKey = 'table:' + ltNum;
         const sh = c.args[0] && c.args[0].nodes ? this.inl(c.args[0].nodes, ctx, []) : null;
         this.captions.push({ kind: 'table', num: ltNum, text: this.plain(sh || kids), parts: this.tocParts(sh || kids), f: ctx.f, s: c.s });
       }
-      return { inl: c.star ? kids : [{ k: 'chr', text: 'Table ' + ltNum + ': ', cls: 'caplab' }, ...kids], span: cols.length, align: 'c', bg: null, rowbg: null, cap: true };
+      // (capKey: the list of tables finds the page of the caption it lists by it, App.refPages)
+      return { inl: c.star ? kids : [{ k: 'chr', text: 'Table ' + ltNum + ': ', cls: 'caplab' }, ...kids], span: cols.length, align: 'c', bg: null, rowbg: null, cap: true, ...(capKey ? { capKey } : {}) };
     };
     const rowOut = (i) => {
       const r = rows[i];
