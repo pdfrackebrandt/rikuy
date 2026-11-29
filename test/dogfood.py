@@ -24,7 +24,8 @@ a word typed after an acronym's or a glossary entry's command (\\ac{KDE}, \\Gls{
 Round five, a second sweep of real documents (`real2`): a selection over a heading, list items and
 nested lists, deleted or typed over, takes whole the commands, items and lists it holds; italic
 over paragraphs with comment lines between them closes each wrapper before the comments;
-enumitem's (\\Roman{*}) labels drawn (I), (II).
+enumitem's (\\Roman{*}) labels drawn (I), (II); Backspace and Delete where a word is hyphenated
+over a page's end take one letter.
 
   python3 dogfood.py [part ...]   parts: formula arrows textfield styles table caption cite paste
                                   split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real real2
@@ -1027,6 +1028,36 @@ def real2(page):
     labs = page.evaluate("[...document.querySelectorAll('#pages .lbl')].map((e) => e.textContent.trim())")
     check('real2: label=(\\Roman{*}) draws (I) and (II)', labs[:2] == ['(I)', '(II)'], labs)
     three(page, Dr, 'real2 (\\Roman{*}) labels', ('(I)First step', '(II)Second step'))
+    # A word hyphenated over a page's end, "tempor inv-" and "idunt" on the next page: Delete at the
+    # page's last letter takes the next one, Backspace at the next page's first the one before, as
+    # Word's do. Delete took the rest of the paragraph with a join, Backspace all of it on the page
+    # before (the corpus's index: 593 characters gone)
+    L = 'Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.'
+    paras = '\n\n'.join(' '.join([L] * (3 + i % 3)) for i in range(12))
+    load_doc(page, '\\documentclass{article}\n\\begin{document}\n' + paras + '\n\\end{document}\n')
+    SPLIT = """() => { const pages = [...document.querySelectorAll('#pages .page')], txt = (x) => x.firstChild && x.firstChild.nodeType === 3 && x.firstChild.data.trim();
+      const at = (node, off) => { const r = document.createRange(); r.setStart(node, off); r.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(r); const c = window.rikuy.caretNow(); return c && c.a; };
+      document.getElementById('pages').focus();
+      for (let i = 0; i + 1 < pages.length; i++) {
+        const A = [...pages[i].querySelectorAll('span.t:not(.ph)')].filter(txt).pop(), B = [...pages[i + 1].querySelectorAll('span.t:not(.ph)')].filter(txt)[0];
+        if (!A || !B) continue;
+        const pa = at(A.firstChild, A.firstChild.data.trimEnd().length), pb = at(B.firstChild, 0);
+        if (pa != null && pa === pb && /[a-z]$/.test(A.firstChild.data.trimEnd()) && /^[a-z]/.test(B.firstChild.data)) return { i, p: pa, a: A.firstChild.data.slice(-12), b: B.firstChild.data.slice(0, 12) };
+      }
+      return null; }"""
+    sp = page.evaluate(SPLIT)
+    check('real2: the test document has a word hyphenated over a page\'s end', sp is not None, sp)
+    if sp:
+        for key, want in (('Delete', sp['p']), ('Backspace', sp['p'] - 1)):
+            load_doc(page, '\\documentclass{article}\n\\begin{document}\n' + paras + '\n\\end{document}\n')
+            sp = page.evaluate(SPLIT)
+            page.evaluate("""(i) => { const pages = [...document.querySelectorAll('#pages .page')], txt = (x) => x.firstChild && x.firstChild.nodeType === 3 && x.firstChild.data.trim();
+              const A = [...pages[i].querySelectorAll('span.t:not(.ph)')].filter(txt).pop(), B = [...pages[i + 1].querySelectorAll('span.t:not(.ph)')].filter(txt)[0];
+              const r = document.createRange(); if (KEY === 'Delete') r.setStart(A.firstChild, A.firstChild.data.trimEnd().length); else r.setStart(B.firstChild, 0); r.collapse(true);
+              getSelection().removeAllRanges(); getSelection().addRange(r); }""".replace('KEY', repr(key)), sp['i'])
+            settle(page, 150)
+            before = src(page); k.press(key); settle(page, 300); after = src(page)
+            check('real2: ' + key + ' where a word is hyphenated over a page\'s end takes one letter', len(before) - len(after) == 1 and before[:want] + before[want + 1:] == after, (len(before) - len(after), sp))
 
 
 with sync_playwright() as p:

@@ -3058,6 +3058,26 @@ class App {
     // Find adjacent visible position from the index
     if (this.index.dirty) this.index.build();
     const arr = this.index.byFile.get(c.f) || [];
+    // The paragraph goes on from the caret's own place somewhere else on the page: a word
+    // hyphenated over a page's or a column's end, "tempor inv-" and "idunt ut" on the next page,
+    // both pieces at one place of the source. Backspace and Delete take the one character next
+    // to it there, as Word's do. The text before or after the caret was taken for the paragraph's
+    // edge: Delete took the rest of the paragraph on the next page with the join, Backspace all
+    // of it on the page before (round 5: the corpus's index, 593 characters).
+    if (arr.some((E) => (backward ? E.a < p && p <= E.b : E.a <= p && p < E.b))) {
+      let best = null;
+      for (const B of this.renderer.blocks) {
+        for (const seg of B.segs) {
+          if (seg.f !== c.f || seg.ph) continue;
+          for (let k = 0; k < seg.len; k++) {
+            const s = B.base + seg.rel[2 * k], e = B.base + seg.rel[2 * k + 1];
+            if (e <= s) continue;
+            if (backward ? e <= p && (!best || e > best[1]) : s >= p && (!best || s < best[0])) best = [s, e];
+          }
+        }
+      }
+      if (best) return backward ? { f: c.f, a: best[0], b: p } : { f: c.f, a: p, b: best[1] };
+    }
     if (backward) {
       let prevEnd = null;
       for (const E of arr) if (E.b < p && (prevEnd == null || E.b > prevEnd)) prevEnd = E.b;
