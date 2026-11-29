@@ -246,6 +246,16 @@ export class Renderer {
         if (it.depth) el.classList.add('deep');
         // (a list's own indents, enumitem's: the text's margin and the label's box, in em; R2)
         if (it.lmPad != null) el.style.paddingInlineStart = it.lmPad + 'em';
+        // (the labels of items whose words start with this nested list, on its first line in their
+        // own columns, read before its own, as TeX sets "2. (a) Sub": src/model.js listBlock)
+        if (it.outer) for (const o of it.outer) {
+          const lab = document.createElement('span');
+          lab.className = 'lbl lbl-' + (o.labelKind || 'item') + ' lbl-outer';
+          lab.style.setProperty('--depth', o.depth);
+          if (o.lm) { lab.style.insetInlineStart = o.lm.lab + 'em'; lab.style.width = (o.lm.w + o.lm.sep) + 'em'; lab.style.paddingInlineEnd = o.lm.sep + 'em'; }
+          this.inl(o.label, lab);
+          el.appendChild(lab);
+        }
         if (it.label) {
           const lab = document.createElement('span');
           lab.className = 'lbl lbl-' + (it.labelKind || 'item');

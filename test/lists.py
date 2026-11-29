@@ -1160,6 +1160,7 @@ def r5_edges(page):
     N = WRAP('\\begin{enumerate}\n  \\item One\n  \\item \n    \\begin{enumerate}\n      \\item Sub\n    \\end{enumerate}\n  \\item Two\n\\end{enumerate}')
     load_doc(page, N); click_text(page, 'Sub', 1)
     check('r5_edges: a list nested at an empty item\'s start keeps its own label: 1. 2. (a) 3.', labels(page) == ['1.', '2.', '(a)', '3.'], labels(page))
+    check('r5_edges: and 2. and (a) on one line, as TeX sets them', page_labels(page) == [('1.', 0), ('2.', 1), ('(a)', 1), ('3.', 2)], page_labels(page))
     key(page, 'End'); page.keyboard.type('X'); settle(page, 200)
     check('r5_edges: and its keys act on the nested item', '\\item SubX' in src(page), src(page)[30:])
     # a numbered list pasted into a numbered item joins its list, numbered on (it went in nested,
