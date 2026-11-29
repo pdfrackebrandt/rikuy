@@ -1095,6 +1095,107 @@ def r5_split(page):
     page.set_default_timeout(30000)
 
 
+def r5_edges(page):
+    """(round 5, found by r5_fuzz) Keys at a list's edges as Word has them, each a construct TeX
+    takes: Enter three times at a list's end before \\end{document} wrote \\item outside the list
+    (TeX's "Lonely \\item"); Enter on a list's only empty item, a description's or one nested, left a
+    list with no item ("perhaps a missing \\item"); Enter in a description's term wrote \\item and
+    brackets inside it, printed as words; Enter on a term with no words took the item, term and
+    all; Enter on an empty middle item of a description put the caret after the whole list;
+    Backspace and Delete at a term's edges did nothing; a list nested at an empty item's start had
+    its "(a)" drawn as the item's "2."."""
+    D3 = WRAP('\\begin{description}\n  \\item[Alpha] words one\n  \\item[Bravo] words two\n  \\item[Charlie] words three\n\\end{description}')
+    I2 = WRAP('\\begin{itemize}\n  \\item Alpha\n  \\item Bravo\n\\end{itemize}')
+    def do(d, at, keys, typed=None):
+        load_doc(page, d); click_text(page, *at)
+        for k in keys: key(page, k)
+        if typed: page.keyboard.type(typed); settle(page, 200)
+        return src(page)
+    s = do(I2, ('Bravo', 5), ['Enter', 'Enter', 'Enter'], 'X')
+    check('r5_edges: Enter three times at a list\'s end, the document\'s end after it: what is typed is a paragraph, no \\item outside the list', s.count('\\item') == 2 and '\\end{itemize}\n\nX' in s, s[30:])
+    s = do(D3.replace('words three', 'words three\n  \\item[Delta] four'), ('Bravo', 0), ['Enter'])
+    check('r5_edges: Enter at a term\'s start: an empty item above, the term kept', '\\item[Alpha] words one\n  \\item[]\n  \\item[Bravo] words two' in s, s[30:])
+    s = do(D3, ('Bravo', 2), ['Enter'])
+    check('r5_edges: Enter inside a term splits it between two items', '\\item[Br]\n  \\item[avo] words two' in s, s[30:])
+    s = do(D3, ('Bravo', 5), ['Enter'])
+    check('r5_edges: Enter at a term\'s end: the words go on in a new item', '\\item[Bravo]\n  \\item[] words two' in s, s[30:])
+    s = do(WRAP('\\begin{description}\n  \\item[A] \n  \\item[B] Bravo\n\\end{description}'), ('Bravo', 0), ['ArrowUp', 'End', 'Enter'])
+    check('r5_edges: Enter on a term with no words keeps the term', '\\item[A]' in s, s[30:])
+    s = do(D3, ('two', 3), ['Enter', 'Enter'], 'Mid')
+    check('r5_edges: Enter twice in a description\'s middle: the empty paragraph between two halves, what is typed there', '\\item[Bravo] words two\n\\end{description}\n\nMid\n\n\\begin{description}\n  \\item[Charlie]' in s, s[30:])
+    for name, d in (('a description\'s', WRAP('Hello.\n\n\\begin{description}\n  \\item[] \n\\end{description}\n\nTail.')), ('a bulleted list\'s', WRAP('Hello.\n\n\\begin{itemize}\n  \\item \n\\end{itemize}\n\nTail.'))):
+        s = do(d, ('Tail', 0), ['ArrowUp', 'Enter'], 'X')
+        check('r5_edges: Enter on %s only, empty item: the list goes, what is typed a paragraph there' % name, s == WRAP('Hello.\n\nX\n\nTail.'), s[30:])
+    s = do(WRAP('\\begin{description}\n  \\item[Delta] word\n    \\begin{description}\n      \\item[] \n    \\end{description}\n\\end{description}'), ('word', 4), ['ArrowDown', 'Enter'])
+    check('r5_edges: Enter on a nested description\'s only, empty item takes it a level up', s == WRAP('\\begin{description}\n  \\item[Delta] word\n  \\item[] \n\\end{description}'), s[30:])
+    s = do(D3, ('Bravo', 0), ['Backspace'])
+    check('r5_edges: Backspace at a term\'s start: its words a paragraph of the item above, the term bold', '\\item[Alpha] words one\n\n  \\textbf{Bravo} words two' in s, s[30:])
+    key(page, 'Control+z')
+    check('r5_edges: one undo gives the term back', src(page) == D3, src(page)[30:])
+    s = do(D3, ('Alpha', 0), ['Backspace'], 'Q')
+    check('r5_edges: Backspace at the first term\'s start: a paragraph before the list, the caret in the term\'s words', s.startswith(WRAP('\\textbf{QAlpha} words one')[:60]), s[30:])
+    s = do(D3, ('one', 3), ['Delete'])
+    check('r5_edges: Delete at an item\'s end in a description brings the next item up', '\\item[Alpha] words one Bravo words two\n  \\item[Charlie]' in s, s[30:])
+    N = WRAP('\\begin{enumerate}\n  \\item One\n  \\item \n    \\begin{enumerate}\n      \\item Sub\n    \\end{enumerate}\n  \\item Two\n\\end{enumerate}')
+    load_doc(page, N); click_text(page, 'Sub', 1)
+    check('r5_edges: a list nested at an empty item\'s start keeps its own label: 1. 2. (a) 3.', labels(page) == ['1.', '2.', '(a)', '3.'], labels(page))
+    key(page, 'End'); page.keyboard.type('X'); settle(page, 200)
+    check('r5_edges: and its keys act on the nested item', '\\item SubX' in src(page), src(page)[30:])
+
+
+FUZZ_KINDS = (
+    ('itemize', '\\begin{itemize}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{itemize}'),
+    ('enumerate', '\\begin{enumerate}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{enumerate}'),
+    ('description', '\\begin{description}\n  \\item[Alpha] words\n  \\item[Bravo] words\n  \\item[Charlie] words\n  \\item[Delta] words\n\\end{description}'))
+FUZZ_ACTS = ['Enter', 'Enter', 'Backspace', 'Backspace', 'Delete', 'Tab', 'Shift+Tab', 'type', 'type', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'ArrowLeft']
+
+
+def r5_fuzz(page):
+    """(round 5) Random keys over bulleted, numbered and description lists with LaTeX's own lists,
+    enumitem, the enumerate package and paralist: Enter, Backspace, Delete, Tab, Shift+Tab, a word
+    typed, the arrows, Home and End, from fixed seeds (RIKUY_FUZZ_SEEDS, RIKUY_FUZZ_STEPS). After
+    each step that changes the source, Undo gives the source before it byte for byte and Redo the
+    one after; at the end, where dist/tex exists, the source compiles with pdfLaTeX, XeLaTeX and
+    LuaLaTeX and TeX prints the page's text, labels and all."""
+    import random
+    seeds = [int(x) for x in os.environ.get('RIKUY_FUZZ_SEEDS', '1 2').split()]
+    steps = int(os.environ.get('RIKUY_FUZZ_STEPS', '12'))
+    tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')) and not os.environ.get('LISTS_NO_PDF')
+    if tex: page.set_default_timeout(900000)
+    words = iter('kilo lima mike oscar papa quebec romeo sierra tango victor whiskey xray yankee zulu'.split() * 200)
+    bad_undo, bad_tex, runs = [], [], 0
+    for seed in seeds:
+        for pn, pre in R5_PRE:
+            for kind, body in FUZZ_KINDS:
+                R = random.Random('%d %s %s' % (seed, pn, kind))
+                load_doc(page, WRAP(body, pre)); click_text(page, R.choice(['Alpha', 'Bravo', 'Charlie', 'Delta']), R.choice([0, 3, 5]))
+                log, prev = [], ''
+                for _ in range(steps):
+                    a = R.choice(FUZZ_ACTS)
+                    if a == 'type' and prev == 'type': a = 'Enter'
+                    before = src(page)
+                    if a == 'type': page.keyboard.type(next(words)); settle(page, 200)
+                    else: key(page, a)
+                    after, prev = src(page), a
+                    log.append(a)
+                    if after == before: continue
+                    key(page, 'Control+z')
+                    if src(page) != before: bad_undo.append(('undo', seed, pn, kind, ' '.join(log), src(page)[-160:]))
+                    key(page, 'Control+y')
+                    if src(page) != after: bad_undo.append(('redo', seed, pn, kind, ' '.join(log))); load_doc(page, after)
+                runs += 1
+                if not tex: continue
+                final = src(page)
+                drawn = re.sub(r'\d+$', '', page_flat(page))
+                for eng in ('pdflatex', 'xelatex', 'lualatex'):
+                    ok, flat, errs = compile_text(page, ('% !TeX program = ' + eng + '\n' if eng != 'pdflatex' else '') + final)
+                    if not ok or re.sub(r'\d+$', '', flat) != drawn: bad_tex.append((seed, pn, kind, eng, ' '.join(log), errs[:2], drawn[:120], flat[:120]))
+    check('r5_fuzz: Undo gives each step\'s source back byte for byte and Redo the step (%d runs of %d keys)' % (runs, steps), not bad_undo, bad_undo[:3])
+    if tex:
+        check('r5_fuzz: every run\'s source compiles on pdfLaTeX, XeLaTeX and LuaLaTeX and TeX prints what the page draws, labels and all (%d runs)' % runs, not bad_tex, bad_tex[:3])
+        page.set_default_timeout(30000)
+
+
 def r2_phone(p, w, h, dark=False):
     """Picture Bullet and Adjust List Indents on a phone: from the bullet library's menu by taps,
     the dialogs on the screen with 44 px controls, no sideways scroll; screenshots"""
@@ -1133,8 +1234,8 @@ def run_all():
     want = lambda n: not only or n in only
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested, r5_split):
-            if not want(f.__name__): continue
+        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested, r5_split, r5_edges, r5_fuzz):
+            if not want(f.__name__) or (f is r5_fuzz and 'r5_fuzz' not in only): continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])
         check('no page errors', not [e for e in errors if 'tree.wasm' not in e and 'TeX' not in e], errors[:4])

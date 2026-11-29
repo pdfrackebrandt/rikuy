@@ -3203,12 +3203,19 @@ class App {
       if (B) { this.showGhost(itemEl, f, B.e + (lab ? lab[0].length : 0)); this.enterAct(); }
       return;
     }
-    if (kind === 'li' && itemEl && itemEl.dataset.li) {
+    // (a caret drawn in a list's last item but standing in the source after the list's \end, where
+    // Enter twice at the list's end left it: Enter there is a paragraph's, as Word's after a list.
+    // It wrote \item outside any list, TeX's "Lonely \item")
+    const liOut = kind === 'li' && itemEl && itemEl.dataset.li ? (() => { const [, , , le] = itemEl.dataset.li.split(','), B = BLOCKS.get(+itemEl.dataset.b); return !!B && c.collapsed && c.f === B.f && p > +le + B.base; })() : false;
+    if (kind === 'li' && itemEl && itemEl.dataset.li && !liOut) {
       const [is, ie, ls, le, cmdE, lkind] = itemEl.dataset.li.split(',');
       const B = BLOCKS.get(+itemEl.dataset.b);
       const base = B.base;
       const itemText = src.slice(+cmdE + base, +ie + base);
-      if (!itemText.trim() && c.collapsed) {
+      // (a label of its own with words, a description's term, makes the item no empty one: Enter
+      // took it out, its term with it)
+      const ownLab = /^\\item[ \t]*\[([\s\S]*)\]/.exec(src.slice(+is + base, +cmdE + base));
+      if (!itemText.trim() && !(ownLab && ownLab[1].trim()) && c.collapsed) {
         // (an empty item before the list's last: src/cmd/lists.js listEnterEmpty)
         if (this.listEnterEmpty()) return;
         // exit the list: remove empty item, continue after the list
@@ -3220,8 +3227,22 @@ class App {
         let s2 = s; while (s2 > 0 && (src[s2 - 1] === ' ' || src[s2 - 1] === '\t')) s2--;
         if (src[s2 - 1] === '\n' && nl >= s) { s2--; if (src[s2 - 1] === '\r') s2--; }
         const listEnd = +le + base;
-        const removed = e - s2;
         const NL = /\r\n/.test(src) ? '\r\n' : '\n';
+        // (the list's only item: the list goes with it, the empty paragraph where it stood; a list
+        // left with no \item stopped TeX, "perhaps a missing \item": a description's or a nested
+        // list's only empty item, which nothing else takes)
+        const L0 = +ls + base;
+        if (!/\\item(?![A-Za-z@])/.test(stripComments(src.slice(L0, s2) + src.slice(e, listEnd)))) {
+          let a = L0, z = listEnd;
+          while (a > 0 && /[ \t\r\n]/.test(src[a - 1])) a--;
+          while (z < src.length && /[ \t\r\n]/.test(src[z])) z++;
+          const alone = this.listAlone(f, L0, listEnd), mid = a > 0 && z < src.length && /\n[ \t\r]*\n/.test(src.slice(a, L0) + src.slice(listEnd, z));
+          const tt = mid && alone ? NL + NL : a > 0 && z < src.length ? NL : '';
+          this.commit([{ f, s: a, e: z, t: tt }], { f, p: a, bias: -1 }, 'enter');
+          if (alone) { this.ghostAt(f, a + (tt ? NL.length : 0)); if (this.ghost) this.ghost.place = true; }
+          return;
+        }
+        const removed = e - s2;
         // (a comment on \end's line stays on it, and what follows goes in after it: before it, what
         // was typed met the comment, and the words after it, "Out%" then "After")
         const at = listEnd + (/^[ \t]*%[^\n]*/.exec(src.slice(listEnd)) || [''])[0].replace(/\r$/, '').length;
@@ -3250,6 +3271,28 @@ class App {
       // indent like the current item line
       let ls2 = +is + base; let ind = '';
       while (ls2 > 0 && (src[ls2 - 1] === ' ' || src[ls2 - 1] === '\t')) { ind = src[ls2 - 1] + ind; ls2--; }
+      // In an item's label of its own (a description's term, \item[a)]): Enter at its start puts an
+      // empty item above, inside it splits the label between two items, at its end the words go on
+      // in a new item. \item and its brackets were written where the caret stood, inside the
+      // label: "\item[Br]" then "\item[] [avo] words", the brackets printed as words.
+      const I0 = +is + base, CE = +cmdE + base, lm = c.collapsed && !edits.length ? /^\\item[ \t]*\[/.exec(src.slice(I0, CE)) : null;
+      const rb = lm ? src.lastIndexOf(']', CE - 1) : -1, lb = I0 + (lm ? lm[0].length : 0);
+      if (lm && rb >= lb && p >= lb && p <= CE) {
+        const own = src.slice(lb, rb), plain = !/[{}]/.test(own);
+        if (p === lb && own.trim()) {
+          const ins = t.slice(NL.length).trimEnd() + NL + ind;
+          this.commit([{ f, s: I0, e: I0, t: ins }], { f, p: p + ins.length, bias: 1 }, 'enter');
+        } else if (p > lb && p < rb && plain) {
+          const ins = ']' + NL + ind + '\\item[';
+          this.commit([{ f, s: p, e: p, t: ins }], { f, p: p + ins.length, bias: 1 }, 'enter');
+        } else {
+          let ws = rb + 1;
+          while (ws < src.length && (src[ws] === ' ' || src[ws] === '\t')) ws++;
+          const ins = NL + ind + t.slice(NL.length);
+          this.commit([{ f, s: rb + 1, e: ws, t: ins }], { f, p: rb + 1 + ins.length, bias: 1 }, 'enter');
+        }
+        return;
+      }
       const w = c.collapsed ? this.wrapBreak(el, f, p, true) : { p, close: '', open: '' };
       if (w.refuse) return;
       const ins = w.close + NL + ind + t.slice(NL.length) + w.open;

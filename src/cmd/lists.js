@@ -171,7 +171,8 @@ onInstall((app) => {
     if (!I || !I.L) return;
     if (e.key === 'Enter') {
       const it = I.L.items[I.k];
-      if (!at.c.collapsed || I.chain.length < 2 || !I.L.editable || /\S/.test(I.src.slice(it.cmdE, it.e)) || it.lab || it.lists.length || !app.levelCan(at, -1)) return;
+      // (an empty label, a description's new \item[], is no label: its item goes up as an empty one)
+      if (!at.c.collapsed || I.chain.length < 2 || !I.L.editable || /\S/.test(I.src.slice(it.cmdE, it.e)) || (it.lab && /\S/.test(I.src.slice(it.lab.is, it.lab.ie))) || it.lists.length || !app.levelCan(at, -1)) return;
       e.preventDefault(); e.stopImmediatePropagation();
       app.listLevel(-1);
       return;
@@ -334,25 +335,33 @@ export const methods = {
     if (this.listJoinAt(f, p, back)) return true;
     if (!at.it.dataset.li) return back ? this.listJoinAfter(at, f, src, p) : false;
     const I = this.listAt(at);
-    if (!I || !I.L || I.L.kind === 'desc' || !I.L.editable || !I.L.closed) return false;
-    const { L, k } = I, it = L.items[k], words = itemWords(src, it), empty = !words && !it.lists.length;
+    if (!I || !I.L || !I.L.editable || !I.L.closed) return false;
+    // (a label of the item's own, a description's term, is words of it: an item with a term and no
+    // other words is not empty, and Backspace at the term's start acts at the item's start; in a
+    // description both keys did nothing)
+    const { L, k } = I, it = L.items[k], words = itemWords(src, it), lw = it.lab ? src.slice(it.lab.is, it.lab.ie).trim() : '', empty = !words && !it.lists.length && !lw;
+    if (L.kind === 'desc' && !it.lab) return false;
     const gapOk = (s, e) => !/\S/.test(src.slice(s, e));
     // (after \item and its label: cmdE is past the spaces after them, past the line's end in an
     // empty item, whose caret stands before it)
     const head = it.lab ? it.lab.e : it.s + 5;
     if (back) {
-      if (p < head || /\S/.test(src.slice(head, p))) return false;
+      if (!(lw && p === it.lab.is) && (p < head || /\S/.test(src.slice(head, p)))) return false;
       if (k > 0) {
         const prev = L.items[k - 1];
         if (!gapOk(prev.e, it.s)) return false;
         if (empty) return this.listCommit(f, [{ s: prev.e, e: lineRest(src, Math.max(it.e, p)), t: '' }], [], { f, p: prev.e, bias: -1 });
-        const ind = indentAt(src, it.s) || '', t = NL + NL + ind + labelWords(src, it);
+        // (a description's term stays bold, as Bulleted list's off writes it: \textbf{Term})
+        const ind = indentAt(src, it.s) || '', t = NL + NL + ind + (L.kind === 'desc' && lw ? '\\textbf{' + lw.replace(/^\{([\s\S]*)\}$/, '$1') + '} ' : labelWords(src, it));
         return this.listCommit(f, [{ s: prev.e, e: textStart(src, it), t }], [], { f, p: prev.e + NL.length * 2 + ind.length, bias: 1 });
       }
       if (empty) return this.listEmptyFirst(I, f, src, NL);
       const r = unlist(src, I.B.s, I.B.e, p, p, this.model && this.model.userSigs);
       if (!r) return false;
-      return this.listCommit(f, [{ s: r.s, e: r.e, t: r.t }], [], { f, p: r.a ?? r.s, bias: 1 });
+      // (from a term's start, the caret at the term's words, now \textbf{Term}: it stood inside the
+      // command's name, and what was typed went there, "\q{}uebectextbf{Alpha}")
+      const tw = lw && p === it.lab.is ? r.t.indexOf(lw.replace(/^\{([\s\S]*)\}$/, '$1')) : -1;
+      return this.listCommit(f, [{ s: r.s, e: r.e, t: r.t }], [], { f, p: tw >= 0 ? r.s + tw : r.a ?? r.s, bias: 1 });
     }
     // Delete at the end of the item's words (a comment after them on their line: the next words go
     // on a line of their own after it, or the comment would take them)
@@ -591,9 +600,11 @@ export const methods = {
   // so what was typed next landed below its last item.
   listEnterEmpty() {
     const at = this.ribbonAt(), I = at && this.listAt(at);
-    if (!I || !I.L || !I.L.editable || !I.L.closed || I.chain.length > 1 || I.L.kind === 'desc') return false;
+    if (!I || !I.L || !I.L.editable || !I.L.closed || I.chain.length > 1) return false;
     const { L, k, f, src } = I, it = L.items[k];
-    if (itemWords(src, it) || it.lists.length || it.lab || k + 1 >= L.items.length || !this.listAlone(f, L.s, L.e)) return false;
+    // (a description's too, its new item's \item[] no label: Enter there took the item out and put
+    // the caret after the whole list, and the next Enter wrote \item[] outside it)
+    if (itemWords(src, it) || it.lists.length || (it.lab && /\S/.test(src.slice(it.lab.is, it.lab.ie))) || k + 1 >= L.items.length || !this.listAlone(f, L.s, L.e)) return false;
     const NL = /\r\n/.test(src) ? '\r\n' : '\n';
     if (k === 0) return this.listEmptyFirst(I, f, src, NL);
     const prev = L.items[k - 1], next = L.items[k + 1];
