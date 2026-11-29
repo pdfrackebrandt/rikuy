@@ -812,8 +812,9 @@ body.pdf-on #pdfpane { display: flex; }
 .fp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
 .fp-row.al-left { justify-content: flex-start; } .fp-row.al-right { justify-content: flex-end; }
 .fp-row.fill { justify-content: space-between; }
-.fp-cell { min-width: 0; box-sizing: border-box; } .fp-cell.v-t { align-self: flex-start; } .fp-cell.v-b { align-self: flex-end; }
-/* (\subcaptionbox with no width: as wide as what it holds, its caption wrapped to that) */
+/* ([t] lines up the boxes' first baselines, [b] their last, as TeX's \vtop and \vbox) */
+.fp-cell { min-width: 0; box-sizing: border-box; } .fp-cell.v-t { align-self: first baseline; } .fp-cell.v-b { align-self: last baseline; }
+/* (\subcaptionbox with no width, \subfloat, \subfigure: as wide as what it holds, its caption wrapped to that) */
 .fp-cell.tight > .cap { display: block; width: 0; min-width: 100%; text-align: center; }
 .cap { display: table; margin: .7em auto 0; text-align: justify; text-indent: 0; hyphens: auto; }
 .caplab-b { font-weight: bold; }

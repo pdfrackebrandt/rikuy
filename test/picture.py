@@ -1246,12 +1246,54 @@ def r5_picture(page):
     page.set_default_timeout(30000)
 
 
+SUBS2 = {
+    'three 0.3\\textwidth subfigures with \\hfill': ('\\usepackage{subcaption}\n', '\\begin{subfigure}[b]{0.3\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{A}\\end{subfigure}\\hfill\n\\begin{subfigure}[b]{0.3\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{B}\\end{subfigure}\\hfill\n\\begin{subfigure}[b]{0.3\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{C}\\end{subfigure}'),
+    'two [b] boxes with \\hfill, and \\quad': ('\\usepackage{subcaption}\n', '\\begin{subfigure}[b]{0.2\\textwidth}\\centering\\rule{1cm}{2cm}\\caption{A}\\end{subfigure}\\hfill\n\\begin{subfigure}[b]{0.2\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{B}\\end{subfigure}\\\\\n\\begin{subfigure}[b]{0.2\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{C}\\end{subfigure}\\quad\n\\begin{subfigure}[b]{0.2\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{D}\\end{subfigure}'),
+    '[t] boxes of a tall and a low picture': ('\\usepackage{subcaption}\n', '\\begin{subfigure}[t]{0.3\\textwidth}\\centering\\rule{2cm}{3cm}\\caption{A}\\end{subfigure}\n\\begin{subfigure}[t]{0.3\\textwidth}\\centering\\rule{2cm}{1cm}\\caption{B}\\end{subfigure}'),
+    '\\subfloat with a long caption': ('\\usepackage{subfig}\n', '\\subfloat[A rather long caption that must wrap somewhere]{\\rule{2cm}{3cm}}\\hfill\n\\subfloat[Short]{\\rule{2cm}{1cm}}'),
+}
+
+
+def r5_subfigures2(page):
+    """What stands between subfigures is their gap (\hfill spreads them to the margins, \quad a space, \\
+    a new row); [t] lines up the boxes' first baselines and [b] their last; \subfloat's caption wraps to
+    the width of what it holds. Each caption's label stands across where TeX's PDF has it, within 4 pt,
+    on the lines TeX puts them (pdfLaTeX; the first case on XeLaTeX and LuaLaTeX too)."""
+    has_tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm'))
+    import tempfile, subprocess
+    for k, (name, (pre, body)) in enumerate(SUBS2.items()):
+        doc = WRAP('\\noindent Ref.\n\n\\begin{figure}[h]\n\\centering\n' + body + '\n\\caption{Main}\n\\end{figure}', '\\usepackage{graphicx}\n' + pre)
+        load_doc(page, doc); settle(page, 300)
+        got = page.evaluate("""() => { const px = window.rikuy.px, P = document.querySelector('#pages'), ref = [...P.querySelectorAll('span.t')].find((s) => s.textContent.includes('Ref.')).getBoundingClientRect();
+          return [...P.querySelectorAll('.fp-cell .caplab')].map((c) => { const b = c.getBoundingClientRect(); return [c.textContent.trim(), (b.left - ref.left) / px, (b.top - ref.top) / px]; }); }""")
+        if not has_tex:
+            check('R5 %s: drawn' % name, len(got) >= 2, got)
+            continue
+        for eng in (('pdflatex', 'xelatex', 'lualatex') if k == 0 else ('pdflatex',)):
+            page.set_default_timeout(600000)
+            c = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let b = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) b += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: btoa(b) }; }""",
+                              ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+            page.set_default_timeout(30000)
+            W = []
+            if c['pdf']:
+                f = tempfile.NamedTemporaryFile(suffix='.pdf', delete=False); f.write(base64.b64decode(c['pdf'])); f.close()
+                bb = subprocess.run(['pdftotext', '-bbox', f.name, '-'], capture_output=True, text=True).stdout
+                os.unlink(f.name)
+                W = [(float(m[0]) * 72.27 / 72, float(m[1]) * 72.27 / 72, m[2]) for m in re.findall(r'xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>([^<]*)<', bb)]
+            ref = next((w for w in W if w[2] == 'Ref.'), None)
+            labs = [(w[2], w[0] - ref[0], w[1] - ref[1]) for w in W if re.match(r'^\([a-d]\)$', w[2])] if ref else []
+            # (across within 4 pt; down, the labels TeX sets on one line on one line here, and the rows in its order)
+            same = lambda L: [[abs(L[i][2] - L[j][2]) < 2 for j in range(len(L))] for i in range(len(L))]
+            ok = c['ok'] and len(labs) == len(got) and all(a[0] == b[0] and abs(a[1] - b[1]) < 4 for a, b in zip(got, labs)) and same(got) == same(labs)
+            check('R5 %s: each caption label where TeX\'s PDF (%s) has it' % (name, eng), ok, ([(a, round(x, 1), round(y, 1)) for a, x, y in got], [(a, round(x, 1), round(y, 1)) for a, x, y in labs]))
+
+
 def run():
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         asset(page)
         names = sys.argv[1:]
-        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert, r5_subfigures, r5_rule, r5_picture):
+        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert, r5_subfigures, r5_rule, r5_picture, r5_subfigures2):
             if names and f.__name__ not in names:
                 continue
             try: f(page)

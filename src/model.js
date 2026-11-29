@@ -3322,14 +3322,16 @@ class Builder {
       const w = m ? Math.min(100, (m[1] === '' ? 1 : parseFloat(m[1]) || 0) * 100) + '%' : typeof v === 'number' ? (v / this.opts.pt) + 'em' : null;
       // (a cell drawn its own width is its pictures' \linewidth: their share is of it, not of the line)
       if (w) this.box = null; else if (wArg) this.box = this.boxIn(ctx, wArg);
+      // (what stands before the box, its gap or words, is the row's to read, not the box's first paragraph)
+      const pre = para; para = [];
       const k = parts.length;
       try { body(); flushP(); } finally { this.box = wasBox; align = wasAlign; }
       const inner = parts.splice(k);
       const pos = posArg ? this.argText(ctx, posArg).trim()[0] : null;
-      return { parts: inner, w, pos: pos === 't' || pos === 'b' ? pos : 'c' };
+      return { parts: inner, w, pos: pos === 't' || pos === 'b' ? pos : 'c', pre };
     };
     const addCell = (cell, n) => {
-      const ns = para; para = [];
+      const ns = cell.pre || []; delete cell.pre;
       if (row && parts[parts.length - 1] === row && gapOnly(ns)) {
         const g = gapOf(ns);
         // (the line's end a command's optional arguments read past is a space all the same)
@@ -3383,11 +3385,11 @@ class Builder {
           const box = n.name === 'subcaptionbox';
           const cap = box ? n.args[1] : n.args[1] || n.args[0];
           const body = n.args[n.args.length - 1];
-          // (a box in a line stands on its last line's baseline: their bottoms in line; only
-          // \subcaptionbox wraps its caption to what it holds, \subfloat's is as wide as its words)
+          // (the box stands on what it holds, its caption hanging under it: what they hold lines up,
+          // their captions start on one line; each caption wraps to the width of what it holds)
           const cell = cellOf(box ? n.args[2] : null, null, () => { subDepth++; try { const sub = cap ? subStep() : null; walk(body.nodes); flushP(); if (cap) subCap(cap, false, sub); } finally { subDepth--; } });
-          cell.pos = 'b';
-          if (box && !n.args[2]) cell.tight = true;
+          cell.pos = 't';
+          if (!(box && n.args[2])) cell.tight = true;
           addCell(cell, n);
           continue;
         }
