@@ -2491,7 +2491,17 @@ class App {
     }
     for (const L of allLists(readLists(src))) {
       if (L.e <= a || L.s >= b) continue;
+      const all = L.items.length > 0 && L.items.every((it) => a <= it.s && it.e <= b);
+      // (every item of it: the list goes whole, its \end too, as Word takes the paragraphs; with its
+      // items alone gone, \begin{itemize} \end{itemize} stood empty, "perhaps a missing \item")
+      if (all && !src.slice(L.items[L.items.length - 1].e, L.es).trim()) { gone.push([L.s, L.e]); continue; }
       for (const it of L.items) if (a <= it.s && it.e <= b && it.e > it.s) gone.push([it.s, it.e]);
+    }
+    // (a heading the selection keeps keeps its \label: a paragraph block that goes whole starts
+    // there, right after the heading, and the label went with it)
+    for (const R of gone) {
+      const m = /^\\label\s*\{[^{}]*\}[ \t]*/.exec(src.slice(R[0], R[1]));
+      if (m && /\\(?:part|chapter|(?:sub)*section|(?:sub)?paragraph)\*?\s*(?:\[[^\]\n]*\])?\{[^\n]*\}\s*$/.test(src.slice(Math.max(0, R[0] - 300), R[0])) && !gone.some((Q) => Q !== R && Q[0] < R[0] && R[0] <= Q[1])) R[0] += m[0].length;
     }
     gone.sort((x, y) => x[0] - y[0]);
     // (a command inside a block that goes whole is in it already; the spaces between two that go, too)

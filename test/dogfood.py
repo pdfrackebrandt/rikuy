@@ -1174,6 +1174,20 @@ def real2(page):
         check('real2: at its limit it stops, keeps the last PDF and lists why', not r['ok'] and any('stopped' in x and 'last one made' in x for x in r['problems']) and kept, (r, kept))
         page.evaluate('window.rikuy.texLimit = 0')
         page.set_default_timeout(30000)
+    # (review blocker 1) a deletion from a heading's or a theorem's words to the end of a list's last
+    # item takes the list whole: its items alone went, \begin{itemize}\end{itemize} stood empty, and
+    # TeX stopped, "perhaps a missing \item". (review nit 4) a heading kept keeps its \label
+    cases = (('\\section{Intro words}\\label{sec:intro}\nA paragraph between.\n\n\\begin{itemize}\n\\item First item words\n\\item Second item words\n\\end{itemize}\n\nAfter it.', 'Intro', 'Second item words', '\\section{Int}\\label{sec:intro}', ''),
+             ('\\section{Intro words}\n\\begin{description}\n\\item[One] First item words\n\\item[Two] Second item words\n\\end{description}\n\nAfter it.', 'Intro', 'Second item words', '\\section{Int}', ''),
+             ('\\begin{theorem}\nTheorem words here.\n\\begin{enumerate}\n\\item First item words\n\\item Second item words\n\\end{enumerate}\n\\end{theorem}\n\nAfter it.', 'Theorem words', 'Second item words', '\\begin{theorem}\nThe', '\\newtheorem{theorem}{Theorem}\n'))
+    for body, a0, z0, want, pre in cases:
+        Dd = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath}\n' + pre).replace('Agent income here.', body)
+        load_doc(page, Dd)
+        select_between(page, a0, 3, z0, len(z0)); settle(page, 100)
+        k.press('Delete'); settle(page, 300)
+        s_ = src(page)
+        check('real2: a deletion to a list\'s last item\'s end takes the list whole (' + body[:20] + ')', want in s_ and '\\item' not in s_ and 'itemize}' not in s_ and 'description}' not in s_ and 'enumerate}' not in s_, s_[s_.find('\\begin{document}'):][:200])
+        three(page, s_, 'real2 list taken whole (' + body[:12] + ')', ())
 
 
 with sync_playwright() as p:
