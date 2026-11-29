@@ -78,7 +78,7 @@ const PIECES = ['\\begin{', '\\end{', '\\begin {', '\\end {', '}', '{', '[', ']'
   'a', 'b', 'text', 'é', '😀', '\u2028', '\u00a0', '\u3000', '\ufeff', "\\'", "\\'e", '\\"{o}', '\\c c', '\\u{g}', '\\H', '\\^', '\\~', '~', '&', '^', '_',
   'equation', 'equation*', 'align', 'alignat', 'verbatim', 'Verbatim', 'lstlisting', 'minted', 'itemize', 'tikzpicture', 'document', 'center', 'tabular', 'figure', 'myenv', 'constructor', 'toString',
   '\\tikzstyle{s}=[a]', '\\tikzstyle', '=', '+=', '\\newenvironment', '\\newenvironment{e}[1]{\\begin{tikzpicture}}{\\end{tikzpicture}}', '\\renewenvironment{', '\\DeclareMathOperator', '\\DeclareMathOperator*{\\argmax}{arg\\,max}',
-  '\\newtheorem{thm}{Theorem}', '\\newtheorem*', '\\url', '\\url{a%b}', '\\href{x}{y}', '\\cite', '\\citep[a][b]{k}', '\\constructor', '\\hasOwnProperty{x}', '\\toString', '\\unknown', '\\unknown[x]{y}', '\\cmidrule(lr){1-2}',
+  '\\newtheorem{thm}{Theorem}', '\\newtheorem*', '\\url', '\\url{a%b}', '\\href{x}{y}', '\\cite', '\\citep[a][b]{k}', '\\parencites', '\\parencites(g)(h)[p. 1]{a}[b]{c} ', '\\textcites{a}{b}', '\\autocites[x]',  '\\constructor', '\\hasOwnProperty{x}', '\\toString', '\\unknown', '\\unknown[x]{y}', '\\cmidrule(lr){1-2}',
   '\\input{f}', '\\label{x}', '\\ref', '\\frac{1}{2}', '\\mbox{', '\\cline', '\\multicolumn{2}{c}{x}',
   // glue as \\vskip reads it (fill before fil, units the first part has and plus or minus lack),
   // carriage returns where a blank line is looked for

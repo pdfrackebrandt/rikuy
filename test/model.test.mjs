@@ -156,3 +156,25 @@ if (bad) process.exitCode = 1;
   console.log('beamer subject', fails.length ? 'FAIL ' + fails.join('; ') : 'ok');
   if (fails.length) process.exitCode = 1;
 }
+
+// biblatex's multi-cites are one citation with each group's notes, as biblatex prints them; read
+// as \parencites alone their notes and keys were words of the page, and typing there stopped TeX
+// (round 5: the corpus's seminar-paper)
+{
+  const fails = [];
+  const src = '\\documentclass{article}\n\\usepackage[style=authoryear]{biblatex}\n\\addbibresource{b.bib}\n\\begin{document}\nSeen \\parencites(see)(etc.)[p. 1]{bob}[2]{alice} and \\textcites{bob}{alice} after [x] here.\n\\end{document}\n';
+  const bib = '@book{bob, author={Bob Smith}, title={T}, year={2001}}\n@book{alice, author={Alice Jones}, title={U}, year={2002}}\n';
+  const m = buildModel({ files: new Map([['main.tex', src], ['b.bib', bib]]), main: 'main.tex' });
+  const items = m.blocks.flatMap((b) => b.items).filter((x) => x.type === 'p');
+  const cites = items.flatMap((x) => x.inl || []).filter((x) => x.k === 'cite');
+  const words = (JSON.stringify(m.blocks).match(/"t":"[^"]*"/g) || []).join(' ');
+  if (cites.length !== 2) fails.push(cites.length + ' citations');
+  else {
+    if (!/^\(see Smith.*2001, p\. 1; Jones.*2002, 2, etc\.\)$/.test(cites[0].text)) fails.push(cites[0].text);
+    if (src.slice(cites[0].s, cites[0].e) !== '\\parencites(see)(etc.)[p. 1]{bob}[2]{alice}') fails.push('maps to ' + src.slice(cites[0].s, cites[0].e));
+    if (cites[0].keys.join() !== 'bob,alice') fails.push('keys ' + cites[0].keys);
+  }
+  if (/bob|alice|p\. 1/.test(words) || !/after \[x\] here/.test(words)) fails.push('words: ' + words);
+  console.log('multi-cites', fails.length ? 'FAIL ' + fails.join('; ') : 'ok');
+  if (fails.length) process.exitCode = 1;
+}

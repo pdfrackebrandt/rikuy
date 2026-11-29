@@ -30,7 +30,7 @@ and a file read in inside a figure drawn as one thing; \\lipsum's and nomencl's 
 paragraphs pasted into a letter's closing or a frame's title on one line; cells copied on the page
 pasted into a cell with their formulas; a paragraph joined into a heading leaves \\goodbreak after it and
 \\protects a fragile command; a list pasted into an inline list as words; a compile that runs on stops at its
-limit, said while it runs, the last PDF kept.
+limit, said while it runs, the last PDF kept; biblatex's multi-cites drawn as citations.
 
   python3 dogfood.py [part ...]   parts: formula arrows textfield styles table caption cite paste
                                   split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real real2
@@ -1188,6 +1188,18 @@ def real2(page):
         s_ = src(page)
         check('real2: a deletion to a list\'s last item\'s end takes the list whole (' + body[:20] + ')', want in s_ and '\\item' not in s_ and 'itemize}' not in s_ and 'description}' not in s_ and 'enumerate}' not in s_, s_[s_.find('\\begin{document}'):][:200])
         three(page, s_, 'real2 list taken whole (' + body[:12] + ')', ())
+    # biblatex's multi-cites, \parencites[p. 123]{bob}[p. 456]{alice}: one citation on the page, no
+    # words of it to type in; drawn as words, typing in them stopped TeX ("File ended while scanning
+    # use of \blx@citeargs", the corpus's seminar-paper)
+    Dm2 = {'main.tex': '\\documentclass{article}\n\\usepackage[style=authoryear]{biblatex}\n\\addbibresource{refs.bib}\n\\begin{document}\nSentences cite \\parencites[p. 123]{bob}[p. 456]{alice} and \\textcites{bob}{alice} here.\n\\printbibliography\n\\end{document}\n',
+           'refs.bib': '@book{bob, author={Bob Smith}, title={First}, publisher={P}, year={2001}}\n@book{alice, author={Alice Jones}, title={Second}, publisher={P}, year={2002}}\n'}
+    load_doc(page, Dm2)
+    words = page.evaluate("[...document.querySelectorAll('#pages span.t:not(.ph)')].map((e) => e.textContent).join(' ')")
+    atoms = page.evaluate("[...document.querySelectorAll('#pages .atom')].map((e) => e.textContent)")
+    check('real2: \\parencites and \\textcites are citations on the page, their keys and notes no words', 'parencites' not in words and 'p. 456' not in words and 'alice' not in words and any('Smith' in x and 'p. 456' in x for x in atoms), (words[:160], atoms[:3]))
+    click_text(page, ' and', 0); k.type(' zq'); settle(page, 200)
+    check('real2: a word typed right after a multi-cite goes after it', '{alice} zq and' in src(page), src(page)[100:220])
+    three(page, src(page), 'real2 multi-cites', ('zq and',))  # (three() compiles the main file alone: no .bib, the keys unresolved)
 
 
 with sync_playwright() as p:

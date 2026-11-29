@@ -118,6 +118,7 @@ const INVIS = new Set([...LAYOUT_REGS,
   'hangindent', 'hangafter', 'displaywidowpenalty', 'interlinepenalty', 'linepenalty', 'hyphenpenalty', 'exhyphenpenalty',
   'tolerance', 'pretolerance', 'emergencystretch', 'looseness', 'leftskip', 'rightskip', 'OnehalfSpacing', 'DoubleSpacing', 'SingleSpacing', 'setSpacing'
 ]);
+const MULTI_CITES = /^(?:[cC]ites|[pP]arencites|[tT]extcites|[aA]utocites|footcites|[sS]martcites|supercites)$/;
 const CITE_CMDS = new Set(['cite', 'citet', 'citep', 'citealt', 'citealp', 'citeauthor', 'citeyear', 'citeyearpar',
   'Citet', 'Citep', 'Citealt', 'Citealp', 'Citeauthor', 'textcite', 'parencite', 'autocite', 'Textcite',
   'Parencite', 'Autocite', 'footcite', 'smartcite', 'citenum']);
@@ -3778,6 +3779,29 @@ class Builder {
       const kids = a ? this.inl(a.nodes, ctx, fns) : [];
       this.fnPar = fnWas;
       fns.push({ num: this.withinPrefix('footnote') + this.counterText(this.c.footnote, this.opts.fnStyle), inl: kids, f: ctx.f, dir: this.dirOf() });
+      return false;
+    }
+    // (round 5) biblatex's multi-cites, \parencites(pre)(post)[pre][post]{key}..: one citation,
+    // each group with its notes, as biblatex prints it ("(A 2001, p. 1; B 2002)"); parser.js reads
+    // the groups (SIG, 'pp' and up to ten 'oog')
+    if (MULTI_CITES.test(name)) {
+      acc.flush();
+      const T = (a) => (a ? texToPlain(this.argText(ctx, a)) : '');
+      const groups = [];
+      for (let q = 2; q + 2 < nd.args.length && nd.args[q + 2]; q += 3) {
+        const keys = this.argText(ctx, nd.args[q + 2]).split(',').map((x) => x.trim()).filter(Boolean);
+        const o1 = nd.args[q], o2 = nd.args[q + 1];
+        groups.push({ keys, pre: o1 && o2 ? T(o1) : '', post: o2 ? T(o2) : T(o1) });
+      }
+      const all = groups.flatMap((g) => g.keys);
+      for (const key of all) if (!this.citeSet.has(key)) { this.citeSet.add(key); this.cites.push(key); }
+      const base = name.replace(/s$/, ''), parts = groups.map((g) => this.citeText(base, g.keys, g.pre, g.post));
+      const wrap = parts.length && parts.every((r) => /^\(.*\)$|^\[.*\]$/.test(r.text)) ? parts[0].text[0] : '';
+      const gp = nd.args[0] && nd.args[1] ? T(nd.args[0]) : '', gq = nd.args[1] ? T(nd.args[1]) : T(nd.args[0]);
+      const inner = parts.map((r) => (wrap ? r.text.slice(1, -1) : r.text)).join('; ');
+      const text = !groups.length ? '[?]' : wrap ? wrap + (gp ? gp + ' ' : '') + inner + (gq ? ', ' + gq : '') + (wrap === '(' ? ')' : ']') : inner;
+      this.use('c' + text);
+      out.push(this.atom(ctx, { k: 'cite', s: nd.s, e: nd.e, text, keys: all, cmd: name, missing: parts.some((r) => r.missing) }));
       return false;
     }
     if (CITE_CMDS.has(name)) {
