@@ -1124,6 +1124,8 @@ class Builder {
       case 'definecolor': this.defColor(nd, ctx); break;
       case 'documentclass': {
         O.cls = A(1).trim() || 'article';
+        // (letter.cls: no indent, 0.7em between paragraphs)
+        if (O.cls === 'letter') { O.parindent = 0; O.parskip = 0.7; }
         this.classOpts(A(0));
         // a class that comes with the project and loads a standard one (\LoadClass{book}) is laid
         // out as that one: chapters, numbered 1.1. Its own new commands are known too.
@@ -1243,6 +1245,8 @@ class Builder {
       case 'date': this.meta.date = { nd, ctx, a: nd.args[0] }; O.docInfo = { ...O.docInfo, date: A(0).slice(0, 300) }; break;
       // (KOMA-Script's subtitle, under the title: the title block's Subtitle, R2)
       case 'subtitle': this.meta.subtitle = { nd, ctx, a: nd.args.find((x) => x && x.nodes) || null }; break;
+      // (the letter class's sender: \address and \signature, printed by \opening and \closing)
+      case 'address': case 'signature': if (O.cls === 'letter') this.meta[nd.name] = { nd, ctx, a: nd.args.find((x) => x && !x.o) || null }; break;
       case 'setcounter': if (A(0).trim() === 'secnumdepth') { O.secnumdepth = parseInt(A(1), 10); O.secnumdepthSet = true; } else if (A(0).trim() === 'maxsecnumdepth') O.maxsecnumdepth = parseInt(A(1), 10); break;
       // memoir's own: by a sectioning name, none or all
       case 'setsecnumdepth': { const v = SECDEPTH[A(0).trim()]; if (v != null) { O.secnumdepth = v; O.secnumdepthSet = true; } break; }
@@ -2025,6 +2029,7 @@ class Builder {
         }
         // (B9) tocdepth set in the body, as people set it before \tableofcontents (review M3)
         if (name === 'setcounter' && this.argText(ctx, nd.args[0]).trim() === 'tocdepth') { const v = parseInt(this.argText(ctx, nd.args[1]), 10); if (Number.isFinite(v)) this.opts.tocdepth = v; }
+        if (this.opts.cls === 'letter' && (name === 'address' || name === 'signature') && !paraShows()) { this.meta[name] = { nd, ctx, a: nd.args.find((x) => x && !x.o) || null }; continue; }
         const pageCounter = (name === 'setcounter' || name === 'addtocounter') && this.argText(ctx, nd.args[0]).trim() === 'page';
         if (name === 'thispagestyle' || name === 'pagestyle' || name === 'pagenumbering' || pageCounter) {
           const a = this.argText(ctx, nd.args[pageCounter ? 1 : 0]).trim();
@@ -2463,6 +2468,7 @@ class Builder {
   envBlock(nd, ctx, env) {
     const name = nd.name;
     const base = name.replace(/\*$/, '');
+    if (name === 'letter' && this.opts.cls === 'letter' && nd.nodes) return this.letterBlock(nd, ctx, env);
     if (nd.math) {
       const it = this.displayMath(nd, ctx, name);
       return { f: ctx.f, s: nd.s, e: nd.e, items: [it], fns: [] };
@@ -3015,6 +3021,52 @@ class Builder {
       const numeric = this.opts.citeStyle === 'numeric' || !lab;
       items.push({ type: 'p', inl, indent: false, cls: 'bibitem' + (numeric ? ' num' : ''), label: numeric ? [{ k: 'chr', text: '[' + (k + 1) + ']' }] : null, labelKind: 'bib', ctx: 'p', f: ctx.f, depth: numeric ? 1 : 0, dir: this.dirOf() });
     });
+    return { f: ctx.f, s: nd.s, e: nd.e, items, fns };
+  }
+
+  // The letter class's letter, as letter.cls sets it: \opening puts the sender's address and the
+  // date in a block at the right (the date alone without an address), the recipient under it at
+  // the left, then the greeting; \closing its words and, six \medskip under them, the signature
+  // (\signature, else the sender's name), from the middle of the line where there is an address;
+  // \ps as it is, \encl and \cc as "encl: " and "cc: " hanging. The page has no number.
+  letterBlock(nd, ctx, env) {
+    const items = [], fns = [], m = this.meta;
+    let seg = [];
+    const para = (inl, cls, x = {}) => items.push({ type: 'p', inl, indent: false, cls: 'ltr ' + cls, ctx: 'p', f: ctx.f, dir: this.dirOf(), ...x });
+    const flush = () => { if (!seg.length) return; for (const u of this.flow(seg, ctx, { ...env, top: false, noIndentFirst: true })) { items.push(...u.items); fns.push(...u.fns); } seg = []; };
+    const arg = (n) => n.args.find((x) => x && !x.o);
+    const words = (a, c) => { const r = a ? this.inl(a.nodes, c || ctx, fns) : []; trimInl(r); return r; };
+    const metaWords = (x) => (x && x.a ? words(x.a, x.ctx) : []);
+    const home = !!(m.address && m.address.a);
+    for (const n of nd.nodes) {
+      const a = n.t === 'cmd' ? arg(n) : null;
+      if (n.t === 'cmd' && n.name === 'opening' && a) {
+        flush();
+        items.push({ type: 'pagemark', mark: { thisStyle: home ? 'empty' : 'firstpage' } });
+        const date = m.date && m.date.a ? metaWords(m.date) : [{ k: 'chr', text: today(this.opts.lang) }];
+        para(home ? [...metaWords(m.address), { k: 'br' }, { k: 'br' }, ...date] : date, home ? 'ltr-from' : 'ltr-date');
+        const to = nd.args[0] && !nd.args[0].o ? words(nd.args[0]) : [];
+        if (to.length) para(to, 'ltr-to');
+        para(words(a), 'ltr-open');
+        continue;
+      }
+      if (n.t === 'cmd' && n.name === 'closing' && a) {
+        flush();
+        const sig = m.signature && m.signature.a ? metaWords(m.signature) : [];
+        para([...words(a), { k: 'br' }, ...sig], 'ltr-close' + (home ? ' ltr-half' : ''));
+        continue;
+      }
+      if (n.t === 'cmd' && (n.name === 'ps' || n.name === 'encl' || n.name === 'cc') && a) {
+        flush();
+        const lab = { encl: 'encl', cc: 'cc' }[n.name];
+        para(lab ? [{ k: 'chr', text: lab + ': ' }, ...words(a)] : words(a), 'ltr-' + n.name);
+        continue;
+      }
+      seg.push(n);
+    }
+    flush();
+    if (!items.length) items.push(this.emptyPara(ctx, nd.be, ''));
+    this.use('ltr' + home + JSON.stringify([m.address && m.address.nd.s, m.signature && m.signature.nd.s, m.date && m.date.nd.s]));
     return { f: ctx.f, s: nd.s, e: nd.e, items, fns };
   }
 

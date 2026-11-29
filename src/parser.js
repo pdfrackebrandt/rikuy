@@ -34,6 +34,8 @@ export const SIG = own({
   includegraphics: 'om', rikuywidget: 'omm', caption: 'om', captionof: 'mom', subcaption: 'om',
   // subcaption's box, subfig's \subfloat, the subfigure package's \subfigure and \subtable, \subref
   subcaptionbox: 'omoom', subfloat: 'oom', subfigure: 'oom', subtable: 'oom', subref: 'm',
+  // the letter class's parts of a letter
+  opening: 'm', closing: 'm', signature: 'm', ps: 'm', encl: 'm', cc: 'm',
   item: 'o', title: 'om', author: 'om', date: 'm', and: '',
   vspace: 'm', hspace: 'm', setlength: 'mm', addtolength: 'mm', setcounter: 'mm', addtocounter: 'mm',
   stepcounter: 'm', refstepcounter: 'm', newcounter: 'mo',
@@ -133,7 +135,9 @@ const ENV_SIG = own({
   // CJK's encoding and font family are settings, not text: \begin{CJK*}[T1]{UTF8}{gbsn}
   CJK: 'omm', 'CJK*': 'omm',
   // pifont's lists: a dingbat for every item, or numbered by dingbats from the one given
-  dinglist: 'm', dingautolist: 'm', Pilist: 'mm', Piautolist: 'mm'
+  dinglist: 'm', dingautolist: 'm', Pilist: 'mm', Piautolist: 'mm',
+  // the letter class's letter: its recipient's name and address
+  letter: 'm'
 });
 // environments whose body is text and that take no optional title (any other unknown one does)
 const PLAIN_ENVS = new Set(['document', 'abstract', 'center', 'quote', 'quotation', 'verse', 'flushleft', 'flushright', 'small', 'footnotesize', 'scriptsize', 'large', 'Large', 'appendix', 'appendices', 'singlespace', 'onehalfspace', 'doublespace', 'titlepage', 'landscape', 'acknowledgments', 'acknowledgements', 'RTL', 'LTR',

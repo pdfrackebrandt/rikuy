@@ -1062,12 +1062,41 @@ def r3_matter(page):
     check('R3 matter: the index gives a front matter word\'s page as iii, a main matter word\'s as 1', rows == ['iii', '1'], rows)
 
 
+# ---- R5: the letter class's letter, as TeX sets it -----------------------------------------------------
+LETTER = ('\\documentclass{letter}\n\\signature{Joe Bloggs}\n\\address{21 Bridge Street \\\\ Smallville \\\\ Dunwich DU3 4WE}\n\\date{1 March 2026}\n\\begin{document}\n'
+          '\\begin{letter}{Director \\\\ Doe \\& Co \\\\ 35 Anthony Road \\\\ Ipswich IP3 5RT}\n\\opening{Dear Sir or Madam:}\nI am writing to you on behalf of the Wildlife Trust.\n'
+          '\\closing{Yours faithfully,}\n\\ps{P.S. A note.}\n\\encl{Copyright permission form}\n\\end{letter}\n\\end{document}\n')
+LETTER_WORDS = ['21 Bridge Street', 'Smallville', 'Dunwich DU3 4WE', '1 March 2026', 'Director', 'Doe & Co', '35 Anthony Road', 'Ipswich IP3 5RT', 'Dear Sir or Madam:', 'I am writing',
+                'Yours faithfully,', 'Joe Bloggs', 'P.S. A note.', 'encl: Copyright permission form']
+
+
+def r5_letter(page):
+    """The letter class: the sender's address and the date in a block at the right, the recipient at the
+    left under it, the greeting, the text, the closing and six \\medskip under it the signature from the
+    middle of the line, P.S., "encl:"; no page number. TeX's PDF has the same words in the same order
+    (pdfLaTeX, XeLaTeX, LuaLaTeX)."""
+    load_doc(page, LETTER); settle(page, 300)
+    got = page.evaluate("""(ws) => { const P = document.querySelector('#pages > .page'), flow = P.querySelector('.flow, .pb') || P, fb = flow.getBoundingClientRect(), t = P.textContent.replace(/\\u00a0/g, ' ');
+      const at = (w) => { const sp = [...P.querySelectorAll('span.t, .chr')].find((s) => s.textContent.includes(w)); if (!sp) return null; const b = sp.getBoundingClientRect(); return [(b.left - fb.left) / fb.width, b.top]; };
+      return { order: ws.map((w) => t.indexOf(w)), from: at('Smallville'), to: at('Director'), close: at('Yours'), sig: at('Joe Bloggs'), foot: P.querySelector('.ft') && !P.querySelector('.ft').hidden ? P.querySelector('.ft').textContent.trim() : '' }; }""", LETTER_WORDS)
+    o = got['order']
+    check('R5: a letter\'s parts are all drawn, in TeX\'s order: address, date, recipient, greeting, text, closing, signature, P.S., encl:', all(x >= 0 for x in o) and o == sorted(o), list(zip(LETTER_WORDS, o)))
+    check('R5: the sender\'s block at the right, the recipient at the left, the closing and the signature from the middle, the signature under the closing, no page number',
+          got['from'] and got['from'][0] > 0.5 and got['to'][0] < 0.05 and 0.45 < got['close'][0] < 0.55 and 0.45 < got['sig'][0] < 0.55 and got['sig'][1] > got['close'][1] + 30 and got['foot'] == '', got)
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + LETTER)
+        t = re.sub(r'\s+', ' ', ' '.join(c['txt']))
+        o = [t.find(w) for w in LETTER_WORDS]
+        check('R5: TeX\'s PDF (%s) prints the same parts in the same order and no page number' % eng, c['ok'] and all(x >= 0 for x in o) and o == sorted(o) and not re.search(r'form\s+1\s*$', t.strip()), list(zip(LETTER_WORDS, o)))
+
+
 def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         for f in (margins_size_orientation, breaks, columns, line_numbers_and_more, header_footer, background, page_setup_dialog, agents_and_keys,
-                  r1_marks_and_lines, r1_docinfo, r1_background, r1_landscape, r1_review, long_document, compile_pdf, verifier_pdf, r1_page_pdf, hunt, r3_matter):
+                  r1_marks_and_lines, r1_docinfo, r1_background, r1_landscape, r1_review, long_document, compile_pdf, verifier_pdf, r1_page_pdf, hunt, r3_matter, r5_letter):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

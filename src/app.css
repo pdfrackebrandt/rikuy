@@ -798,6 +798,16 @@ body.pdf-on #pdfpane { display: flex; }
 .dm .intertext { text-align: left; text-indent: 0; margin: .4em 0; }
 .flt { text-indent: 0; }
 .fp { margin: .2em 0; text-indent: 0; }
+/* the letter class's letter (src/model.js letterBlock): the sender's block at the right, its lines at
+   its left; the recipient, the greeting and the closing two \parskip apart; the signature six
+   \medskip under the closing, from the middle of the line where the sender has an address */
+.it.p.ltr-from { display: table; margin-left: auto; text-align: left; }
+.it.p.ltr-date { text-align: right; }
+.it.p.ltr-to, .it.p.ltr-open { margin-top: 1.4em; }
+.it.p.ltr-close { margin-top: .7em; }
+.it.p.ltr-close .a-br + * { display: inline-block; margin-top: 3.6em; }
+.it.p.ltr-half { padding-left: 50%; }
+.it.p.ltr-encl, .it.p.ltr-cc { padding-left: 2.5em; text-indent: -2.5em; }
 /* subfigures and minipages side by side in a float (src/render.js floatPart 'row') */
 .fp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
 .fp-row.al-left { justify-content: flex-start; } .fp-row.al-right { justify-content: flex-end; }
