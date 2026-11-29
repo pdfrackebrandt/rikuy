@@ -12,7 +12,7 @@
    "commands": [
     {"name": "The Equation tab (what it writes compiled on the three engines)", "argv": ["python3", "eqtab.py"], "p95": 151.9, "n": 1},
     {"name": "The preamble's format gives the pass an ordinary compile gives", "argv": ["python3", "preamble.py"], "p95": 82.7, "n": 1},
-    {"name": "References (contents, lists, notes, sources, the bibliography, captions, cross references, the index, links) compiled with pdfLaTeX, XeLaTeX and LuaLaTeX, biblatex with biber", "argv": ["python3", "refs.py", "compiled"], "p95": 34.1, "n": 1},
+    {"name": "References (contents, lists, notes, sources, the bibliography, captions, cross references, the index, links) compiled with pdfLaTeX, XeLaTeX and LuaLaTeX, biblatex with biber (and R5: what the page draws of page references and footnote marks against TeX's PDF)", "argv": ["python3", "refs.py", "compiled", "r5_pageref", "r5_footmarks", "r5_pageref2"], "p95": 34.1, "n": 1},
     {"name": "The outline, then the PDF has the heading at the level it was given", "argv": ["python3", "outline.py"], "p95": 43.9, "n": 1},
     {"name": "Every format of the Font group compiles in the page", "argv": ["python3", "font.py", "compiles"], "p95": 10.3, "n": 1},
     {"name": "Review, and the copy with markup (changes, todonotes) compiled in the page", "argv": ["python3", "review.py"], "p95": 50.6, "n": 1}
@@ -25,8 +25,8 @@
    "commands": [
     {"name": "pdfLaTeX in the PDF pane, under the host's policy", "argv": ["python3", "pdf.py"], "p95": 73.0, "n": 1},
     {"name": "Find and Replace, then the PDF has the text replaced", "argv": ["python3", "find.py"], "p95": 43.4, "n": 1},
-    {"name": "The page's set up in TeX's PDF (paper size, header, line numbers) and Print", "argv": ["python3", "page.py", "compile_pdf"], "p95": 14.4, "n": 1},
-    {"name": "Pictures and objects compiled in the page, the picture's box in the PDF against the page's", "argv": ["python3", "picture.py", "compiled"], "p95": 6.8, "n": 1},
+    {"name": "The page's set up in TeX's PDF (paper size, header, line numbers) and Print (and R5: what the page draws of letters against TeX's PDF)", "argv": ["python3", "page.py", "compile_pdf", "r5_letter", "r5_letter2"], "p95": 14.4, "n": 1},
+    {"name": "Pictures and objects compiled in the page, the picture's box in the PDF against the page's (and R5: what the page draws of subfigures, rules and pictures against TeX's PDF)", "argv": ["python3", "picture.py", "compiled", "r5_subfigures", "r5_rule", "r5_picture", "r5_subfigures2", "r5_rule2"], "p95": 6.8, "n": 1},
     {"name": "Engines and shell escape in the page", "argv": ["python3", "engines.py"], "p95": 125.0, "n": 1},
     {"name": "The graphs' PGF pictures on pdfLaTeX, XeLaTeX and LuaLaTeX, TeX's picture against the live figure in pixels", "argv": ["python3", "graphs.py", "compiles"], "p95": 17.5, "n": 1},
     {"name": "Lists, then every kind Rikuy writes compiles with pdfLaTeX, XeLaTeX and LuaLaTeX and prints the page's labels", "argv": ["python3", "lists.py"], "p95": 97.3, "n": 1}
@@ -42,7 +42,7 @@
     {"name": "Random edits over inline code (typing, deletes, cut, paste, Ctrl+B, Replace All, a drag) keep it closed, and a sample of the results compiles", "argv": ["python3", "insert.py", "code_fuzz"], "p95": 120.0, "n": 1},
     {"name": "The math field, and what it writes compiled in the page (a display ending in a comment)", "argv": ["python3", "mathfield.py"], "p95": 40.0, "n": 1},
     {"name": "The ribbon, with Download PDF compiling and saving the file", "argv": ["python3", "ribbon.py"], "p95": 107.1, "n": 1},
-    {"name": "Tables, every construct the table commands write compiled in the page", "argv": ["python3", "table.py", "reviewed", "verified", "compiled"], "p95": 25.9, "n": 1}
+    {"name": "Tables, every construct the table commands write compiled in the page (and R5: what the page draws of longtables against TeX's PDF)", "argv": ["python3", "table.py", "reviewed", "verified", "compiled", "r5_longtable", "r5_longtable_pages", "r5_lot"], "p95": 25.9, "n": 1}
    ]
   },
   {
