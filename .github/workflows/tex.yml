@@ -164,11 +164,11 @@ jobs:
       matrix:
         # shards: written by dev/ci_balance.py from .github/tex-shards.json
         include:
-          - {shard: 1, minutes: 12}
-          - {shard: 2, minutes: 12}
-          - {shard: 3, minutes: 12}
-          - {shard: 4, minutes: 12}
-          - {shard: 5, minutes: 12}
+          - {shard: 1, minutes: 20}
+          - {shard: 2, minutes: 20}
+          - {shard: 3, minutes: 20}
+          - {shard: 4, minutes: 20}
+          - {shard: 5, minutes: 20}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

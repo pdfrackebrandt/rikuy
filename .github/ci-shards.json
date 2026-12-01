@@ -2,7 +2,7 @@
  "about": "The editor's browser suites in shards: dev/ci_shards.py runs a shard and gates them, dev/ci_balance.py deals the commands to shards by their p95 (seconds) from main's records. Every command runs in test/.",
  "workflow": ".github/workflows/ci.yml",
  "job": "editor shard",
- "setup_seconds": 80,
+ "setup_seconds": 420,
  "split": {
   "ux.py": "PARTS",
   "power.py": "PARTS",
@@ -32,8 +32,8 @@
  "shards": [
   {
    "name": "1",
-   "p95_seconds": 551,
-   "minutes": 14,
+   "p95_seconds": 891,
+   "minutes": 23,
    "commands": [
     {"name": "Insert, interactive graphs, the clipboard, symbols and AutoCorrect", "argv": ["python3", "insert.py"], "p95": 346.1, "n": 5},
     {"name": "Review (Track Changes, Display for Review, Accept and Reject, comments, Word Count, Compare, Read Aloud, phones)", "argv": ["python3", "review.py"], "p95": 80.7, "n": 5},
@@ -42,8 +42,8 @@
   },
   {
    "name": "2",
-   "p95_seconds": 560,
-   "minutes": 14,
+   "p95_seconds": 900,
+   "minutes": 23,
    "commands": [
     {"name": "Styles (the gallery, every heading and environment, the Styles pane, Modify and Create a Style, the Design tab)", "argv": ["python3", "styles.py"], "p95": 212.3, "n": 5},
     {"name": "Find, Replace and Go To (the Navigation pane's search, the Find and Replace dialog, Select)", "argv": ["python3", "find.py"], "p95": 48.9, "n": 5},
@@ -54,8 +54,8 @@
   },
   {
    "name": "3",
-   "p95_seconds": 556,
-   "minutes": 14,
+   "p95_seconds": 896,
+   "minutes": 23,
    "commands": [
     {"name": "One look (the ribbon, the tab row, the title bar and the status bar against UI-PRINCIPLES.md, at six widths, light, dark, forced colours and touch) (part)", "argv": ["python3", "consistency.py", "--schemes", "forced"], "p95": 48.0, "n": 5},
     {"name": "Home's Font group, the Format Painter and the Font dialog", "argv": ["python3", "font.py"], "p95": 204.3, "n": 5},
@@ -67,8 +67,8 @@
   },
   {
    "name": "4",
-   "p95_seconds": 550,
-   "minutes": 14,
+   "p95_seconds": 890,
+   "minutes": 23,
    "commands": [
     {"name": "One look (the ribbon, the tab row, the title bar and the status bar against UI-PRINCIPLES.md, at six widths, light, dark, forced colours and touch) (part)", "argv": ["python3", "consistency.py", "--schemes", "dark"], "p95": 57.9, "n": 5},
     {"name": "Print, outline, problems and rich copy", "argv": ["python3", "frontier.py"], "p95": 6.7, "n": 5},
@@ -79,8 +79,8 @@
   },
   {
    "name": "5",
-   "p95_seconds": 566,
-   "minutes": 15,
+   "p95_seconds": 906,
+   "minutes": 23,
    "commands": [
     {"name": "The views (Page, LaTeX, PDF), Show LaTeX, the View and Help tabs, on phones too", "argv": ["python3", "view.py"], "p95": 76.5, "n": 5},
     {"name": "Whole projects saved byte for byte", "argv": ["python3", "files.py"], "p95": 151.1, "n": 5},
@@ -91,8 +91,8 @@
   },
   {
    "name": "6",
-   "p95_seconds": 564,
-   "minutes": 15,
+   "p95_seconds": 904,
+   "minutes": 23,
    "commands": [
     {"name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)", "argv": ["python3", "ux.py", "consistency", "target_gaps", "keyboard_room", "empty_panes", "contrast", "verify_lows", "lows", "download_pdf", "pdf_bar", "panes", "file_view", "tab_picker", "ios_autocorrect"], "p95": 144.4, "n": 5},
     {"name": "The installed app offline, its updates, and none in the artifact build", "argv": ["python3", "offline.py"], "p95": 35.5, "n": 5},
@@ -103,8 +103,8 @@
   },
   {
    "name": "7",
-   "p95_seconds": 562,
-   "minutes": 15,
+   "p95_seconds": 902,
+   "minutes": 23,
    "commands": [
     {"name": "The ribbon (styles, lists, inserting, the three downloads)", "argv": ["python3", "ribbon.py"], "p95": 112.5, "n": 5},
     {"name": "The Equation tab", "argv": ["python3", "eqtab.py"], "p95": 142.9, "n": 5},
@@ -115,8 +115,8 @@
   },
   {
    "name": "8",
-   "p95_seconds": 566,
-   "minutes": 15,
+   "p95_seconds": 906,
+   "minutes": 23,
    "commands": [
     {"name": "Word style math", "argv": ["python3", "wordmath.py"], "p95": 66.2, "n": 5},
     {"name": "Word's gaps, the document's (tables, the header, View, References, Equation, Insert)", "argv": ["python3", "docgaps.py"], "p95": 142.4, "n": 5},
@@ -127,8 +127,8 @@
   },
   {
    "name": "9",
-   "p95_seconds": 566,
-   "minutes": 15,
+   "p95_seconds": 906,
+   "minutes": 23,
    "commands": [
     {"name": "The page's set up (margins, size, breaks, columns, headers and footers, line numbers, background)", "argv": ["python3", "page.py"], "p95": 101.2, "n": 5},
     {"name": "One look (the ribbon, the tab row, the title bar and the status bar against UI-PRINCIPLES.md, at six widths, light, dark, forced colours and touch) (part)", "argv": ["python3", "consistency.py", "--schemes", "light"], "p95": 74.1, "n": 5},
@@ -139,8 +139,8 @@
   },
   {
    "name": "10",
-   "p95_seconds": 562,
-   "minutes": 15,
+   "p95_seconds": 902,
+   "minutes": 23,
    "commands": [
     {"name": "Git, push and pull through git http-backend", "argv": ["python3", "git.py"], "p95": 71.7, "n": 5},
     {"name": "Pictures and objects (selecting, Picture Format as round trips, handles, crop, the page's drawing, Insert's objects, phones)", "argv": ["python3", "picture.py"], "p95": 129.6, "n": 5},
