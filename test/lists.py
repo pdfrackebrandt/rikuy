@@ -1379,11 +1379,16 @@ def pdf_labels(pdf):
 
 
 def page_label_places(page):
-    """Where the page draws the first label of each line: [(text, x, y)] in pt from the page's
-    corner (x of the label's first glyph, y of its bottom), the page's px made pt by its width"""
+    """Where the page draws the first label of each line: [(text, x, y, row)] in pt from the page's
+    corner (x of the label's first glyph, y of its bottom), the page's px made pt by its width;
+    row: the label's line among all the first page's lines with words, labels or a page number"""
     return page.evaluate("""() => { const pg = document.querySelector('#pages .page'), P = pg.getBoundingClientRect(), k = (P.width / (window.rikuy.paperWidthPt ? window.rikuy.paperWidthPt() : 612));
+      const ys = [], w = document.createTreeWalker(pg, NodeFilter.SHOW_TEXT);
+      for (let n; (n = w.nextNode());) { if (!n.data.replace(/[\\u200B\\uFEFF]/g, '').trim()) continue; const r = document.createRange(); r.selectNodeContents(n);
+        for (const b of r.getClientRects()) if (b.width > 0.5 && b.height > 0.5) ys.push((b.bottom - P.top) / k); }
+      ys.sort((a, b) => a - b); const rows = []; for (const y of ys) if (!rows.length || y - rows[rows.length - 1] > 3) rows.push(y);
       const out = []; let top = null;
-      for (const x of document.querySelectorAll('#pages .lbl')) {
+      for (const x of pg.querySelectorAll('.lbl')) {
         // (the first label of each line: where that is words, an own label \\item[Note:] beside a
         // nested list's, or a bullet after a description's term with words, pypdf gives no place)
         const r0 = x.getBoundingClientRect(); if (top != null && Math.abs(r0.top - top) <= 4) continue; top = r0.top;
@@ -1391,13 +1396,14 @@ def page_label_places(page):
         if (x.classList.contains('lbl-inline') && pv && pv.textContent.replace(/\\u200B/g, '').trim()) continue;
         if (!/^(\\(?\\d{1,3}[.)]|\\([a-z]{1,4}\\)|[ivxlc]{1,6}\\.|[A-Z]\\.|[•–∗·*])$/.test(t)) continue;
         const n = [...x.querySelectorAll('*'), x].map((e) => [...e.childNodes].find((c) => c.nodeType === 3 && c.data.trim())).find(Boolean); if (!n) continue;
-        const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect();
-        out.push([t, (b.left - P.left) / k, (b.bottom - P.top) / k]); }
+        const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(), y = (b.bottom - P.top) / k;
+        out.push([t, (b.left - P.left) / k, y, rows.filter((q) => q < y - 3).length]); }
       return out; }""")
 
 
 def pdf_label_places(pdf):
-    """The same of TeX's PDF: each line's first label, its x and its baseline's y from the top, pt"""
+    """The same of TeX's PDF: each line's first label, its x, its baseline's y from the top, pt,
+    and its line among all the first page's lines"""
     from pypdf import PdfReader
     out = []
     for pg in PdfReader(io.BytesIO(pdf)).pages[:1]:
@@ -1408,32 +1414,36 @@ def pdf_label_places(pdf):
         for t, y, x in sorted(xs, key=lambda q: (-q[1], q[2])):
             if rows and abs(rows[-1][0] - y) <= 2: rows[-1][1].append((t, x))
             else: rows.append([y, [(t, x)]])
-        for y, ts in rows:
+        for i, (y, ts) in enumerate(rows):
             tok = ts[0][0].split()[0] if ts[0][0].split() else ''
-            if LABEL.match(tok): out.append((tok, ts[0][1], H - y))
+            if LABEL.match(tok): out.append((tok, ts[0][1], H - y, i))
     return out
 
 
 def places_agree(a, b, tx=5.0, ty=8.0):
-    """Whether two lists of (text, x, y) agree: the same labels; each line's x, from the first's,
-    within tx (a label a level off is 18 pt off; a bullet's glyph, set flush right, is up to 3 pt
-    wider on the page than \\textbullet); each line's step down from the one before within
-    ty: a line the page added or left out is 12 pt or more, while the page's list spacing is
-    within 7 pt of TeX's itemsep, parsep and topsep (seen: 3 pt between items, 7 between lists)"""
-    if [t for t, _, _ in a] != [t for t, _, _ in b] or not a:
-        return [t for t, _, _ in a] == [t for t, _, _ in b]
+    """Whether two lists of (text, x, y, row) agree: the same labels; each line's x, from the
+    first's, within tx (a label a level off is 18 pt off; a bullet's glyph, set flush right, is up
+    to 3 pt wider on the page than \\textbullet); between two labels, as many lines of words as TeX
+    sets (a line the page added or left out); and, between two labels of one column on lines next
+    to each other, the step down within ty (the page's list spacing is within 7 pt of TeX's
+    itemsep, parsep and topsep: seen 3 pt between items, 7 between lists). Over lines of words
+    between, the page's spacing is not TeX's by depth (3 pt an item short at the first level), so
+    the steps there are the lines' count, not their sum"""
+    if [t for t, *_ in a] != [t for t, *_ in b] or not a:
+        return [t for t, *_ in a] == [t for t, *_ in b]
     for i in range(1, len(a)):
         if abs((a[i][1] - a[0][1]) - (b[i][1] - b[0][1])) > tx: return False
-        # (down, between two labels of one column, a list's items: across lists' starts and ends,
-        # nested ones especially, the page's spacing is not TeX's topsep and partopsep by depth,
-        # the draw area's; which line each label is on is compared there, by pdf_labels)
-        if abs(a[i][1] - a[i - 1][1]) < 2 and abs(b[i][1] - b[i - 1][1]) < 2 and abs((a[i][2] - a[i - 1][2]) - (b[i][2] - b[i - 1][2])) > ty: return False
+        if a[i][3] - a[i - 1][3] != b[i][3] - b[i - 1][3]: return False
+        if abs(a[i][1] - a[i - 1][1]) < 2 and abs(b[i][1] - b[i - 1][1]) < 2 and b[i][3] - b[i - 1][3] == 1 and abs((a[i][2] - a[i - 1][2]) - (b[i][2] - b[i - 1][2])) > ty: return False
     return True
 
 
-def word_numbers(labels):
-    """Word's oracle for one list split and grown however: its first level's numbers run 1, 2, 3..."""
-    nums = [int(t[:-1]) for t, _ in labels if re.match(r'^\d+\.$', t)]
+def word_numbers(places):
+    """Word's oracle for one list split and grown however: its first level's numbers run 1, 2, 3...
+    (the numbers of the leftmost column: a numbered list pasted nested in it counts its own)"""
+    ar = [(int(t[:-1]), x) for t, x, *_ in places if re.match(r'^\d+\.$', t)]
+    x0 = min((x for _, x in ar), default=0)
+    nums = [n for n, x in ar if abs(x - x0) < 3]
     return nums == list(range(1, len(nums) + 1))
 
 
@@ -1467,7 +1477,8 @@ def r5_fuzz(page):
                 R = random.Random('%d %s %s' % (seed, pn, kind))
                 load_doc(page, WRAP(body, pre + kpre)); click_text(page, R.choice(['Alpha', 'Bravo', 'Charlie', 'Delta']), R.choice([0, 3, 5]))
                 # (a third of the runs track their changes from here)
-                if R.random() < 0.34: page.evaluate("() => { const g = window.rikuy; g.setBase({ t: Date.now(), label: 'Opened', files: new Map(g.files), track: true }); }"); settle(page, 150)
+                tracking = R.random() < 0.34
+                if tracking: page.evaluate("() => { const g = window.rikuy; g.setBase({ t: Date.now(), label: 'Opened', files: new Map(g.files), track: true }); }"); settle(page, 150)
                 log, prev, numbered = [], '', kind in ('enumerate', 'own labels', 'theorem')
                 for _ in range(steps):
                     a = R.choice(FUZZ_ACTS)
@@ -1484,7 +1495,10 @@ def r5_fuzz(page):
                         elif k == 'pastenest': paste_ol('<ul><li>Nn<ol><li>Aa</li><li>Bb</li><li>Cc</li></ol></li></ul>', 'Nn\nAa\nBb\nCc')
                         elif k == 'pastepar': paste_ol('<p>Pa</p><p>Pb</p>', 'Pa\n\nPb')
                         elif k == 'reject':
-                            page.evaluate('(i) => { const g = window.rikuy, cs = g.currentChanges(); if (cs.length) g.rejectChanges([cs[i % cs.length]], null, true); }', R.randint(0, 9)); settle(page, 250)
+                            # (as the Reject button does it: the change with those its edit made with
+                            # it; only where the run tracks, its base being the run's opening source)
+                            i = R.randint(0, 9)
+                            if tracking: page.evaluate('(i) => { const g = window.rikuy, cs = g.currentChanges(); if (cs.length) g.rejectChanges(g.changeGroup(cs[i % cs.length]), null, true); }', i); settle(page, 250)
                         else: key(page, k)
                         after, prev = src(page), k
                         log.append(k)
@@ -1495,8 +1509,8 @@ def r5_fuzz(page):
                         if src(page) != before: bad_undo.append(('undo', seed, pn, kind, ' '.join(log), src(page)[-160:]))
                         key(page, 'Control+y')
                         if src(page) != after: bad_undo.append(('redo', seed, pn, kind, ' '.join(log))); load_doc(page, after)
-                    if a == 'splitgrow' and numbered and not word_numbers(page_labels(page)):
-                        bad_word.append((seed, pn, kind, ' '.join(log), [t for t, _ in page_labels(page)]))
+                    if a == 'splitgrow' and numbered and not word_numbers(page_label_places(page)):
+                        bad_word.append((seed, pn, kind, ' '.join(log), [t for t, *_ in page_label_places(page)]))
                 runs += 1
                 if not tex: continue
                 # (the page as it draws the run's source, opened afresh: the empty paragraph Enter
@@ -1515,7 +1529,7 @@ def r5_fuzz(page):
                 # where: each line's first label across and down, as the page drew it)
                 pp, tp = places, pdf_label_places(pdf) if pdf else []
                 if not r['ok'] or r['errs'] or tl != labs or flat.replace('.', '') != drawn.replace('.', '') or not places_agree(pp, tp):
-                    bad_tex.append((seed, pn, kind, eng, ' '.join(log), r['errs'][:2], labs, tl, drawn[:100], flat[:100], [(t, round(x), round(y)) for t, x, y in pp], [(t, round(x), round(y)) for t, x, y in tp]))
+                    bad_tex.append((seed, pn, kind, eng, ' '.join(log), r['errs'][:2], labs, tl, drawn[:100], flat[:100], [(t, round(x), round(y), n) for t, x, y, n in pp], [(t, round(x), round(y), n) for t, x, y, n in tp]))
     check('r5_fuzz: Undo gives each key\'s source back byte for byte and Redo the key (%d runs of %d actions)' % (runs, steps), not bad_undo, bad_undo[:3])
     check('r5_fuzz: a numbered list split and grown numbers on as Word\'s: 1, 2, 3 at its first level', not bad_word, bad_word[:3])
     check('r5_fuzz: no key leaves a save without its \\setcounter or the other way', not bad_pair, bad_pair[:3])
