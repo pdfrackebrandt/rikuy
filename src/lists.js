@@ -1067,7 +1067,7 @@ export function keepItemsFirst(files, edits) {
 // source as before the split. Deleting "Mid" with its line break left \setcounter{enumi}{\rkenumi}
 // with no \xdef ("Undefined control sequence", the page showing 3). { edits, moved }: the edits of
 // each file it changed made one, moved(f, p) a place after the edits carried over its own.
-export function keepSavedPairs(files, edits, joins = true) {
+export function keepSavedPairs(files, edits, joins = true, drop = false) {
   const byF = new Map();
   for (const ed of edits) { if (!byF.has(ed.f)) byF.set(ed.f, []); byF.get(ed.f).push(ed); }
   let out = null;
@@ -1076,38 +1076,51 @@ export function keepSavedPairs(files, edits, joins = true) {
     const src = files.get(f);
     // (a split continued by a save, or by enumitem's resume, whose halves join the same way)
     if (typeof src !== 'string' || (!src.includes('\\rkenum') && !/\bresume\b/.test(src) && !E.some((ed) => (ed.t || '').includes('\\rkenum')))) continue;
-    const es = [...E].sort((x, y) => x.s - y.s);
-    let mid = '', p = 0;
-    const spans = [];
+    // (the edits applied as src/app.js commit applies them: from the text's end, of two at one
+    // place the longer first, so a paste's deletion and its insertion at one start. Read in the
+    // order of their starts, a paste over a selection wrote the text after it twice: W1)
+    const es = [...E].sort((x, y) => y.s - x.s || y.e - x.e);
+    let mid = src;
+    for (const ed of es) mid = mid.slice(0, ed.s) + (ed.t || '') + mid.slice(ed.e);
     // (w: the edit took a line break and words with it, a paragraph's: Enter's split takes only
     // spaces and an empty \item, a letter deleted no line break)
     const words = (t) => /\n/.test(t) && /[^\s{}[\]]/.test(unsaved(t).replace(/\\[A-Za-z@]+\*?/g, ''));
-    for (const ed of es) { mid += src.slice(p, ed.s); spans.push({ at: mid.length, len: (ed.t || '').length, w: words(src.slice(ed.s, ed.e)) }); mid += ed.t || ''; p = ed.e; }
-    mid += src.slice(p);
+    // (where each edit's text stands in mid: the edits applied after it, nearer the start, move it)
+    const spans = es.map((ed, i) => ({ s: ed.s, e: ed.e, at: ed.s + es.slice(i + 1).reduce((d, x) => d + (x.t || '').length - (x.e - x.s), 0), len: (ed.t || '').length, w: words(src.slice(ed.s, ed.e)) }));
     const count = (t) => (t.match(/\\rkenum(?:iv|i{1,3})(?![A-Za-z])/g) || []).length;
     // (only where the edits touched a save, a \setcounter from one, or took a line break near one)
     if (count(src) === count(mid) && !spans.some((x) => x.w && /\\end\s*\{enumerate\}/.test(mid.slice(Math.max(0, x.at - 600), x.at + x.len + 600)))) continue;
-    const fixes = savedFixes(mid, spans, joins);
+    const fixes = savedFixes(mid, spans, joins && !drop, drop);
     if (!fixes.length) continue;
-    const fin = fixes.reduce((t, x) => t.slice(0, x.s) + x.t + t.slice(x.e), mid);
-    let a = 0;
-    while (a < src.length && a < fin.length && src[a] === fin[a]) a++;
-    let z = 0;
-    while (z < src.length - a && z < fin.length - a && src[src.length - 1 - z] === fin[fin.length - 1 - z]) z++;
-    out = out || edits.filter((ed) => !byF.has(ed.f) || ed.f !== f);
-    out = out.filter((ed) => ed.f !== f);
-    out.push({ ...es[0], s: a, e: src.length - z, t: fin.slice(a, fin.length - z) });
-    shifts.set(f, fixes);
+    // The fixes as edits of their own beside the step's, where none meets text the step wrote: a
+    // place of mid outside the step's texts is one of src. Else the step and the fixes as one edit
+    // of the text from the first change to the last.
+    const asc = [...spans].sort((x, y) => x.at - y.at);
+    const toSrc = (q) => { let d = 0; for (const x of asc) { if (q <= x.at) break; if (q < x.at + x.len) return -1; d += x.len - (x.e - x.s); } return q - d; };
+    const own = fixes.map((x) => ({ s: toSrc(x.s), e: toSrc(x.e), t: x.t }));
+    // (apart: each fix maps to src and touches no edit of the step, nor another fix)
+    const apart = own.every((x, i) => x.s >= 0 && x.e >= x.s && spans.every((y) => x.e < y.s || y.e < x.s) && own.every((z, j) => j === i || z.e < x.s || x.e < z.s));
+    out = (out || edits).filter((ed) => ed.f !== f);
+    if (apart) out.push(...E, ...own.map((x) => ({ ...es[0], ...x })));
+    else {
+      const fin = fixes.reduce((t, x) => t.slice(0, x.s) + x.t + t.slice(x.e), mid);
+      let a0 = 0;
+      while (a0 < src.length && a0 < fin.length && src[a0] === fin[a0]) a0++;
+      let z = 0;
+      while (z < src.length - a0 && z < fin.length - a0 && src[src.length - 1 - z] === fin[fin.length - 1 - z]) z++;
+      out.push({ ...es[0], s: a0, e: src.length - z, t: fin.slice(a0, fin.length - z) });
+    }
+    shifts.set(f, [...fixes].sort((x, y) => x.s - y.s));
   }
   if (!out) return { edits, moved: null };
-  // (the other files' edits as they were)
-  for (const [f, E] of byF) if (!shifts.has(f) && !out.some((ed) => ed.f === f)) out.push(...E);
   const moved = (f, q) => { const F = shifts.get(f); if (!F) return null; let d = 0; for (const x of F) if (x.e <= q) d += x.t.length - (x.e - x.s); else if (x.s < q) return x.s + d; return q + d; };
   return { edits: out, moved };
 }
 // the fixes keepSavedPairs makes on text t (edits of t, sorted, apart), spans: where the step's
 // edits stand in t and whether each took a line break
-function savedFixes(t, spans, joins) {
+// (drop: a Reject's, where the step took one part of a pair out on purpose: the other goes too,
+// the save is never written again)
+function savedFixes(t, spans, joins, drop) {
   const all = allLists(readLists(t)).filter((L) => L.kind === 'enum' && L.editable && L.closed);
   const same = (A, B) => (A.parent ? A.parent.L.s + ':' + A.parent.k : '') === (B.parent ? B.parent.L.s + ':' + B.parent.k : '') && levelOf(A).level === levelOf(B).level;
   const fixes = [], used = new Set();
@@ -1130,8 +1143,9 @@ function savedFixes(t, spans, joins) {
       const j = joinEdit(t, A, B, null, true);
       if (j) { fixes.push(j); continue; }
     }
-    // the save gone (or not after A): written again right after A's \end
-    if (!at) fixes.push({ s: A.e, e: A.e, t: SAVED(levelOf(B).level) });
+    // the save gone (or not after A): written again right after A's \end, or with a Reject the
+    // \setcounter goes with it
+    if (!at) fixes.push(drop ? lineCut(t, su.s, su.e) : { s: A.e, e: A.e, t: SAVED(levelOf(B).level) });
   }
   // a save no list is set from goes
   for (const m of t.matchAll(SAVE_RE)) if (!used.has(m.index) && !fixes.some((x) => x.s <= m.index && m.index < x.e)) fixes.push({ s: m.index, e: m.index + m[0].length, t: '' });

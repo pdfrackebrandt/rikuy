@@ -497,6 +497,16 @@ ok('a list split by an unnumbered paragraph goes on numbering with each package,
   const NEST = SP.replace('Mid', '\\begin{itemize}\n  \\item x\n  \\begin{enumerate}\n    \\item a\n    \\item b\n  \\end{enumerate}\n\\end{itemize}');
   assert.equal(X.formatOf(NEST, X.allLists(X.readLists(NEST)).filter((L) => L.kind === 'enum').pop(), cfg0).resume, 'saved', 'a nested list between: the save is the first half\'s');
   assert.deepEqual(X.keepSavedPairs(new Map([['m', 'plain text']]), [{ f: 'm', s: 0, e: 1, t: 'P' }]).moved, null);
+  // a paste's deletion and its insertion at one start, read as src/app.js commit applies them
+  // (review W1): the text after them is not written twice, the pair is untouched
+  const W1 = SP.replace('Mid', 'Mid more');
+  const wa = W1.indexOf('Mid'), wb = wa + 'Mid more'.length;
+  assert.equal(kp(W1, [{ s: wa, e: wb, t: '' }, { s: wa, e: wa, t: 'A' }]), W1.replace('Mid more', 'A'));
+  // a Reject that takes the save alone takes the \setcounter too; one that takes the \setcounter, the save
+  const kd = (t, eds) => { const r = X.keepSavedPairs(new Map([['m', t]]), eds.map((x) => ({ f: 'm', ...x })), false, true); return apE(t, r.edits); };
+  const base0 = SP.replace(SV, '').replace('  ' + SC + '\n', '');
+  assert.equal(kd(SP, [{ s: SP.indexOf(SV), e: SP.indexOf(SV) + SV.length, t: '' }]), base0, 'Reject of the save');
+  assert.equal(kd(SP, [{ s: SP.indexOf('  ' + SC), e: SP.indexOf('  ' + SC) + SC.length + 3, t: '' }]), base0, 'Reject of the \\setcounter');
   // an item with a label of its own steps no counter: the split's start counts the numbered ones
   const ST = '\\begin{enumerate}[start=5]\n  \\item One\n  \\item[*] Star\n  \\item Two\n  \\item Three\n\\end{enumerate}\n';
   assert.equal(X.splitHead(ST, X.readLists(ST)[0], 3).open, '[start=7]');
