@@ -601,6 +601,8 @@ ok('\\verb stays out of a wrapper; a wrapper goes inside a cell\'s \\multicolumn
   const w = (src, from, to, g = 'italic', c = 'emph') => F.wrapIn(src, src.indexOf(from), src.indexOf(to) + to.length, g, { cmd: c }).text;
   assert.equal(w('Uses \\verb+strcpy+ calls here.', 'Uses', 'here'), '\\emph{Uses} \\verb+strcpy+ \\emph{calls here}.');
   assert.equal(w('A {\\bf uses \\verb|x| ok} end.', 'A', 'end'), '\\emph{A} {\\bf \\emph{uses} \\verb|x| \\emph{ok}} \\emph{end}.');
+  assert.equal(w('First.\n\nSee \\url{http://x.org/a%20b} now.', 'First', 'now', 'bold', 'textbf'), '\\textbf{First.}\n\n\\textbf{See} \\url{http://x.org/a%20b} \\textbf{now}.');
+  assert.equal(w('A \\href{http://x/%20}{link text} b.', 'A', 'b.', 'bold', 'textbf'), '\\textbf{A} \\href{http://x/%20}{\\textbf{link text}} \\textbf{b.}');
   assert.equal(w('Run \\lstinline[language=R]{df %>% q} now.', 'Run', 'now'), '\\emph{Run} \\lstinline[language=R]{df %>% q} \\emph{now}.');
   assert.equal(w('Run \\mintinline{c}{p{q}r} now.', 'Run', 'now'), '\\emph{Run} \\mintinline{c}{p{q}r} \\emph{now}.');
   assert.equal(w('\\begin{tabular}{lr}\nAa & \\multicolumn{2}{c}{Erfolg} \\\\\nKleine & 93 \\\\\n\\end{tabular}', 'Aa', 'Kleine'), '\\begin{tabular}{lr}\n\\emph{Aa} & \\multicolumn{2}{c}{\\emph{Erfolg}} \\\\\n\\emph{Kleine} & 93 \\\\\n\\end{tabular}');

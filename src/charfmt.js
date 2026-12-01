@@ -724,6 +724,18 @@ export function segmentsOf(src, a, b) {
       const z = d === '{' ? closeBy(src, q, b) - 1 : d && !/[\s*a-zA-Z]/.test(d) ? src.indexOf(d, q + 1) : -1;
       if (z > q && z < b) { for (const o of open) o.par = true; cuts.push([i, z + 1]); i = z; continue; }
     }
+    // (an address, \url{..} and \path{..} whole and \href's first argument, holds a % that is no
+    // comment and no words to format: a cut. Bold went into it, \url{\textbf{http://x/a}%20b};
+    // verification of the round 5 branch)
+    const um = c === '\\' ? /^\\(?:url|path|href)\s*\{[^{}\n]*\}/.exec(src.slice(i, i + 400)) : null;
+    if (um && i + um[0].length <= b) {
+      // (\href's words, its second argument, take the wrapper inside their braces, as a
+      // \multicolumn's: at the selection's own level its { and } are cuts; deeper, the link is whole)
+      const tx = /^\\href/.test(um[0]) ? /^\s*\{/.exec(src.slice(i + um[0].length, i + um[0].length + 20)) : null;
+      if (tx && !open.length) { cuts.push([i, i + um[0].length + tx[0].length]); i += um[0].length + tx[0].length - 1; continue; }
+      const z = tx ? closeBy(src, i + um[0].length + tx[0].length - 1, b) : i + um[0].length;
+      if (z > i) { for (const o of open) o.par = true; cuts.push([i, z]); i = z - 1; continue; }
+    }
     // (a cell's \multicolumn must come first in its cell, "Misplaced \omit" inside a wrapper: the
     // command and its first two arguments are a cut, and the brace closing its third, so the
     // wrapper goes round the words inside it; round 5, the corpus's causality talk)
