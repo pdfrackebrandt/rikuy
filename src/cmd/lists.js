@@ -625,7 +625,7 @@ export const methods = {
     }
     this.ghostAt(f, pos);
     // (a place for the caret, not a step of its own: Undo gives the item back)
-    if (this.ghost) this.ghost.place = true;
+    this.ghostPlaced();
     return true;
   },
   // Enter on an empty item that is not the list's last (enter asks here first): Word takes its
@@ -670,10 +670,20 @@ export const methods = {
       const x = this.index.find(f, prev.e, -1), el = x && x.node && x.node.parentElement ? x.node.parentElement.closest('.it') : null;
       if (el && this.root.contains(el)) this.showGhost(el, f, gp);
     }
-    if (this.ghost) this.ghost.place = true;
+    this.ghostPlaced();
     return true;
   },
 
+  // The empty paragraph a step showed (Enter's split, a list's only item taken): a place for the
+  // caret, not a step of its own, kept with the step so that Redo shows it again where the step
+  // left it. Redo of a split gave the source back with no place between the halves, the caret at
+  // the item above's end or before an \item, and what was typed next went there.
+  ghostPlaced() {
+    if (!this.ghost) return;
+    this.ghost.place = true;
+    const h = this.hist[this.hist.length - 1];
+    if (h) h.place = { f: this.ghost.f, pos: this.ghost.pos };
+  },
   // Backspace or Delete in the empty paragraph between the two halves of a list split by Enter on an
   // empty item (the place Enter shows, or blank lines left where its words were deleted): the
   // halves are one list again, as Word's Backspace takes that paragraph and its list runs on. The

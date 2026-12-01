@@ -1729,6 +1729,8 @@ class App {
     this.rvStep = h;
     const c = h.caretAfter || (h.files[0] ? { f: h.files[0].f, p: h.files[0].s + h.files[0].ins.length } : null);
     this.rebuild(c);
+    // (the empty paragraph the step showed, shown again: src/cmd/lists.js ghostPlaced)
+    if (h.place && this.files.has(h.place.f)) { this.ghostAt(h.place.f, h.place.pos); if (this.ghost) this.ghost.place = true; }
     this.pushToSource();
     if (inPane) this.srcStepShown(h, false);
     this.saveSoon();
@@ -3248,7 +3250,7 @@ class App {
           const kept = keep.length ? keep.join(NL) : '';
           const tt = kept ? (a > 0 ? (mid && alone ? NL + NL : NL) : '') + kept + (z < src.length ? (mid && alone ? NL + NL : NL) : '') : mid && alone ? NL + NL : a > 0 && z < src.length ? NL : '';
           this.commit([{ f, s: a, e: z, t: tt }], { f, p: a, bias: -1 }, 'enter');
-          if (alone) { this.ghostAt(f, a + (kept ? tt.length - (z < src.length ? (mid ? NL.length * 2 : NL.length) : 0) : tt ? NL.length : 0)); if (this.ghost) this.ghost.place = true; }
+          if (alone) { this.ghostAt(f, a + (kept ? tt.length - (z < src.length ? (mid ? NL.length * 2 : NL.length) : 0) : tt ? NL.length : 0)); this.ghostPlaced(); }
           return;
         }
         const removed = e - s2;
@@ -3262,7 +3264,7 @@ class App {
         if (this.listAlone(f, +ls + base, listEnd) && /^[ \t]*(?:\r?\n)?[ \t]*(?!\\end\b|%)\S/.test(src.slice(at, at + 200))) {
           this.commit([{ f, s: s2, e, t: '' }], { f, p: s2, bias: -1 }, 'enter');
           this.ghostAt(f, at - removed);
-          if (this.ghost) this.ghost.place = true;
+          this.ghostPlaced();
           return;
         }
         // (words right after the list, in the paragraph the list is part of, get a paragraph of
