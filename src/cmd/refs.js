@@ -829,9 +829,9 @@ export const methods = {
   // the page numbers of the lists of figures and tables (by their captions) and of the index
   // (by where each \index stands), from the pages as they are laid out: never stale
   refPages(plan) {
-    const caps = this.root.querySelectorAll('.toc-p[data-cap]'), ixs = this.root.querySelectorAll('.idx-p');
+    const caps = this.root.querySelectorAll('.toc-p[data-cap]'), ixs = this.root.querySelectorAll('.idx-p'), prs = this.root.querySelectorAll('.a-ref[data-pg]');
     this.fnPerPage();
-    if (!caps.length && !ixs.length) return;
+    if (!caps.length && !ixs.length && !prs.length) return;
     const capPage = new Map();
     // (a caption's page as the page prints its number: i, ii in a book's front matter; the list's
     // own rows carry the caption's key too, and are not where it stands)
@@ -858,7 +858,9 @@ export const methods = {
       if (!L) return null;
       let lo = 0, hi = L.length - 1, k = -1;
       while (lo <= hi) { const m = (lo + hi) >> 1; if (L[m].s <= s) { k = m; lo = m + 1; } else hi = m - 1; }
-      if (k < 0 || s > L[k].e) return null;
+      // (a place between two blocks, a \label alone in its paragraph: the block after it, where
+      // TeX's next words go, as \pageref has it)
+      if (k < 0 || s > L[k].e) { if (k + 1 >= L.length) return null; k++; s = L[k].s; }
       const B = L[k];
       if (!starts.has(B)) starts.set(B, B.segs.map((g, i) => [g && g.rel && g.rel.length && (g.f || B.f) === f ? B.base + g.rel[0] : -1, i]).filter((x) => x[0] >= 0).sort((a, b) => a[0] - b[0]));
       const S = starts.get(B);
@@ -878,6 +880,13 @@ export const methods = {
       const pg = el && el.closest('.page');
       return pg ? pageNo.get(pg) || null : null;
     };
+    // (\pageref{key}: the page its \label is on, as the page prints its number)
+    for (const x of prs) {
+      const L = this.model && this.model.labels ? this.model.labels.get(x.dataset.pg) : null;
+      const n = L && L.at != null ? pageOf(L.f, L.at) : null;
+      const v = (x.dataset.pre || '') + (n != null ? printed(n) : '??');
+      if (x.textContent !== v) x.textContent = v;
+    }
     // (an index row's entries from the model as it is now, the page's block reused or not)
     const rows = new Map(), RB = this.renderer.blocks;
     for (const x of ixs) {

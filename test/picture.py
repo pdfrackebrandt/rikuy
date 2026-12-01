@@ -1126,12 +1126,255 @@ def r3_insert(page):
     check('r3 Insert Picture at a \\noindent paragraph\'s start: before it, \\noindent with its words', src(page) == N.replace('\\section{Head}\n', '\\section{Head}\n\n' + PIC + '\n\n'), body(page))
 
 
+# ---- R5: subfigures side by side, as TeX sets them ----------------------------------------------------
+SUBS = {
+    'subcaption': ('\\usepackage{graphicx}\n\\usepackage{subcaption}\n',
+                   '\\begin{figure}[h]\n\\centering\n\\begin{subfigure}[b]{0.45\\textwidth}\n\\centering\n\\rule{2cm}{1cm}\n\\caption{Left part}\\label{fig:l}\n\\end{subfigure}\n\\hfill\n'
+                   '\\begin{subfigure}[b]{0.45\\textwidth}\n\\centering\n\\rule{2cm}{1cm}\n\\caption{Right part}\n\\end{subfigure}\n\\caption{Both parts}\\label{fig:b}\n\\end{figure}\n'
+                   '\\begin{figure}[h]\n\\centering\n\\subcaptionbox{Box one\\label{fig:c}}{\\rule{1cm}{1cm}}\n\\subcaptionbox{Box two}{\\rule{1cm}{1cm}}\n\\caption{Boxes}\n\\end{figure}\n'
+                   '\\begin{table}[h]\n\\centering\n\\begin{subtable}{0.4\\textwidth}\\centering\n\\begin{tabular}{c}a\\end{tabular}\n\\caption{Tab A}\n\\end{subtable}\n'
+                   '\\begin{subtable}{0.4\\textwidth}\\centering\n\\begin{tabular}{c}b\\end{tabular}\n\\subcaption{Tab B}\n\\end{subtable}\n\\caption{Tables}\n\\end{table}\n'
+                   'See \\ref{fig:l}, \\ref{fig:b}, \\ref{fig:c}, \\subref{fig:l}.',
+                   ['(a) Left part', '(b) Right part', '(a) Box one', '(b) Box two', '(a) Tab A', '(b) Tab B'], 'See 1a, 1, 2a, a.'),
+    'subfig': ('\\usepackage{graphicx}\n\\usepackage{subfig}\n',
+               '\\begin{figure}[h]\n\\centering\n\\subfloat[First one]{\\rule{2cm}{1cm}\\label{fig:x}}\n\\hfill\n\\subfloat[Second one]{\\rule{2cm}{1cm}}\n\\caption{Subfig parts}\\label{fig:y}\n\\end{figure}\n'
+               'See \\ref{fig:x}, \\ref{fig:y}, \\subref{fig:x}.', ['(a) First one', '(b) Second one'], 'See 1a, 1, (a).'),
+    'subfigure': ('\\usepackage{graphicx}\n\\usepackage{subfigure}\n',
+                  '\\begin{figure}[h]\n\\centering\n\\subfigure[Old one]{\\rule{2cm}{1cm}\\label{fig:x}}\n\\quad\n\\subfigure[Old two]{\\rule{2cm}{1cm}}\n\\caption{Subfigure parts}\n\\end{figure}\nSee \\ref{fig:x}.',
+                  ['(a) Old one', '(b) Old two'], 'See 1(a).'),
+}
+
+
+def r5_subfigures(page):
+    """subcaption's subfigure and subtable environments, \\subcaption and \\subcaptionbox, subfig's \\subfloat
+    and the subfigure package's \\subfigure: drawn side by side with their (a), (b) captions and the
+    main caption under them, \\ref and \\subref as TeX prints them; each pair of sub captions on one
+    line in TeX's PDF too (pdfLaTeX, XeLaTeX and LuaLaTeX for subcaption)."""
+    has_tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm'))
+    for name, (pre, body, caps, refs) in SUBS.items():
+        doc = WRAP(body, pre)
+        load_doc(page, doc); settle(page, 300)
+        got = page.evaluate("""() => [...document.querySelectorAll('#pages .fp-cell > .cap')].map((c) => { const b = c.getBoundingClientRect(); return [c.textContent.replace(/[\\u200b\\u00a0]/g, ' ').replace(/\\s+/g, ' ').trim(), Math.round(b.top), Math.round(b.left)]; })""")
+        text = page.evaluate("() => document.querySelector('#pages').textContent.replace(/[\\u200b]/g, '').replace(/\\u00a0/g, ' ')")
+        pairs = [got[k:k + 2] for k in range(0, len(got), 2)]
+        check('R5 %s: the sub captions (a), (b) drawn under their boxes, each pair side by side on one line' % name,
+              [g[0] for g in got] == caps and all(len(q) == 2 and abs(q[0][1] - q[1][1]) < 4 and q[0][2] < q[1][2] for q in pairs), got)
+        check('R5 %s: \\ref and \\subref as TeX prints them: %s' % (name, refs), refs in text, text[-80:])
+        if not has_tex: continue
+        for eng in (('pdflatex', 'xelatex', 'lualatex') if name == 'subcaption' else ('pdflatex',)):
+            c = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let b = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) b += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: btoa(b) }; }""",
+                              ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+            words = []
+            if c['pdf']:
+                import tempfile, subprocess
+                f = tempfile.NamedTemporaryFile(suffix='.pdf', delete=False); f.write(base64.b64decode(c['pdf'])); f.close()
+                bb = subprocess.run(['pdftotext', '-bbox', f.name, '-'], capture_output=True, text=True).stdout
+                os.unlink(f.name)
+                words = [(float(m[0]), float(m[1]), m[2]) for m in re.findall(r'<word xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>([^<]*)</word>', bb)]
+            labs = [w for w in words if w[2] in ('(a)', '(b)')]
+            flat = re.sub(r'\s+', '', ' '.join(w[2] for w in words))
+            ok = c['ok'] and len(labs) == len(caps) and all(abs(labs[k][1] - labs[k + 1][1]) < 5 and labs[k][0] < labs[k + 1][0] for k in range(0, len(labs), 2)) and refs.replace(' ', '') in flat
+            check('R5 %s: TeX\'s PDF (%s) sets each pair of sub captions on one line, left then right, and prints %s' % (name, eng, refs), ok, (c['ok'], labs, flat[-60:]))
+    page.set_default_timeout(30000)
+
+
+def r5_rule(page):
+    """\\rule{width}{height} (and \\rule[raise]{..}{..}, a share of \\linewidth) is drawn as the box of ink TeX
+    prints, its size in points as TeX's PDF has it (pdftoppm at one pixel a point)."""
+    doc = WRAP('\\noindent\\rule{2cm}{1cm} and \\rule[2pt]{0.5\\linewidth}{3pt} end.', '')
+    load_doc(page, doc); settle(page, 300)
+    got = page.evaluate("() => [...document.querySelectorAll('#pages .a-rule')].map((e) => { const b = e.getBoundingClientRect(); return [b.width / window.rikuy.px, b.height / window.rikuy.px, getComputedStyle(e).backgroundColor]; })")
+    tw = page.evaluate('() => window.rikuy.layout.g.tw')
+    check('R5: \\rule{2cm}{1cm} drawn as a box of ink 56.9 by 28.5 pt, \\rule[2pt]{0.5\\linewidth}{3pt} half the line wide',
+          len(got) == 2 and abs(got[0][0] - 56.9) < 1 and abs(got[0][1] - 28.45) < 1 and abs(got[1][0] - tw / 2) < 1.5 and abs(got[1][1] - 3) < 0.6 and got[0][2] != 'rgba(0, 0, 0, 0)', (got, tw))
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')):
+        print('SKIP \\rule in the PDF: no TeX tree in %s' % DIST)
+        return
+    import tempfile, subprocess
+    import numpy as np
+    page.set_default_timeout(600000)
+    c = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let b = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) b += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: btoa(b) }; }""", doc)
+    page.set_default_timeout(30000)
+    d = tempfile.mkdtemp()
+    open(d + '/r.pdf', 'wb').write(base64.b64decode(c['pdf']))
+    subprocess.run(['pdftoppm', '-r', '72.27', '-gray', '-f', '1', '-l', '1', d + '/r.pdf', d + '/r'], check=True)
+    pgm = [f for f in os.listdir(d) if f.endswith('.pgm')][0]
+    raw = open(d + '/' + pgm, 'rb').read()
+    hdr = raw.split(b'\n', 3); w, h = map(int, hdr[1].split()); img = np.frombuffer(hdr[3][:w * h], dtype=np.uint8).reshape(h, w)
+    cols = np.where((img < 80).sum(axis=0) > 20)[0]
+    rows = np.where((img < 80).sum(axis=1) > 40)[0]
+    big = (cols.max() - cols.min() + 1, len(rows)) if len(cols) and len(rows) else (0, 0)
+    check('R5: TeX\'s PDF draws the 2cm by 1cm box the same size (within 2 pt)', c['ok'] and abs(big[0] - 56.9) < 2 and abs(big[1] - 28.45) < 2, big)
+
+
+PIC_ENV = WRAP('I have received \\line(1,0){75} Euro from Max.\n\n\\setlength{\\unitlength}{1mm}\n\\begin{picture}(60,40)\n\\put(0,0){\\line(1,0){60}}\n\\put(0,0){\\vector(1,1){30}}\n'
+               '\\put(30,20){\\circle{10}}\n\\put(45,30){\\circle*{4}}\n\\put(10,25){\\framebox(20,10){Box}}\n\\put(40,5){\\makebox(15,8){Text}}\n\\multiput(0,40)(10,0){3}{\\line(0,-1){2}}\n\\end{picture}\n\nAfter the picture.', '')
+
+
+def r5_picture(page):
+    r"""LaTeX's picture environment drawn as TeX draws it, not shown as source: \\put, \\multiput, \\line,
+    \\vector, \\circle and \\circle*, \\framebox and \\makebox with their words, in \\unitlength; \\line(1,0){75}
+    in a line of text a line 75pt long. The words in its boxes stand where TeX's PDF has them (within 3 pt
+    of the next paragraph's first word) on pdfLaTeX, XeLaTeX and LuaLaTeX."""
+    load_doc(page, PIC_ENV); settle(page, 300)
+    got = page.evaluate("""() => { const px = window.rikuy.px, P = document.querySelector('#pages'), svgs = [...P.querySelectorAll('.a-pic svg')];
+      const after = [...P.querySelectorAll('span.t')].find((s) => s.textContent.includes('After')).getBoundingClientRect();
+      const at = (w) => { const t = [...P.querySelectorAll('.a-pic text')].find((e) => e.textContent === w); if (!t) return null; const b = t.getBoundingClientRect(); return [((b.left + b.right) / 2 - after.left) / px, ((b.top + b.bottom) / 2 - after.top) / px]; };
+      return { n: svgs.length, kinds: svgs.map((s) => [...s.children].map((c) => c.tagName).join(',')), w: svgs.map((s) => s.getBoundingClientRect().width / px), box: at('Box'), text: at('Text'), src: P.textContent.includes('\\put') || P.textContent.includes('\\line') }; }""")
+    check('R5: \\line(1,0){75} in the text and the picture are drawn (lines, an arrow, circles, boxes and their words), no source shown',
+          got['n'] == 2 and abs(got['w'][0] - 75) < 1 and abs(got['w'][1] - 170.7) < 1.5 and got['kinds'][1].count('line') == 5 and 'polygon' in got['kinds'][1] and got['kinds'][1].count('circle') == 2 and not got['src'], got)
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')):
+        print('SKIP the picture in the PDF: no TeX tree in %s' % DIST)
+        return
+    import tempfile, subprocess
+    page.set_default_timeout(600000)
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let b = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) b += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: btoa(b) }; }""",
+                          ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + PIC_ENV)
+        W = {}
+        if c['pdf']:
+            f = tempfile.NamedTemporaryFile(suffix='.pdf', delete=False); f.write(base64.b64decode(c['pdf'])); f.close()
+            bb = subprocess.run(['pdftotext', '-bbox', f.name, '-'], capture_output=True, text=True).stdout
+            os.unlink(f.name)
+            for m in re.findall(r'xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<', bb): W.setdefault(m[4], [float(v) * 72.27 / 72 for v in m[:4]])
+        ok = c['ok'] and all(k in W for k in ('Box', 'Text', 'After'))
+        if ok:
+            a = W['After']
+            pdf = {k: [(W[k][0] + W[k][2]) / 2 - a[0], (W[k][1] + W[k][3]) / 2 - a[1]] for k in ('Box', 'Text')}
+            ok = all(abs(pdf[k][0] - got[k.lower()][0]) < 3 and abs(pdf[k][1] - got[k.lower()][1]) < 3 for k in ('Box', 'Text'))
+        check('R5: TeX\'s PDF (%s) has the boxes\' words where the page draws them' % eng, ok, (c['ok'], {k: W.get(k) for k in ('Box', 'Text', 'After')}, got['box'], got['text']))
+    page.set_default_timeout(30000)
+
+
+SUBS2 = {
+    'three 0.3\\textwidth subfigures with \\hfill': ('\\usepackage{subcaption}\n', '\\begin{subfigure}[b]{0.3\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{A}\\end{subfigure}\\hfill\n\\begin{subfigure}[b]{0.3\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{B}\\end{subfigure}\\hfill\n\\begin{subfigure}[b]{0.3\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{C}\\end{subfigure}'),
+    'two [b] boxes with \\hfill, and \\quad': ('\\usepackage{subcaption}\n', '\\begin{subfigure}[b]{0.2\\textwidth}\\centering\\rule{1cm}{2cm}\\caption{A}\\end{subfigure}\\hfill\n\\begin{subfigure}[b]{0.2\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{B}\\end{subfigure}\\\\\n\\begin{subfigure}[b]{0.2\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{C}\\end{subfigure}\\quad\n\\begin{subfigure}[b]{0.2\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{D}\\end{subfigure}'),
+    '[t] boxes of a tall and a low picture': ('\\usepackage{subcaption}\n', '\\begin{subfigure}[t]{0.3\\textwidth}\\centering\\rule{2cm}{3cm}\\caption{A}\\end{subfigure}\n\\begin{subfigure}[t]{0.3\\textwidth}\\centering\\rule{2cm}{1cm}\\caption{B}\\end{subfigure}'),
+    '[b] boxes, one with a caption of four lines': ('\\usepackage{subcaption}\n', '\\begin{subfigure}[b]{0.3\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{short}\\end{subfigure}\\hfill\n\\begin{subfigure}[b]{0.3\\textwidth}\\centering\\rule{1cm}{1cm}\\caption{A long caption that runs on over four lines of this narrow box, as it must}\\end{subfigure}'),
+    '\\subfloat with a long caption': ('\\usepackage{subfig}\n', '\\subfloat[A rather long caption that must wrap somewhere]{\\rule{2cm}{3cm}}\\hfill\n\\subfloat[Short]{\\rule{2cm}{1cm}}'),
+}
+
+
+def r5_subfigures2(page):
+    r"""What stands between subfigures is their gap (\hfill spreads them to the margins, \quad a space, \\
+    a new row); [t] lines up the boxes' first baselines and [b] their last; \subfloat's caption wraps to
+    the width of what it holds. Each caption's label stands across where TeX's PDF has it, within 4 pt,
+    on the lines TeX puts them (pdfLaTeX; the first case on XeLaTeX and LuaLaTeX too)."""
+    has_tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm'))
+    import tempfile, subprocess
+    for k, (name, (pre, body)) in enumerate(SUBS2.items()):
+        doc = WRAP('\\noindent Ref.\n\n\\begin{figure}[h]\n\\centering\n' + body + '\n\\caption{Main}\n\\end{figure}', '\\usepackage{graphicx}\n' + pre)
+        load_doc(page, doc); settle(page, 300)
+        got = page.evaluate("""() => { const px = window.rikuy.px, P = document.querySelector('#pages'), ref = [...P.querySelectorAll('span.t')].find((s) => s.textContent.includes('Ref.')).getBoundingClientRect();
+          return [...P.querySelectorAll('.fp-cell .caplab')].map((c) => { const b = c.getBoundingClientRect(); return [c.textContent.trim(), (b.left - ref.left) / px, (b.top - ref.top) / px]; }); }""")
+        if not has_tex:
+            check('R5 %s: drawn' % name, len(got) >= 2, got)
+            continue
+        for eng in (('pdflatex', 'xelatex', 'lualatex') if k == 0 else ('pdflatex',)):
+            page.set_default_timeout(600000)
+            c = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let b = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) b += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: btoa(b) }; }""",
+                              ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+            page.set_default_timeout(30000)
+            W = []
+            if c['pdf']:
+                f = tempfile.NamedTemporaryFile(suffix='.pdf', delete=False); f.write(base64.b64decode(c['pdf'])); f.close()
+                bb = subprocess.run(['pdftotext', '-bbox', f.name, '-'], capture_output=True, text=True).stdout
+                os.unlink(f.name)
+                W = [(float(m[0]) * 72.27 / 72, float(m[1]) * 72.27 / 72, m[2]) for m in re.findall(r'xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>([^<]*)<', bb)]
+            ref = next((w for w in W if w[2] == 'Ref.'), None)
+            labs = sorted([(w[2], w[0] - ref[0], w[1] - ref[1]) for w in W if re.match(r'^\([a-d]\)$', w[2])]) if ref else []
+            got = sorted(got)
+            # (across within 4 pt; down, the labels TeX sets on one line on one line here, and the rows in its order)
+            same = lambda L: [[abs(L[i][2] - L[j][2]) < 2 for j in range(len(L))] for i in range(len(L))]
+            ok = c['ok'] and len(labs) == len(got) and all(a[0] == b[0] and abs(a[1] - b[1]) < 4 for a, b in zip(got, labs)) and same(got) == same(labs)
+            check('R5 %s: each caption label where TeX\'s PDF (%s) has it' % (name, eng), ok, ([(a, round(x, 1), round(y, 1)) for a, x, y in got], [(a, round(x, 1), round(y, 1)) for a, x, y in labs]))
+
+
+def r5_rule2(page):
+    """\rule[-3pt]{1cm}{10pt} stands 3pt below the baseline, \rule{2em}{1ex} is 2em by 1ex of the
+    document's type (they were drawn on the baseline and not at all), as TeX's PDF has them (pdftoppm at
+    one pixel a point)."""
+    doc = WRAP('\\noindent\\rule{1cm}{10pt}\\hspace{1cm}\\rule[-3pt]{1cm}{10pt}\\hspace{1cm}\\rule{2em}{1ex}\\hspace{1cm}x', '')
+    load_doc(page, doc); settle(page, 300)
+    got = page.evaluate("() => [...document.querySelectorAll('#pages .a-rule')].map((e) => { const b = e.getBoundingClientRect(); return [b.width / window.rikuy.px, b.height / window.rikuy.px, b.bottom / window.rikuy.px]; })")
+    ok = len(got) == 3 and abs(got[1][2] - got[0][2] - 3) < 0.6 and abs(got[2][0] - 20) < 0.6 and abs(got[2][1] - 4.3) < 0.6
+    check('R5: \\rule[-3pt] 3pt below the baseline, \\rule{2em}{1ex} 20 by 4.3pt', ok, got)
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    import tempfile, subprocess
+    import numpy as np
+    page.set_default_timeout(600000)
+    c = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let b = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) b += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: btoa(b) }; }""", doc)
+    page.set_default_timeout(30000)
+    d = tempfile.mkdtemp()
+    open(d + '/r.pdf', 'wb').write(base64.b64decode(c['pdf']))
+    subprocess.run(['pdftoppm', '-r', '72.27', '-gray', '-f', '1', '-l', '1', d + '/r.pdf', d + '/r'], check=True)
+    raw = open(d + '/' + [f for f in os.listdir(d) if f.endswith('.pgm')][0], 'rb').read()
+    hdr = raw.split(b'\n', 3); w, h = map(int, hdr[1].split()); img = np.frombuffer(hdr[3][:w * h], dtype=np.uint8).reshape(h, w) < 80
+    cols = np.where(img.sum(axis=0) > 2)[0]
+    runs, start = [], None
+    for k in range(len(cols)):
+        if start is None: start = cols[k]
+        if k == len(cols) - 1 or cols[k + 1] != cols[k] + 1: runs.append((start, cols[k])); start = None
+    boxes = []
+    for a, b in runs[:3]:
+        rows = np.where(img[:, a:b + 1].any(axis=1))[0]
+        boxes.append((b - a + 1, rows.max() - rows.min() + 1, rows.max()))
+    ok = c['ok'] and len(boxes) == 3 and abs(boxes[1][2] - boxes[0][2] - 3) < 1.5 and abs(boxes[2][0] - 20) < 1.5 and abs(boxes[2][1] - 4.3) < 1.5
+    check('R5: TeX\'s PDF has them the same: 3pt lower, 20 by 4.3pt', ok, boxes)
+
+
+PIC2 = WRAP('\\noindent Ref.\n\n\\noindent\\begin{picture}(200,100)\n\\put(0,10){Qtx $x^2$}\n\\put(0,30){\\line(1,0){50}}\n\\thicklines\n\\put(0,50){\\line(1,0){50}}\n\\linethickness{2pt}\n\\put(0,70){\\line(1,0){50}}\n\\thinlines\n'
+            '{\\put(60,10){\\line(1,0){50}}}\n\\put(150,50){\\oval(80,40)[t]}\n\\qbezier(60,20)(110,70)(160,20)\n\\put(100,80){\\circle{60}}\n\\put(180,80){\\circle*{20}}\n\\end{picture}\n\n'
+            '\\begin{figure}[h]\\setlength{\\unitlength}{1mm}\\centering x\\end{figure}\n\\noindent\\line(1,0){30}', '')
+
+
+def r5_picture2(page):
+    r"""The picture environment's finer parts as TeX draws them: a formula in a \put's words, \thicklines
+    (0.8pt) and \linethickness{2pt}, a \put in a group, \oval[t]'s top half, \qbezier's curve, circles
+    no bigger than LaTeX's fonts (40pt round, 15pt filled, without pict2e), and \unitlength set in a
+    figure ending with it. TeX's PDF, rasterised, has the same line weights, circles and line length."""
+    load_doc(page, PIC2); settle(page, 300)
+    got = page.evaluate("""() => { const px = window.rikuy.px, S = [...document.querySelectorAll('#pages .a-pic svg')];
+      const s = S[0], tags = s ? [...s.children].map((c) => [c.tagName, c.getAttribute('stroke-width'), c.getAttribute('r'), c.getAttribute('clip-path') ? 1 : 0]) : [];
+      return { n: S.length, tags, katex: !!(s && s.querySelector('foreignObject .katex')), inline: S[1] ? S[1].getBoundingClientRect().width / px : 0 }; }""")
+    t = got['tags']
+    widths = [x[1] for x in t if x[0] == 'line']
+    ok = got['n'] == 2 and got['katex'] and widths == ['0.4', '0.8', '2', '0.4'] and any(x[0] == 'rect' and x[3] for x in t) and any(x[0] == 'path' for x in t) and [x[2] for x in t if x[0] == 'circle'] == ['20.00', '7.50'] and abs(got['inline'] - 30) < 1
+    check('R5: the picture\'s formula, line weights, grouped \\put, oval half, curve, capped circles; \\unitlength ended with the figure', ok, got)
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    import tempfile, subprocess
+    import numpy as np
+    page.set_default_timeout(600000)
+    c = page.evaluate("""async (t) => { await window.rikuy.api.setSource(t); const r = await window.rikuy.api.compile(); let b = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) b += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return { ok: r.ok, pdf: btoa(b) }; }""", PIC2)
+    page.set_default_timeout(30000)
+    d = tempfile.mkdtemp()
+    open(d + '/r.pdf', 'wb').write(base64.b64decode(c['pdf']))
+    R = 4  # pixels a point
+    subprocess.run(['pdftoppm', '-r', str(72.27 * R), '-gray', '-f', '1', '-l', '1', d + '/r.pdf', d + '/r'], check=True)
+    raw = open(d + '/' + [f for f in os.listdir(d) if f.endswith('.pgm')][0], 'rb').read()
+    hdr = raw.split(b'\n', 3); w, h = map(int, hdr[1].split()); img = np.frombuffer(hdr[3][:w * h], dtype=np.uint8).reshape(h, w) < 128
+    # the three lines of the picture's left: one column 20pt into them, the runs of ink down it
+    cols = np.where(img.any(axis=0))[0]; x0 = cols.min()
+    col = img[:, x0 + 20 * R]
+    runs, k = [], 0
+    while k < h:
+        if col[k]:
+            j = k
+            while j < h and col[j]: j += 1
+            runs.append((j - k) / R); k = j
+        else: k += 1
+    weights = [r for r in runs if r < 5][:4]
+    big = sorted(runs)[-1] if runs else 0
+    ok = c['ok'] and len(weights) >= 3 and abs(weights[0] - 2) < 0.6 and abs(weights[1] - 0.8) < 0.4 and abs(weights[2] - 0.4) < 0.3
+    check('R5: TeX\'s PDF has the lines 2pt, 0.8pt and 0.4pt thick', ok, runs[:8])
+
+
 def run():
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         asset(page)
         names = sys.argv[1:]
-        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert):
+        for f in (selecting, trips, sizing, tools, drawing, objects, reviewed, compiled, r3_objects, r3_review, r3_compiled, hunt, r3_insert, r5_subfigures, r5_rule, r5_picture, r5_subfigures2, r5_rule2, r5_picture2):
             if names and f.__name__ not in names:
                 continue
             try: f(page)

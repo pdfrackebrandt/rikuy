@@ -119,6 +119,10 @@ ok('formats: enumitem options, label*, the enumerate package, a pandoc list, the
   assert.equal(f('\\begin{itemize}\\item a\\begin{itemize}\\item b\\end{itemize}\\end{itemize}', cfg0, 1).label, '\\normalfont\\bfseries\\textendash');
   assert.ok(f('\\begin{enumerate}[resume]\\item a\\end{enumerate}').resume);
   assert.equal(f('\\begin{itemize}\n\\tightlist\n\\item a\\end{itemize}').sep, 'tight');
+  // (round 5, the corpus's facharbeit-rsa: enumitem reads \Roman{*} as \Roman*, (I) (II) in the PDF)
+  const rs = f('\\begin{enumerate}[label=(\\Roman{*}),labelsep=0.5em]\\item a\\end{enumerate}');
+  assert.deepEqual([rs.label, X.numText(rs.label, 2)], ['(\\Roman*)', '(II)']);
+  assert.equal(f(nested, X.listSetup('\\usepackage{enumitem}\n\\setlist[enumerate,2]{label=\\alph{ * }.}\n\\begin{document}\n'), 1).label, '\\alph*.');
 });
 
 ok('labels written where they are written: an option, a short label, a definition; or added the document\'s way', () => {

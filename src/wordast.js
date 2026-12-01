@@ -420,10 +420,13 @@ class Walker {
       else if (p.type === 'caption') {
         // (R4: a float of the document's own under its name, the number alone, or none for \caption*)
         const name = p.lab != null ? p.lab : { figure: 'Figure', table: 'Table' }[p.kind] || p.kind;
-        const lab = p.star ? '' : (name ? name + (p.num ? ' ' + p.num : '') : p.num || '') + ': ';
+        // (a sub caption's label is its letter, "(a) ", as the page and TeX print it)
+        const lab = p.star ? '' : p.kind === 'sub' ? '(' + p.num + ') ' : (name ? name + (p.num ? ' ' + p.num : '') : p.num || '') + ': ';
         const inl = this.wrap('cap', p.f, null, null, () => { this.ro(lab); return [Str(lab), ...this.inl(p.inl, u.fns)]; }, { after: u.e, dir: p.dir || it.dir || u.dir });
         out.push({ t: 'Div', c: [attr('', [], [['custom-style', p.kind === 'table' ? 'Table Caption' : 'Image Caption']]), [{ t: 'Para', c: inl }]] });
       } else if (p.type === 'tabular') out.push(this.table(p, u));
+      // (subfigures side by side: each one's parts in turn, as Word has no row of boxes in a figure)
+      else if (p.type === 'row') for (const c of p.cells) out.push(...this.float({ parts: c.parts, dir: it.dir }, u));
       else if (p.type === 'math') out.push(this.display(p));
       else if (p.type === 'h') out.push(this.para({ ...p, type: 'p' }, u));
     }

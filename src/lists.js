@@ -571,7 +571,10 @@ export function formatOf(src, L, cfg, lv) {
   if (su.some((x) => x.what === 'theenum')) { the = { ...the }; for (const x of su) if (x.what === 'theenum') the[x.level] = x.value; }
   // the label
   const own = o.kv['label'] || o.kv['label*'];
-  if (own) { f.label = own.value.replace(/^\{([\s\S]*)\}$/, '$1'); f.from = 'opt'; f.star = !!o.kv['label*'] && !o.kv['label']; f.at = { s: own.s + own.key.length + 1, e: own.e }; }
+  // (enumitem reads \Roman{*} as \Roman*: TeX prints (I), (II) where the page drew the text
+  // "(\Roman*)", the corpus's facharbeit-rsa)
+  const starred = (v) => v.replace(/^\{([\s\S]*)\}$/, '$1').replace(/\\(arabic|alph|Alph|roman|Roman)\s*\{\s*\*\s*\}/g, '\\$1*');
+  if (own) { f.label = starred(own.value); f.from = 'opt'; f.star = !!o.kv['label*'] && !o.kv['label']; f.at = { s: own.s + own.key.length + 1, e: own.e }; }
   else if (o.short && kind === 'enum') { const st = starOfShort(o.short.key.replace(/^\{([\s\S]*)\}$/, '$1')); if (st) { f.label = st; f.from = 'short'; f.at = { s: o.short.s, e: o.short.e }; } }
   else if (o.short && kind === 'item') { f.label = o.short.key.replace(/^\{([\s\S]*)\}$/, '$1'); f.from = 'short'; f.at = { s: o.short.s, e: o.short.e }; }
   if (!f.label) {
@@ -580,7 +583,7 @@ export function formatOf(src, L, cfg, lv) {
   }
   if (!f.label && kind !== 'desc') {
     const v = fromKV((kv) => { const x = kv.find((y) => y.key === 'label' || y.key === 'label*'); return x ? x : undefined; });
-    if (v) { f.label = v.value.replace(/^\{([\s\S]*)\}$/, '$1'); f.from = 'setlist'; f.star = v.key === 'label*'; }
+    if (v) { f.label = starred(v.value); f.from = 'setlist'; f.star = v.key === 'label*'; }
   }
   if (!f.label && kind !== 'desc' && cfg) {
     const p = (kind === 'enum' ? cfg.labelenum : cfg.labelitem)[level];
