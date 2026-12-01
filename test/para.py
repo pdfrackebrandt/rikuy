@@ -354,7 +354,9 @@ def r5_userenv(page):
     load_doc(page, doc); settle(page, 300)
     t = page.evaluate("() => document.querySelector('#pages').textContent.replace(/[\\u200b]/g, '').replace(/\\u00a0/g, ' ').replace(/\\s+/g, ' ')")
     want = ['Beispiel 1: A title', 'First body.', 'Beispiel 2:', 'Second body.', 'Note. Mind this.', 'See 1.']
-    pos = [t.find(w) for w in want]
+    # (the words compared without their spaces: a list item's label stands apart from its text in a box of its own)
+    t = t.replace(' ', '')
+    pos = [t.find(w.replace(' ', '')) for w in want]
     check('R5: a document\'s own environment draws what its opening prints, numbered: Beispiel 1: A title, Beispiel 2:, Note., and \\ref gives 1', all(p >= 0 for p in pos) and pos == sorted(pos), (pos, t[:200]))
     if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
     for eng in ('pdflatex', 'xelatex', 'lualatex'):
@@ -417,6 +419,30 @@ def r5_userenv2(page):
         pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in c['words'] for w in pg))
         pp = [pt.find(w) for w in want]
         check('R5: and TeX\'s PDF (%s) prints the same and none of those' % eng, c['ok'] and all(p >= 0 for p in pp) and pp == sorted(pp) and not [x for x in ('0.5', 'colback', '1cm', '2em') if x in pt], (pp, pt[:300]))
+
+
+def r5_userenv3(page):
+    r"""Environments of the document's own (the review's cases and definitions from the corpus,
+    test/fixtures/r5_userenv.json): each drawn at least as like TeX's PDF as main drew it (difflib's ratio
+    of their words), the opening, the body and the closing read as TeX reads them: a definition named
+    like a built in theorem draws its own words, a list or a theorem it opens holds the body. With the
+    TeX tree, against TeX's PDF compiled now (pdfLaTeX), else against the words kept in the fixture."""
+    import json, difflib
+    F = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'r5_userenv.json'), encoding='utf8'))['cases']
+    W = lambda t: re.findall(r'\w+', t)
+    has_tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm'))
+    worse = {}
+    for k, c in F.items():
+        load_doc(page, c['doc']); settle(page, 300)
+        drawn = page.evaluate("() => [...document.querySelectorAll('#pages .it')].map((e) => e.innerText).join(' ')")
+        tex = c['tex']
+        if has_tex:
+            r = compile_doc(page, c['doc'])
+            # (each page's number, its last word, left out)
+            if r['ok'] and r['words']: tex = ' '.join(' '.join(w[4] for w in pg if not (w is pg[-1] and w[4].isdigit())) for pg in r['words'])
+        ratio = difflib.SequenceMatcher(None, W(tex), W(drawn), autojunk=False).ratio()
+        if ratio < c['main_ratio'] - 1e-6: worse[k] = (round(ratio, 3), c['main_ratio'], ' '.join(W(drawn))[:120], ' '.join(W(tex))[:120])
+    check('R5: no environment of the document\'s own is drawn less like TeX\'s PDF than main drew it (%d cases)' % len(F), not worse, worse)
 
 
 def hinting(p):
@@ -961,7 +987,7 @@ def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_indent2, r5_blindtext, r5_userenv, r5_userenv2):
+        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_indent2, r5_blindtext, r5_userenv, r5_userenv2, r5_userenv3):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

@@ -36,6 +36,7 @@ export const SIG = own({
   subcaptionbox: 'omoom', subfloat: 'oom', subfigure: 'oom', subtable: 'oom', subref: 'm',
   // the letter class's parts of a letter
   opening: 'm', closing: 'm', signature: 'm', name: 'm', ps: 'm', encl: 'm', cc: 'm',
+  adjustwidth: 'mm', addmargin: 'om',
   // LaTeX's picture mode: what \put places, and its lines and arrows in a line of text too
   put: 'pm', multiput: 'ppmm', line: 'pm', vector: 'pm', qbezier: 'oppp', bezier: 'mppp', linethickness: 'm',
   // blindtext's filler: how many times, and how many paragraphs
@@ -142,6 +143,8 @@ const ENV_SIG = own({
   dinglist: 'm', dingautolist: 'm', Pilist: 'mm', Piautolist: 'mm',
   // the letter class's letter: its recipient's name and address
   letter: 'm',
+  // KOMA's addmargin[left]{indent}; LaTeX's list{label}{settings}
+  addmargin: 'om', 'addmargin*': 'om', list: 'mm',
   // LaTeX's picture: its size and its origin, (w,h)(x,y)
   picture: 'pp'
 });

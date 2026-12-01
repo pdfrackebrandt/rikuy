@@ -85,6 +85,8 @@ const LAYOUT_REGS = ['columnseprule', 'columnsep', 'baselineskip', 'lineskip', '
   'textfloatsep', 'intextsep', 'floatsep', 'labelsep', 'labelwidth', 'itemindent', 'listparindent', 'unitlength', 'jot', 'mathsurround', 'parfillskip',
   'hfuzz', 'vfuzz', 'hbadness', 'vbadness', 'brokenpenalty', 'predisplaypenalty', 'postdisplaypenalty', 'relpenalty', 'binoppenalty', 'overfullrule'];
 const INVIS = new Set([...LAYOUT_REGS,
+  // (changepage's and KOMA's indents as commands, \adjustwidth{..}{..}..\endadjustwidth: no words)
+  'adjustwidth', 'endadjustwidth', 'addmargin', 'endaddmargin', 'ignorespaces', 'goodbreak',
   'label', 'index', 'glossary', 'nocite', 'phantomsection', 'protect', 'relax', 'indent', 'sloppy', 'fussy',
   'frenchspacing', 'makeatletter', 'makeatother', 'raggedright', 'raggedleft', 'addcontentsline', 'setlength',
   'addtolength', 'setcounter', 'addtocounter', 'stepcounter', 'refstepcounter', 'hypersetup', 'pagestyle',
@@ -132,7 +134,7 @@ const SECTIONS = { part: -1, chapter: 0, section: 1, subsection: 2, subsubsectio
 const SECDEPTH = { ...SECTIONS, book: -2, none: -10, all: 10 };
 // commands that end a line of text: an environment followed by one stands alone (Builder.flow)
 const BLOCK_CMDS = /^(par|item|maketitle|tableofcontents|listoffigures|listoftables|newpage|clearpage|cleardoublepage|pagebreak|appendix|frontmatter|mainmatter|backmatter|bibliography|printbibliography|bigskip|medskip|smallskip|vspace|input|include|subfile|hrule|caption|captionof)$/;
-const LIST_ENVS = new Set(['itemize', 'enumerate', 'description', 'compactitem', 'compactenum', 'inparaenum', 'asparaenum', 'enumerate*', 'itemize*', 'description*', 'dinglist', 'dingautolist', 'Pilist', 'Piautolist']);
+const LIST_ENVS = new Set(['itemize', 'enumerate', 'description', 'compactitem', 'compactenum', 'inparaenum', 'asparaenum', 'enumerate*', 'itemize*', 'description*', 'dinglist', 'dingautolist', 'Pilist', 'Piautolist', 'list', 'trivlist']);
 const ENDPE = /^(itemize|enumerate|description|compactitem|compactenum|compactdesc|asparaitem|asparaenum|asparadesc|dinglist|dingautolist|Pilist|Piautolist|list|trivlist|quote|quotation|verse|center|flushleft|flushright|verbatim\*?|Verbatim|LVerbatim|lstlisting|minted|tabbing|mdframed|thebibliography)$/;
 // blindtext's filler in the document's language (English or German where babel or polyglossia sets
 // it, Latin's lorem ipsum otherwise), and the sentences its \Blindtext puts before the second, third
@@ -2575,6 +2577,9 @@ class Builder {
     const name = nd.name;
     const base = name.replace(/\*$/, '');
     if (name === 'letter' && this.opts.cls === 'letter' && nd.nodes) return this.letterBlock(nd, ctx, env);
+    // (a document's own definition wins over what the page knows by that name, a built in default
+    // theorem, a proof; one that only sets how its paragraphs look keeps that reading below)
+    { const ud0 = this.envDefs.get(name); if (ud0 && !this.thms.has(name) && nd.nodes && !(!ud0.nargs && readEnvBegin(ud0.begin))) { const r = this.userEnv(nd, ctx, env, ud0); if (r) return r; } }
     if (nd.math) {
       const it = this.displayMath(nd, ctx, name);
       return { f: ctx.f, s: nd.s, e: nd.e, items: [it], fns: [] };
@@ -2638,7 +2643,7 @@ class Builder {
       else if (last.type === 'math') last.qed = true;
       return { f: ctx.f, s: nd.s, e: nd.e, items, fns };
     }
-    const thm = this.thms.get(name) || this.thms.get(base) || (DEFAULT_THMS[base] ? { title: DEFAULT_THMS[base], counter: base, style: /definition|assumption|example|remark|notation|condition|problem|exercise|question/.test(base) ? 'definition' : 'plain', auto: true } : null);
+    const thm = this.thms.get(name) || this.thms.get(base) || (DEFAULT_THMS[base] && !this.envDefs.has(name) ? { title: DEFAULT_THMS[base], counter: base, style: /definition|assumption|example|remark|notation|condition|problem|exercise|question/.test(base) ? 'definition' : 'plain', auto: true } : null);
     if (thm) return this.theorem(nd, ctx, env, thm, name);
     if (['quote', 'quotation', 'verse'].includes(name)) {
       return this.container(nd, ctx, env, { cls: (env.cls || '') + ' quote', noIndentFirst: name !== 'quotation', ...FLUSH });
@@ -2681,6 +2686,12 @@ class Builder {
       const L = (a) => { const t = this.argText(ctx, a).trim(); if (!t) return 0; const v = parseLen(t, this.opts.pt); return typeof v === 'number' ? v : 0; };
       const m = env.mx || [0, 0];
       return this.container(nd, ctx, env, { mx: [m[0] + L(nd.args[0]), m[1] + L(nd.args[1])], noIndentFirst: true, ...FLUSH });
+    }
+    // (KOMA-Script's addmargin[left]{indent}: the indent at both sides, or left and indent at the right)
+    if (name === 'addmargin' || name === 'addmargin*') {
+      const L = (a) => { const t = a ? this.argText(ctx, a).trim() : ''; if (!t) return 0; const v = parseLen(t, this.opts.pt); return typeof v === 'number' ? v : 0; };
+      const m = env.mx || [0, 0], ind = L(nd.args[1]), left = nd.args[0] && nd.args[0].o ? L(nd.args[0]) : ind;
+      return this.container(nd, ctx, env, { mx: [m[0] + left, m[1] + ind], noIndentFirst: true, ...FLUSH });
     }
     if (name === 'tcolorbox') return this.boxEnv(nd, ctx, env);
     if (name === 'samepage') return this.container(nd, ctx, env, { keepLines: true });
@@ -2774,7 +2785,6 @@ class Builder {
     }
     // An environment of the document's own whose opening prints words (a heading "Example 1:", an
     // \item[label] of a list it opens): those words drawn before its text, its counter stepped
-    if (ud) { const r = this.userEnv(nd, ctx, env, ud); if (r) return r; }
     // Unknown environment: render content with a small tag.
     const r = this.container(nd, ctx, env, { cls: (env.cls || '') + ' unk' });
     if (r && r.items.length) r.items[0].envTag = name;
@@ -2782,18 +2792,61 @@ class Builder {
     return r;
   }
 
-  // What a \newenvironment's opening prints, as TeX runs it, and nothing else: its counters stepped
-  // (\stepcounter, \refstepcounter, which a \label inside then names; reset when a \newcounter[parent]
-  // parent moved) and their numbers where \theX, \arabic{X} and the like stand; #1 the optional
-  // argument given or its default (its words editable there), #2 on the groups the body starts with.
-  // The opening is read by the parser and only what prints is kept: words, formulas, formats, a list
-  // item's label, characters, references, the document's own commands; a command that prints nothing
-  // goes with the arguments it takes, an environment it opens (minipage, tcolorbox, a list) with its
-  // options, leaving what it holds. Drawn before the first paragraph, or as a paragraph of its own
-  // where the opening ends with \par. null where nothing prints.
+  // An environment of the document's own, run as TeX runs it: its opening, its text and its closing
+  // read as one text, the definition's arguments put in (#1 the optional argument given or its
+  // default, #2 on the groups the body starts with, which then are no part of the body), and drawn by
+  // the same reader as the document's text: a list it opens holds the body's items, a theorem it
+  // opens heads them, a heading, a colour, a box, a date in it are drawn as anywhere. The counters
+  // it steps are stepped (\stepcounter, \refstepcounter, which a \label inside then names; reset when
+  // a \newcounter[parent] parent moved) and printed where \theX, \arabic{X} and the like stand;
+  // \ifthenelse with \isempty or \equal takes its branch. What the definition writes is shown, never
+  // edited there; the body's words are the file's. null, so the environment is drawn as before, where
+  // the definition's own text holds something the page cannot read (an unknown command, a
+  // conditional it cannot decide) or prints a bare length.
   userEnv(nd, ctx, env, ud) {
-    let B = String(ud.begin || '').slice(0, 4000);
-    if (!/[A-Za-z0-9]/.test(B.replace(/\\[A-Za-z@]+\*?|#\d/g, ''))) return null;
+    const active = this.ueActive || (this.ueActive = new Set());
+    if (active.has(nd.name) || active.size > 4) return null;
+    let B = String(ud.begin || '').slice(0, 4000), E = String(ud.end || '').slice(0, 4000);
+    // #1 from the optional argument or its default, #2 on from the groups the body starts with
+    const opt = nd.args[0] && nd.args[0].o ? nd.args[0] : null;
+    const dflt = opt ? null : this.envDefault(nd.name);
+    const argv = [opt ? { text: ctx.src.slice(opt.is, opt.ie), at: opt.is } : { text: dflt || '', at: -1 }];
+    const nodes = nd.nodes;
+    let k0 = 0, bodyAt = nd.be;
+    for (let a = opt || dflt != null ? 1 : 0; a < (ud.nargs || 0); a++) {
+      while (k0 < nodes.length && (nodes[k0].t === 'comment' || (nodes[k0].t === 'text' && !ctx.src.slice(nodes[k0].s, nodes[k0].e).trim()))) k0++;
+      const g = nodes[k0];
+      if (!g || g.t !== 'group') return null;
+      argv[a] = { text: ctx.src.slice(g.s + 1, g.e - 1), at: g.s + 1 };
+      bodyAt = g.e;
+      k0++;
+    }
+    for (let a = 0; a < (ud.nargs || 0); a++) if (!argv[a]) argv[a] = { text: '', at: -1 };
+    // (\ifthenelse{\isempty{#n}}{A}{B} and {\equal{#n}{text}}: decided by what the argument is)
+    const brace = (t, k) => { if (t[k] !== '{') return -1; let d = 0; for (let q = k; q < t.length; q++) { if (t[q] === '\\') { q++; continue; } if (t[q] === '{') d++; else if (t[q] === '}' && --d === 0) return q; } return -1; };
+    const decide = (t) => {
+      for (let guard = 0; guard < 20; guard++) {
+        const m = /\\ifthenelse\s*/.exec(t);
+        if (!m) return t;
+        const c0 = m.index + m[0].length, c1 = brace(t, c0);
+        if (c1 < 0) return null;
+        const cond = t.slice(c0 + 1, c1).trim(), a0 = c1 + 1 + (/^\s*/.exec(t.slice(c1 + 1))[0].length), a1 = brace(t, a0);
+        if (a1 < 0) return null;
+        const b0 = a1 + 1 + (/^\s*/.exec(t.slice(a1 + 1))[0].length), b1 = brace(t, b0);
+        if (b1 < 0) return null;
+        const arg = (x) => { const q = /^#(\d)$/.exec(x.trim()); return q ? (argv[+q[1] - 1] || { text: '' }).text : x; };
+        let v;
+        let q = /^\\isempty\s*\{([^{}]*)\}$/.exec(cond);
+        if (q) v = !arg(q[1]).trim();
+        else if ((q = /^\\equal\s*\{([^{}]*)\}\s*\{([^{}]*)\}$/.exec(cond))) v = arg(q[1]).trim() === arg(q[2]).trim();
+        else return null;
+        t = t.slice(0, m.index) + (v ? t.slice(a0 + 1, a1) : t.slice(b0 + 1, b1)) + t.slice(b1 + 1);
+      }
+      return null;
+    };
+    B = decide(B); E = decide(E);
+    if (B == null || E == null) return null;
+    // the counters it steps, and their numbers where the opening prints them
     const stepped = [], par0 = { section: 1, chapter: 0, subsection: 2, subsubsection: 3 };
     for (const m of B.matchAll(/\\(ref)?stepcounter\s*\{([^{}]{1,40})\}/g)) {
       const name = m[2].trim(), k = 'u:' + name, parent = (this.ucParent || {})[name];
@@ -2804,77 +2857,69 @@ class Builder {
       this.c[k] = (this.c[k] || 0) + 1;
       stepped.push({ name, ref: !!m[1], n: this.c[k] });
     }
-    const val = (name, style) => this.counterText(this.c['u:' + name] || 0, style);
-    // (\theX as the document defines it, else arabic)
-    B = B.replace(/\\the([A-Za-z@]{1,40})/g, (all, name) => { if (this.c['u:' + name] == null) return all; const M = this.textMacros.get('the' + name); return M && !M.nargs ? M.body : '\\arabic{' + name + '}'; });
-    B = B.replace(/\\(arabic|roman|Roman|alph|Alph)\s*\{([^{}]{1,40})\}/g, (all, st, name) => (this.c['u:' + name.trim()] == null ? all : val(name.trim(), st)));
-    // #1 from the optional argument or its default, #2 on from the groups the body starts with
-    const opt = nd.args[0] && nd.args[0].o ? nd.args[0] : null;
-    const dflt = opt ? null : this.envDefault(nd.name);
-    const argv = [opt ? { text: ctx.src.slice(opt.is, opt.ie), at: opt.is } : { text: dflt || '', at: -1 }];
-    const nodes = nd.nodes;
-    let k0 = 0;
-    for (let a = opt || dflt != null ? 1 : 0; a < (ud.nargs || 0); a++) {
-      while (k0 < nodes.length && (nodes[k0].t === 'comment' || (nodes[k0].t === 'text' && !ctx.src.slice(nodes[k0].s, nodes[k0].e).trim()))) k0++;
-      const g = nodes[k0];
-      if (!g || g.t !== 'group') break;
-      argv[a] = { text: ctx.src.slice(g.s + 1, g.e - 1), at: g.s + 1 };
-      k0++;
-    }
+    const num = (t) => t.replace(/\\the([A-Za-z@]{1,40})/g, (all, name) => { if (this.c['u:' + name] == null) return all; const M = this.textMacros.get('the' + name); return M && !M.nargs ? M.body : '\\arabic{' + name + '}'; })
+      .replace(/\\(arabic|roman|Roman|alph|Alph)\s*\{([^{}]{1,40})\}/g, (all, st, name) => (this.c['u:' + name.trim()] == null ? all : this.counterText(this.c['u:' + name.trim()] || 0, st)));
+    B = num(B); E = num(E);
+    // one text: the opening (its arguments put in), the body as the file has it, the closing
     const src = [], pm = [];
-    for (let k = 0; k < B.length && src.length < 4000; k++) {
-      if (B[k] === '#' && /\d/.test(B[k + 1] || '')) {
-        const a = argv[+B[k + 1] - 1];
-        if (a) for (let j = 0; j < a.text.length; j++) { src.push(a.text[j]); pm.push(a.at < 0 ? -1 : ctx.pm ? ctx.pm[a.at + j] : a.at + j); }
-        k++;
-        continue;
-      }
-      src.push(B[k]); pm.push(-1);
-    }
-    // (one space more at the end: the space after an item's label)
-    const sp = src.length;
-    src.push(' '); pm.push(-1); pm.push(-1);
-    const text = src.join(''), sub = { f: ctx.f, src: text, pm: Int32Array.from(pm) };
-    const KEEP = /^(textbf|textit|emph|textsc|textsf|texttt|textrm|textup|textsl|textmd|textnormal|underline|uline|mbox|text|ensuremath|ref|eqref|pageref|cref|Cref|autoref|nameref|thepart|thechapter|thesection|thesubsection|thesubsubsection|bfseries|itshape|scshape|sffamily|ttfamily|rmfamily|upshape|slshape|mdseries|normalfont|em|tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)$/;
-    let par = false, printed = false;
-    const F = (ns) => {
-      const out = [];
-      for (const n of ns) {
-        if (n.t === 'text') { out.push(n); if (text.slice(n.s, n.e).trim()) { printed = true; par = false; } }
-        else if (n.t === 'math') { out.push(n); printed = true; par = false; }
-        else if (n.t === 'special') { if (n.ch === '~') out.push(n); }
-        else if (n.t === 'group' && n.nodes) out.push({ ...n, nodes: F(n.nodes) });
-        else if (n.t === 'env' && n.nodes && !n.raw) out.push(...F(n.nodes));
-        else if (n.t === 'cmd') {
-          const name = n.name;
-          if (name === 'par') { if (printed) par = true; }
-          else if (name === 'item') { if (n.args[0] && n.args[0].o) { out.push(...F(n.args[0].nodes || [])); out.push({ t: 'text', s: sp, e: sp + 1 }); } }
-          else if (KEEP.test(name) || this.textMacros.has(name) || CHARS[name] != null || ACCENTS[name] != null) {
-            out.push({ ...n, args: (n.args || []).map((a) => (a && a.nodes ? { ...a, nodes: F(a.nodes) } : a)) });
-            if (!/^(bfseries|itshape|scshape|sffamily|ttfamily|rmfamily|upshape|slshape|mdseries|normalfont|em|tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)$/.test(name) && (CHARS[name] == null || CHARS[name].trim())) { printed = true; par = false; }
-          }
+    const put = (t) => {
+      for (let k = 0; k < t.length && src.length < 200000; k++) {
+        if (t[k] === '#' && /\d/.test(t[k + 1] || '')) {
+          const a = argv[+t[k + 1] - 1];
+          if (a) for (let j = 0; j < a.text.length; j++) { src.push(a.text[j]); pm.push(a.at < 0 ? -1 : ctx.pm ? ctx.pm[a.at + j] : a.at + j); }
+          k++;
+          continue;
         }
+        src.push(t[k]); pm.push(-1);
       }
-      return out;
     };
-    let kept;
-    try { kept = F(parse(text, { userSigs: this.userSigs })); } catch (e) { return null; }
-    if (!printed) return null;
-    const fns = [];
-    const kids = this.inl(kept, sub, fns);
-    trimInl(kids);
-    if (!kids.length || !(this.plain(kids).trim() || kids.some((x) => x.k === 'math'))) return null;
+    put(B); src.push('\n'); pm.push(-1);
+    const bs = src.length;
+    for (let p = bodyAt; p < nd.es && src.length < 400000; p++) { src.push(ctx.src[p]); pm.push(ctx.pm ? ctx.pm[p] : p); }
+    const be = src.length;
+    src.push('\n'); pm.push(-1);
+    put(E);
+    pm.push(-1);
+    const text = src.join(''), sub = { f: ctx.f, src: text, pm: Int32Array.from(pm) };
+    let parsed;
+    try { parsed = parse(text, { userSigs: this.userSigs }); } catch (e) { return null; }
     const saveT = this.lastTarget, last = stepped.filter((x) => x.ref).pop();
     if (last) this.lastTarget = { num: String(last.n), kind: last.name };
-    this.use('ue' + JSON.stringify(stepped) + text);
-    const r = this.container({ ...nd, nodes: nodes.slice(k0) }, ctx, env, { noIndentFirst: true });
-    this.lastTarget = saveT;
-    const lead = [{ k: 'mac', f: ctx.f, s: nd.s, e: nd.be, kids, name: nd.name, ro: true }];
-    const first = r.items[0];
-    if (!par && first && first.type === 'p') { first.lead = [...lead, { k: 'chr', text: ' ', cls: 'sp' }]; first.indent = false; }
-    else r.items.unshift({ type: 'p', inl: [], lead, indent: false, cls: env.cls || '', ctx: 'p', f: ctx.f, dir: this.dirOf() });
-    r.fns.push(...fns);
-    return r;
+    const warns = this.warn.length;
+    active.add(nd.name);
+    let us;
+    try { us = this.flow(parsed, sub, { ...env, top: false }); } finally { active.delete(nd.name); this.lastTarget = saveT; }
+    const items = [], fns = [];
+    for (const u of us) { items.push(...u.items); fns.push(...u.fns); }
+    // (the definition's own text read safely: no unknown command, source box or bare length from it)
+    const fromDef = (x) => x == null || x < 0;
+    let unsafe = false;
+    const look = (v) => {
+      if (unsafe || !v || typeof v !== 'object') return;
+      if (Array.isArray(v)) { for (const x of v) look(x); return; }
+      if ((v.k === 'chip' && v.ro && !v.plain) || (v.type === 'raw' && fromDef(v.s))) { unsafe = true; return; }
+      // (an environment the page does not know, opened by the definition: shown with its tag)
+      if (v.envTag && new RegExp('\\\\begin\\s*\\{' + String(v.envTag).replace(/[^A-Za-z0-9@*]/g, '').replace(/\*/g, '\\*') + '\\}').test(B + E)) { unsafe = true; return; }
+      if (v.k === 'chr' && /^\s*[-\d.]+\s*(pt|cm|mm|em|ex|in|bp)\s*$/.test(v.text || '')) { unsafe = true; return; }
+      for (const k in v) if (k !== 'map' && v[k] && typeof v[k] === 'object') look(v[k]);
+    };
+    look(items);
+    if (unsafe) { this.warn.length = warns; return null; }
+    // (what the readers wrote as places in the text they read, not through its map: a list item's
+    // places (the list commands work on a list written in the file, not one a definition opens), the
+    // caret's places in empty paragraphs and cells, a table's: the file's places, or none)
+    const at = (x) => (typeof x === 'number' && x >= 0 && x < sub.pm.length ? sub.pm[x] : -1);
+    const fix = (v, depth) => {
+      if (!v || typeof v !== 'object' || depth > 40) return;
+      if (Array.isArray(v)) { for (let k = 0; k < v.length; k++) { const x = v[k]; if (x && x.k === 'seg' && x.ph && Array.isArray(x.map)) { const m = x.map.map(at); if (m.some((y) => y < 0)) v[k] = { k: 'chr', text: '' }; else x.map = m; } else fix(x, depth + 1); } return; }
+      if (v.li) delete v.li;
+      if (v.type === 'tabular') { const a = at(v.s), b = at(v.e - 1); if (a >= 0 && b >= 0) { v.s = a; v.e = b + 1; } else { v.s = null; v.e = null; } }
+      for (const k in v) if (k !== 'map' && v[k] && typeof v[k] === 'object') fix(v[k], depth + 1);
+    };
+    fix(items, 0);
+    this.use('ue' + JSON.stringify(stepped) + B + '\u0001' + E);
+    if (!items.length) items.push(this.emptyPara(ctx, nd.be, env.cls));
+    return { f: ctx.f, s: nd.s, e: nd.e, items, fns };
   }
   // a \newenvironment's optional argument's default, \newenvironment{name}[n][default], read from the
   // project's files where it is defined (the parser keeps no default for an environment)
@@ -3050,7 +3095,8 @@ class Builder {
     const items = [];
     for (const u of us) { items.push(...u.items); fns.push(...u.fns); }
     const first = items[0];
-    if (first && first.type === 'p') { first.lead = lead; first.indent = false; first.thmFirst = true; }
+    // (a list right after the head starts on the line under it, as TeX sets it: the head a line of its own)
+    if (first && first.type === 'p' && !first.label) { first.lead = lead; first.indent = false; first.thmFirst = true; }
     else {
       let php = nd.be;
       if (ctx.src[php] === '\n') php++;
@@ -3087,6 +3133,10 @@ class Builder {
     const piN = pi ? charNum(this.argText(ctx, nd.args[pi[1] === 'Pi' ? 1 : 0])) : NaN;
     const piGlyph = (k) => (piFont === 'pzd' ? zapf(piN + k) : '•');
     const kind = pi ? (pi[2] ? 'enum' : 'item') : /enum/.test(name) ? 'enum' : name === 'description' ? 'desc' : 'item';
+    // (LaTeX's own \begin{list}{label}{settings} and trivlist: an item's label its [..] or the list's
+    // label, none in a trivlist)
+    const own = nd.name === 'list' || nd.name === 'trivlist';
+    const ownLabel = nd.name === 'list' && nd.args[0] && !nd.args[0].o ? texToPlain(this.argText(ctx, nd.args[0])).trim() : '';
     // (a list of enumitem's \newlist counts its own depth, \enitdp@<name>: the standard lists' depths
     // are not stepped by it, nor its by them: review B6)
     const ownList = this.listsOf().newlist[nd.name] ? nd.name : null;
@@ -3137,7 +3187,7 @@ class Builder {
       }
     }
     const first = count + 1;
-    const bullet = kind === 'item' ? (pi ? piGlyph(0) : (F && bulletGlyph(F.label)) ?? ['•', '–', '∗', '·'][(level - 1) % 4]) : null;
+    const bullet = kind === 'item' ? (own ? ownLabel : pi ? piGlyph(0) : (F && bulletGlyph(F.label)) ?? ['•', '–', '∗', '·'][(level - 1) % 4]) : null;
     // (R2) a picture as the bullet (Define New Bullet › Picture: \includegraphics[height=..]{file}),
     // drawn as the picture, shown and never edited there
     const picM = kind === 'item' && F && F.label && bulletGlyph(F.label) == null ? PIC_LABEL.exec(F.label) : null;
