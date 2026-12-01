@@ -1362,7 +1362,11 @@ def places_agree(a, b, tx=5.0, ty=8.0):
     if [t for t, _, _ in a] != [t for t, _, _ in b] or not a:
         return [t for t, _, _ in a] == [t for t, _, _ in b]
     for i in range(1, len(a)):
-        if abs((a[i][1] - a[0][1]) - (b[i][1] - b[0][1])) > tx or abs((a[i][2] - a[i - 1][2]) - (b[i][2] - b[i - 1][2])) > ty: return False
+        if abs((a[i][1] - a[0][1]) - (b[i][1] - b[0][1])) > tx: return False
+        # (down, between two labels of one column, a list's items: across lists' starts and ends,
+        # nested ones especially, the page's spacing is not TeX's topsep and partopsep by depth,
+        # the draw area's; which line each label is on is compared there, by pdf_labels)
+        if abs(a[i][1] - a[i - 1][1]) < 2 and abs(b[i][1] - b[i - 1][1]) < 2 and abs((a[i][2] - a[i - 1][2]) - (b[i][2] - b[i - 1][2])) > ty: return False
     return True
 
 
@@ -1426,9 +1430,12 @@ def r5_fuzz(page):
                         bad_word.append((seed, pn, kind, ' '.join(log), [t for t, _ in page_labels(page)]))
                 runs += 1
                 if not tex: continue
-                final, drawn, labs, places = src(page), re.sub(r'\d+$', '', page_flat(page)), page_labels(page), page_label_places(page)
+                # (the page as it draws the run's source, opened afresh: the empty paragraph Enter
+                # last showed, a place for the caret TeX has no line for, is not drawn then)
+                final = src(page)
                 eng = ('pdflatex', 'xelatex', 'lualatex')[runs % 3]
                 load_doc(page, ('% !TeX program = ' + eng + '\n' if eng != 'pdflatex' else '') + final); settle(page, 200)
+                drawn, labs, places = re.sub(r'\d+$', '', page_flat(page)), page_labels(page), page_label_places(page)
                 r = page.evaluate("""async () => { const r = await window.rikuy.api.compile(); let s = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) s += String.fromCharCode(...r.pdf.subarray(i, i + 8192));
                   return { ok: r.ok, pdf: s ? btoa(s) : '', errs: r.problems.filter((x) => x.severity === 'error').map((x) => x.message) }; }""")
                 pdf = base64.b64decode(r['pdf']) if r['pdf'] else b''
