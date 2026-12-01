@@ -242,6 +242,30 @@ export function diffEdit(a, b) {
   return s === a.length && s === b.length ? null : { s, e: a.length - z, t: b.slice(s, b.length - z) };
 }
 
+// Where [s, e) ends once the comments at its end are left out: a wrapper's closing brace after a
+// comment is the comment's (\emph{words\n% note}: TeX read on to the file's end, "File ended
+// while scanning use of \emph", round 5: the corpus's CV). A part of comments alone ends at s.
+export function beforeComments(src, s, e) {
+  for (let n = 0; n < 200; n++) {
+    while (e > s && /\s/.test(src[e - 1])) e--;
+    const ls = Math.max(s, src.lastIndexOf('\n', e - 1) + 1);
+    let k = ls, at = -1;
+    for (; k < e; k++) {
+      if (src[k] === '\\') {
+        // (a % in \verb|..| or an address, \url{..}, is no comment)
+        const v = /^\\(?:verb\*?|lstinline)([^A-Za-z\s*{])/.exec(src.slice(k, k + 12)), u = !v && /^\\(?:url|href|path)\s*\{[^{}\n]*\}/.exec(src.slice(k, k + 400));
+        const z = v ? src.indexOf(v[1], k + v[0].length) : u ? k + u[0].length - 1 : -1;
+        if (z > k && z < e) { k = z; continue; }
+        k++; continue;
+      }
+      if (src[k] === '%') { at = k; break; }
+    }
+    if (at < 0) return e;
+    e = at;
+  }
+  return s;
+}
+
 // The edits that put [a, b) in the wrapper w. An empty selection gets the empty wrapper and the
 // caret between its braces. A selection that starts or ends inside what a reader takes for one
 // character (क्षि is four code points) takes that character whole; one that crosses structure
@@ -259,7 +283,7 @@ export function wrapEdits(src, a, b, w) {
   for (let p = a, m, re = /\n[ \t]*\n\s*/g; p < b;) {
     re.lastIndex = p;
     m = re.exec(src);
-    const e = m && m.index < b ? m.index : b;
+    const e = beforeComments(src, p, m && m.index < b ? m.index : b);
     if (e > p && src.slice(p, e).trim()) parts.push([p, e]);
     p = m && m.index < b ? m.index + m[0].length : b;
   }
@@ -270,6 +294,8 @@ export function wrapEdits(src, a, b, w) {
     const grown = parts.length * (open.length + 1);
     return { edits: edits.reverse(), p: b + grown, bias: -1, sel: { a: a + open.length, b: b + grown - 1 } };
   }
+  // (one part: its end before a comment it ends with, as for each of several)
+  if (parts.length === 1) b = parts[0][1];
   return { edits: [{ s: b, e: b, t: '}' }, { s: a, e: a, t: open }], p: b + open.length, bias: -1, sel: { a: a + open.length, b: b + open.length } };
 }
 

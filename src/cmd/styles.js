@@ -44,6 +44,44 @@ const SPLITS = /^(?:quote|quotation|verse|abstract)$/;
 // words a heading's argument cannot hold however plain they look (TeX stops on \verb there), and a
 // comment in a text (an unescaped %)
 const VERBISH = /\\(?:verb|Verb|lstinline|mintinline)(?![A-Za-z])/;
+// the commands a heading's argument may hold as they are, being robust (LaTeX's formats, references
+// and citations, logos and text symbols); any other gets \protect there (blockJoin)
+const ROBUST = new Set(('textbf textit emph texttt textsc textsf textrm textup textsl textmd textnormal underline ref eqref pageref autoref cref Cref nameref cite citep citet citealt citeauthor citeyear parencite textcite autocite footcite '
+  + 'LaTeX TeX LaTeXe XeLaTeX LuaLaTeX BibTeX today ldots dots textbackslash textendash textemdash textquoteleft textquoteright textasciitilde textasciicircum textbar ss ae AE oe OE aa AA o O l L i j S P protect relax').split(' '));
+// \protect before every command of t outside a formula that is not known to be robust; with
+// hyperref (hyper), one that takes arguments goes in \texorpdfstring with its words for the
+// bookmark: hyperref reads a protected \fbox command into the bookmark all the same, and with
+// xcolor TeX stopped, "Argument of \boxframe has an extra }" (verification of the round 5 branch)
+function protectFragile(t, hyper) {
+  let out = '', math = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === '%') { const z = t.indexOf('\n', i); const e = z < 0 ? t.length : z; out += t.slice(i, e); i = e - 1; continue; }
+    if (c === '$') { math = !math; out += c; continue; }
+    if (c !== '\\') { out += c; continue; }
+    const m = /^\\([A-Za-z@]+)/.exec(t.slice(i, i + 60));
+    if (!m) { out += t.slice(i, i + 2); i++; continue; }
+    if (math || ROBUST.has(m[1]) || /\\protect\s*$/.test(out) || /\\texorpdfstring\{$/.test(out)) { out += m[0]; i += m[0].length - 1; continue; }
+    // (its arguments right after it: [..] and {..})
+    let z = i + m[0].length, last = null;
+    for (let n = 0; n < 9 && (t[z] === '{' || t[z] === '['); n++) {
+      const close = t[z] === '{' ? '}' : ']';
+      let d = 0, k = z;
+      for (; k < t.length; k++) { if (t[k] === '\\') { k++; continue; } if (t[k] === t[z]) d++; else if (t[k] === close && --d === 0) break; }
+      if (k >= t.length) break;
+      if (close === '}') last = t.slice(z + 1, k);
+      z = k + 1;
+    }
+    if (hyper && last != null) {
+      const words = last.replace(/\\[A-Za-z@]+\*?|[{}$\\]/g, ' ').replace(/\s+/g, ' ').trim();
+      out += '\\texorpdfstring{' + t.slice(i, z) + '}{' + words + '}';
+      i = z - 1;
+      continue;
+    }
+    out += '\\protect' + m[0]; i += m[0].length - 1;
+  }
+  return out;
+}
 const COMMENT = /(^|[^\\])(\\\\)*%/;
 // a name for an environment of the document's own that Rikuy writes in a regular expression
 const SAFE_NAME = /^[A-Za-z]{1,40}$/;
@@ -446,6 +484,22 @@ export const methods = {
       return true;
     }
     if (label && COMMENT.test(words)) return false;
+    // (round 5) A heading's words are read again for the contents, the running heads and the PDF's
+    // bookmarks, where TeX expands them: a layout command of the paragraph (\goodbreak, which is
+    // \par, \vspace, \bigskip) stays out of it, after the heading; a command not known to be
+    // robust (a package's \keys or \menu, the document's own) gets \protect. Joined as they were,
+    // "Paragraph ended before \HyPsd@@ProtectSpacesFi", "Undefined control sequence" at
+    // \end{document} (the corpus's Proseminar paper and manual)
+    let moved = '';
+    const NL0 = /\r\n/.test(src) ? '\r\n' : '\n';
+    if (kw === 'h') {
+      const LAYOUT = /\\(?:goodbreak|filbreak|smallbreak|medbreak|bigbreak|par|newpage|clearpage|cleardoublepage|smallskip|medskip|bigskip|vfill|(?:no)?pagebreak(?:\s*\[[0-4]\])?|vspace\*?\s*\{[^{}]*\}|penalty\s*-?\d+)(?![A-Za-z])[ \t]*/g;
+      const keep = [];
+      words = words.replace(LAYOUT, (m, i, all) => (COMMENT.test(all.slice(all.lastIndexOf('\n', i) + 1, i)) ? m : (keep.push(m.trim()), ''))).replace(/[ \t]{2,}/g, ' ').replace(/[ \t]*\r?\n(?:[ \t]*\r?\n)+[ \t]*/g, NL0).trim();
+      moved = keep.join(NL0);
+      if (!words) return false;
+      words = protectFragile(words, /\\usepackage\s*(?:\[[^\]]*\])?\s*\{[^}]*\bhyperref\b/.test(stripComments(this.src(this.main)).split(/\\begin\s*\{document\}/)[0]));
+    }
     // (after a comment that ends the first block's words: on a line of their own, or the comment
     // would take them off the page)
     const NL = /\r\n/.test(src) ? '\r\n' : '\n', close = src.slice(w.we, wEnd);
@@ -463,7 +517,7 @@ export const methods = {
     }
     // (words ending in a comment: what closes the heading on the next line, or the comment takes it)
     const cut = kw === 'h' && close && COMMENT.test(words.slice(words.lastIndexOf('\n') + 1)) ? NL : '';
-    const t = sp + words + label + cut + close + (gapLab ? NL + gapLab[1] : '') + leadLab + tail;
+    const t = sp + words + label + cut + close + (gapLab ? NL + gapLab[1] : '') + leadLab + (moved ? NL + moved : '') + tail;
     this.closeGroup();
     // (Delete before a comment that ends the words: the caret stays where it was, before the
     // comment, or what is typed next went into it)

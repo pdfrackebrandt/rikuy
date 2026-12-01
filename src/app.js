@@ -61,6 +61,7 @@ import { usePackages, hasPackage, usePackage, preambleEnd, stripComments, packag
 import { LATEX_MARK, lineStart as lineAt, isEnvStyle, envOf, THM_STYLES, titleInfo } from './styles.js';
 import { tableAt, cellAt as tableCellAt, colAlign, clipToCell, clearCells, blockTabular } from './table.js';
 import { eolAt } from './blockenv.js';
+import { readLists, allLists } from './lists.js';
 import { shareParam, texParam, commentOnly, cleanPath, mergeProjects, merge3, vvJoin, vvHas, wideSaid } from './share.js';
 import { version as VERSION } from '../package.json';
 import { savedToken, keepToken, dropReplaced, canonicalRemote, remoteHost, legacyChoice } from './gitauth.js';
@@ -2444,7 +2445,67 @@ class App {
       if (ok(R)) gone.push(R);
       else for (const B of inside) if (R[0] <= B.s && B.e <= R[1] && ok([B.s, B.e])) gone.push([B.s, B.e]);
     }
+    // A command that lies whole inside the selection, its name and every argument, goes whole, as
+    // Word takes a formatted word or a field the selection holds: in the blocks at the selection's
+    // ends only its visible characters went, and \textbf{} or a package's \keys{} stood empty in
+    // the source, an empty key box in TeX's PDF and "\keys" on the page (round 5: the corpus's
+    // manual). What it takes is its signature (the parser's table, the document's own
+    // \newcommand); one unknown takes the groups right after it. (\item, \begin and \end stay:
+    // lists and environments are kept or taken above; comments stay, as before.)
+    let U = null;
+    const sigOf = (n) => {
+      if (SIG[n] !== undefined) return SIG[n];
+      if (!U) { U = {}; for (const t of this.files.values()) if (typeof t === 'string') scanUserSigs(t, U); }
+      return Object.prototype.hasOwnProperty.call(U, n) ? U[n] : null;
+    };
+    for (let k = a; k < b; k++) {
+      if (src[k] === '%') { const nl = src.indexOf('\n', k); k = nl < 0 ? b : nl; continue; }
+      if (src[k] !== '\\') continue;
+      const m = /^\\([A-Za-z@]+)\*?/.exec(src.slice(k, k + 80));
+      if (!m) { k++; continue; }
+      let z = k + m[0].length;
+      const S = /^(?:item|begin|end|verb|lstinline)$/.test(m[1]) ? '' : sigOf(m[1]);
+      const arg = (q) => (src[q] === '{' || src[q] === '[' ? groupEnd(src, q) : src[q] === '(' ? src.indexOf(')', q) + 1 || -1 : -1);
+      if (S == null) { for (let e; (src[z] === '{' || src[z] === '[') && (e = arg(z)) > 0;) z = e; }
+      else for (const L of S) {
+        let q = z;
+        while (q < b && /[ \t]/.test(src[q])) q++;
+        const want = L === 'o' ? '[' : L === 'p' ? '(' : '{';
+        if (src[q] !== want) { if (L === 'm' || L === 'v') break; continue; }
+        const e = arg(q);
+        if (e < 0) break;
+        z = e;
+      }
+      // (one that draws nothing, a heading's \label, an \index entry, stays, as before)
+      if (z > k + m[0].length && z <= b && isBalanced(src, k, z) && vr.some(([s, e]) => s < z && e > k)) { gone.push([k, z]); k = z - 1; } else k += m[0].length - 1;
+    }
+    // So does an environment, a list or a list's item that lies whole inside it, its \begin, \end
+    // and \item with it: only the paragraphs in them went, and a selection from a list item over
+    // two nested lists into a letter's closing left five lists of empty \item standing, which
+    // enumitem refuses ("Misplaced \item": the corpus's letter-dsgvo)
+    const opened = [];
+    for (const M of src.slice(a, b).matchAll(/%[^\n]*|\\(begin|end)\s*\{([^{}\s]+)\}/g)) {
+      if (!M[1] || M[2] === 'document') continue;
+      if (M[1] === 'begin') opened.push({ name: M[2], s: a + M.index });
+      else if (opened.length && opened[opened.length - 1].name === M[2]) gone.push([opened.pop().s, a + M.index + M[0].length]);
+    }
+    for (const L of allLists(readLists(src))) {
+      if (L.e <= a || L.s >= b) continue;
+      const all = L.items.length > 0 && L.items.every((it) => a <= it.s && it.e <= b);
+      // (every item of it: the list goes whole, its \end too, as Word takes the paragraphs; with its
+      // items alone gone, \begin{itemize} \end{itemize} stood empty, "perhaps a missing \item")
+      if (all && !src.slice(L.items[L.items.length - 1].e, L.es).trim()) { gone.push([L.s, L.e]); continue; }
+      for (const it of L.items) if (a <= it.s && it.e <= b && it.e > it.s) gone.push([it.s, it.e]);
+    }
+    // (a heading the selection keeps keeps its \label: a paragraph block that goes whole starts
+    // there, right after the heading, and the label went with it)
+    for (const R of gone) {
+      const m = /^\\label\s*\{[^{}]*\}[ \t]*/.exec(src.slice(R[0], R[1]));
+      if (m && /\\(?:part|chapter|(?:sub)*section|(?:sub)?paragraph)\*?\s*(?:\[[^\]\n]*\])?\{[^\n]*\}\s*$/.test(src.slice(Math.max(0, R[0] - 300), R[0])) && !gone.some((Q) => Q !== R && Q[0] < R[0] && R[0] <= Q[1])) R[0] += m[0].length;
+    }
     gone.sort((x, y) => x[0] - y[0]);
+    // (a command inside a block that goes whole is in it already; the spaces between two that go, too)
+    for (let i = 1; i < gone.length; i++) if (gone[i][0] < gone[i - 1][1] || !src.slice(gone[i - 1][1], gone[i][0]).trim()) { gone[i - 1][1] = Math.max(gone[i - 1][1], gone[i][1]); gone.splice(i--, 1); }
     const out = gone.map(([s, e]) => ({ f, s, e, t: '' }));
     for (let [s, e] of vr) {
       for (const [x, y] of gone) { if (y <= s || x >= e) continue; if (x > s) out.push({ f, s, e: x, t: '' }); s = Math.max(s, y); }
@@ -3008,6 +3069,26 @@ class App {
     // Find adjacent visible position from the index
     if (this.index.dirty) this.index.build();
     const arr = this.index.byFile.get(c.f) || [];
+    // The paragraph goes on from the caret's own place somewhere else on the page: a word
+    // hyphenated over a page's or a column's end, "tempor inv-" and "idunt ut" on the next page,
+    // both pieces at one place of the source. Backspace and Delete take the one character next
+    // to it there, as Word's do. The text before or after the caret was taken for the paragraph's
+    // edge: Delete took the rest of the paragraph on the next page with the join, Backspace all
+    // of it on the page before (round 5: the corpus's index, 593 characters).
+    if (arr.some((E) => (backward ? E.a < p && p <= E.b : E.a <= p && p < E.b))) {
+      let best = null;
+      for (const B of this.renderer.blocks) {
+        for (const seg of B.segs) {
+          if (seg.f !== c.f || seg.ph) continue;
+          for (let k = 0; k < seg.len; k++) {
+            const s = B.base + seg.rel[2 * k], e = B.base + seg.rel[2 * k + 1];
+            if (e <= s) continue;
+            if (backward ? e <= p && (!best || e > best[1]) : s >= p && (!best || s < best[0])) best = [s, e];
+          }
+        }
+      }
+      if (best) return backward ? { f: c.f, a: best[0], b: p } : { f: c.f, a: p, b: best[1] };
+    }
     if (backward) {
       let prevEnd = null;
       for (const E of arr) if (E.b < p && (prevEnd == null || E.b > prevEnd)) prevEnd = E.b;
@@ -4235,13 +4316,22 @@ class App {
     const inFmts = !!fw && braceDepth(src, fw.p) === (fw.close.match(/\}/g) || []).length;
     const noteFmts = !!fw && !inFmts && !!fw.close && inNote(fw.p, (fw.close.match(/\}/g) || []).length);
     let fmtOnly = inFmts || noteFmts;
-    const inline = inArg || (!whole && !!(el && el.closest && el.closest('td, .it.h, .cap')));
+    // (an item of an inline list, enumitem's enumerate* or paralist's inparaenum, is a run of words
+    // in a line: a list or paragraphs pasted there go in as words, on the line. A list went in
+    // whole, and TeX looped without end, never making the PDF: round 5, the corpus's letter-dsgvo)
+    const inlineList = !whole && !c.ghost && allLists(readLists(src)).some((L) => L.be <= at0 && at0 <= L.es && /^(?:itemize|enumerate|description)\*$|^inpara(?:enum|item)$/.test(L.name) && !L.items.some((it) => it.lists.some((M) => M.s <= at0 && at0 <= M.e)));
+    const inline = inArg || inlineList || (!whole && !!(el && el.closest && el.closest('td, .it.h, .cap')));
     // (copied LaTeX put in a heading, a table's cell or a caption, whose argument a paragraph
     // break ends, goes in as one line: src/paste.js oneLineLatex. Pasted as it was,
     // \section{Intro\section{Background}...} or a list in a heading stopped TeX. A footnote or a
     // bold word holds paragraphs, displays and lists: there it goes as it is.)
     // (and the title, author and date: \title's argument takes no paragraph break either)
-    if (latex && !whole && el && el.closest && el.closest('td, th, .it.h, .cap, .it.ttl')) latex = oneLineLatex(latex, !!el.closest('td, th'));
+    // (and copied LaTeX put in any argument that takes no paragraph, where Enter refuses one
+    // (wrapBreak): a letter's \closing, a frame's title, a caption outside a float. Its paragraphs
+    // went in as they were, and TeX stopped, "Paragraph ended before \closing was complete";
+    // round 5: the corpus's internet-sonderkuendigung, and a frame pasted into a frame's title)
+    const noPar = !!latex && inArg && !fmtOnly && /\n[ \t]*\n|\\begin\s*\{/.test(latex) && !!el && this.wrapBreak(el, c.f, at0).refuse;
+    if (latex && !whole && el && el.closest && (el.closest('td, th, .it.h, .cap, .it.ttl') || noPar || inlineList)) latex = oneLineLatex(latex, !!el.closest('td, th'));
     else if (latex && inArg) latex = headingsAsWords(latex);
     const pre = this.src(this.main).split(/\\begin\s*\{document\}/)[0];
     const o = { prev: src[at0 - 1] || ' ', hyperref: /\\usepackage(\[[^\]]*\])?\{[^}]*hyperref/.test(pre), booktabs: /\\usepackage(\[[^\]]*\])?\{[^}]*booktabs/.test(pre), inlineOnly: inline,
@@ -8438,6 +8528,8 @@ class App {
     this.stopped = false;
     const gen = this.pdfGen || 0;
     const st = $('#pdf-status'), bar = $('#pdf-prog'), msg = $('#pdf-msg');
+    // (a stop's note goes as the next run starts: it said "Stopped after 8 s" while that ran)
+    if (msg.dataset.stop) { msg.hidden = true; delete msg.dataset.stop; }
     let said = ''; // how the run ended, for the "PDF status" line
     // (the text and engine as the run starts; the shell escape mode once the project's mark is read)
     let sig = this.pdfSigNow();
@@ -8449,14 +8541,17 @@ class App {
     this.passNo = 0;
     this.passStart = 0;
     clearInterval(this.compileTick);
+    // (the limit said as it runs, "stops by itself at 5 min", and the time left: round 5, a list pasted
+    // into an inline list made TeX loop, and the pane counted seconds with no end in sight)
+    const limit = this.texLimit || 300;
     this.compileTick = setInterval(() => {
       if (!this.passStart) return;
       const t = Math.round((Date.now() - this.passStart) / 1000);
       if (t >= 4) {
-        st.innerHTML = 'Typesetting' + (this.passNo > 1 ? ', pass ' + this.passNo : '') + '… ' + t + ' s';
+        st.innerHTML = 'Typesetting' + (this.passNo > 1 ? ', pass ' + this.passNo : '') + '… ' + t + ' s <span class="pdf-limit">(Stop, or it stops by itself at ' + (limit >= 120 ? Math.round(limit / 60) + ' min' : limit + ' s') + ')</span>';
         $('#pdf-re').textContent = 'Stop';
       }
-      if (t >= 300) { clearInterval(this.compileTick); this.stopPdf(true); }
+      if (t >= limit) { clearInterval(this.compileTick); this.stopPdf(true); }
     }, 1000);
     const bibSig = textSig('', [...this.files].filter(([n]) => /\.(bib|bibtex)$/i.test(n)));
     try {
@@ -8553,8 +8648,16 @@ class App {
         this.stopped = false;
         st.innerHTML = '<b>' + (this.engineLabel || 'TeX') + '</b> stopped';
         msg.hidden = false; msg.classList.remove('ok');
-        msg.innerHTML = '<b>Stopped after ' + Math.round((Date.now() - this.compileStart) / 1000) + ' s.</b> A loop in a macro, or a very long document, keeps TeX busy.';
+        msg.innerHTML = '<b>Stopped after ' + Math.round((Date.now() - this.compileStart) / 1000) + ' s.</b> A loop in a macro, or a very long document, keeps TeX busy.' + (this.lastPdf ? ' The PDF shown is the last one TeX made.' : '');
+        msg.dataset.stop = '1';
         said = st.textContent + '. ' + msg.textContent;
+        // (and a problem in the list, so the person sees why there is no new PDF: the last one made
+        // stays in the pane, and a script asking for the PDF reads why)
+        const why2 = (this.stopAuto ? (this.engineLabel || 'TeX') + ' ran without finishing and was stopped' : (this.engineLabel || 'TeX') + ' was stopped') + ' after ' + Math.round((Date.now() - this.compileStart) / 1000) + ' s: a loop in a macro (a list inside an inline list, a command that calls itself) or a very long document keeps it busy.' + (this.lastPdf ? ' The PDF shown is the last one made.' : ' No PDF has been made yet.');
+        this.lastCompile.failed = why2;
+        this.texIssues = [{ sev: 'error', f: this.main, p: 0, line: null, msg: why2, key: 'tex:stopped', tex: true }];
+        this.problemsSoon();
+        this.stopAuto = false;
         this.compileAgain = false;
         return;
       }
@@ -8641,7 +8744,8 @@ class App {
     if (!this.tex || !this.compiling) return;
     this.stopped = true;
     this.tex.stop();
-    if (auto) this.toast((this.engineLabel || 'TeX') + ' ran for 5 minutes without finishing, so it was stopped.', 6000);
+    this.stopAuto = !!auto;
+    if (auto) { const L = this.texLimit || 300; this.toast((this.engineLabel || 'TeX') + ' ran for ' + (L >= 120 ? Math.round(L / 60) + ' minutes' : L + ' seconds') + ' without finishing, so it was stopped.', 6000); }
   }
 
   // a different project: its PDF and pdfLaTeX's verdict start over
