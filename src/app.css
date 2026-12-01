@@ -427,6 +427,10 @@ body.rb-collapsed .rb-top { border-bottom: 1px solid var(--line); }
 /* the File sheet is the ribbon, in the flow: it does not cover the page, so a click on the page still lands */
 body.file-open #ribbon { align-items: stretch; white-space: normal; overflow: visible; background: var(--ribbon); }
 body.file-open #rp-file { display: flex; flex: 1 1 auto; }
+/* (as tall as its commands, and the view scrolls: stretched to the window's height it stopped
+   there, its last commands running under the status bar on a 1366 x 768 laptop, past the end of
+   the scroll; at least the window's height, so its column's colour reaches the bottom) */
+@media (min-width: 861px) { body.file-open #rp-file { align-self: flex-start; min-height: 100%; } }
 body.file-open #rp-file .rb-tb { flex-direction: column; align-items: stretch; flex-wrap: nowrap; width: 100%; max-width: 880px; padding: 16px 28px 40px; box-sizing: border-box; gap: 4px; }
 body.file-open #rp-file .sep { display: none; }
 body.file-open #rp-file .rb-grp { flex-wrap: wrap; align-items: center; align-content: flex-start; width: auto; max-width: 100%; overflow: visible; padding: 8px 4px 12px; border-bottom: 1px solid var(--line); }
@@ -691,6 +695,10 @@ body.pdf-on #pdfpane { display: flex; }
 .mhost { position: absolute; left: 0; top: 0; width: var(--tw); visibility: hidden; pointer-events: none; contain: layout style; z-index: -1; }
 .mhost .fns { margin: 0; }
 ::selection { background: #B6D5EE; color: inherit; }
+/* a formula in the selection (marked in app.js onSelChange): the selection's colour over it whole,
+   not the browser's patchwork of its glyphs' boxes; a formula selected on its own keeps .sel's frame */
+#pages .atom.m-insel:not(.sel) .katex { background: #B6D5EE; }
+#pages .atom.m-insel:not(.sel) .katex *::selection, #pages .atom.m-insel:not(.sel) .katex::selection { background: transparent; }
 
 /* items */
 .it { position: relative; }
@@ -797,6 +805,15 @@ body.pdf-on #pdfpane { display: flex; }
 /* display math */
 .it.dm { text-align: center; text-indent: 0; }
 .sheet .katex { font-size: 1em; text-rendering: auto; }
+/* (a formula in a line no taller than its letters' boxes, KaTeX's struts: its own 1.2 line height
+   made the line with α + β = γ in it 1.3 px taller than the others, where TeX keeps every baseline
+   the same distance apart; a fraction's struts still open the lines round it, as TeX's lineskip) */
+.sheet .atom.m > .katex { line-height: 1; }
+/* (and an accent or a raised script over a capital, \hat{X}, e^{x^{2}}, a little above the line's own
+   room, 0.14 em, as TeX lets it stand in the space between the lines: they made their lines 1.0 and
+   1.4 pt taller where TeX's PDF keeps them even; an integral's limits or a root over a fraction
+   still open the lines round them, as in TeX) */
+.sheet .atom.m > .katex .katex-base { margin-top: -.14em; }
 .sheet .katex-display { margin: 0; }
 .it.dm .katex-display > .katex { max-width: 100%; }
 .merr, .mloading { font-family: var(--font-doc-tt); font-size: .85em; color: #A33A26; background: #FBEEEA; padding: 0 .2em; border-radius: 2px; white-space: pre-wrap; }
@@ -986,10 +1003,12 @@ tr.lt-rh, tr.lt-rf { display: none; } tr.lt-show { display: table-row; }
 .wbox:hover .w-src, .w-src:focus-visible { opacity: 1; }
 @media (hover: none) { .w-src { opacity: .85; } }
 .a-logo { white-space: nowrap; }
-.lg-a { text-transform: uppercase; font-size: .72em; vertical-align: .24em; margin-left: -.34em; margin-right: -.12em; }
-.lg-e { text-transform: uppercase; vertical-align: -.22em; margin-left: -.1667em; margin-right: -.125em; display: inline-block; }
+/* (raised and lowered where they are drawn, not in the line: vertical-align made a line with the
+   logo in it taller than the others, which TeX never does for it) */
+.lg-a { text-transform: uppercase; font-size: .72em; position: relative; top: -.24em; line-height: 0; margin-left: -.34em; margin-right: -.12em; }
+.lg-e { text-transform: uppercase; position: relative; top: .22em; margin-left: -.1667em; margin-right: -.125em; display: inline-block; }
 .lg-sc { font-variant: small-caps; text-transform: lowercase; }
-.lg-rev { display: inline-block; transform: scaleX(-1); vertical-align: -.22em; margin: 0 -.06em; }
+.lg-rev { display: inline-block; transform: scaleX(-1); position: relative; top: .22em; margin: 0 -.06em; }
 .mac { }
 /* the empty paragraph Enter shows before anything is written: a line's height and nothing
    else, as Word's empty paragraph (it had a dashed blue frame round it, which Word never draws) */
@@ -2579,6 +2598,9 @@ html.pic-drag, html.pic-drag body { touch-action: none; overscroll-behavior: non
 .sp-ctx .sp-w { color: #c4162f; text-decoration: underline wavy #d7263d; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .sp-sl { font-size: 12px; color: var(--mute); margin-bottom: -5px; }
 .sp-list { display: flex; flex-direction: column; max-height: 152px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 3px; background: var(--panel); }
+#sp-pane.sp-clear .sp-sl, #sp-pane.sp-clear .sp-list, #sp-pane.sp-clear .fr-btns { display: none; }
+#sp-pane.sp-clear .sp-lab { font-weight: 600; color: var(--ink-ui); }
+#sp-pane.sp-clear .sp-ctx { padding: 0; border: 0; background: none; font: 13px/1.45 var(--font-ui); color: var(--mute); }
 .sp-opt { text-align: left; border: 0; background: transparent; padding: 5px 8px; border-radius: 5px; font: 13px var(--font-ui); color: var(--ink-ui); cursor: pointer; }
 .sp-opt:hover { background: color-mix(in srgb, var(--blue) 9%, transparent); }
 .sp-opt[aria-selected="true"] { background: color-mix(in srgb, var(--blue) 17%, transparent); color: var(--blue-ink); font-weight: 600; }

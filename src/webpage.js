@@ -217,7 +217,10 @@ async function fontRules(html) {
         if (!m) continue;
         let u = m[1];
         if (!u.startsWith('data:')) { try { u = await dataURL(await (await fetch(new URL(u, document.baseURI))).blob(), 'font/woff2'); } catch (e) { continue; } }
-        out.push('@font-face{font-family:"' + fam + '";src:url(' + u + ') format("woff2");font-weight:' + (r.style.getPropertyValue('font-weight') || 'normal') + ';font-style:' + (r.style.getPropertyValue('font-style') || 'normal') + ';font-display:block}');
+        // (with the paper's heights above and below the baseline, build.mjs: without them a line with
+        // bold or code in it stood taller than the others in the exported page too)
+        const over = ['ascent-override', 'descent-override'].map((k) => [k, r.style.getPropertyValue(k)]).filter(([, v]) => v).map(([k, v]) => ';' + k + ':' + v).join('');
+        out.push('@font-face{font-family:"' + fam + '";src:url(' + u + ') format("woff2");font-weight:' + (r.style.getPropertyValue('font-weight') || 'normal') + ';font-style:' + (r.style.getPropertyValue('font-style') || 'normal') + ';font-display:block' + over + '}');
       } else if (r.selectorText && /\.katex/.test(r.selectorText)) katex.push(r.cssText);
     }
   }

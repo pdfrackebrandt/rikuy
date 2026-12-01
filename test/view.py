@@ -249,9 +249,16 @@ def view_tab(page):
     check('Draft: the pages run on, no gap between them', g == 0 and ev(page, "document.getElementById('rw-draft').getAttribute('aria-pressed')") == 'true', g)
     page.get_by_role('button', name='Print Layout', exact=True).click(); settle(page, 400, full=True)
     check('Print Layout: the pages apart again', 'pg-draft' not in ev(page, 'document.body.className'))
+    px0 = ev(page, 'window.rikuy.px')
     page.get_by_role('button', name='Side to Side', exact=True).click(); settle(page, 500, full=True)
     r = ev(page, "(() => { const p = [...document.querySelectorAll('.page')]; const a = p[0].getBoundingClientRect(), b = p[1].getBoundingClientRect(); return [Math.round(a.top - b.top), b.left > a.right]; })()")
     check('Side to Side: the pages in a row', r == [0, True], r)
+    # as Word's: two whole pages in the window, whatever the zoom was (at the page's 125 % the second
+    # ran past the window's edge and both past its foot), and that zoom back when it is left
+    r = ev(page, "(() => { const p = [...document.querySelectorAll('.page')], d = document.getElementById('desk').getBoundingClientRect(), a = p[0].getBoundingClientRect(), b = p[1].getBoundingClientRect(); return [a.left >= d.left - 1, a.top >= d.top - 1, b.right <= d.right + 1, Math.max(a.bottom, b.bottom) <= d.bottom + 1]; })()")
+    check('Side to Side: the first two pages whole in the window', r == [True, True, True, True], r)
+    page.get_by_role('button', name='Side to Side', exact=True).click(); settle(page, 500, full=True)
+    check('Side to Side off: the zoom it was turned on at, back', abs(ev(page, 'window.rikuy.px') - px0) < 0.005, [px0, ev(page, 'window.rikuy.px')])
     page.get_by_role('button', name='Multiple pages', exact=True).click(); settle(page, 700, full=True)
     r = ev(page, "(() => { const p = [...document.querySelectorAll('.page')], d = document.getElementById('desk').getBoundingClientRect(); const a = p[0].getBoundingClientRect(), b = p[1].getBoundingClientRect(); return [Math.abs(a.top - b.top) < 2, b.right <= d.right + 1, a.bottom <= d.bottom + 60]; })()")
     check('Multiple pages: two pages side by side, both in the window', r == [True, True, True], r)
@@ -273,6 +280,9 @@ def view_tab(page):
     page.screenshot(path=os.path.join(SHOTS, 'view-focus-1366.png'))
     click_text(page, 'Paragraph 2', 3); page.keyboard.press('Escape'); settle(page, 400, full=True)
     check('Esc: the bars back', 'focus' not in ev(page, 'document.body.className').split() and page.locator('#bar').is_visible())
+    # (the tip saying how to leave Focus stayed over the page for its 4 s after Focus was left)
+    tip = ev(page, "(() => { const t = document.getElementById('toast'); return t.hidden ? '' : t.textContent; })()")
+    check('Esc: the tip on leaving Focus goes with it', not tip.startswith('Focus:'), tip)
     # the zoom slider
     ev(page, "(() => { const s = document.getElementById('st-zoom'); s.value = '150'; s.dispatchEvent(new Event('input')); })()"); settle(page, 500, full=True)
     check('the zoom slider: 150 shows the page at 150%', abs(ev(page, 'window.rikuy.px') / (96 / 72.27) - 1.5) < 0.01 and ev(page, "document.getElementById('st-zoomv').textContent") == '150%')
@@ -580,6 +590,42 @@ def r5_ruler(page):
     ev(page, "window.rikuy.setRuler(false)")
 
 
+
+INSIDE = """() => { const p = [...document.querySelectorAll('.page')], d = document.getElementById('desk').getBoundingClientRect(), a = p[0].getBoundingClientRect(), b = p[1] && p[1].getBoundingClientRect();
+  return { first: a.left >= d.left - 1 && a.right <= d.right + 1 && a.top >= d.top - 1 && a.bottom <= d.bottom + 1, second: !!b && b.right <= d.right + 1 && b.bottom <= d.bottom + 1, zoom: Math.round(window.rikuy.px / (96 / 72.27) * 100), across: Math.round(a.width / d.width * 100) / 100 }; }"""
+
+
+def side_fit(p):
+    """Side to Side by every way out and in: Web Layout and back gives the zoom it was turned on at
+    (it kept the fitted 46 %); the window made smaller or larger fits the pages again (from 1920 to
+    1280 px they ran past it); on a phone one whole page, two being wider than its screen at the
+    smallest zoom."""
+    browser, page, errors = open_page(p, 1366, 768)
+    until(page, FONTS); settle(page, 200, full=True)
+    ev(page, 'window.rikuy.zoomTo(1.25, null)'); settle(page, 300, full=True)
+    px0 = ev(page, 'window.rikuy.px')
+    for cmd in ('side-to-side', 'web-layout', 'print-layout'):
+        ev(page, "window.rikuy.runCommand('%s')" % cmd); settle(page, 400, full=True)
+    check('Side to Side, then Web Layout, then Print Layout: the zoom it was turned on at, back (125 %)', abs(ev(page, 'window.rikuy.px') - px0) < 0.005 and 'pg-side' not in ev(page, 'document.body.className'), [px0, ev(page, 'window.rikuy.px')])
+    # (fitted on a large window, then the window made smaller: the fit of the larger ran past it)
+    page.set_viewport_size({'width': 1920, 'height': 1080}); settle(page, 400, full=True)
+    ev(page, "window.rikuy.runCommand('side-to-side')"); settle(page, 400, full=True)
+    for w, h in ((1280, 720), (1024, 640)):
+        page.set_viewport_size({'width': w, 'height': h}); settle(page, 600, full=True)
+        r = ev(page, INSIDE)
+        check('Side to Side fitted at 1920 x 1080, the window made %d x %d: two whole pages in it again' % (w, h), r['first'] and r['second'], r)
+    ev(page, "window.rikuy.runCommand('side-to-side')"); settle(page, 400, full=True)
+    check('no errors in the page (side_fit)', not errors, errors[:3])
+    browser.close()
+    browser, page, errors = open_page(p, 390, 844, touch=True)
+    until(page, FONTS); settle(page, 200, full=True)
+    ev(page, "window.rikuy.runCommand('side-to-side')"); settle(page, 600, full=True)
+    r = ev(page, INSIDE)
+    check('Side to Side on a 390 px phone: one whole page across the screen (two at the smallest zoom were wider than it)', r['first'] and r['across'] >= 0.75, r)
+    check('no errors in the page (side_fit, phone)', not errors, errors[:3])
+    browser.close()
+
+
 with sync_playwright() as p:
     want = sys.argv[1:]
     browser, page, errors = open_page(p, 1366, 800)
@@ -593,6 +639,8 @@ with sync_playwright() as p:
     browser.close()
     if not want or 'phones' in want:
         phones(p)
+    if not want or 'side_fit' in want:
+        side_fit(p)
 
 bad = [r for r in results if not r[1]]
 print('%d checks, %d failed' % (len(results), len(bad)))

@@ -34,7 +34,9 @@ function saveHidden(app) { const all = load(HIDDEN) || {}; if (app.selHidden.siz
 function loadHidden(app) { const all = load(HIDDEN) || {}; app.selHidden = new Set(Array.isArray(all[projKey(app)]) ? all[projKey(app)].filter((x) => typeof x === 'string').slice(0, 500) : []); app.selHiddenFor = projKey(app); }
 
 function build(app) {
-  const d = mk('div', 'fr sel-pane');
+  // (sp-pane: a task pane, as Spelling and the Thesaurus are, docked at the window's right on a
+  // desktop window (app.css, src/ui/dock.js); it floated over the ribbon's end and the page)
+  const d = mk('div', 'fr sp-pane sel-pane');
   d.id = 'sel-pane';
   d.setAttribute('role', 'dialog');
   d.setAttribute('aria-labelledby', 'sel-title');
@@ -58,7 +60,7 @@ function build(app) {
   st.setAttribute('role', 'status'); st.setAttribute('aria-live', 'polite');
   const note = mk('p', 'tb-note sel-note', 'Hiding is this page\'s view only, kept in this browser: the source, the PDF and the Word file keep every object.');
   d.append(head, bar, list, note, st);
-  document.body.append(d);
+  (document.getElementById('main') || document.body).append(d);
   d.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); d.hidden = true; app.ribbonBack(); } });
   return (app.selPane = { d, list, st });
 }

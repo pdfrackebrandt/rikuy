@@ -468,6 +468,9 @@ export const methods = {
   // the view of its width)
   setWeb(on, remember = true) {
     on = !!on;
+    // (Side to Side left by the one way out every view takes, which gives its zoom back: Web Layout
+    // took its class away itself and kept the zoom it had fitted, 46 % for a page at 125 %)
+    if (on && cls().contains('pg-side')) this.setPagesAcross(0);
     // (the caret and the reader's place read before the view's class changes the page's geometry)
     const c0 = this.model ? this.caretNow() : null, sp = this.model && this.readerSpot ? this.readerSpot() : null;
     if (on) { cls().remove('pg-draft', 'pg-side', 'pg-grid'); this.prefs.draft = false; this.prefs.pages = 0; }
@@ -511,11 +514,39 @@ export const methods = {
   setPagesAcross(how) {
     // (pages across are pages: Web Layout has none)
     if (how && this.webOn()) this.setWeb(false);
+    const wasSide = cls().contains('pg-side');
     cls().toggle('pg-side', how === 'side');
     cls().toggle('pg-grid', how === 'grid');
     if (how) cls().remove('pg-draft');
-    this.prefs.pages = how || 0; this.savePrefs();
+    this.prefs.pages = how || 0;
+    // Side to Side as Word's: two whole pages in the window, whatever the zoom was (at 125 % the
+    // second page ran past the window's edge and both past its foot); leaving it gives that zoom back
+    if (how === 'side' && !wasSide) {
+      this.prefs.sideZoom = this.prefs.zoom;
+      this.savePrefs();
+      this.fitSide();
+    } else if (how !== 'side' && wasSide && this.prefs.sideZoom != null) {
+      const z = this.prefs.sideZoom;
+      delete this.prefs.sideZoom;
+      this.savePrefs();
+      if (z === 'fit') { this.prefs.zoom = 'fit'; this.savePrefs(); if (this.computePx()) this.relayout(true); this.zoomShow(); } else if (typeof z === 'number') { this.zoomTo(z, null); this.zoomShow(); }
+    } else this.savePrefs();
     this.ribbonSync();
+  },
+  // the zoom that sets two pages side by side in the window, the first at its top; one whole page
+  // where two cannot be read (a phone: at the smallest zoom two pages are wider than its screen),
+  // the next beside it a swipe away
+  fitSide(keep) {
+    const g = this.layout && this.layout.g;
+    if (!g) return false;
+    const D = this.desk, padY = window.innerWidth <= 520 ? 50 : 88, padX = 56;
+    const byH = (D.clientHeight - padY) / (g.ph * PX_PER_PT);
+    let byW = (D.clientWidth - padX - 22) / (2 * g.pw * PX_PER_PT);
+    if (byW < 0.25) byW = (D.clientWidth - padX) / (g.pw * PX_PER_PT);
+    this.zoomTo(Math.max(0.25, Math.min(byH, byW)), null);
+    if (!keep) this.desk.scrollTop = 0;
+    this.zoomShow();
+    return true;
   },
   // One page: a whole sheet in the window's height; Multiple pages: two (or more) across
   zoomPages(n) {
@@ -539,7 +570,10 @@ export const methods = {
     const x = $('#focus-x');
     if (x) x.hidden = !on;
     if (this.computePx()) this.relayout(true);
-    if (on) this.toast('Focus: the page alone. Esc, or Leave Focus at the top, brings the bars back.', 4000);
+    const tip = 'Focus: the page alone. Esc, or Leave Focus at the top, brings the bars back.';
+    if (on) this.toast(tip, 4000);
+    // (and the tip goes with Focus: it told how to bring back the bars, now back, for 4 s more)
+    else { const t = $('#toast'); if (t && !t.hidden && t.textContent === tip) t.hidden = true; }
     this.ribbonSync();
     if (!on) this.ribbonBack();
   },
@@ -583,6 +617,8 @@ function restorePrefs(app) {
   if (web) cls().add('pg-web');
   if (P.darkPage) cls().add('dark-page');
   if (!web && (P.pages === 'side' || P.pages === 'grid')) cls().add(P.pages === 'side' ? 'pg-side' : 'pg-grid');
+  // (Side to Side kept from a wide window, opened in Mobile View: not on, so its zoom given back)
+  if (web && P.pages === 'side') { if (P.sideZoom != null) P.zoom = P.sideZoom; delete P.sideZoom; P.pages = 0; }
 }
 
 // The bar's and the status bar's tooltips as the ribbon's (UI-PRINCIPLES.md C14): the control's
@@ -624,6 +660,16 @@ onInstall((app) => {
   document.addEventListener('selectionchange', () => { if (!app.prefs.ruler) return; clearTimeout(rt); rt = setTimeout(() => app.rulerSoon(), 90); });
   app.desk.addEventListener('scroll', () => { if (app.prefs.ruler) app.rulerSoon(); }, { passive: true });
   addEventListener('resize', () => { if (app.prefs.ruler) app.rulerSoon(); });
+  // Side to Side fits its pages to the window again when the window or the pages' column changes
+  // size (a pane docked or closed): from 1920 to 1280 px its pages ran past the window
+  let sideT = 0, sideWH = '';
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
+    const wh = app.desk.clientWidth + 'x' + app.desk.clientHeight;
+    if (wh === sideWH) return;
+    sideWH = wh;
+    if (!cls().contains('pg-side')) return;
+    clearTimeout(sideT); sideT = setTimeout(() => { if (cls().contains('pg-side')) app.fitSide(true); }, 120);
+  }).observe(app.desk);
   const mv = $('#sv-mobile');
   if (mv) { mv.addEventListener('mousedown', (e) => e.preventDefault()); mv.addEventListener('click', () => app.runCommand('mobile-view')); }
   for (const k of VIEWS) {

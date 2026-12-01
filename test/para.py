@@ -12,7 +12,8 @@ page break before, widow and orphan control. Shading and Borders (tcolorbox, rul
 Line). Show marks (Ctrl+Shift+8): drawn, nothing written. The Paragraph dialog: its tabs, its
 fields, OK as one step. Layout's paragraph fields; Design's Paragraph Spacing. Agents find every
 control by its name. Where dist/tex holds a TeX tree: everything written compiles in the page,
-and TeX's PDF puts the words where the page does (pdftotext's boxes)."""
+and TeX's PDF puts the words where the page does (pdftotext's boxes). Every baseline of a paragraph
+with bold, italic, typewriter, sans serif and the logos the same distance apart (leading)."""
 import os, re, sys, base64, tempfile, subprocess
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from browser import settle, open_page, load_doc, src, click_text, select_text, check, results, roundtrip, pressed, ROOT, PRINT_LAYOUT
@@ -1073,11 +1074,31 @@ def r1_shots(p):
             b.close()
 
 
+# Every baseline of a paragraph the same distance apart, as TeX sets them: words in bold, italic,
+# typewriter and sans serif, the TeX and LaTeX logos and a formula of letters made their lines taller (the faces'
+# heights above and below the baseline differed, and the logo's letters were raised and lowered in
+# the line), 2 to 4 px each in the opening document.
+LEADING = D(' '.join(['Plain words run on here with %s inside them and then go on for a while longer so that the line breaks.' % x for x in (
+    '\\textbf{bold words}', '\\texttt{typed code}', '\\textit{italic words}', '\\textsf{sans words}', '\\TeX{} and \\LaTeX{}', '\\textbf{\\texttt{bold code}}',
+    '\\texttt{Ctrl+B}', '\\emph{a stress}', '\\textsc{Small Caps}', '\\LaTeXe{} and Xe\\LaTeX{}', '$\\alpha + \\beta = \\gamma$', '$f(x) = x^2 + y_i$', '$\\hat{X}$ and $\\tilde{A}$', '$e^{x^{2}}$')] * 2))
+
+
+def leading(page):
+    load_doc(page, LEADING); settle(page, 300)
+    r = page.evaluate("""() => { const p = [...document.querySelectorAll('#pages .it')].find((x) => x.textContent.includes('Plain words')), lh = parseFloat(getComputedStyle(p).lineHeight);
+      // (each line's baseline: the bottom of the paragraph's own roman text in it, the same face throughout)
+      const at = new Set(), face = getComputedStyle(p).fontFamily;
+      for (const s of p.querySelectorAll('span.t')) { const c = getComputedStyle(s); if (s.closest('.atom') || c.fontFamily !== face || c.fontWeight !== '400' || c.fontStyle !== 'normal' || c.fontVariantCaps !== 'normal') continue; for (const b of s.getClientRects()) if (b.width > 2) at.add(Math.round(b.bottom * 10) / 10); }
+      const k = [...at].sort((a, b) => a - b); return { lh, lines: k.length, d: k.slice(1).map((v, i) => Math.round((v - k[i]) * 100) / 100) }; }""")
+    check('every line of a paragraph with bold, italic, typewriter, sans, small caps, the logos and inline formulas the same height (%.2f px; %d lines)' % (r['lh'], r['lines']),
+          r['lines'] >= 8 and all(abs(x - r['lh']) <= 0.35 for x in r['d']), r)
+
+
 def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_indent2, r5_blindtext, r5_userenv, r5_userenv2, r5_userenv3, r5_userenv_para, r5_userenv4, r5_userenv5):
+        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, leading, r5_indent, r5_indent2, r5_blindtext, r5_userenv, r5_userenv2, r5_userenv3, r5_userenv_para, r5_userenv4, r5_userenv5):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

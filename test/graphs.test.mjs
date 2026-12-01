@@ -282,4 +282,59 @@ ok('the web page\'s writer: the document\'s words as text, links only to the web
   assert.ok(!/srcdoc="[^"]*"[^>]*"/.test(g.replace(/srcdoc="[^"]*"/, '')));
 });
 
+ok('a figure as narrow as a phone\'s: no label over the line above the plot, none cut at the edge', () => {
+  // Every text the painter writes, as a box (the proxy context records them; rotated ones, the
+  // y label written up the side, are left out), on the opening document's graph and every
+  // template, from 145 px (a 360 px phone's frame) to 420, as tall as a phone draws them. The
+  // legend's first entry once went on the line over the plot whatever its width, over the
+  // sliders' values, and an equilibrium's label to the left of its dot past the picture's edge.
+  const saving = K.normalize(JSON.parse(fs.readFileSync(new URL('../sample/graphs/saving.json', import.meta.url), 'utf8')));
+  const boxes = (s, W, H) => {
+    const out = [], st = { textAlign: 'start', textBaseline: 'alphabetic', rot: false, stack: [] }, tex = new Proxy({}, { get: () => () => null });
+    const g = new Proxy(st, { get(o, k) {
+      if (k === 'measureText') return (t) => ({ width: K.tw(t, 12) });
+      if (k === 'tex') return tex;
+      if (k === 'save') return () => o.stack.push(o.rot);
+      if (k === 'restore') return () => { o.rot = o.stack.pop() || false; };
+      if (k === 'rotate') return () => { o.rot = true; };
+      if (k === 'fillText') return (t, x, y) => {
+        if (o.rot || !String(t).trim()) return;
+        const w = K.tw(t, 12), a = o.textAlign, b = o.textBaseline, x0 = a === 'center' ? x - w / 2 : a === 'right' || a === 'end' ? x - w : x;
+        const y0 = b === 'middle' ? y - 6 : b === 'top' ? y : b === 'bottom' ? y - 12 : y - 9;
+        out.push([t, x0, x0 + w, y0, y0 + 12]);
+      };
+      return k in o ? o[k] : () => {};
+    }, set(o, k, v) { o[k] = v; return true; } });
+    const v = K.defaults(s);
+    const geo = K.paint(g, s, K.compute(s, v), K.ranges(s), v, W, H, null, null);
+    out.T = geo.T;
+    return out;
+  };
+  const bad = [];
+  for (const [id, s] of [['saving', saving], ...[...TEMPLATES, ...GALLERY].map((t) => [t.id, K.normalize(t.spec)])]) {
+    for (let W = 145; W <= 420; W += 5) {
+      const b = boxes(s, W, Math.max(Math.round(W * s.aspect), Math.round(Math.min(W * 1.1, 260))));
+      for (const x of b) if (x[1] < -0.5 || x[2] > W + 0.5) bad.push([id, W, 'cut', x[0]]);
+      // (every line over the plot, the plot's top as the picture has it: the legend's third row too)
+      for (const p of b) if (p[3] < b.T) for (const q of b) if (q !== p && p[1] < q[2] + 3 && q[1] < p[2] + 3 && p[3] < q[4] - 1 && q[3] < p[4] - 1) bad.push([id, W, 'over', p[0], q[0]]);
+    }
+  }
+  assert.deepEqual(bad.slice(0, 6), []);
+});
+
+ok('the PDF\'s picture of a narrow graph keeps every slider\'s value (it has no sliders)', () => {
+  // Where the values do not fit beside the y label they take a row of their own: a Solow graph at
+  // 0.48\linewidth, 220 px, once lost "s = 0.3, α = 0.33, ..." from TeX's picture
+  const missing = [];
+  for (const t of [...TEMPLATES, ...GALLERY]) {
+    const s = K.normalize(t.spec);
+    if (!s.sliders.length) continue;
+    for (let W = 160; W <= 600; W += 20) {
+      const pgf = graphPGF(s, W);
+      for (const q of s.sliders) if (!pgf.includes(' = ' + K.fmtStep(q.value, q.step) + '$')) missing.push([t.id, W, q.name]);
+    }
+  }
+  assert.deepEqual(missing.slice(0, 6), []);
+});
+
 console.log('graphs: ' + n + ' groups passed');

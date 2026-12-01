@@ -4,7 +4,7 @@ light and dark. Each part says what Word does and checks that Rikuy does it. Scr
 $RIKUY_SHOTS (default /tmp/ux-shots).
 
 Run: cd test && python3 ux.py [part ...]   (no part: all of them)"""
-import os, sys
+import os, sys, base64
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from browser import TIMERS, frame, settle, tap, until, open_page, load_doc, click_text, select_text, src, check, results
 from playwright.sync_api import sync_playwright
@@ -282,7 +282,7 @@ def status_bar(p):
         srv.shutdown()
 
 
-PANES = (('styles-pane', '#stylespane'), ('spelling', '#sp-pane'), ('thesaurus', '.th-pane'))
+PANES = (('styles-pane', '#stylespane'), ('spelling', '#sp-pane'), ('thesaurus', '.th-pane'), ('selection-pane', '#sel-pane'))
 # (the spelling worker has answered for every word of the open document: the Spelling pane then
 # shows what it found, not what it has so far)
 SPELLED = """() => { const g = window.rikuy, S = g.sp; return !!S && !!S.plan && S.planModel === g.model && [...S.plan.words].every(([d, ws]) => S.failed.has(d) || [...ws].every((w) => S.known.has(d) && S.known.get(d).has(w))); }"""
@@ -294,7 +294,7 @@ GEOM = """(sel) => { const p = document.querySelector(sel), r = p && p.checkVisi
 
 
 def panes(page, w):
-    """Word's task panes (Styles, Editor, Thesaurus) dock at the window's right under the ribbon,
+    """Word's task panes (Styles, Editor, Thesaurus, Selection) dock at the window's right under the ribbon,
     and the page moves over: nothing of the ribbon or the page is under them. On a phone they are
     sheets at the screen's foot."""
     touch = page.evaluate("matchMedia('(pointer: coarse)').matches")
@@ -313,6 +313,11 @@ def panes(page, w):
         if not touch:
             check(f'{cmd}: docked at the right, from under the ribbon to the status bar, the page beside it ({w})',
                   g and g['right'] == g['win'] and g['top'] >= g['ribbon'] - 1 and abs(g['bottom'] - g['status']) <= 1 and g['desk'] <= g['left'] + 1, g)
+            # the ribbon stays live with the focus in the pane, as Word's does (it greyed every
+            # button while the Thesaurus's box had the focus)
+            page.evaluate("(s) => { const p = document.querySelector(s), f = p.querySelector('input') || [...p.querySelectorAll('button')].find((b) => b.checkVisibility() && !b.classList.contains('pop-x')) || p.querySelector('.pop-x'); if (f) f.focus(); }", sel); settle(page, 300)
+            rb = page.evaluate("(s) => [document.activeElement && !!document.activeElement.closest(s), document.getElementById('rb-b').disabled, document.getElementById('rc-align-center').disabled]", sel)
+            check(f'{cmd}: with the focus in the pane, the ribbon\'s Bold and Center stay enabled ({w})', rb == [True, False, False], rb)
         else:
             check(f'{cmd}: a sheet inside the screen ({w})', g and g['left'] >= 0 and g['right'] <= g['win'] and g['bottom'] <= page.viewport_size['height'], g)
         page.keyboard.press('Escape') if cmd != 'styles-pane' else run_cmd(page, 'styles-pane')
@@ -351,6 +356,12 @@ def sample_spelling(page, w):
         pass
     st = page.evaluate("[document.getElementById('st-lang').textContent, document.getElementById('st-lang').dataset.st, (window.rikuy.sp && window.rikuy.sp.bad || []).length]")
     check(f'the sample opens with no spelling errors ({w})', st[1] == 'ok' and st[2] == 0 and 'spelling error' not in st[0], st)
+    # and Learn Rikuy, the document Help opens next: no red line under Rikuy, LaTeX, Ctrl or Esc
+    page.evaluate("window.rikuy.runCommand('help-tour')")
+    until(page, "() => /Learn Rikuy/.test(document.getElementById('pages').textContent) && window.rikuy.sp && window.rikuy.sp.planModel === window.rikuy.model && document.getElementById('st-lang').dataset.st === 'ok'", timeout=15000)
+    settle(page, 300)
+    words = page.evaluate("[...new Set((window.rikuy.sp && window.rikuy.sp.bad || []).map((x) => x.w))]")
+    check(f'Learn Rikuy opens with no spelling errors ({w})', not words, words)
 
 
 def pdf_bar(page, w):
@@ -1158,6 +1169,14 @@ def empty_panes(page, w):
             page.click('#rf-none-open')
         check(f'Open there asks for a file ({w})', fc.value is not None)
     page.keyboard.press('Escape')
+    # the Spelling pane with nothing to check says so, as Word's does: no empty Suggestions box and
+    # no row of greyed buttons under the message
+    settle(page, 300); click_text(page, 'one paragraph', 2); until(page, SPELLED)
+    run_cmd(page, 'spelling'); settle(page, 500)
+    sp = page.evaluate("[...document.querySelectorAll('#sp-pane .sp-sl, #sp-pane .sp-list, #sp-pane button:not(.pop-x)')].filter((e) => e.checkVisibility()).map((e) => e.className + ' ' + e.textContent.trim().slice(0, 20))")
+    lab = page.evaluate("document.querySelector('#sp-pane .sp-lab').textContent")
+    check(f'the Spelling pane with no errors: its message, no empty Suggestions box, no greyed buttons ({w})', lab.startswith('No spelling') and not sp, [lab, sp])
+    page.keyboard.press('Escape'); settle(page, 200)
 
 
 
@@ -1541,6 +1560,49 @@ def box_tab(page, w):
     page.keyboard.press('Escape'); settle(page, 200)
 
 
+
+MATH_SEL = '\\documentclass{article}\n\\begin{document}\nFirst words, then $\\alpha + \\beta = \\gamma$ in the line and on.\n\\begin{equation}\n  V(k) = \\max_{c} \\bigl\\{ u(c) + \\beta V(k) \\bigr\\}\n\\end{equation}\nLast words here.\n\\end{document}\n'
+# (the share of pure white pixels in a PNG, read in the page: CI has no Pillow)
+WHITE = """async (s) => { const b = await createImageBitmap(new Blob([Uint8Array.from(atob(s), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+  const c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d'); g.drawImage(b, 0, 0); const d = g.getImageData(0, 0, b.width, b.height).data; let n = 0, white = 0;
+  for (let i = 0; i < d.length; i += 4) { n++; if (d[i] > 245 && d[i + 1] > 245 && d[i + 2] > 245) white++; } return Math.round(white / n * 1000) / 1000; }"""
+
+
+def math_selection(page, w):
+    """A selection across formulas, as Word draws it: one plain highlight over each formula, where
+    the browser drew a patchwork of its glyphs' boxes, white between them (the spaces round + and
+    =, the limits under max)."""
+    load_doc(page, MATH_SEL); settle(page, 300)
+    page.evaluate("""() => { const sp = [...document.querySelectorAll('#pages span.t')], a = sp.find((x) => x.textContent.includes('First words')), z = sp.find((x) => x.textContent.includes('Last words'));
+      const r = document.createRange(); r.setStart(a.firstChild, 0); r.setEnd(z.firstChild, 4); document.getElementById('pages').focus(); getSelection().removeAllRanges(); getSelection().addRange(r); }""")
+    settle(page, 200)
+    out = []
+    for sel in ('#pages .atom.m .katex-html', '#pages .atom.dm .katex-html'):
+        b = page.locator(sel).first.bounding_box()
+        png = page.screenshot(clip={'x': b['x'], 'y': b['y'] + b['height'] * 0.3, 'width': b['width'], 'height': max(2, b['height'] * 0.4)})
+        out.append(page.evaluate(WHITE, base64.b64encode(png).decode()))
+    shot(page, 'math-selection-' + w.replace(' ', '').replace(',', '-'))
+    check(f'a selection over an inline formula and a display: each highlighted whole, no white between its glyphs ({w})', all(x < 0.02 for x in out), out)
+
+
+
+def file_short(p):
+    """File on a short window, a 1366 x 768 laptop's and 900 x 600: every command reachable by
+    scrolling the view, the column's bottom padding with it (stretched to the window's height, the
+    column stopped there and its last commands ran under the status bar, past the scroll's end);
+    on a tall window the column's colour reaches the status bar."""
+    for w, h in ((1366, 768), (900, 600), (1920, 1080)):
+        browser, page, errors = open_page(p, width=w, height=h)
+        page.click('#rt-file'); settle(page, 300)
+        g = page.evaluate("""() => { const r = document.getElementById('ribbon'); r.scrollTop = r.scrollHeight;
+          const tb = document.querySelector('#rp-file > .rb-tb'), last = [...tb.querySelectorAll('.btn')].filter((b) => b.offsetParent).pop();
+          return { last: last.getBoundingClientRect().bottom, col: tb.getBoundingClientRect().bottom, status: document.getElementById('status').getBoundingClientRect().top, name: last.textContent.trim() }; }""")
+        check(f'File at {w} x {h}: its last command ({g["name"]}) clear of the status bar once scrolled to the end', g['last'] <= g['status'] - 8, g)
+        check(f'File at {w} x {h}: its column reaches the status bar', abs(g['col'] - g['status']) <= 1, g)
+        check(f'no console errors (file_short, {w} x {h})', not errors, errors[:3])
+        browser.close()
+
+
 PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'keyboard_caret': (keyboard_caret, [(390, False), (360, True)]),
          'desktop_input': (desktop_input, [(1366, False)]),
@@ -1577,7 +1639,9 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'phone_dialogs': (phone_dialogs, [(390, False), (360, True)]),
          'tab_picker': (tab_picker, [(390, False), (360, True)]),
          'ios_autocorrect': (ios_autocorrect, [(390, False)]),
-         'box_tab': (box_tab, [(1366, False)])}
+         'box_tab': (box_tab, [(1366, False)]),
+         'math_selection': (math_selection, [(1366, False), (1920, True)]),
+         'file_short': (file_short, None)}
 
 
 # the parts that meet a phone's own default, Mobile View (the others open in Print Layout, as the suites written for it do)

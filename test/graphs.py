@@ -14,7 +14,9 @@ file, its graphs live in sandboxed frames under a policy that allows Rikuy's scr
 script from the document, no sideways scroll on a phone, an Open in Rikuy link that opens the
 source; every slider by keyboard (arrows, Page Up and Down, Home, End) and a phase portrait's
 start by arrow keys; a slider frame under 16 ms on a phone's speed (CPU 4x slower, 390 px) with
-no long task over 50 ms while dragging; phones at 390 and 360 px with touch and 44 px targets.
+no long task over 50 ms while dragging; phones at 390 and 360 px with touch and 44 px targets;
+the opening graph in a phone's Mobile View, its sliders, values and Reset inside its frame, and on
+the dark page with no box round its frame (narrow).
 Screenshots in $RIKUY_SHOTS (default /tmp/graph-shots) at 1920, 1366 and 390 px, light and dark."""
 import os, sys, re, json, base64, subprocess, tempfile, shutil, statistics
 sys.path.insert(0, os.path.dirname(__file__))
@@ -534,6 +536,10 @@ def webpage(p):
     check('web page: no request out from the page itself (no src or href to anywhere but itself and Rikuy)', not re.search(r'(?:src|href)="(?!data:|#|https://rikuy\.test/)', re.sub(r'srcdoc="[^"]*"', '', html)), re.findall(r'(?:src|href)="[^"]{0,40}', re.sub(r'srcdoc="[^"]*"', '', html))[:5])
     check('web page: the hand written widget\'s script is not in it', 'EVIL_WIDGET' not in html)
     check('web page: its math set by KaTeX, the paper\'s fonts inside', 'class="katex"' in html and '@font-face{font-family:"KaTeX_Main"' in html and 'Paper Modern Serif' in html)
+    # (and the paper's heights above and below the baseline with them: a line with bold or code in it
+    # stood taller than the others in the exported page)
+    faces = re.findall(r'@font-face\{font-family:"Paper Modern Serif";[^}]*\}', html)
+    check('web page: the paper\'s faces with its heights (ascent-override, descent-override)', faces and all('ascent-override:93.5%' in f and 'descent-override:25%' in f for f in faces), [re.sub(r'url\([^)]*\)', 'url(…)', f) for f in faces[:2]])
     link = re.search(r'<a href="([^"]+)" rel="noopener">Open in Rikuy</a>', html)
     check('web page: an Open in Rikuy link with the source', link is not None and '#share=' in link.group(1))
     # (and 360 px wide on a desktop browser: a display equation inside a paragraph, outside any
@@ -663,6 +669,38 @@ def phones(p):
         browser.close()
 
 
+def narrow(p):
+    """The opening graph as a phone shows it (Mobile View, a frame 145 to 157 px wide): its sliders
+    and Reset inside the frame, Reset under them; and on View, Dark page, the frame on the dark
+    paper with no box round it (a dark frame on a light page got the browser's near black)."""
+    for w, h in ((390, 844), (360, 740)):
+        browser, page, errors = open_page(p, w, h, touch=True, layout='mobile')
+        page.wait_for_function('document.querySelectorAll("#wlayer iframe.rk-widget").length === 1', timeout=15000)
+        fr = running(page, 1500)
+        r = fr.evaluate("""() => { const W = document.documentElement.clientWidth, rows = [...document.querySelectorAll('.rk-r')].map((e) => e.getBoundingClientRect()),
+          outs = [...document.querySelectorAll('.rk-r output')].map((e) => e.getBoundingClientRect().right), b = document.getElementById('rk-reset').getBoundingClientRect();
+          return { W, last: Math.max(...rows.map((x) => x.bottom)), reset: [b.left, b.top, b.right], outs }; }""")
+        check('narrow %d: the sliders\' values stay inside the frame (%d px wide)' % (w, r['W']), max(r['outs']) <= r['W'] + 0.5, r)
+        check('narrow %d: Reset under the sliders, inside the frame, not between two rows' % w, r['reset'][1] >= r['last'] - 0.5 and r['reset'][2] <= r['W'] + 0.5, r)
+        check('narrow %d: no console errors' % w, not errors, errors[:3])
+        browser.close()
+    browser, page, errors = open_page(p, 1366, 900)
+    page.wait_for_function('document.querySelectorAll("#wlayer iframe.rk-widget").length === 1', timeout=15000)
+    fr = running(page, 1500)
+    page.evaluate('window.rikuy.runCommand("dark-page")')
+    until(fr, '() => document.documentElement.classList.contains("rk-dk")', timeout=2000)
+    settle(page, 200)
+    b = page.locator('#wlayer iframe.rk-widget').bounding_box()
+    png = page.screenshot(clip={'x': b['x'] - 12, 'y': b['y'] + 2, 'width': 16, 'height': 4})
+    # (read in the page: CI has no Pillow)
+    paper, inside = page.evaluate('''async (s) => { const b = await createImageBitmap(new Blob([Uint8Array.from(atob(s), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+      const c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d'); g.drawImage(b, 0, 0); const d = g.getImageData(0, 0, b.width, b.height).data, at = (x, y) => [...d.slice((y * b.width + x) * 4, (y * b.width + x) * 4 + 3)];
+      return [at(2, 2), at(14, 2)]; }''', base64.b64encode(png).decode())
+    check('narrow: on the dark page the graph\'s frame is the paper\'s colour, no box round it', max(abs(a - c) for a, c in zip(paper, inside)) <= 3, (paper, inside))
+    check('narrow: no console errors (dark page)', not errors, errors[:3])
+    browser.close()
+
+
 def shots(p):
     """The coordinator's screenshots: the opening document, the dialog, a phase portrait."""
     for w, h in ((1920, 1080), (1366, 860), (390, 844)):
@@ -709,7 +747,7 @@ def run():
                 check('%s runs to its end' % fn.__name__, False, repr(e)[:300])
             check('no console errors (%s)' % fn.__name__, not [e for e in errors if 'tree.wasm' not in e and 'TeX' not in e], errors[:4])
             browser.close()
-        for fn in (webpage, speed, phones, shots):
+        for fn in (webpage, speed, phones, narrow, shots):
             if not want or fn.__name__ in want:
                 try:
                     fn(p)

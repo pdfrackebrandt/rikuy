@@ -1306,8 +1306,17 @@ export function graphKit() {
     };
     // the sliders' values, in the line over the plot, right: the picture says what it shows, in
     // the PDF too
-    const parts = s.sliders.map((q) => [q.name, fmtStep(q.name in vals ? vals[q.name] : q.value, q.step)]), sr = sliderRuns(parts);
-    const srW = parts.length ? runsW(g, sr, 12, true) + 18 : 0;
+    const all = s.sliders.map((q) => [q.name, fmtStep(q.name in vals ? vals[q.name] : q.value, q.step)]), sr = sliderRuns(all);
+    const srW0 = all.length ? runsW(g, sr, 12, true) : 0;
+    // (where they do not fit beside the y label, on a figure as narrow as a phone's, the values
+    // take a row of their own under it and the legend's rows come after: the PDF's picture has no
+    // sliders, so its values stay; past the plot's width they keep inside the picture)
+    // (and in as many rows as they need where one is wider than the picture)
+    const beside = !all.length || (yShort ? L + pw - srW0 >= L + ylW / 2 + 10 : srW0 <= W - 12), vlines = [], voff = yShort ? 1 : 0;
+    if (!beside) { let cur = []; for (const q of all) { const t = cur.concat([q]); if (cur.length && runsW(g, sliderRuns(t), 12, true) > W - 12) { vlines.push(cur); cur = [q]; } else cur = t; } vlines.push(cur); }
+    const parts = beside ? all : [], vrow = vlines.length;
+    const srW = parts.length ? srW0 + 18 : 0, vx = (w) => Math.min(W - 2, Math.max(L + pw, w + 2));
+    if (vrow) { frame(voff + vrow); inkOf(); }
     // The legend: each series' swatch and its formula, in a corner of the plot no curve passes;
     // else in rows over the plot (three at most: the first beside the y label and the sliders'
     // values); else in the corner fewest cross
@@ -1319,19 +1328,23 @@ export function graphKit() {
     let box = null, rows = null;
     if (items.length) {
       const lw = Math.max(...items.map((it) => it.w)) + 27, lh = items.length * 17 + 2;
-      const corner = () => [[L + 8, T + 4], [L + pw - 6 - lw, T + 4], [L + 8, T + ph - 6 - lh], [L + pw - 6 - lw, T + ph - 6 - lh]].map(([x, y]) => [x, y, hits(x, y, lw, lh)]).reduce((a, b) => (b[2] < a[2] ? b : a));
+      // (never above the plot's top, where the lines over it are: a legend taller than a tiny plot hangs below it instead)
+      const corner = () => [[L + 8, T + 4], [L + pw - 6 - lw, T + 4], [L + 8, Math.max(T + 4, T + ph - 6 - lh)], [L + pw - 6 - lw, Math.max(T + 4, T + ph - 6 - lh)]].map(([x, y]) => [x, y, hits(x, y, lw, lh)]).reduce((a, b) => (b[2] < a[2] ? b : a));
       box = corner();
       if (box[2]) {
-        const R0 = [], hx0 = yShort ? L + ylW / 2 + 14 : L;
-        let x = hx0, end = L + pw - srW;
+        const R0 = Array.from({ length: Math.max(1, voff + vrow) }, () => []), head0 = R0.length, hx0 = yShort ? L + ylW / 2 + 14 : L;
+        let x = vrow ? L : hx0, end = vrow ? L : L + pw - srW;
         for (const it of items) {
           const w = it.w + 21;
-          if (x > (R0.length > 1 ? L : hx0) && x + w > end) { if (R0.length === 3) break; x = L; end = L + pw; R0.push([]); }
-          if (!R0.length) R0.push([]);
+          // (an entry that does not fit goes to the next row; the rows of the y label and the
+          // sliders' values may be left without one: on a narrow figure, a phone's, the first
+          // entry was drawn there all the same, over the sliders' values)
+          if ((R0.length <= head0 || R0[R0.length - 1].length) && x + w > end) { if (R0.length === 2 + head0) break; x = L; end = L + pw; R0.push([]); }
           R0[R0.length - 1].push([it, x]);
           x += w + 16;
         }
-        if (R0.flat().length === items.length && R0.length <= 3) {
+        // (and only while the plot keeps nearly half the picture: else the corner fewest cross)
+        if (R0.flat().length === items.length && R0.length <= 2 + head0 && H - (30 + 16 * (R0.length - 1)) - B >= 0.45 * (H - B - 12)) {
           rows = R0;
           frame(rows.length);
           inkOf();
@@ -1341,7 +1354,11 @@ export function graphKit() {
       if (box) box = [box[0], box[1], lw, lh];
     }
     const clampPx = (v) => Math.max(-1e5, Math.min(1e5, v));
-    const xt = ticks(x0, x1, Math.max(3, Math.round(pw / 80))), yt = R.equal ? ticks(y0, y1, Math.max(3, Math.round(ph / 55))) : yt0;
+    const xt = ticks(x0, x1, Math.max(3, Math.round(pw / 80)));
+    let yt = R.equal ? ticks(y0, y1, Math.max(3, Math.round(ph / 55))) : yt0;
+    // (a plot squeezed under the lines over it, on a figure as narrow as a phone's: fewer ticks
+    // where theirs would run into each other)
+    if (yt.out.length > 2 && ph / (yt.out.length - 1) < 15) yt = ticks(y0, y1, Math.max(2, Math.floor(ph / 18)));
     // grid, then the zero lines, then the frame's two sides
     g.lineWidth = 1;
     g.strokeStyle = GRID;
@@ -1490,7 +1507,9 @@ export function graphKit() {
     }
     g.restore();
     // the lines over the plot: the y label, the legend's rows, the sliders' values
-    if (parts.length) { g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillStyle = INK2; put(g, sr, () => g.tex.sliders(parts), L + pw, HB, 12); }
+    g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillStyle = INK2;
+    if (parts.length) put(g, sr, () => g.tex.sliders(parts), vx(srW0), HB, 12);
+    vlines.forEach((ln, k) => { const r = sliderRuns(ln); g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillStyle = INK2; put(g, r, () => g.tex.sliders(ln), vx(runsW(g, r, 12, true)), HB + 16 * (k + voff), 12); });
     const swatch = (S, x, y) => {
       const col = SLOT[S.slot % SLOT.length];
       g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2;
@@ -1506,7 +1525,8 @@ export function graphKit() {
     };
     if (rows) rows.forEach((row, k) => { for (const [it, x] of row) entry(it, x, HB - 4 + 16 * k); });
     else if (box) items.forEach((it, k) => entry(it, box[0], box[1] + 9 + k * 17));
-    const taken = box ? [box] : [];
+    // (the legend's place, a corner or its rows over the plot: an equilibrium's label keeps off it)
+    const taken = box ? [box] : rows ? rows.flatMap((row, k) => row.map(([it, x]) => [x, HB - 10 + 16 * k, it.w + 21, 12])) : [];
     const meets = (x, y, w, h) => taken.some((r) => x < r[0] + r[2] + 4 && r[0] < x + w + 4 && y < r[1] + r[3] + 2 && r[1] < y + h + 2);
     // each equilibrium's coordinates, beside its dot where no curve, guide or label is
     for (const S of data.series) {
@@ -1515,10 +1535,14 @@ export function graphKit() {
       let best = null;
       [[-8 - w, -6 - h], [8, 6], [8, -6 - h], [-8 - w, 6], [10, -h / 2], [-10 - w, -h / 2], [-w / 2, -10 - h], [-w / 2, 10]].forEach(([dx, dy], k) => {
         const x = px + dx, y = py + dy;
-        const out = x < L + 2 || x + w > L + pw || y < T || y + h > T + ph - 2;
-        const score = hits(x, y, w, h) * 10 + (out ? 1000 : 0) + (meets(x, y, w, h) ? 500 : 0) + k;
+        // (out of the plot by how far: on a narrow plot every place is out, and the nearest is
+        // the one to take)
+        const over = Math.max(0, L + 2 - x) + Math.max(0, x + w - L - pw) + Math.max(0, T - y) + Math.max(0, y + h - T - ph + 2);
+        const score = hits(x, y, w, h) * 10 + (over ? 1000 + over : 0) + (meets(x, y, w, h) ? 500 : 0) + k;
         if (!best || score < best[2]) best = [x, y, score];
       });
+      // and never past the picture's edge, where it would be cut
+      best[0] = Math.max(1, Math.min(best[0], W - w - 1));
       taken.push([best[0], best[1], w, h]);
       g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'top';
       put(g, r, () => g.tex.label(S.label), best[0], best[1], 12);
@@ -1677,7 +1701,9 @@ export function graphKit() {
         }
       }
       // the sliders under the plot, from its left edge to its right
-      const m = '2px ' + Math.round(W - geo.L - geo.pw) + 'px 0 ' + Math.round(geo.L) + 'px';
+      // (on a figure as narrow as a phone's, the whole width, as the style sheet has it: the
+      // plot's is too little for a slider and its value)
+      const m = W <= 240 ? '' : '2px ' + Math.round(W - geo.L - geo.pw) + 'px 0 ' + Math.round(geo.L) + 'px';
       if (row.style.margin !== m) row.style.margin = m;
       // (the time each frame took, for test/graphs.py's budget: 16 ms on a phone while a slider
       // moves; the full drawing once it rests)
@@ -1913,10 +1939,15 @@ const STYLE = [
   'button:hover { text-decoration: underline; }',
   'button:focus-visible { outline: 2px solid #2a78d6; outline-offset: 1px; }',
   '#rk-e { margin: 4px 40px; color: #b3261e; font: 12px system-ui, sans-serif; }',
-  '.rk-dk { color-scheme: dark; }',
+  // (the dark paper's colour, as theme() has it: a dark frame on a page that is not dark gets the
+  // browser's own near black behind it, a black box round the figure on the dark page)
+  '.rk-dk { color-scheme: dark; background: #1e2227; }',
   '.rk-dk body { color: #e4e7eb; }',
   '.rk-dk output { color: #a9b2bc; }',
   '.rk-dk button { color: #8cc4f2; }',
+  // (a figure as narrow as a phone's, 150 px: the sliders take the whole width and Reset goes
+  // under them, where beside them it stood between two rows and pushed their values past the edge)
+  '@media (max-width: 240px) { #rk-s { grid-template-columns: minmax(0, 1fr); margin: 2px 4px 0; } #rk-reset { justify-self: end; } .rk-r { gap: 6px; } }',
   // (the page shows a widget at its zoom, about 0.75 on a phone: 58 px here are 44 on the screen)
   '@media (pointer: coarse) { .rk-r { min-height: 58px; } input[type=range] { height: 58px; } button { min-height: 58px; min-width: 58px; font-size: 15px; } }',
   ''

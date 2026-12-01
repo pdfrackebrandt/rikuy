@@ -77,7 +77,11 @@ export const ribbon = {
   ribbonAtRest(a) {
     // (the page itself with the focus and no selection, as an agent's setSource leaves it when it
     // takes the caret's words away, is no field: the kept place or the document's end stands)
-    if (a && a !== document.body && a !== this.root && a.closest && a.closest('input, textarea, select, math-field, [contenteditable="true"], .pop, [role=dialog], .CodeMirror')) return null;
+    // (a task pane docked beside the page, Styles, Spelling, the Thesaurus, Selection, Help, the
+    // Navigation pane, is no dialog: with the focus in its box or its list the ribbon stays live
+    // for the document's selection, as Word's does; it greyed every button while a word was looked up)
+    const pane = a && a.closest && a.closest('#main > .sp-pane, #main > .stp, #main > .help-pane, #nav');
+    if (a && !pane && a !== document.body && a !== this.root && a.closest && a.closest('input, textarea, select, math-field, [contenteditable="true"], .pop, [role=dialog], .CodeMirror')) return null;
     const sel = getSelection();
     if (sel.rangeCount && !sel.getRangeAt(0).collapsed) return null;
     let rng = null;

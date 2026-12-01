@@ -154,7 +154,11 @@ const fontFile = (stem, bytes) => {
   FONT_FILES.set(data, { name, bytes });
   return { data, name, bytes };
 };
-const F = (family, file, weight, style) => `@font-face{font-family:"${family}";src:url(${fontFile(file.replace(/\.woff2$/, ''), fs.readFileSync(R('build/fonts/' + file))).data}) format("woff2");font-weight:${weight};font-style:${style};font-display:block}`;
+// Every face of the paper with the roman's height above and below the baseline (its own: 935 and
+// 250 thousandths): the faces' own differ (the bold's goes 308 below, the typewriter's 827 above),
+// and a word in bold, in \texttt or in sans serif made its line taller than the others, where TeX
+// keeps every baseline the same distance apart. The glyphs are not touched.
+const F = (family, file, weight, style) => `@font-face{font-family:"${family}";src:url(${fontFile(file.replace(/\.woff2$/, ''), fs.readFileSync(R('build/fonts/' + file))).data}) format("woff2");font-weight:${weight};font-style:${style};font-display:block;ascent-override:93.5%;descent-override:25%}`;
 const fonts = [
   F('Paper Modern Serif', 'cmu-serif-500-roman.woff2', 400, 'normal'),
   F('Paper Modern Serif', 'cmu-serif-500-italic.woff2', 400, 'italic'),

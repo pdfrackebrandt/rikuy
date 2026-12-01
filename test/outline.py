@@ -12,7 +12,8 @@ Show levels, the Outlining toolbar acting on the row chosen, Alt+Shift and the a
 a heading dragged onto another moving its section in one undo), Pages (one thumbnail a page, a
 click goes there), Results (the search's hits; the figures and tables of the options); the Outline
 view (Ctrl+Alt+O: the panel wide, the paragraphs under the headings, View's Outline pressed,
-again to leave it). A heading collapsed on the page (Word's triangle, Alt+Shift+- and +, Expand and
+again to leave it), its rows in the page's words (a citation, a logo, a formula as Word's linear
+format writes it, a list's labels). A heading collapsed on the page (Word's triangle, Alt+Shift+- and +, Expand and
 Collapse all, kept in the browser, followed through edits, opened by Find and by a caret put back
 under it; on a phone by a tap, 44 px). Where dist/tex exists, a promoted heading compiles as the
 level it was given, and a collapsed one's text is still in TeX's PDF.
@@ -194,6 +195,24 @@ def outline_view(page):
     page.get_by_role('button', name='Outline', exact=True).click(); settle(page, 250)
     check('Outline again leaves it: the panel as it was (closed)', not page.evaluate("document.body.classList.contains('nav-outline') || document.body.classList.contains('nav-on')"))
     page.get_by_role('tablist', name='Ribbon', exact=True).get_by_role('tab', name='Home', exact=True).click()
+
+
+# The Outline view's rows say what the page shows: a citation, a logo, a formula, a reference and a
+# list's labels in their words. Built from Find's text (the source's own characters) they dropped
+# every one: "Knuth (1984) designed TeX around" read "designed around".
+WORDS_DOC = WRAP('\\section{Words}\nAs \\cite{knuth} said, \\TeX{} and \\LaTeX{} set $\\alpha + \\beta = \\gamma$ in the line, see~\\eqref{eq:v}.\nThen $\\hat{\\beta} = (X^\\top X)^{-1} X^\\top y$ and $\\mathbb{E}[y]$ with a note\\footnote{A note.} and on.\nLast $\\vec{v}\\cdot\\vec{w}$ and $\\alpha\\hat{x}$ here.\n\\begin{equation}\n  V(k) = \\max_{c} \\bigl\\{ u(c) \\bigr\\} \\label{eq:v}\n\\end{equation}\n\\begin{itemize}\n\\item First point.\n\\item Second point.\n\\end{itemize}\n\n\\begin{thebibliography}{9}\n\\bibitem{knuth} D. Knuth. The TeXbook.\n\\end{thebibliography}')
+
+
+def outline_words(page):
+    load_doc(page, WORDS_DOC); click_text(page, 'said', 1)
+    page.keyboard.press('Control+Alt+o'); settle(page, 350)
+    rows = page.evaluate("[...document.querySelectorAll('#nv-view .nv-txt')].map((b) => b.textContent)")
+    check('the Outline view\'s rows keep a citation, the logos, a formula and a reference: "As [1] said, TeX and LaTeX set α+β=γ in the line, see (1)."', any(r.startswith('As [1] said, TeX and LaTeX set α+β=γ in the line, see (1).') for r in rows), rows)
+    check('a display equation\'s row has its number and its formula as Word writes it: "Equation (1): V(k)=max_c{u(c)}"', 'Equation (1): V(k)=max_c{u(c)}' in rows, rows)
+    check('a list\'s row has its labels set off from the words: "• First point. • Second point."', '• First point. • Second point.' in rows, rows)
+    check('accents, \\top and \\mathbb as Word\'s linear format writes them, a footnote\'s mark raised: "As [1] said, ... Then β̂=(X^⊤X)^(-1)X^⊤y and 𝔼[y] with a note¹ and on."', any('Then β̂=(X^⊤X)^(-1)X^⊤y and 𝔼[y] with a note¹ and on.' in r for r in rows), rows)
+    check('an accent after a command stays its own: "v⃗⋅w⃗ and αx̂", not "v⃗\\\\cdotw⃗"', any(r.endswith('Last v⃗⋅w⃗ and αx̂ here.') for r in rows), rows)
+    page.keyboard.press('Control+Alt+o'); settle(page, 250)
 
 
 def review(page):
@@ -465,7 +484,7 @@ def run():
         browser, page, errors = open_page(p)
         until(page, FONTS); settle(page, 200, full=True)
         os.makedirs(SHOTS, exist_ok=True)
-        for f in (promote_demote, moves, heading_menu, pane, outline_view, review, collapse, fold_review, hunt, pdf_check):
+        for f in (promote_demote, moves, heading_menu, pane, outline_view, outline_words, review, collapse, fold_review, hunt, pdf_check):
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])
         check('no page errors', not [e for e in errors if 'tree.wasm' not in e and 'TeX' not in e], errors[:4])
