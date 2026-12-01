@@ -1185,7 +1185,19 @@ def real2(page):
         r = page.evaluate('window.__r')
         kept = page.evaluate("!!window.rikuy.lastPdf && !!document.querySelector('#pdf-host canvas, #pdf-host .pdf-page, #pdf-host img')")
         check('real2: at its limit it stops, keeps the last PDF and lists why', not r['ok'] and any('stopped' in x and 'last one made' in x for x in r['problems']) and kept, (r, kept))
+        # (verification nit) with no PDF made yet it says so, never "the PDF shown"; the stop's note goes
+        # as the next run starts
+        page.evaluate('() => { window.rikuy.lastPdf = null; }')
+        page.evaluate("() => { window.__r = null; window.rikuy.api.compile().then((r) => { window.__r = { ok: r.ok, problems: r.problems.map((p) => p.message) }; }); }")
+        until(page, '() => !!window.__r', timeout=60000)
+        r = page.evaluate('window.__r')
+        check('real2: stopped with no PDF yet, it says none was made', any('No PDF has been made yet' in x for x in r['problems']) and not any('PDF shown' in x for x in r['problems']), r)
         page.evaluate('window.rikuy.texLimit = 0')
+        load_doc(page, Dl2)
+        page.evaluate("() => { window.__r = null; window.rikuy.api.compile().then((r) => { window.__r = r.ok; }); }")
+        until(page, "() => document.getElementById('pdf-msg').hidden || !/Stopped after/.test(document.getElementById('pdf-msg').textContent)", timeout=20000)
+        check('real2: the stop\'s note goes as the next run starts', page.evaluate("document.getElementById('pdf-msg').hidden || !/Stopped after/.test(document.getElementById('pdf-msg').textContent)"), page.evaluate("document.getElementById('pdf-msg').textContent"))
+        until(page, '() => window.__r !== null', timeout=120000)
         page.set_default_timeout(30000)
     # (review blocker 1) a deletion from a heading's or a theorem's words to the end of a list's last
     # item takes the list whole: its items alone went, \begin{itemize}\end{itemize} stood empty, and

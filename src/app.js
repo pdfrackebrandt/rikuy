@@ -8528,6 +8528,8 @@ class App {
     this.stopped = false;
     const gen = this.pdfGen || 0;
     const st = $('#pdf-status'), bar = $('#pdf-prog'), msg = $('#pdf-msg');
+    // (a stop's note goes as the next run starts: it said "Stopped after 8 s" while that ran)
+    if (msg.dataset.stop) { msg.hidden = true; delete msg.dataset.stop; }
     let said = ''; // how the run ended, for the "PDF status" line
     // (the text and engine as the run starts; the shell escape mode once the project's mark is read)
     let sig = this.pdfSigNow();
@@ -8647,10 +8649,11 @@ class App {
         st.innerHTML = '<b>' + (this.engineLabel || 'TeX') + '</b> stopped';
         msg.hidden = false; msg.classList.remove('ok');
         msg.innerHTML = '<b>Stopped after ' + Math.round((Date.now() - this.compileStart) / 1000) + ' s.</b> A loop in a macro, or a very long document, keeps TeX busy.' + (this.lastPdf ? ' The PDF shown is the last one TeX made.' : '');
+        msg.dataset.stop = '1';
         said = st.textContent + '. ' + msg.textContent;
         // (and a problem in the list, so the person sees why there is no new PDF: the last one made
         // stays in the pane, and a script asking for the PDF reads why)
-        const why2 = (this.stopAuto ? (this.engineLabel || 'TeX') + ' ran without finishing and was stopped' : (this.engineLabel || 'TeX') + ' was stopped') + ' after ' + Math.round((Date.now() - this.compileStart) / 1000) + ' s: a loop in a macro (a list inside an inline list, a command that calls itself) or a very long document keeps it busy. The PDF shown is the last one made.';
+        const why2 = (this.stopAuto ? (this.engineLabel || 'TeX') + ' ran without finishing and was stopped' : (this.engineLabel || 'TeX') + ' was stopped') + ' after ' + Math.round((Date.now() - this.compileStart) / 1000) + ' s: a loop in a macro (a list inside an inline list, a command that calls itself) or a very long document keeps it busy.' + (this.lastPdf ? ' The PDF shown is the last one made.' : ' No PDF has been made yet.');
         this.lastCompile.failed = why2;
         this.texIssues = [{ sev: 'error', f: this.main, p: 0, line: null, msg: why2, key: 'tex:stopped', tex: true }];
         this.problemsSoon();
