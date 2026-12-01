@@ -457,7 +457,18 @@ export const methods = {
   // items of its list after it, as Word gives pasted paragraphs the list's bullets. They went in
   // as paragraphs of the one item, under its words with no bullet. t as it will be written, at
   // at: t again, or with its blank lines made \item.
-  listPaste(f, at, t) {
+  // sel: the selection pasted over ([a, b] in the text before its deletion), or null: the items
+  // are made only where it lies in one item's words. Pasted over a selection from an item out past
+  // its list's end, they were written where the deletion had taken the list's \begin and \end,
+  // TeX's "Lonely \item" (review W3): there the list goes in as it was copied
+  listPaste(f, at, t, sel) {
+    if (sel) {
+      const src = this.src(f);
+      let X = null;
+      for (const B of this.renderer.blocks) if (B.f === f && B.s <= sel[0] && sel[0] <= B.e && (!X || B.s > X.s)) X = B;
+      const ch = X ? chainAt(readLists(src, X.s, X.e, this.model && this.model.userSigs), sel[0]) : [], I = ch[ch.length - 1], it = I && I.L.items[I.k];
+      if (!it || sel[0] < (it.lab ? it.lab.e : it.s + 5) || sel[1] > it.e || it.lists.some((L) => L.s < sel[1] && sel[0] < L.e)) return t;
+    }
     // A list pasted into an item (from a web page, Word's numbered paragraphs, "1. " lines): its
     // items join the item's list, the first one's words at the caret, numbered on, as Word gives
     // pasted list paragraphs the list's numbers. It went in as a list nested in the item, glued

@@ -4367,7 +4367,7 @@ class App {
     if (!raw && /^[A-Za-z]/.test(t) && endsWithControlWord(src, at)) t = '{}' + t;
     if (!raw && /^[[*]/.test(t) && grabsBracket(src, at, t[0])) t = '{' + t[0] + '}' + t.slice(1);
     // (paragraphs pasted into a list item: items of its list, src/cmd/lists.js listPaste)
-    if (!raw) t = this.listPaste(c.f, at, t);
+    if (!raw) t = this.listPaste(c.f, at, t, c.collapsed ? null : [c.a, c.b]);
     const removedBefore = edits.filter((ed) => ed.e <= at).reduce((s, ed) => s + (ed.e - ed.s), 0);
     const pk = raw ? [] : this.pastePackages(t), grew = pk.filter((x) => x.f === c.f && x.s <= at).reduce((n, x) => n + x.t.length - (x.e - x.s), 0);
     // (words over a selection from inline code's start or end into the words after it: one edit
