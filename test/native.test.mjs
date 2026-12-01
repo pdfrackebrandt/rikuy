@@ -152,6 +152,17 @@ check('\\constructor{a} is an unknown command with its argument', parseJS('\\con
 // ---- searches that once ran to the end for every occurrence -------------------------------------
 // (each of these took 2 to 7 seconds, in JavaScript, in the core or both, before the searches
 // were remembered: a crafted file a stranger can send, parsed again at every keystroke)
+// Each is timed against a plain text of the same length parsed just before in the same process,
+// not against a clock: a runner three times slower slows both alike (a fixed 1500 ms once failed
+// on a slow runner with nothing changed). A search run to the end from every occurrence makes the
+// crafted text hundreds of times slower than the plain one (\( without \) with nextAt's memory
+// taken out: 6.6 s against 23 ms, 280 times; a $ that never closes without MATH_BUDGET: 13.7 s
+// against 34 ms, 400 times); today the slowest is that $ at about 10 times, each $ reading up to
+// MATH_SCAN units. Up to three tries, so a pause of the machine in one measurement is not a failure.
+const PLAIN = 'a \\(x\\) \\[y\\] \\x[o] $z$ \\verb|{| \\begin{equation}w\\end{equation} ', SLOWER = 50;
+const took = (f) => { const t = performance.now(); const r = f(); return [performance.now() - t, r]; };
+const fastest = (f) => Math.min(took(f)[0], took(f)[0], took(f)[0]);
+let worstJS = 0, worstC = 0;
 for (const [name, s] of [['\\( without \\)', 'a\\('.repeat(40000)], ['\\[ without \\]', 'a\\['.repeat(40000)], ['an unknown command\'s [ without ]', 'a\\x['.repeat(40000)],
   ['\\begin{equation} without its end', '\\begin{equation}'.repeat(20000)], ['\\begin{verbatim} without its end, \\end { verbatim } spaced', '\\begin{verbatim}x\\end { verbatim }'.repeat(2) + '\\begin{verbatim}'.repeat(20000)],
   ['\\newcommand{\\a}[ without ]', '\\newcommand{\\a}['.repeat(20000)],
@@ -161,14 +172,21 @@ for (const [name, s] of [['\\( without \\)', 'a\\('.repeat(40000)], ['\\[ withou
   // 8000 raw environments of 8000 names, none ended (2.3 s in JavaScript, 4.6 s in the core)
   ['8000 raw environments of different names without their end', (() => { const nm = (k) => 'e' + k.toString(26).replace(/[0-9]/g, (d) => 'qrstuvwxyz'[d]); let u = '', d = ''; for (let k = 0; k < 8000; k++) { u += '\\begin{' + nm(k) + '}'; d += '\\newenvironment{' + nm(k) + '}{\\tikz}{}\n'; } return u + d; })()]]) {
   const sigs = scanUserSigs(s, {});
-  let t = performance.now();
-  const js = JSON.stringify(parseJS(s, sigs));
-  const tJS = performance.now() - t;
-  t = performance.now();
-  const c = JSON.stringify(nativeParse(s, sigs, true));
-  const tC = performance.now() - t;
-  check(name + ': JavaScript in ' + tJS.toFixed(0) + ' ms, the core in ' + tC.toFixed(0) + ' ms (under 1500 each), the same tree', tJS < 1500 && tC < 1500 && js === c, [tJS, tC, js === c]);
+  const plain = PLAIN.repeat(Math.ceil(s.length / PLAIN.length)).slice(0, s.length), plainSigs = scanUserSigs(plain, {});
+  let js, c, xJS = Infinity, xC = Infinity, said = '';
+  for (let k = 0; k < 3 && (xJS > SLOWER || xC > SLOWER); k++) {
+    const pJS = fastest(() => JSON.stringify(parseJS(plain, plainSigs)));
+    const [tJS, j] = took(() => JSON.stringify(parseJS(s, sigs)));
+    const pC = fastest(() => JSON.stringify(nativeParse(plain, plainSigs, true)));
+    const [tC, n] = took(() => JSON.stringify(nativeParse(s, sigs, true)));
+    if (k === 0) { js = j; c = n; }
+    xJS = Math.min(xJS, tJS / pJS); xC = Math.min(xC, tC / pC);
+    said += (k ? '; ' : '') + 'JavaScript ' + tJS.toFixed(0) + ' ms against ' + pJS.toFixed(0) + ', the core ' + tC.toFixed(0) + ' against ' + pC.toFixed(0);
+  }
+  worstJS = Math.max(worstJS, xJS); worstC = Math.max(worstC, xC);
+  check(name + ': JavaScript ' + xJS.toFixed(1) + ' and the core ' + xC.toFixed(1) + ' times a plain text of its length (at most ' + SLOWER + '), the same tree', xJS <= SLOWER && xC <= SLOWER && js === c, said + '; same tree ' + (js === c));
 }
+console.log('crafted texts: at most ' + worstJS.toFixed(1) + ' times a plain text of their length in JavaScript, ' + worstC.toFixed(1) + ' in the core (' + SLOWER + ' fails)');
 
 // a formula of any length closes while the failed scans are under their budget: a polynomial of
 // computer algebra in $$, 8879 units on one line, is one formula (it was broken text under a fixed
