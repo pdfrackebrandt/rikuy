@@ -25,7 +25,7 @@ const atoms = (M) => { const out = []; const walk = (x) => { if (Array.isArray(x
 const W = (pre, body) => '\\documentclass{article}\n' + pre + '\\begin{document}\n' + body + '\n\\end{document}\n';
 
 ok('fields: each is drawn as TeX prints it, the page and the pages left to the layout', () => {
-  const M = buildModel({ main: 'paper.tex', files: new Map([['paper.tex', W('\\usepackage{titling}\n\\title{A \\textbf{Big} Title}\n\\author{Ann \\and Bob}\n', '\\section{One}\n\\subsection{Two}\nP \\thepage{} of \\pageref{LastPage}, \\thesection{} \\thesubsection{}, \\jobname, \\thetitle{}, \\theauthor{}, \\thedate{}.')]]) });
+  const M = buildModel({ main: 'paper.tex', files: new Map([['paper.tex', W('\\usepackage{titling}\n\\usepackage{lastpage}\n\\title{A \\textbf{Big} Title}\n\\author{Ann \\and Bob}\n', '\\section{One}\n\\subsection{Two}\nP \\thepage{} of \\pageref{LastPage}, \\thesection{} \\thesubsection{}, \\jobname, \\thetitle{}, \\theauthor{}, \\thedate{}.')]]) });
   const a = atoms(M).map((x) => [x.text, x.fld || '']);
   assert.deepEqual(a, [['1', 'page'], ['1', 'pages'], ['1', ''], ['1.1', ''], ['paper', ''], ['A Big Title', ''], ['Ann, Bob', ''], [' ', '']]);
   // \thedate with no \date: titling prints nothing, and so does the page

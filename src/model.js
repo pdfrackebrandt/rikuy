@@ -85,6 +85,8 @@ const LAYOUT_REGS = ['columnseprule', 'columnsep', 'baselineskip', 'lineskip', '
   'textfloatsep', 'intextsep', 'floatsep', 'labelsep', 'labelwidth', 'itemindent', 'listparindent', 'unitlength', 'jot', 'mathsurround', 'parfillskip',
   'hfuzz', 'vfuzz', 'hbadness', 'vbadness', 'brokenpenalty', 'predisplaypenalty', 'postdisplaypenalty', 'relpenalty', 'binoppenalty', 'overfullrule'];
 const INVIS = new Set([...LAYOUT_REGS,
+  // (changepage's and KOMA's indents as commands, \adjustwidth{..}{..}..\endadjustwidth: no words)
+  'adjustwidth', 'endadjustwidth', 'addmargin', 'endaddmargin', 'ignorespaces', 'goodbreak',
   'label', 'index', 'glossary', 'nomenclature', 'nocite', 'phantomsection', 'protect', 'relax', 'indent', 'sloppy', 'fussy',
   'frenchspacing', 'makeatletter', 'makeatother', 'raggedright', 'raggedleft', 'addcontentsline', 'setlength',
   'addtolength', 'setcounter', 'addtocounter', 'stepcounter', 'refstepcounter', 'hypersetup', 'pagestyle',
@@ -127,13 +129,106 @@ const CITE_CMDS = new Set(['cite', 'citet', 'citep', 'citealt', 'citealp', 'cite
 // nothing (acronym's \acused and \acreset, acro's \acuse, glossaries' \glsadd, \glsreset, \glsunset)
 const GLS_CMDS = /^(?:[aA]c(?:[slf]|fi)?p?\*?|ac[sl]u|[iI]ac|[gG]ls(?:pl)?|GLS(?:pl)?|[gG]ls(?:text|first|plural|firstplural|name|symbol|desc|useri)|GLS(?:text|name)|[aA]cr(?:short|long|full)(?:pl)?|ACR(?:short|long|full)(?:pl)?|[gG]lsentry(?:name|text|short|long|plural|symbol|desc)|[gG]lsxtr(?:short|long|full)(?:pl)?|glsadd|acused|acuse|acreset|glsreset|glsunset)$/;
 const GLS_SILENT = /^(?:glsadd|acused|acuse|acreset|glsreset|glsunset)$/;
-const REF_CMDS = new Set(['ref', 'eqref', 'pageref', 'cref', 'Cref', 'autoref', 'nameref', 'vref', 'Vref', 'labelcref']);
+const REF_CMDS = new Set(['ref', 'eqref', 'pageref', 'cref', 'Cref', 'autoref', 'nameref', 'vref', 'Vref', 'labelcref', 'subref', 'cpageref', 'Cpageref']);
 const SECTIONS = { part: -1, chapter: 0, section: 1, subsection: 2, subsubsection: 3, paragraph: 4, subparagraph: 5 };
 // memoir's \setsecnumdepth{…} names
 const SECDEPTH = { ...SECTIONS, book: -2, none: -10, all: 10 };
 // commands that end a line of text: an environment followed by one stands alone (Builder.flow)
 const BLOCK_CMDS = /^(par|item|maketitle|tableofcontents|listoffigures|listoftables|newpage|clearpage|cleardoublepage|pagebreak|appendix|frontmatter|mainmatter|backmatter|bibliography|printbibliography|bigskip|medskip|smallskip|vspace|input|include|subfile|hrule|caption|captionof)$/;
-const LIST_ENVS = new Set(['itemize', 'enumerate', 'description', 'compactitem', 'compactenum', 'inparaenum', 'asparaenum', 'enumerate*', 'itemize*', 'description*']);
+const LIST_ENVS = new Set(['itemize', 'enumerate', 'description', 'compactitem', 'compactenum', 'inparaenum', 'asparaenum', 'enumerate*', 'itemize*', 'description*', 'dinglist', 'dingautolist', 'Pilist', 'Piautolist', 'list', 'trivlist']);
+const ENDPE = /^(itemize|enumerate|description|compactitem|compactenum|compactdesc|asparaitem|asparaenum|asparadesc|dinglist|dingautolist|Pilist|Piautolist|list|trivlist|quote|quotation|verse|center|flushleft|flushright|verbatim\*?|Verbatim|LVerbatim|lstlisting|minted|tabbing|mdframed|thebibliography)$/;
+// blindtext's filler in the document's language (English or German where babel or polyglossia sets
+// it, Latin's lorem ipsum otherwise), and the sentences its \Blindtext puts before the second, third
+// and fourth of every four paragraphs, as the package prints them
+const BLIND = {
+  la: { pre: ['', '', '', ''], text: 'Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Etiam lobortis facilisis sem. Nullam nec mi et neque pharetra sollicitudin. Praesent imperdiet mi nec ante. Donec ullamcorper, felis non sodales commodo, lectus velit ultrices augue, a dignissim nibh lectus placerat pede. Vivamus nunc nunc, molestie ut, ultricies vel, semper in, velit. Ut porttitor. Praesent in sapien. Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Duis fringilla tristique neque. Sed interdum libero ut metus. Pellentesque placerat. Nam rutrum augue a leo. Morbi sed elit sit amet ante lobortis sollicitudin. Praesent blandit blandit mauris. Praesent lectus tellus, aliquet aliquam, luctus a, egestas a, turpis. Mauris lacinia lorem sit amet ipsum. Nunc quis urna dictum turpis accumsan semper.' },
+  en: { pre: ['', 'This is the second paragraph.', 'And after the second paragraph follows the third paragraph.', 'After this fourth paragraph, we start a new paragraph sequence.'], text: 'Hello, here is some text without a meaning. This text should show what a printed text will look like at this place. If you read this text, you will get no information. Really? Is there no information? Is there a difference between this text and some nonsense like \u201cHuardest gefburn\u201d? Kjift \u2013 not at all! A blind text like this gives you information about the selected font, how the letters are written and an impression of the look. This text should contain all letters of the alphabet and it should be written in of the original language. There is no need for special content, but the length of words should match the language.' },
+  de: { pre: ['', 'Das hier ist der zweite Absatz.', 'Und nun folgt \u2013 ob man es glaubt oder nicht \u2013 der dritte Absatz.', 'Nach diesem vierten Absatz beginnen wir eine neue Z\u00e4hlung.'], text: 'Dies hier ist ein Blindtext zum Testen von Textausgaben. Wer diesen Text liest, ist selbst schuld. Der Text gibt lediglich den Grauwert der Schrift an. Ist das wirklich so? Ist es gleichg\u00fcltig, ob ich schreibe: \u201eDies ist ein Blindtext\u201c oder \u201eHuardest gefburn\u201c? Kjift \u2013 mitnichten! Ein Blindtext bietet mir wichtige Informationen. An ihm messe ich die Lesbarkeit einer Schrift, ihre Anmutung, wie harmonisch die Figuren zueinander stehen und pr\u00fcfe, wie breit oder schmal sie l\u00e4uft. Ein Blindtext sollte m\u00f6glichst viele verschiedene Buchstaben enthalten und in der Originalsprache gesetzt sein. Er muss keinen Sinn ergeben, sollte aber lesbar sein. Fremdsprachige Texte wie \u201eLorem ipsum\u201c dienen nicht dem eigentlichen Zweck, da sie eine falsche Anmutung vermitteln.' }
+};
+// (a word a piece: the layout cuts a paragraph between its pieces, so a long filler runs over pages)
+const blindWords = (t) => t.split(/(?<= )/).map((w) => ({ k: 'chr', text: w }));
+function blindOf(opts) {
+  const lang = opts.babel && (opts.lang === 'en' || opts.lang === 'de') ? opts.lang : 'la';
+  return { lang, ...BLIND[lang] };
+}
+// picture mode's \line(a,b){l} and \vector from (x, y), in points: l is how far it goes across (up
+// for a vertical one), as LaTeX reads it; null where the slope or length is not read
+function picLine(name, x, y, slope, len, ul) {
+  const [a, b] = String(slope).split(',').map((v) => parseFloat(v)), l = parseFloat(len) * ul;
+  if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(l) || (a === 0 && b === 0)) return null;
+  const dx = a === 0 ? 0 : Math.sign(a) * l, dy = a === 0 ? Math.sign(b) * l : (l * b) / Math.abs(a);
+  return { t: 'line', x1: x, y1: y, x2: x + dx, y2: y + dy, arrow: name === 'vector' };
+}
+// what one \put places at (x, y) (points), from its argument's source: a line, an arrow, a circle
+// (\circle* filled), a \framebox, \dashbox or \makebox of (w,h) with its words where [pos] puts
+// them, an \oval, or words whose baseline starts there
+function picObject(t, x, y, ul, fs) {
+  let m = /^\\(line|vector)\s*\(([^()]{1,40})\)\s*\{([^{}]{1,20})\}$/.exec(t);
+  if (m) return picLine(m[1], x, y, m[2], m[3], ul);
+  m = /^\\circle(\*?)\s*\{([^{}]{1,20})\}$/.exec(t);
+  if (m) { const d = parseFloat(m[2]) * ul; return Number.isFinite(d) ? { t: 'circle', cx: x, cy: y, r: d / 2, fill: !!m[1] } : null; }
+  m = /^\\(framebox|makebox|dashbox\s*\{[^{}]{1,20}\})\s*\(([^()]{1,40})\)\s*(?:\[([a-z]{1,2})\])?\s*\{([\s\S]{0,400})\}$/.exec(t);
+  if (m) {
+    const [w, h] = m[2].split(',').map((v) => parseFloat(v) * ul);
+    if (!Number.isFinite(w) || !Number.isFinite(h)) return null;
+    return { t: 'box', x, y, w, h, frame: m[1][0] === 'f' ? 'solid' : m[1][0] === 'd' ? 'dash' : '', pos: m[3] || '', text: texToPlain(m[4]).trim() };
+  }
+  // (\oval[part]: t, b, l, r or two of them, the half or the quarter drawn; its corners at most 20pt
+  // round, LaTeX's circle font's)
+  m = /^\\oval\s*(?:\[[^\]]*\]\s*)?\(([^()]{1,40})\)\s*(?:\[([tblr]{1,2})\])?/.exec(t);
+  if (m) { const [w, h] = m[1].split(',').map((v) => parseFloat(v) * ul); return Number.isFinite(w) && Number.isFinite(h) ? { t: 'oval', x: x - w / 2, y: y - h / 2, w, h, r: Math.min(w, h, 40) / 2, part: m[2] || '' } : null; }
+  if (!/^\\(qbezier|bezier|graphpaper|multiput|put)\b/.test(t)) { const s = texToPlain(t).trim(); if (s) return { t: 'text', x, y, text: s.slice(0, 400), fs }; }
+  return null;
+}
+// fnpct: a full stop, comma, semicolon or colon right after footnote marks goes before them
+// ("word.\u00b9"), and a space between two marks goes; the run's words keep their places in the source
+function fnpctSwap(out) {
+  for (let i = 0; i < out.length; i++) {
+    if (!out[i] || out[i].k !== 'fn') continue;
+    let j = i + 1;
+    for (;;) {
+      const x = out[j];
+      if (x && x.k === 'fn') { j++; continue; }
+      if (x && x.k === 'chr' && x.cls === 'fnsep') { j++; continue; }
+      if (x && x.k === 'seg' && /^\s+$/.test(x.t) && out[j + 1] && out[j + 1].k === 'fn') { out.splice(j, 1); continue; }
+      break;
+    }
+    const n = out[j];
+    if (n && n.k === 'seg' && typeof n.t === 'string' && /^[.,;:]/.test(n.t) && Array.isArray(n.map) && n.map.length === 2 * n.t.length) {
+      const p = { ...n, t: n.t[0], map: n.map.slice(0, 2) };
+      if (n.t.length > 1) out[j] = { ...n, t: n.t.slice(1), map: n.map.slice(2) }; else out.splice(j, 1);
+      out.splice(i, 0, p);
+      j++;
+    }
+    i = j;
+  }
+  return out;
+}
+// pifont's ZapfDingbats (\ding{n}, \Pisymbol{pzd}{n}): the character Unicode has for each of its
+// slots, as Adobe's table (zdingbat.txt) gives it; '' where TeX's pzdr has none (127, 128 to 160,
+// 240, 255: TeX prints nothing there, "Missing character" in its log)
+export function zapf(n) {
+  if (!(n >= 32 && n <= 254)) return '';
+  const X = { 0x25: 0x260E, 0x2A: 0x261B, 0x2B: 0x261E, 0x48: 0x2605, 0x6C: 0x25CF, 0x6E: 0x25A0, 0x73: 0x25B2, 0x74: 0x25BC, 0x75: 0x25C6, 0x77: 0x25D7,
+    0xA8: 0x2663, 0xA9: 0x2666, 0xAA: 0x2665, 0xAB: 0x2660, 0xD5: 0x2192, 0xD6: 0x2194, 0xD7: 0x2195 };
+  let u = X[n];
+  if (u == null) {
+    if (n === 32) u = 32;
+    else if (n <= 0x7E) u = 0x26E0 + n;
+    else if (n >= 0xA1 && n <= 0xA7) u = 0x26C0 + n;
+    else if (n >= 0xAC && n <= 0xB5) u = 0x2460 + n - 0xAC;
+    else if (n >= 0xB6 && n <= 0xD4) u = 0x2776 + n - 0xB6;
+    else if (n >= 0xD8 && n <= 0xEF) u = 0x2798 + n - 0xD8;
+    else if (n >= 0xF1 && n <= 0xFE) u = 0x27B1 + n - 0xF1;
+  }
+  return u ? String.fromCodePoint(u) : '';
+}
+// a number as \char reads it: 46, '56 (octal), "2E (hex), `x (a character's code); NaN otherwise
+function charNum(t) {
+  t = String(t).trim();
+  const m = /^(?:(\d{1,5})|'([0-7]{1,6})|"([0-9A-Fa-f]{1,5})|`\\?(.))$/.exec(t);
+  return !m ? NaN : m[1] ? +m[1] : m[2] ? parseInt(m[2], 8) : m[3] ? parseInt(m[3], 16) : m[4].codePointAt(0);
+}
 const DEFAULT_THMS = {
   theorem: 'Theorem', lemma: 'Lemma', proposition: 'Proposition', corollary: 'Corollary', definition: 'Definition',
   assumption: 'Assumption', remark: 'Remark', example: 'Example', claim: 'Claim', conjecture: 'Conjecture',
@@ -672,6 +767,8 @@ function incremental(project, hint) {
   // the last build made, whose target stood before it, and a reference after it in the paragraph
   // reads that, not the empty target of a builder that saw nothing before)
   B.labels = new Map(hint.labels);
+  // (where the paragraph built again has its \labels now: Builder.label notes them here)
+  B.seenAt = new Map();
   if (H.refIndex) B._refIndex = H.refIndex;
   B.dir = it.dir || 'ltr';
   B.userSigs = userSigs;
@@ -724,6 +821,17 @@ function incremental(project, hint) {
     // words hold none)
     for (const k of ['captions', 'endnotes', 'indexEntries']) if (hint[k]) r[k] = hint[k].map((x) => (x.f === f && x.s >= U.e ? { ...x, s: x.s + d } : x));
     if (hint.ixAt != null && hint.ixFile === f && hint.ixAt >= U.e) r.ixAt = hint.ixAt + d;
+    // (where each \label stands, for \pageref: those after the paragraph move with it, those in it
+    // are where the paragraph built again found them)
+    if (hint.labels) {
+      const L = new Map();
+      for (const [k, v] of hint.labels) {
+        if (v.f !== f || v.at == null || v.at < U.s) L.set(k, v);
+        else if (v.at >= U.e) L.set(k, { ...v, at: v.at + d });
+        else L.set(k, B.seenAt.has(k) ? { ...v, at: B.seenAt.get(k) } : v);
+      }
+      r.labels = L;
+    }
     if (hint.docBody) r.docBody = { ...hint.docBody, e: hint.docBody.e + d };
   }
   Object.defineProperty(r, '_incr', { value: { main: f, files: new Map(files), tree: nodes, sigKey: H.sigKey, userSigs, failed, keys: H.keys, bibItems: H.bibItems, refIndex: B._refIndex || H.refIndex, fontFams: H.fontFams || null } });
@@ -872,7 +980,7 @@ class Builder {
     this.depthLimit = 0;
     this.opts = {
       cls: 'article', paper: 'letter', pt: 10, margins: null, spread: 1, parskip: 0, parindent: null,
-      lang: 'en', citeStyle: 'numeric', natbib: false, biblatex: false, bibstyle: 'plain', numberSecs: true,
+      lastpage: false, lang: 'en', citeStyle: 'numeric', natbib: false, biblatex: false, bibstyle: 'plain', numberSecs: true,
       secnumdepth: 3, cleveref: false, twocolumn: false, titlepage: false, sort: true, aysep: ','
     };
     this.included = new Set();
@@ -1040,6 +1148,8 @@ class Builder {
       else if (nd.name === 'usepackage' || nd.name === 'RequirePackage') {
         for (const p of this.argText(c, nd.args[1]).split(',')) {
           if (this.styFile(p.trim())) this.preFile(this.styFile(p.trim()), true);
+          // (amsthm loaded by the project's own .sty or .cls: its theorem heads)
+          if (p.trim() === 'amsthm') this.opts.amsthm = true;
           // (the project's own class or package may load what lays out the page or sets its sheet)
           if (p.trim() === 'geometry') this.geometry(this.argText(c, nd.args[0]));
           if (!this.styFile(p.trim()) && setsMedia(p.trim(), optsOf(this.argText(c, nd.args[0])))) this.opts.media = true;
@@ -1086,6 +1196,10 @@ class Builder {
       case 'definecolor': this.defColor(nd, ctx); break;
       case 'documentclass': {
         O.cls = A(1).trim() || 'article';
+        // (the AMS classes load amsthm themselves)
+        if (/^ams(art|book|proc)$/.test(O.cls)) O.amsthm = true;
+        // (letter.cls: no indent, 0.7em between paragraphs)
+        if (O.cls === 'letter') { O.parindent = 0; O.parskip = 0.7; }
         this.classOpts(A(0));
         // a class that comes with the project and loads a standard one (\LoadClass{book}) is laid
         // out as that one: chapters, numbered 1.1. Its own new commands are known too.
@@ -1120,6 +1234,14 @@ class Builder {
         const op = A(0);
         for (const p of pk) {
           if (p === 'siunitx') Object.assign(this.siOpts, siOptions(op));
+          if (p === 'amsthm') O.amsthm = true;
+          if (p === 'subfigure') O.subfigure = true;
+          if (p === 'subcaption') O.subcaption = true;
+          if (p === 'lastpage' || p === 'pageslts' || p === 'zref-lastpage') O.lastpage = true;
+          if (p === 'pict2e') O.pict2e = true;
+          // (footmisc's multiple and fnpct: two footnote marks side by side print a comma between)
+          if ((p === 'footmisc' && /(^|,)\s*multiple\s*(,|$)/.test(op)) || p === 'fnpct') O.fnMultiple = true;
+          if (p === 'fnpct') O.fnpct = true;
           if (p === 'natbib') {
             O.natbib = true;
             if (/numbers/.test(op)) O.forceNumeric = true;
@@ -1154,6 +1276,7 @@ class Builder {
           if (!this.styFile(p) && setsMedia(p, optsOf(op))) O.media = true;
           // (typearea's paper is A4 where the class's options give none)
           if (p === 'typearea' && !O.paperByClass) O.paper = 'a4';
+          if (p === 'babel' || p === 'polyglossia') O.babel = true;
           if (p === 'babel') {
             const langs = op.split(',').map((x) => x.trim()).filter(Boolean);
             const last = langs[langs.length - 1] || 'english';
@@ -1202,6 +1325,10 @@ class Builder {
       case 'date': this.meta.date = { nd, ctx, a: nd.args[0] }; O.docInfo = { ...O.docInfo, date: A(0).slice(0, 300) }; break;
       // (KOMA-Script's subtitle, under the title: the title block's Subtitle, R2)
       case 'subtitle': this.meta.subtitle = { nd, ctx, a: nd.args.find((x) => x && x.nodes) || null }; break;
+      // (the letter class's sender: \address and \signature, printed by \opening and \closing)
+      // (a counter reset by another, \newcounter{exa}[section]: Builder.userEnv)
+      case 'newcounter': if (nd.args[1] && nd.args[1].o) (this.ucParent || (this.ucParent = {}))[A(0).trim()] = A(1).trim(); break;
+      case 'address': case 'signature': case 'name': if (O.cls === 'letter') this.meta[nd.name] = { nd, ctx, a: nd.args.find((x) => x && !x.o) || null }; break;
       case 'setcounter': if (A(0).trim() === 'secnumdepth') { O.secnumdepth = parseInt(A(1), 10); O.secnumdepthSet = true; } else if (A(0).trim() === 'maxsecnumdepth') O.maxsecnumdepth = parseInt(A(1), 10); break;
       // memoir's own: by a sectioning name, none or all
       case 'setsecnumdepth': { const v = SECDEPTH[A(0).trim()]; if (v != null) { O.secnumdepth = v; O.secnumdepthSet = true; } break; }
@@ -1347,6 +1474,11 @@ class Builder {
       this.mathMacros['\\' + nd.def.name] = nd.def.body;
     } else if (nd.def && nd.def.kind === 'env') {
       this.envDefs.set(nd.def.name, nd.def);
+      // (where each definition of it stands: one defined twice, \renewenvironment after a use, is
+      // drawn as before by Builder.userEnv, which cannot tell which one is in force where)
+      const W = this.envDefAt || (this.envDefAt = new Map());
+      if (!W.has(nd.def.name)) W.set(nd.def.name, new Set());
+      W.get(nd.def.name).add(ctx.f + ':' + nd.s);
     } else if (nd.def && nd.def.kind === 'op') {
       const nm = A(0).trim();
       this.mathMacros[nm] = '\\operatorname' + (nd.star ? '*' : '') + '{' + A(1) + '}';
@@ -1499,10 +1631,14 @@ class Builder {
     this.c.equation++;
     return this.withinPrefix('equation') + this.c.equation;
   }
-  label(key, ctx) {
+  // (at: where the \label stands in its file, for \pageref's page: App.refPages; a macro's text
+  // maps its offsets back to the file's)
+  label(key, ctx, s) {
     key = key.trim();
     const t = this.lastTarget || { num: '', kind: 'section' };
-    if (!this.labels.has(key)) this.labels.set(key, { ...t, f: ctx.f });
+    const at = s == null ? null : ctx.pm ? (ctx.pm[s] >= 0 ? ctx.pm[s] : ctx.at != null && ctx.at >= 0 ? ctx.at : null) : s;
+    if (!this.labels.has(key)) this.labels.set(key, { ...t, f: ctx.f, ...(at != null ? { at } : {}) });
+    if (this.seenAt && at != null && !this.seenAt.has(key)) this.seenAt.set(key, at);
   }
   // ---- (B9) contents, lists, notes and the index ---------------------------------------------
   // The contents' entries: the headings of the build before down to tocdepth (the starred ones
@@ -1607,6 +1743,23 @@ class Builder {
 
   // ---- signatures for block reuse -------------------------------------------
   use(x) { if (this.sig) this.sig.push(String(x)); }
+  // An environment LaTeX ends with \@endparenv (its lists, quotes, centre, verbatim, tabbing, a
+  // listing, LaTeX's own theorems): text right after its \end, with no blank line, goes on with
+  // no indent. amsthm's theorems and proofs end with \@endpefalse, so the paragraph after them is
+  // indented; a minipage, a float, a box or multicols leave it alone.
+  endsPar(name) {
+    const O = this.opts;
+    // (the abstract of a class that sets it on a title page of its own ends with that page, not a list)
+    if (name === 'abstract') return !O.titlepage && /^(article|extarticle|scrartcl)$/.test(O.cls);
+    if (ENDPE.test(name) || this.listsOf().newlist[name]) return true;
+    // (a \newenvironment ends as what its opening opens: a list, a quote, a trivlist; else a group)
+    const ud = this.envDefs.get(name);
+    if (ud) { const m = /\\begin\s*\{([^{}]{1,40})\}/.exec(ud.begin || ''); return /\\(?:list|trivlist)\b/.test(ud.begin || '') || (!!m && m[1] !== name && this.endsPar(m[1])); }
+    // (LaTeX's own theorems are trivlists; amsthm's, built into the AMS classes too, end with
+    // \@endpefalse: an indent after them; a proof is amsthm's, or a class's trivlist without it)
+    const base = name.replace(/\*$/, '');
+    return !O.amsthm && (name === 'proof' || this.thms.has(name) || this.thms.has(base) || !!DEFAULT_THMS[base]);
+  }
 
   // ---- top level ---------------------------------------------------------------
   top(nodes, ctx) {
@@ -1687,7 +1840,7 @@ class Builder {
       // Skip paragraphs with no visible content.
       if (ns.every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && (INVIS.has(n.name) || n.name === 'label' || this.pdfInfoOnly(n.name))))) {
         // labels still need registering
-        for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
+        for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx, n.s); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
         return;
       }
       if (env.top) this.sig = [];
@@ -1703,7 +1856,7 @@ class Builder {
             const set = {};
             for (const n of inner) { const x = n !== tabs[0] && this.tableSetting(n, ctx); if (x) set[x.key] = x.value; }
             const t = this.tabular(tabs[0], ctx, [], set);
-            for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
+            for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx, n.s); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
             units.push({ f: ctx.f, s: ns[0].s, e: ns[ns.length - 1].e, items: [{ type: 'float', kind: 'inline', parts: [t], f: ctx.f }], fns: t.fns || [], sig: env.top ? this.sig.join('\u0001') : '' });
             return;
           }
@@ -1737,6 +1890,14 @@ class Builder {
       // (where its words are in the source: the paragraph commands of src/cmd/para.js start there;
       // not for a macro's text, whose nodes are the macro's)
       if (!ctx.pm) { item.ps = s; item.pe = e; const v = visEdges(inl); if (v) { item.vs = v[0]; item.ve = v[1]; } }
+      // (a paragraph of an environment of the document's own, read through the map of its text
+      // (Builder.userEnv): where every character of it is the file's, in a row, its places are the
+      // file's, so the paragraph commands work on it as on any)
+      else if (ctx.userEnv && e > s && ctx.pm[s] >= 0 && ctx.pm[e - 1] >= 0 && ctx.pm[e - 1] - ctx.pm[s] === e - 1 - s) {
+        let ok = true;
+        for (let q = s + 1; q < e && ok; q++) ok = ctx.pm[q] === ctx.pm[q - 1] + 1;
+        if (ok) { item.ps = ctx.pm[s]; item.pe = ctx.pm[e - 1] + 1; const v = visEdges(inl); if (v) { item.vs = v[0]; item.ve = v[1]; } }
+      }
       if (dir) item.dir = dir;
       if (cont) item.cont = true;
       this.countWords(inl);
@@ -1753,7 +1914,9 @@ class Builder {
     let over = null;
     for (let k = 0; k < nodes.length; k++) {
       const nd = over && over.has(k) ? over.get(k) : nodes[k];
-      if (nd.t === 'par') { flushPara(); continue; }
+      // (a blank line ends what a display or a list left: the paragraph after it is indented, as
+      // \@doendpe's \par gives TeX's indent back)
+      if (nd.t === 'par') { flushPara(); if (!para.length) cont = false; continue; }
       if (nd.t === 'include') continue;
       // A LaTeX paragraph (src/styles.js): the mark's line, then everything to the next blank
       // line, shown as its source. In the document's own text only (its body, the files it
@@ -1797,6 +1960,8 @@ class Builder {
       }
       if (nd.t === 'env') {
         if (nd.name === 'math' && nd.raw) { para.push(nd); continue; }
+        // (a picture is a box in its line, as TeX sets it: the paragraph's words go on beside it)
+        if (nd.name === 'picture' && nd.nodes) { para.push(nd); continue; }
         const wrap = this.dirEnv(nd, ctx);
         if (wrap && inLine(nd, k)) { para.push(nd); continue; }
         flushPara();
@@ -1812,7 +1977,8 @@ class Builder {
             if (env.top && !u.sig) u.sig = this.sig.join('\u0001');
             units.push(u);
           }
-          if (nd.math) cont = true; else { cont = false; }
+          // (a float is no part of the paragraph's flow: what a list before it left stands after it)
+          if (!/^(figure|table|wrapfigure|wraptable|SCfigure|SCtable|sidewaysfigure|sidewaystable|marginfigure|margintable)\*?$/.test(nd.name)) cont = !!nd.math || this.endsPar(nd.name);
           afterHeading = false;
           if (nd.math) { /* continuation */ }
         }
@@ -1846,7 +2012,8 @@ class Builder {
           afterHeading = true;
           continue;
         }
-        if (name === 'par') { flushPara(); continue; }
+        // (\par, as a blank line, gives the indent back after a list or a display: \@doendpe's \par)
+        if (name === 'par') { flushPara(); cont = false; continue; }
         if (name === 'noindent') { if (!para.some((n) => !(n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) && n.t !== 'comment')) { paraNoIndent = true; para = []; seen = 0; shows = false; } continue; }
         if (name === 'centering' || name === 'raggedright' || name === 'raggedleft') {
           align = name === 'centering' ? 'center' : name === 'raggedright' ? 'left' : 'right';
@@ -1973,6 +2140,24 @@ class Builder {
         }
         // (B9) tocdepth set in the body, as people set it before \tableofcontents (review M3)
         if (name === 'setcounter' && this.argText(ctx, nd.args[0]).trim() === 'tocdepth') { const v = parseInt(this.argText(ctx, nd.args[1]), 10); if (Number.isFinite(v)) this.opts.tocdepth = v; }
+        // (blindtext's \Blindtext[n][m]: n paragraphs of m times its filler, each English or German one
+        // after the first of four starting with the sentence blindtext gives it, counted on through
+        // the document)
+        if (name === 'Blindtext') {
+          flushPara();
+          const A2 = (k, d) => Math.max(1, Math.min(50, parseInt(nd.args[k] && nd.args[k].o ? this.argText(ctx, nd.args[k]) : d, 10) || +d));
+          const n = A2(0, '5'), m = A2(1, '1'), T = blindOf(this.opts), items = [], c0 = (this.c.blind || 0) + 1;
+          // (one block of n paragraphs: they all stand for the one command)
+          for (let i = 0; i < n; i++) {
+            const c = this.c.blind = (this.c.blind || 0) + 1, pre = T.pre[(c - 1) % 4];
+            const text = (pre ? pre + ' ' : '') + Array(m).fill(T.text).join(' ');
+            items.push({ type: 'p', inl: [{ k: 'mac', f: ctx.f, s: nd.s, e: nd.e, name, kids: blindWords(text) }], indent: !(i === 0 && afterHeading), ctx: 'p', f: ctx.f, dir: this.dirOf() });
+          }
+          units.push({ f: ctx.f, s: nd.s, e: nd.e, items, fns: [], sig: 'Bt' + T.lang + c0 + ':' + n + ':' + m });
+          afterHeading = false; cont = false;
+          continue;
+        }
+        if (this.opts.cls === 'letter' && (name === 'address' || name === 'signature' || name === 'name') && !paraShows()) { this.meta[name] = { nd, ctx, a: nd.args.find((x) => x && !x.o) || null }; continue; }
         const pageCounter = (name === 'setcounter' || name === 'addtocounter') && this.argText(ctx, nd.args[0]).trim() === 'page';
         if (name === 'thispagestyle' || name === 'pagestyle' || name === 'pagenumbering' || pageCounter) {
           const a = this.argText(ctx, nd.args[pageCounter ? 1 : 0]).trim();
@@ -2045,6 +2230,18 @@ class Builder {
         }
         if (name === 'item' && env.list) { para.push(nd); continue; }
         if (name === 'caption' && env.float) { para.push(nd); continue; }
+        // (pifont's \dingline{n}: a paragraph of its own, the dingbat's leaders between 0.5in at
+        // each side: \par\noindent\hspace{0.5in}\Pifill{pzd}{n}\hspace{0.5in}\par)
+        if ((name === 'dingline' || name === 'Piline') && nd.args[name === 'Piline' ? 1 : 0] && (name === 'dingline' || this.argText(ctx, nd.args[0]).trim() === 'pzd')) {
+          const cn = charNum(this.argText(ctx, nd.args[name === 'Piline' ? 1 : 0])), g = zapf(cn);
+          if (Number.isFinite(cn)) {
+            flushPara();
+            const half = (36.135 / this.opts.pt) + 'em';
+            const inl = [this.atom(ctx, { k: 'sp', s: nd.s, e: nd.e, w: half }), this.atom(ctx, { k: 'sp', s: nd.s, e: nd.e, w: 'fill', glyph: g, tile: 14.454 / this.opts.pt }), this.atom(ctx, { k: 'sp', s: nd.s, e: nd.e, w: half })];
+            units.push({ f: ctx.f, s: nd.s, e: nd.e, items: [{ type: 'p', inl, indent: false, ctx: 'p', f: ctx.f, dir: this.dirOf() }], fns: [], sig: 'dl' + g });
+            continue;
+          }
+        }
         if (name === 'hrule' || name === 'hline') {
           flushPara();
           units.push({ f: ctx.f, s: nd.s, e: nd.e, items: [{ type: 'rule' }], fns: [], sig: 'hr' });
@@ -2399,6 +2596,10 @@ class Builder {
   envBlock(nd, ctx, env) {
     const name = nd.name;
     const base = name.replace(/\*$/, '');
+    if (name === 'letter' && this.opts.cls === 'letter' && nd.nodes) return this.letterBlock(nd, ctx, env);
+    // (a document's own definition wins over what the page knows by that name, a built in default
+    // theorem, a proof; one that only sets how its paragraphs look keeps that reading below)
+    { const ud0 = this.envDefs.get(name); if (ud0 && !this.thms.has(name) && nd.nodes && !(!ud0.nargs && readEnvBegin(ud0.begin))) { const r = this.userEnv(nd, ctx, env, ud0); if (r) return r; } }
     if (nd.math) {
       const it = this.displayMath(nd, ctx, name);
       return { f: ctx.f, s: nd.s, e: nd.e, items: [it], fns: [] };
@@ -2462,6 +2663,8 @@ class Builder {
       else if (last.type === 'math') last.qed = true;
       return { f: ctx.f, s: nd.s, e: nd.e, items, fns };
     }
+    // (a document's own definition that could not be run, Builder.userEnv: drawn as main draws it, the
+    // built in theorem of that name where there is one)
     const thm = this.thms.get(name) || this.thms.get(base) || (DEFAULT_THMS[base] ? { title: DEFAULT_THMS[base], counter: base, style: /definition|assumption|example|remark|notation|condition|problem|exercise|question/.test(base) ? 'definition' : 'plain', auto: true } : null);
     if (thm) return this.theorem(nd, ctx, env, thm, name);
     if (['quote', 'quotation', 'verse'].includes(name)) {
@@ -2505,6 +2708,12 @@ class Builder {
       const L = (a) => { const t = this.argText(ctx, a).trim(); if (!t) return 0; const v = parseLen(t, this.opts.pt); return typeof v === 'number' ? v : 0; };
       const m = env.mx || [0, 0];
       return this.container(nd, ctx, env, { mx: [m[0] + L(nd.args[0]), m[1] + L(nd.args[1])], noIndentFirst: true, ...FLUSH });
+    }
+    // (KOMA-Script's addmargin[left]{indent}: the indent at both sides, or left and indent at the right)
+    if (name === 'addmargin' || name === 'addmargin*') {
+      const L = (a) => { const t = a ? this.argText(ctx, a).trim() : ''; if (!t) return 0; const v = parseLen(t, this.opts.pt); return typeof v === 'number' ? v : 0; };
+      const m = env.mx || [0, 0], ind = L(nd.args[1]), left = nd.args[0] && nd.args[0].o ? L(nd.args[0]) : ind;
+      return this.container(nd, ctx, env, { mx: [m[0] + left, m[1] + ind], noIndentFirst: true, ...FLUSH });
     }
     if (name === 'tcolorbox') return this.boxEnv(nd, ctx, env);
     if (name === 'samepage') return this.container(nd, ctx, env, { keepLines: true });
@@ -2596,11 +2805,166 @@ class Builder {
       if (r) for (const it of r.items) if (it.type === 'p') it.look = look;
       if (r) { r.plain = true; return r; }
     }
+    // An environment of the document's own whose opening prints words (a heading "Example 1:", an
+    // \item[label] of a list it opens): those words drawn before its text, its counter stepped
     // Unknown environment: render content with a small tag.
     const r = this.container(nd, ctx, env, { cls: (env.cls || '') + ' unk' });
     if (r && r.items.length) r.items[0].envTag = name;
     else return { f: ctx.f, s: nd.s, e: nd.e, items: [{ type: 'raw', f: ctx.f, s: nd.s, e: nd.e, is: nd.be, ie: nd.es, text: '\\begin{' + name + '}', verb: false, name }], fns: [] };
     return r;
+  }
+
+  // An environment of the document's own, run as TeX runs it: its opening, its text and its closing
+  // read as one text, the definition's arguments put in (#1 the optional argument given or its
+  // default, #2 on the groups the body starts with, which then are no part of the body), and drawn by
+  // the same reader as the document's text: a list it opens holds the body's items, a theorem it
+  // opens heads them, a heading, a colour, a box, a date in it are drawn as anywhere. The counters
+  // it steps are stepped (\stepcounter, \refstepcounter, which a \label inside then names; reset when
+  // a \newcounter[parent] parent moved) and printed where \theX, \arabic{X} and the like stand;
+  // \ifthenelse with \isempty or \equal takes its branch. What the definition writes is shown, never
+  // edited there; the body's words are the file's. null, so the environment is drawn as before, where
+  // the definition's own text holds something the page cannot read (an unknown command, a
+  // conditional it cannot decide) or prints a bare length.
+  userEnv(nd, ctx, env, ud) {
+    const active = this.ueActive || (this.ueActive = new Set());
+    if (active.has(nd.name) || active.size > 4) return null;
+    if (this.envDefAt && this.envDefAt.has(nd.name) && this.envDefAt.get(nd.name).size > 1) return null;
+    let B = String(ud.begin || '').slice(0, 4000), E = String(ud.end || '').slice(0, 4000);
+    // #1 from the optional argument or its default, #2 on from the groups the body starts with
+    const opt = nd.args[0] && nd.args[0].o ? nd.args[0] : null;
+    const dflt = opt ? null : this.envDefault(nd.name);
+    const argv = [opt ? { text: ctx.src.slice(opt.is, opt.ie), at: opt.is } : { text: dflt || '', at: -1 }];
+    const nodes = nd.nodes;
+    let k0 = 0, bodyAt = nd.be;
+    for (let a = opt || dflt != null ? 1 : 0; a < (ud.nargs || 0); a++) {
+      while (k0 < nodes.length && (nodes[k0].t === 'comment' || (nodes[k0].t === 'text' && !ctx.src.slice(nodes[k0].s, nodes[k0].e).trim()))) k0++;
+      const g = nodes[k0];
+      if (!g || g.t !== 'group') return null;
+      argv[a] = { text: ctx.src.slice(g.s + 1, g.e - 1), at: g.s + 1 };
+      bodyAt = g.e;
+      k0++;
+    }
+    for (let a = 0; a < (ud.nargs || 0); a++) if (!argv[a]) argv[a] = { text: '', at: -1 };
+    // (\ifthenelse{\isempty{#n}}{A}{B} and {\equal{#n}{text}}: decided by what the argument is)
+    const brace = (t, k) => { if (t[k] !== '{') return -1; let d = 0; for (let q = k; q < t.length; q++) { if (t[q] === '\\') { q++; continue; } if (t[q] === '{') d++; else if (t[q] === '}' && --d === 0) return q; } return -1; };
+    const decide = (t) => {
+      for (let guard = 0; guard < 20; guard++) {
+        const m = /\\ifthenelse\s*/.exec(t);
+        if (!m) return t;
+        const c0 = m.index + m[0].length, c1 = brace(t, c0);
+        if (c1 < 0) return null;
+        const cond = t.slice(c0 + 1, c1).trim(), a0 = c1 + 1 + (/^\s*/.exec(t.slice(c1 + 1))[0].length), a1 = brace(t, a0);
+        if (a1 < 0) return null;
+        const b0 = a1 + 1 + (/^\s*/.exec(t.slice(a1 + 1))[0].length), b1 = brace(t, b0);
+        if (b1 < 0) return null;
+        const arg = (x) => { const q = /^#(\d)$/.exec(x.trim()); return q ? (argv[+q[1] - 1] || { text: '' }).text : x; };
+        let v;
+        let q = /^\\isempty\s*\{([^{}]*)\}$/.exec(cond);
+        if (q) v = !arg(q[1]).trim();
+        else if ((q = /^\\equal\s*\{([^{}]*)\}\s*\{([^{}]*)\}$/.exec(cond))) v = arg(q[1]).trim() === arg(q[2]).trim();
+        else return null;
+        t = t.slice(0, m.index) + (v ? t.slice(a0 + 1, a1) : t.slice(b0 + 1, b1)) + t.slice(b1 + 1);
+      }
+      return null;
+    };
+    B = decide(B); E = decide(E);
+    if (B == null || E == null) return null;
+    // the counters it steps, and their numbers where the opening prints them
+    const stepped = [], par0 = { section: 1, chapter: 0, subsection: 2, subsubsection: 3 };
+    for (const m of B.matchAll(/\\(ref)?stepcounter\s*\{([^{}]{1,40})\}/g)) {
+      const name = m[2].trim(), k = 'u:' + name, parent = (this.ucParent || {})[name];
+      if (parent) {
+        const pv = Object.prototype.hasOwnProperty.call(par0, parent) ? this.secNum(par0[parent]) : String(this.c['u:' + parent] || 0);
+        if (this.c[k + '@'] !== pv) { this.c[k] = 0; this.c[k + '@'] = pv; }
+      }
+      this.c[k] = (this.c[k] || 0) + 1;
+      stepped.push({ name, ref: !!m[1], n: this.c[k] });
+    }
+    const num = (t) => t.replace(/\\the([A-Za-z@]{1,40})/g, (all, name) => { if (this.c['u:' + name] == null) return all; const M = this.textMacros.get('the' + name); return M && !M.nargs ? M.body : '\\arabic{' + name + '}'; })
+      .replace(/\\(arabic|roman|Roman|alph|Alph)\s*\{([^{}]{1,40})\}/g, (all, st, name) => (this.c['u:' + name.trim()] == null ? all : this.counterText(this.c['u:' + name.trim()] || 0, st)));
+    B = num(B); E = num(E);
+    // one text: the opening (its arguments put in), the body as the file has it, the closing
+    const src = [], pm = [];
+    const put = (t) => {
+      for (let k = 0; k < t.length && src.length < 200000; k++) {
+        if (t[k] === '#' && /\d/.test(t[k + 1] || '')) {
+          const a = argv[+t[k + 1] - 1];
+          if (a) for (let j = 0; j < a.text.length; j++) { src.push(a.text[j]); pm.push(a.at < 0 ? -1 : ctx.pm ? ctx.pm[a.at + j] : a.at + j); }
+          k++;
+          continue;
+        }
+        src.push(t[k]); pm.push(-1);
+      }
+    };
+    put(B); src.push('\n'); pm.push(-1);
+    const bs = src.length;
+    for (let p = bodyAt; p < nd.es && src.length < 400000; p++) { src.push(ctx.src[p]); pm.push(ctx.pm ? ctx.pm[p] : p); }
+    const be = src.length;
+    src.push('\n'); pm.push(-1);
+    put(E);
+    pm.push(-1);
+    const text = src.join(''), sub = { f: ctx.f, src: text, pm: Int32Array.from(pm), userEnv: true };
+    let parsed;
+    try { parsed = parse(text, { userSigs: this.userSigs }); } catch (e) { return null; }
+    const saveT = this.lastTarget, last = stepped.filter((x) => x.ref).pop();
+    if (last) this.lastTarget = { num: String(last.n), kind: last.name };
+    const warns = this.warn.length;
+    active.add(nd.name);
+    let us;
+    try { us = this.flow(parsed, sub, { ...env, top: false }); } finally { active.delete(nd.name); this.lastTarget = saveT; }
+    const items = [], fns = [];
+    for (const u of us) { items.push(...u.items); fns.push(...u.fns); }
+    // (the definition's own text read safely: no unknown command, source box or bare length from it)
+    const fromDef = (x) => x == null || x < 0;
+    let unsafe = false;
+    const look = (v) => {
+      if (unsafe || !v || typeof v !== 'object') return;
+      if (Array.isArray(v)) { for (const x of v) look(x); return; }
+      if ((v.k === 'chip' && v.ro && !v.plain) || (v.type === 'raw' && fromDef(v.s))) { unsafe = true; return; }
+      // (an environment the page does not know, opened by the definition: shown with its tag)
+      if (v.envTag && new RegExp('\\\\begin\\s*\\{' + String(v.envTag).replace(/[^A-Za-z0-9@*]/g, '').replace(/\*/g, '\\*') + '\\}').test(B + E)) { unsafe = true; return; }
+      if (v.k === 'chr' && /^\s*[-\d.]+\s*(pt|cm|mm|em|ex|in|bp)\s*$/.test(v.text || '')) { unsafe = true; return; }
+      for (const k in v) if (k !== 'map' && v[k] && typeof v[k] === 'object') look(v[k]);
+    };
+    look(items);
+    if (unsafe) { this.warn.length = warns; return null; }
+    // (what the readers wrote as places in the text they read, not through its map: a list item's
+    // places (the list commands work on a list written in the file, not one a definition opens), the
+    // caret's places in empty paragraphs and cells, a table's: the file's places, or none)
+    const at = (x) => (typeof x === 'number' && x >= 0 && x < sub.pm.length ? sub.pm[x] : -1);
+    const fix = (v, depth) => {
+      if (!v || typeof v !== 'object' || depth > 40) return;
+      if (Array.isArray(v)) { for (let k = 0; k < v.length; k++) { const x = v[k]; if (x && x.k === 'seg' && x.ph && Array.isArray(x.map)) { const m = x.map.map(at); if (m.some((y) => y < 0)) v[k] = { k: 'chr', text: '' }; else x.map = m; } else fix(x, depth + 1); } return; }
+      if (v.li) delete v.li;
+      if (v.type === 'tabular') { const a = at(v.s), b = at(v.e - 1); if (a >= 0 && b >= 0) { v.s = a; v.e = b + 1; } else { v.s = null; v.e = null; } }
+      for (const k in v) if (k !== 'map' && v[k] && typeof v[k] === 'object') fix(v[k], depth + 1);
+    };
+    fix(items, 0);
+    // (a run in heading, \paragraph{Proof:}: its words in bold at the start of the paragraph after
+    // it, as TeX runs it in, once; the page's own drawing of run in headings over their paragraph
+    // takes a block of their own each)
+    for (let k = items.length - 2; k >= 0; k--) {
+      const h = items[k], p = items[k + 1];
+      if (h.type !== 'h' || h.runIn !== true || !p || p.type !== 'p' || !p.runIn) continue;
+      p.lead = [{ k: 'chr', text: (p.runIn.num ? p.runIn.num + ' ' : '') + p.runIn.text, cls: 'bf' }, { k: 'chr', text: '\u2003', cls: 'sp' }, ...(p.lead || [])];
+      delete p.runIn;
+      p.indent = false;
+      items.splice(k, 1);
+    }
+    this.use('ue' + JSON.stringify(stepped) + B + '\u0001' + E);
+    if (!items.length) items.push(this.emptyPara(ctx, nd.be, env.cls));
+    return { f: ctx.f, s: nd.s, e: nd.e, items, fns };
+  }
+  // a \newenvironment's optional argument's default, \newenvironment{name}[n][default], read from the
+  // project's files where it is defined (the parser keeps no default for an environment)
+  envDefault(name) {
+    const C = this.envDflts || (this.envDflts = new Map());
+    if (C.has(name)) return C.get(name);
+    const re = new RegExp('\\\\(?:re)?newenvironment\\*?\\s*\\{\\s*' + name.replace(/[^A-Za-z0-9@*]/g, '').replace(/\*/g, '\\*') + '\\s*\\}\\s*\\[\\s*\\d\\s*\\]\\s*\\[([^\\]]{0,200})\\]');
+    let v = null;
+    for (const t of this.files.values()) { if (typeof t !== 'string') continue; const m = re.exec(t.slice(0, 400000)); if (m) { v = m[1]; break; } }
+    C.set(name, v);
+    return v;
   }
 
   // (R1) tabbing: each line a paragraph of the page, its fields at the stops (src/layout.js
@@ -2753,19 +3117,29 @@ class Builder {
     const fns = [];
     const lead = [{ k: 'chr', text: thm.title + (num ? ' ' + num : ''), cls: thm.style === 'remark' ? 'it' : 'bf' }];
     const opt = nd.args[0];
+    // (LaTeX's own \newtheorem heads "Theorem 1 (Name)" in bold, with no full stop, and so does
+    // ntheorem's plain style; amsthm's add one and set the name upright, in the head's weight elsewhere)
+    // (the stop is left out only where LaTeX's own \newtheorem sets the head: a standard class with
+    // neither amsthm (the document's, a project .sty's or the class's own) nor a class that sets its
+    // theorems itself, acmart's, llncs's and the like keeping their stop)
+    // (a built in theorem the document never declared, drawn for an environment the page could not
+    // run, keeps the head main draws)
+    const ams = !!this.opts.amsthm || !!thm.auto || !/^(article|report|book|extarticle|extreport|extbook|scrartcl|scrreprt|scrbook|memoir)$/.test(this.opts.cls);
     if (opt) {
-      lead.push({ k: 'chr', text: ' (', cls: thm.style === 'plain' ? 'up' : '' });
-      lead.push({ k: 'sty', st: thm.style === 'plain' ? 'up' : '', kids: this.inl(opt.nodes, ctx, fns), f: ctx.f, s: opt.s, e: opt.e, is: opt.is, ie: opt.ie });
-      lead.push({ k: 'chr', text: ')', cls: thm.style === 'plain' ? 'up' : '' });
+      const st = !ams ? 'bf' : thm.style === 'plain' ? 'up' : '';
+      lead.push({ k: 'chr', text: ' (', cls: st });
+      lead.push({ k: 'sty', st, kids: this.inl(opt.nodes, ctx, fns), f: ctx.f, s: opt.s, e: opt.e, is: opt.is, ie: opt.ie });
+      lead.push({ k: 'chr', text: ')', cls: st });
     }
-    lead.push({ k: 'chr', text: '.', cls: thm.style === 'remark' ? 'it' : 'bf' });
+    if (ams) lead.push({ k: 'chr', text: '.', cls: thm.style === 'remark' ? 'it' : 'bf' });
     lead.push({ k: 'chr', text: ' ', cls: 'sp' });
     const style = thm.style === 'definition' ? 'thm-def' : thm.style === 'remark' ? 'thm-rem' : 'thm-plain';
     const us = this.flow(nd.nodes, ctx, { ...env, top: false, cls: (env.cls || '') + ' thm ' + style, noIndentFirst: true, ...FLUSH });
     const items = [];
     for (const u of us) { items.push(...u.items); fns.push(...u.fns); }
     const first = items[0];
-    if (first && first.type === 'p') { first.lead = lead; first.indent = false; first.thmFirst = true; }
+    // (a list right after the head starts on the line under it, as TeX sets it: the head a line of its own)
+    if (first && first.type === 'p' && !first.label) { first.lead = lead; first.indent = false; first.thmFirst = true; }
     else {
       let php = nd.be;
       if (ctx.src[php] === '\n') php++;
@@ -2795,7 +3169,17 @@ class Builder {
   listBlock(nd, ctx, env) {
     const name = this.listsOf().newlist[nd.name] || nd.name.replace(/\*$/, '');
     const depth = (env.listDepth || 0) + 1;
-    const kind = /enum/.test(name) ? 'enum' : name === 'description' ? 'desc' : 'item';
+    // (pifont's lists: dinglist's and Pilist's items each labelled by the dingbat, dingautolist's
+    // and Piautolist's numbered by the dingbats from the one given on, \ref giving the dingbat)
+    const pi = /^(ding|Pi)(auto)?list$/.exec(nd.name);
+    const piFont = pi && pi[1] === 'Pi' ? this.argText(ctx, nd.args[0]).trim() : 'pzd';
+    const piN = pi ? charNum(this.argText(ctx, nd.args[pi[1] === 'Pi' ? 1 : 0])) : NaN;
+    const piGlyph = (k) => (piFont === 'pzd' ? zapf(piN + k) : '•');
+    const kind = pi ? (pi[2] ? 'enum' : 'item') : /enum/.test(name) ? 'enum' : name === 'description' ? 'desc' : 'item';
+    // (LaTeX's own \begin{list}{label}{settings} and trivlist: an item's label its [..] or the list's
+    // label, none in a trivlist)
+    const own = nd.name === 'list' || nd.name === 'trivlist';
+    const ownLabel = nd.name === 'list' && nd.args[0] && !nd.args[0].o ? texToPlain(this.argText(ctx, nd.args[0])).trim() : '';
     // (a list of enumitem's \newlist counts its own depth, \enitdp@<name>: the standard lists' depths
     // are not stepped by it, nor its by them: review B6)
     const ownList = this.listsOf().newlist[nd.name] ? nd.name : null;
@@ -2846,7 +3230,7 @@ class Builder {
       }
     }
     const first = count + 1;
-    const bullet = kind === 'item' ? (F && bulletGlyph(F.label)) ?? ['•', '–', '∗', '·'][(level - 1) % 4] : null;
+    const bullet = kind === 'item' ? (own ? ownLabel : pi ? piGlyph(0) : (F && bulletGlyph(F.label)) ?? ['•', '–', '∗', '·'][(level - 1) % 4]) : null;
     // (R2) a picture as the bullet (Define New Bullet › Picture: \includegraphics[height=..]{file}),
     // drawn as the picture, shown and never edited there
     const picM = kind === 'item' && F && F.label && bulletGlyph(F.label) == null ? PIC_LABEL.exec(F.label) : null;
@@ -2877,12 +3261,12 @@ class Builder {
       if (kind === 'enum') {
         let star = F.label || '\\arabic*.';
         if (F.star && env.enumLabel) star = env.enumLabel.replace(/[{}]/g, '') + star;
-        const text = numText(star, count, vals);
+        const text = pi ? piGlyph(count - 1) : numText(star, count, vals);
         label = [{ k: 'chr', text }];
         // \ref gives enumitem's ref= or its label as written, else LaTeX's \theenumi with the
         // levels above it (1a, 1(a)i), each level's \theenum in its own style
         const own = F.from === 'opt' || F.from === 'setlist';
-        const ref = F.ref != null ? numText(F.ref, count, vals) : own ? text : theRef(level, [...vals.slice(0, level - 1), count], [...thes.slice(0, level - 1), F.theStar]);
+        const ref = pi ? text : F.ref != null ? numText(F.ref, count, vals) : own ? text : theRef(level, [...vals.slice(0, level - 1), count], [...thes.slice(0, level - 1), F.theStar]);
         if (!optA) listTarget = { num: ref, kind: 'item' };
         this.lastTarget = listTarget;
       }
@@ -2948,6 +3332,132 @@ class Builder {
     return { f: ctx.f, s: nd.s, e: nd.e, items, fns };
   }
 
+  // \unitlength where a picture stands: the last \setlength{\unitlength}{..} (or \unitlength=..) before
+  // it in its file, else in the main file's preamble; 1pt, LaTeX's own, where none is
+  unitAt(ctx, at) {
+    // (as TeX scopes it: an assignment inside a group or an environment that closed before the
+    // picture is gone with it, \setlength{\unitlength}{1mm} in a figure ends with the figure)
+    const live = (t, from) => {
+      let d = 0;
+      for (let k = from; k < t.length; k++) {
+        const c = t[k];
+        if (c === '\\') { if (t.startsWith('begin', k + 1)) d++; else if (t.startsWith('end', k + 1)) { if (--d < 0) return false; } k++; continue; }
+        if (c === '%') { const e = t.indexOf('\n', k); if (e < 0) break; k = e; continue; }
+        if (c === '{') d++; else if (c === '}' && --d < 0) return false;
+      }
+      return true;
+    };
+    const read = (t) => {
+      const re = /\\setlength\s*\{?\s*\\unitlength\s*\}?\s*\{([^{}]{1,40})\}|\\unitlength\s*=\s*([\d.]+\s*[a-z]{2})/g, all = [];
+      let m;
+      while ((m = re.exec(t)) && all.length < 2000) all.push([m.index + m[0].length, m[1] || m[2]]);
+      for (let k = all.length - 1; k >= 0; k--) if (live(t, all[k][0])) return all[k][1];
+      return null;
+    };
+    let v = read(ctx.src.slice(Math.max(0, at - 200000), at));
+    if (v == null && ctx.f !== this.project.main) { const t = this.files.get(this.project.main) || ''; const b = t.indexOf('\\begin{document}'); v = read(t.slice(0, b < 0 ? 200000 : Math.min(b, 200000))); }
+    const pt = v == null ? 1 : parseLen(v.trim(), this.opts.pt);
+    return typeof pt === 'number' && pt > 0 && pt < 1000 ? pt : 1;
+  }
+  // A picture environment as TeX draws it: its size, and what each \put and \multiput places at its
+  // point (lines, arrows, circles, framed, dashed and plain boxes with their words, ovals or parts of
+  // them, words set as the text sets them, formulas too), \qbezier's curves, in points from its bottom
+  // left corner, each line as thick as \thinlines, \thicklines or \linethickness made it there; groups
+  // walked with their own settings; at most 2000 things. Without pict2e LaTeX's circles stop at its
+  // fonts' largest: 40pt round, 15pt filled.
+  picture(nd, ctx) {
+    const ul = this.unitAt(ctx, nd.s), num = (t) => t.split(',').map((x) => parseFloat(x)), fns = [];
+    this.use('ul' + ul);
+    const [w = 0, h = 0] = nd.args[0] ? num(this.argText(ctx, nd.args[0])) : [];
+    const [ox = 0, oy = 0] = nd.args[1] ? num(this.argText(ctx, nd.args[1])) : [];
+    const items = [], P2E = !!this.opts.pict2e;
+    let lw = 0.4;
+    const place = (x, y, a) => {
+      const t = ctx.src.slice(a.is, a.ie).trim();
+      const g = picObject(t, (x - ox) * ul, (y - oy) * ul, ul, this.opts.pt);
+      if (!g || items.length >= 2000) return;
+      if (g.t === 'circle' && !P2E) g.r = Math.min(g.r, g.fill ? 7.5 : 20);
+      if (g.t === 'text' && a.nodes) { const kids = this.inl(a.nodes, ctx, fns); trimInl(kids); if (kids.some((k) => k.k !== 'seg' && k.k !== 'chr')) g.inl = kids; }
+      g.lw = lw;
+      items.push(g);
+    };
+    const walk = (nodes) => {
+      for (const n of nodes) {
+        if (n.t === 'group' && n.nodes) { const was = lw; walk(n.nodes); lw = was; continue; }
+        if (n.t !== 'cmd') continue;
+        if (n.name === 'thicklines') { lw = 0.8; continue; }
+        if (n.name === 'thinlines') { lw = 0.4; continue; }
+        if (n.name === 'linethickness' && n.args[0]) { const v = parseLen(this.argText(ctx, n.args[0]).trim(), this.opts.pt); if (typeof v === 'number' && v >= 0 && v < 100) lw = v; continue; }
+        if ((n.name === 'qbezier' || n.name === 'bezier') && n.args.length >= 4) {
+          const pts = n.args.slice(-3).map((a) => (a && a.o ? num(this.argText(ctx, a)) : []));
+          if (pts.every((q) => q.length === 2 && q.every(Number.isFinite)) && items.length < 2000) items.push({ t: 'qbez', pts: pts.map(([u, v]) => [(u - ox) * ul, (v - oy) * ul]), lw });
+          continue;
+        }
+        if (!n.args[0] || !n.args[0].o) continue;
+        const [x, y] = num(this.argText(ctx, n.args[0]));
+        if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+        if (n.name === 'put' && n.args[1]) place(x, y, n.args[1]);
+        else if (n.name === 'multiput' && n.args[1] && n.args[1].o && n.args[3]) {
+          const [dx, dy] = num(this.argText(ctx, n.args[1])), k = Math.min(500, parseInt(this.argText(ctx, n.args[2]), 10) || 0);
+          for (let i = 0; i < k && Number.isFinite(dx) && Number.isFinite(dy); i++) place(x + i * dx, y + i * dy, n.args[3]);
+        }
+      }
+    };
+    walk(nd.nodes);
+    return { w: Math.max(0, w * ul), h: Math.max(0, h * ul), oy: 0, items, fns };
+  }
+
+  // The letter class's letter, as letter.cls sets it: \opening puts the sender's address and the
+  // date in a block at the right (the date alone without an address), the recipient under it at
+  // the left, then the greeting; \closing its words and, six \medskip under them, the signature
+  // (\signature, else the sender's name), from the middle of the line where there is an address;
+  // \ps as it is, \encl and \cc as "encl: " and "cc: " hanging. The page has no number.
+  letterBlock(nd, ctx, env) {
+    const items = [], fns = [], m = this.meta;
+    // (each letter starts a page of its own, numbered 1: \newpage and \c@page\@ne; on its first page
+    // TeX's .00006fil above the letter against \raggedbottom's .0001fil below share what is left)
+    this.c.letter = (this.c.letter || 0) + 1;
+    if (this.c.letter > 1) items.push({ type: 'pagebreak', odd: false, column: false });
+    items.push({ type: 'pagemark', mark: { page: 1 } }, { type: 'space', pt: 0, fill: true, share: 0.375 });
+    let seg = [];
+    const para = (inl, cls, x = {}) => items.push({ type: 'p', inl, indent: false, cls: 'ltr ' + cls, ctx: 'p', f: ctx.f, dir: this.dirOf(), ...x });
+    const flush = () => { if (!seg.length) return; for (const u of this.flow(seg, ctx, { ...env, top: false, noIndentFirst: true })) { items.push(...u.items); fns.push(...u.fns); } seg = []; };
+    const arg = (n) => n.args.find((x) => x && !x.o);
+    const words = (a, c) => { const r = a ? this.inl(a.nodes, c || ctx, fns) : []; trimInl(r); return r; };
+    const metaWords = (x) => (x && x.a ? words(x.a, x.ctx) : []);
+    const home = !!(m.address && m.address.a);
+    for (const n of nd.nodes) {
+      const a = n.t === 'cmd' ? arg(n) : null;
+      if (n.t === 'cmd' && n.name === 'opening' && a) {
+        flush();
+        items.push({ type: 'pagemark', mark: { thisStyle: home ? 'empty' : 'firstpage' } });
+        const date = m.date && m.date.a ? metaWords(m.date) : [{ k: 'chr', text: today(this.opts.lang) }];
+        para(home ? [...metaWords(m.address), { k: 'br' }, { k: 'br' }, ...date] : date, home ? 'ltr-from' : 'ltr-date');
+        const to = nd.args[0] && !nd.args[0].o ? words(nd.args[0]) : [];
+        if (to.length) para(to, 'ltr-to');
+        para(words(a), 'ltr-open');
+        continue;
+      }
+      if (n.t === 'cmd' && n.name === 'closing' && a) {
+        flush();
+        const sig = m.signature && m.signature.a ? metaWords(m.signature) : m.name && m.name.a ? metaWords(m.name) : [];
+        para([...words(a), { k: 'br' }, ...sig], 'ltr-close' + (home ? ' ltr-half' : ''));
+        continue;
+      }
+      if (n.t === 'cmd' && (n.name === 'ps' || n.name === 'encl' || n.name === 'cc') && a) {
+        flush();
+        const lab = { encl: 'encl', cc: 'cc' }[n.name];
+        para(lab ? [{ k: 'chr', text: lab + ': ' }, ...words(a)] : words(a), 'ltr-' + n.name);
+        continue;
+      }
+      seg.push(n);
+    }
+    flush();
+    if (!items.some((x) => x.type === 'p')) items.push(this.emptyPara(ctx, nd.be, ''));
+    this.use('ltr' + home + this.c.letter + JSON.stringify([m.address && m.address.nd.s, m.signature && m.signature.nd.s, m.name && m.name.nd.s, m.date && m.date.nd.s]));
+    return { f: ctx.f, s: nd.s, e: nd.e, items, fns };
+  }
+
   floatBlock(nd, ctx, env, kindOver, alignOver) {
     const kind = kindOver || (/table/.test(nd.name) ? 'table' : 'figure');
     const fns = [];
@@ -2962,7 +3472,7 @@ class Builder {
       if (!para.length) return;
       const ns = para; para = [];
       if (ns.every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && INVIS.has(n.name)))) {
-        for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
+        for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx, n.s); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
         return;
       }
       const inl = this.inl(ns, ctx, fns);
@@ -2985,24 +3495,103 @@ class Builder {
       const F = RR.floats && Object.prototype.hasOwnProperty.call(RR.floats, kind) ? RR.floats[kind] : null;
       return F ? F.name : undefined;
     };
+    // (subfigures, subtables, minipages and \subfloat's boxes stand side by side on a line of the
+    // float, as TeX sets boxes in a paragraph: a row of cells, each its share of the line, until a
+    // blank line, a \\ or words between them end the line. What stands between two of them is
+    // their gap: \hfill spreads the row to the margins, \quad and \hspace a space, a line's end one
+    // space)
+    let row = null;
+    const GAP = /^(hfill|hspace|quad|qquad|enspace|enskip|thinspace|space|,|;|:|medskip|smallskip|bigskip|vfill|centering|label)$/;
+    const gapOnly = (ns) => ns.every((x) => x.t === 'comment' || (x.t === 'text' && !ctx.src.slice(x.s, x.e).replace(/~/g, ' ').trim()) || (x.t === 'special' && x.ch === '~') || (x.t === 'cmd' && GAP.test(x.name)));
+    const gapOf = (ns) => {
+      let em = 0, fill = false;
+      for (const x of ns) {
+        if (x.t === 'cmd' && (x.name === 'hfill' || (x.name === 'hspace' && /\\(fill|stretch)/.test(this.argText(ctx, x.args[x.args.length - 1]))))) fill = true;
+        else if (x.t === 'cmd' && x.name === 'hspace') { const v = parseLen(this.argText(ctx, x.args[x.args.length - 1]), this.opts.pt); if (typeof v === 'number') em += v / this.opts.pt; }
+        else if (x.t === 'cmd' && (x.name === 'quad' || x.name === 'qquad')) em += x.name === 'quad' ? 1 : 2;
+        else if (x.t === 'cmd' && (x.name === 'enspace' || x.name === 'enskip')) em += 0.5;
+        else if ((x.t === 'text' && /\s|~/.test(ctx.src.slice(x.s, x.e))) || (x.t === 'special' && x.ch === '~')) em = Math.max(em, 0.333);
+      }
+      return { em, fill };
+    };
+    // one box of the row: what walk draws of its nodes, under its own alignment, as a cell
+    const cellOf = (wArg, posArg, body) => {
+      const wasBox = this.box, wasAlign = align;
+      const t = wArg ? this.argText(ctx, wArg).trim() : '';
+      const m = /^([\d.]*)\s*\\(linewidth|textwidth|columnwidth|hsize)$/.exec(t);
+      const v = m ? null : t && parseLen(t, this.opts.pt);
+      const w = m ? Math.min(100, (m[1] === '' ? 1 : parseFloat(m[1]) || 0) * 100) + '%' : typeof v === 'number' ? (v / this.opts.pt) + 'em' : null;
+      // (a cell drawn its own width is its pictures' \linewidth: their share is of it, not of the line)
+      if (w) this.box = null; else if (wArg) this.box = this.boxIn(ctx, wArg);
+      // (what stands before the box, its gap or words, is the row's to read, not the box's first paragraph)
+      const pre = para; para = [];
+      const k = parts.length;
+      try { body(); flushP(); } finally { this.box = wasBox; align = wasAlign; }
+      const inner = parts.splice(k);
+      const pos = posArg ? this.argText(ctx, posArg).trim()[0] : null;
+      return { parts: inner, w, pos: pos === 't' || pos === 'b' ? pos : 'c', pre };
+    };
+    const addCell = (cell, n) => {
+      const ns = cell.pre || []; delete cell.pre;
+      if (row && parts[parts.length - 1] === row && gapOnly(ns)) {
+        const g = gapOf(ns);
+        // (the line's end a command's optional arguments read past is a space all the same)
+        cell.gap = !ns.length && row.e != null && /\s/.test(ctx.src.slice(row.e, n.s)) ? 0.333 : g.em;
+        row.e = n.e;
+        if (g.fill) row.fill = true;
+        row.cells.push(cell);
+        return;
+      }
+      if (gapOnly(ns)) { for (const x of ns) if (x.t === 'cmd' && x.name === 'label') this.label(this.argText(ctx, x.args[0]), ctx, x.s); } else { para = ns; flushP(); }
+      row = { type: 'row', cells: [cell], align: align || dflt, fill: gapOnly(ns) && gapOf(ns).fill, e: n.e };
+      parts.push(row);
+    };
+    // a sub caption: (a), (b) in the float; \ref gives 1a (the subfigure package's 1(a)), \subref (a)
+    // (the step comes first, so a \label in the caption, or in \subfloat's body before it, is its)
+    const subStep = () => {
+      subN++;
+      const sub = alph(subN);
+      this.lastTarget = { num: (num || this.withinPrefix(kind) + (this.c[kind] + 1)) + (this.opts.subfigure ? '(' + sub + ')' : sub), kind, sub };
+      this.use('Fs' + subN);
+      return sub;
+    };
+    const subCap = (a1, star, sub) => {
+      if (!star && sub == null) sub = subStep();
+      const kids = a1 ? this.inl(a1.nodes, ctx, fns) : [];
+      if (a1 && !kids.length) kids.push({ k: 'seg', f: ctx.f, t: '\u200b', map: [a1.is, a1.is], ph: true });
+      parts.push({ type: 'caption', kind: 'sub', num: star ? '' : sub, ...(star ? { star: true } : {}), inl: kids, f: ctx.f, ctx: 'cap', dir: this.dirOf() });
+    };
     const walk = (nodes) => {
       for (const [i, n] of nodes.entries()) {
-        if (n.t === 'par') { flushP(); continue; }
+        if (n.t === 'par') { flushP(); row = null; continue; }
+        // (a line's end between boxes, \\: the next box starts a row of its own)
+        if (n.t === 'cmd' && (n.name === '\\' || n.name === 'newline') && row && parts[parts.length - 1] === row && gapOnly(para)) { para = []; row = null; continue; }
         // (B2) \centering, \raggedleft, \raggedright; with none TeX sets a float's parts at the left
         // margin (a float's \parindent is 0)
         if (n.t === 'cmd' && (n.name === 'centering' || n.name === 'raggedleft' || n.name === 'raggedright')) { align = n.name === 'centering' ? 'center' : n.name === 'raggedleft' ? 'right' : 'left'; continue; }
         if (n.t === 'env' && (n.name === 'center' || n.name === 'centering' || n.name === 'flushleft' || n.name === 'flushright')) { flushP(); const was = align; align = n.name === 'center' || n.name === 'centering' ? 'center' : n.name === 'flushleft' ? 'left' : 'right'; walk(n.nodes); flushP(); align = was; continue; }
         // (\centerline{...}: its words a centred line of their own)
         if (n.t === 'cmd' && n.name === 'centerline' && n.args && n.args[0] && n.args[0].nodes) { flushP(); const was = align; align = 'center'; para = [...n.args[0].nodes]; flushP(); align = was; continue; }
-        if (n.t === 'cmd' && n.name === 'caption' && subDepth > 0 && !n.star) {
-          // (B9: subcaption's (a), (b); \ref to it gives 1a, the float's number to come: review M4)
+        if (n.t === 'cmd' && ((n.name === 'caption' && subDepth > 0 && !n.star) || n.name === 'subcaption')) {
+          // (B9: subcaption's (a), (b); \ref to it gives 1a, the float's number to come: review M4;
+          // \subcaption is \caption inside a subfigure, a sub caption wherever it stands)
           flushP();
-          subN++;
-          const a1 = n.args[1], kids = a1 ? this.inl(a1.nodes, ctx, fns) : [];
-          if (a1 && !kids.length) kids.push({ k: 'seg', f: ctx.f, t: '\u200b', map: [a1.is, a1.is], ph: true });
-          this.lastTarget = { num: (num || this.withinPrefix(kind) + (this.c[kind] + 1)) + alph(subN), kind };
-          this.use('Fs' + subN);
-          parts.push({ type: 'caption', kind: 'sub', num: alph(subN), inl: kids, f: ctx.f, ctx: 'cap', dir: this.dirOf() });
+          subCap(n.args[1], n.star);
+          continue;
+        }
+        // \subcaptionbox[entry]{caption}[width][pos]{body} (subcaption), \subfloat[entry][caption]{body}
+        // (subfig) and \subfigure[caption]{body}, \subtable (subfigure): a box of the row, its caption
+        // under it; with no width its caption is as wide as what it holds
+        if (n.t === 'cmd' && (n.name === 'subcaptionbox' || n.name === 'subfloat' || n.name === 'subfigure' || n.name === 'subtable') && n.args[n.args.length - 1] && !n.args[n.args.length - 1].o) {
+          const box = n.name === 'subcaptionbox';
+          const cap = box ? n.args[1] : n.args[1] || n.args[0];
+          const body = n.args[n.args.length - 1];
+          // (the box stands on what it holds, its caption hanging under it: what they hold lines up,
+          // their captions start on one line; each caption wraps to the width of what it holds)
+          const cell = cellOf(box ? n.args[2] : null, null, () => { subDepth++; try { const sub = cap ? subStep() : null; walk(body.nodes); flushP(); if (cap) subCap(cap, false, sub); } finally { subDepth--; } });
+          cell.pos = 't';
+          if (!(box && n.args[2])) cell.tight = true;
+          addCell(cell, n);
           continue;
         }
         if (n.t === 'cmd' && n.name === 'captionsetup' && !(n.args[0] && n.args[0].o) && n.args.length) {
@@ -3042,20 +3631,19 @@ class Builder {
         { const st = this.tableSetting(n, ctx); if (st && (st.key !== 'size' || nodes.slice(i + 1, i + 40).some((x) => x.t === 'env' && /^(tabular|tabularx|tabular\*|tabulary|longtable)$/.test(x.name)))) { (tset = tset || {})[st.key] = st.value; continue; } }
         // (B7) a table csvsimple sets from a data file of the project: drawn from the file
         if (n.t === 'cmd' && /^csvauto(book)?tabular$/.test(n.name) && n.args[1]) { const t = this.csvTable(n, ctx); if (t) { flushP(); if ((align || dflt) !== 'center') t.falign = align || dflt; parts.push(t); continue; } }
-        if (n.t === 'env' && /^(minipage|subfigure|subtable|threeparttable|adjustbox|small|footnotesize|scriptsize)$/.test(n.name)) {
+        if (n.t === 'env' && /^(minipage|subfigure|subtable)$/.test(n.name)) {
           // (a minipage's or a subfigure's pictures are a share of its width, not of the page's)
-          const wasBox = this.box;
-          if (/^(minipage|subfigure|subtable)$/.test(n.name)) this.box = this.boxIn(ctx, n.args.filter((x) => x && !x.o).pop());
-          const sub = /^sub(figure|table)$/.test(n.name);
-          if (sub) subDepth++;
-          try { flushP(); walk(n.nodes); flushP(); } finally { this.box = wasBox; if (sub) subDepth--; }
+          const sub = n.name !== 'minipage';
+          const wArg = n.args.filter((x) => x && !x.o).pop(), posArg = n.args[0] && n.args[0].o ? n.args[0] : null;
+          addCell(cellOf(wArg, posArg, () => { if (sub) subDepth++; try { walk(n.nodes); } finally { if (sub) subDepth--; } }), n);
           continue;
         }
+        if (n.t === 'env' && /^(threeparttable|adjustbox|small|footnotesize|scriptsize)$/.test(n.name)) { flushP(); walk(n.nodes); flushP(); continue; }
         // a language or direction environment around a figure's parts: they run its way
         if (n.t === 'env' && this.dirEnv(n, ctx)) { flushP(); const was = this.dir; this.dir = this.dirEnv(n, ctx).dir || was; walk(n.nodes); flushP(); this.dir = was; continue; }
         if (n.t === 'env' && n.name === 'tablenotes') { flushP(); const r = this.container(n, ctx, env, { cls: 'z-footnotesize', noIndentFirst: true }); parts.push(...r.items); fns.push(...r.fns); continue; }
         if (n.t === 'cmd' && n.name === 'resizebox' && n.args[2]) { walk(n.args[2].nodes); continue; }
-        if (n.t === 'cmd' && n.name === 'label') { this.label(this.argText(ctx, n.args[0]), ctx); continue; }
+        if (n.t === 'cmd' && n.name === 'label') { this.label(this.argText(ctx, n.args[0]), ctx, n.s); continue; }
         if (n.t === 'env' && n.math) { flushP(); parts.push(this.displayMath(n, ctx, n.name)); continue; }
         if (n.t === 'math' && n.display) { flushP(); parts.push(this.displayMath(n, ctx, null)); continue; }
         // a TikZ picture in a figure (Shape Format's and Chart Format's Position): drawn as in the
@@ -3106,6 +3694,20 @@ class Builder {
     // (where each cell starts: an empty cell, && or & \\, has no node to hold the caret)
     let at = specArg ? specArg.e : nd.s;
     const pushCell = () => { cell.p0 = at; row.cells.push(cell); cell = []; };
+    // longtable: a float of its own. It steps the table counter as it starts (\LT@array's
+    // \refstepcounter), so a \label anywhere in it gives its number and its \caption rows print
+    // "Table n:"; its marks say which rows TeX prints where: the first head (\endfirsthead's, else
+    // \endhead's) at the top, the last foot (\endlastfoot's, else \endfoot's) at the end, the other
+    // head and foot only where it runs over a page, a \kill row nowhere
+    const lt = nd.name === 'longtable', marks = [], saveT = this.lastTarget;
+    let ltNum = '';
+    if (lt) {
+      if (this.c.table == null) this.c.table = 0;
+      this.c.table++;
+      ltNum = this.withinPrefix('table') + this.c.table;
+      this.lastTarget = { num: ltNum, kind: 'table' };
+      this.use('Ftable' + ltNum);
+    }
     const pushRow = (sepEnd) => {
       pushCell();
       const empty = row.cells.length === 1 && row.cells[0].every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()));
@@ -3117,6 +3719,7 @@ class Builder {
     for (const n of nd.nodes) {
       if (n.t === 'special' && n.ch === '&') { pushCell(); at = n.e; continue; }
       if (n.t === 'cmd' && (n.name === '\\' || n.name === 'tabularnewline')) { pushRow(n.e); at = n.e; continue; }
+      if (lt && n.t === 'cmd' && n.name === 'kill') { const k = rows.length; pushRow(n.e); at = n.e; if (rows.length > k) rows[k].killed = true; continue; }
       if (n.t === 'cmd' && /^(hline|toprule|midrule|bottomrule|cline|cmidrule|specialrule|addlinespace|morecmidrules|hhline)$/.test(n.name)) {
         if (cell.every((x) => x.t === 'comment' || (x.t === 'text' && !ctx.src.slice(x.s, x.e).trim())) && row.cells.length === 0) {
           const kindR = n.name === 'toprule' || n.name === 'bottomrule' ? 'heavy' : n.name === 'addlinespace' ? 'space' : 'light';
@@ -3133,6 +3736,11 @@ class Builder {
       }
       // (\noalign{…} between rows, as pandoc writes after each rule, and longtable's markers: no cell's)
       if (n.t === 'cmd' && /^(noalign|endhead|endfirsthead|endfoot|endlastfoot)$/.test(n.name) && row.cells.length === 0 && cell.every((x) => x.t === 'comment' || (x.t === 'text' && !ctx.src.slice(x.s, x.e).trim()))) {
+        // (the rules before a mark are the part's it ends: \hline\endfirsthead closes the first head)
+        if (lt && n.name !== 'noalign') {
+          if (pendingRules.length) { rows.push({ cells: [], top: [], s: at, e: n.s, rulesAbove: pendingRules, empty: true }); pendingRules = []; }
+          marks.push({ name: n.name, at: rows.length });
+        }
         cell = [];
         at = n.e;
         continue;
@@ -3146,13 +3754,56 @@ class Builder {
       const empty = row.cells.every((c) => c.every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim())));
       if (!empty || pendingRules.length) rows.push({ ...row, empty });
     }
-    const outRows = rows.map((r) => {
+    let order = rows.map((r, i) => i), rep = null;
+    if (lt && marks.length) {
+      const part = rows.map(() => 'body');
+      let from = 0;
+      for (const m of marks) { for (let i = from; i < m.at; i++) part[i] = m.name; from = Math.max(from, m.at); }
+      const has = (k) => marks.some((m) => m.name === k), foot = has('endlastfoot') ? 'endlastfoot' : 'endfoot';
+      const first = (k) => k === 'body' || k === 'endfirsthead' || (k === 'endhead' && !has('endfirsthead'));
+      // (the head of every page it runs on to, \endhead's, and the foot of every page but its last,
+      // \endfoot's: the layout puts them there)
+      rep = { head: order.filter((i) => part[i] === 'endhead'), foot: order.filter((i) => part[i] === 'endfoot') };
+      order = order.filter((i) => first(part[i])).concat(order.filter((i) => part[i] === foot));
+    }
+    // (a longtable's \caption row: "Table n: words" across the table, centred, as \LT@makecaption
+    // sets it; \caption* and \caption[]{..} of a head that repeats it, the same number or none)
+    const blankN = (x) => x.t === 'comment' || (x.t === 'text' && !ctx.src.slice(x.s, x.e).trim());
+    let listed = false;
+    const capRow = (r) => {
+      if (!lt || r.empty || r.cells.length !== 1) return null;
+      const vis = r.cells[0].filter((x) => !blankN(x)), c = vis.find((x) => x.t === 'cmd' && x.name === 'caption');
+      if (!c || !vis.every((x) => x === c || (x.t === 'cmd' && x.name === 'label'))) return null;
+      for (const x of vis) if (x !== c) this.label(this.argText(ctx, x.args[0]), ctx, x.s);
+      const a = c.args[1], kids = a ? this.inl(a.nodes, ctx, fns) : [];
+      if (a && !kids.length) kids.push({ k: 'seg', f: ctx.f, t: '\u200b', map: [a.is, a.is], ph: true });
+      let capKey = null;
+      if (!c.star && !listed && !(c.args[0] && !this.argText(ctx, c.args[0]).trim())) {
+        listed = true;
+        capKey = 'table:' + ltNum;
+        const sh = c.args[0] && c.args[0].nodes ? this.inl(c.args[0].nodes, ctx, []) : null;
+        this.captions.push({ kind: 'table', num: ltNum, text: this.plain(sh || kids), parts: this.tocParts(sh || kids), f: ctx.f, s: c.s });
+      }
+      // (capKey: the list of tables finds the page of the caption it lists by it, App.refPages)
+      return { inl: c.star ? kids : [{ k: 'chr', text: 'Table ' + ltNum + ': ', cls: 'caplab' }, ...kids], span: cols.length, align: 'c', bg: null, rowbg: null, cap: true, ...(capKey ? { capKey } : {}) };
+    };
+    const rowOut = (i) => {
+      const r = rows[i];
+      const cap = capRow(r);
+      if (cap) return { rules: r.rulesAbove, empty: false, cells: [cap] };
       // (each cell knows its column, for the column's own bold, colour and alignment)
       let col = 0;
       return { rules: r.rulesAbove, empty: r.empty, cells: r.empty ? [] : r.cells.map((c) => { const x = this.tableCell(c, ctx, fns, col, cols); col += x.span; return x; }) };
-    });
+    };
+    const outRows = order.filter((i) => !rows[i].killed).map(rowOut);
+    // (the repeated rows' notes are the shown rows' own: drawn again, numbered once)
+    const repOf = (list) => { if (!list.length) return null; const keep = fns.length, out = list.filter((i) => !rows[i].killed).map(rowOut); fns.length = keep; return out; };
+    const repHead = rep ? repOf(rep.head) : null, repFoot = rep ? repOf(rep.foot) : null;
+    if (lt) this.lastTarget = saveT;
     // the columns stay in their order; the words in the cells run the way the text around runs
     const t = { type: 'tabular', cols, rows: outRows, f: ctx.f, s: nd.s, e: nd.e, fns, dir: this.dirOf() };
+    if (repHead) t.repHead = repHead;
+    if (repFoot) t.repFoot = repFoot;
     // (G2) a tabularx's width, which its X columns fill: a share of the line or a length
     if ((nd.name === 'tabularx' || nd.name === 'tabular*') && nd.args[0] && nd.args[0] !== specArg) t.width = this.argText(ctx, nd.args[0]).trim().slice(0, 60);
     if (set) Object.assign(t, set);
@@ -3321,7 +3972,7 @@ class Builder {
           else if (info.tag) tag = info.tag;
         } else if (info.tag != null) tag = info.tag;
         else if (!star && !info.notag && t.trim() !== '') tag = this.eqNumber();
-        for (const key of info.labels) { this.lastTarget = { num: tag || '', kind: 'equation' }; this.label(key, ctx); }
+        for (const key of info.labels) { this.lastTarget = { num: tag || '', kind: 'equation' }; this.label(key, ctx, nd.s); }
         if (base === 'eqnarray') t = t.replace(/&\s*([^&]*?)\s*&/, '&$1 ');
         out.push(t + (tag != null ? ' \\tag{' + tag + '}' : ''));
         if (tag != null) tags.push(tag);
@@ -3350,7 +4001,7 @@ class Builder {
     const info = this.rowInfo(inner, ctx);
     let tag = info.tag;
     if (tag == null && !star && !info.notag) tag = this.eqNumber();
-    for (const key of info.labels) { this.lastTarget = { num: tag || '', kind: 'equation' }; this.label(key, ctx); }
+    for (const key of info.labels) { this.lastTarget = { num: tag || '', kind: 'equation' }; this.label(key, ctx, nd.s); }
     const tex = info.tex + (tag != null ? ' \\tag{' + tag + '}' : '');
     if (tag != null) tags.push(tag);
     this.use('M' + tags.join(','));
@@ -3390,7 +4041,7 @@ class Builder {
   // forgotten at its paragraph's end: dollarOpen, below)
   inl(nodes, ctx, fns, out = []) {
     this.inlDepth = (this.inlDepth || 0) + 1;
-    try { return this.inlBody(nodes, ctx, fns, out); } finally { if (!--this.inlDepth) this.dollarOpen = false; }
+    try { const r = this.inlBody(nodes, ctx, fns, out); if (this.opts.fnpct) fnpctSwap(r); return r; } finally { if (!--this.inlDepth) this.dollarOpen = false; }
   }
   inlBody(nodes, ctx, fns, out = []) {
     const acc = new Acc(out, ctx);
@@ -3512,6 +4163,10 @@ class Builder {
             const table = this.inCell && nd.name === 'tabular' && nd.nodes && !hasCmd(nd.nodes, 'footnote') ? this.tabular(nd, ctx, []) : null;
             if (table && table.rows.some((r) => !r.empty)) out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: 'table', title: 'A table in a table cell. Click to edit its source.', plain: true, table }));
             else out.push(this.chip(ctx, nd.s, nd.e, 'table', 'Inline tabular'));
+          } else if (nd.name === 'picture' && nd.nodes) {
+            const pic = this.picture(nd, ctx);
+            fns.push(...pic.fns); delete pic.fns;
+            out.push(this.atom(ctx, { k: 'pic', s: nd.s, e: nd.e, ...pic }));
           } else if (this.inCell && /^(itemize|enumerate)$/.test(nd.name) && nd.nodes && this.cellList(nd, ctx)) {
             out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: 'list', title: 'A list in a table cell. Click to edit its source.', plain: true, list: this.cellList(nd, ctx, true) }));
           } else {
@@ -3765,6 +4420,7 @@ class Builder {
       this.lastTarget = saveT;
       const th = name === 'thanks' || !!this.thanksMode;
       const mark = this.atom(ctx, { k: 'fn', s: nd.s, e: nd.e, num, is: a ? a.is : null, ie: a ? a.ie : null, ...(th ? { th: true } : {}) });
+      if (this.opts.fnMultiple && !th && out.length && out[out.length - 1].k === 'fn') out.push({ k: 'chr', text: ',', cls: 'fnsep' });
       out.push(mark);
       fns.push({ num, inl: kids, f: ctx.f, mark, dir: this.dirOf(), ...(th ? { th: true } : {}) });
       return false;
@@ -3834,10 +4490,15 @@ class Builder {
         return { key, L };
       });
       const text = this.refText(name, parts);
-      out.push(this.atom(ctx, { k: 'ref', s: nd.s, e: nd.e, text, key: A(0).trim(), cmd: name, missing: parts.some((p) => !p.L) }));
+      // (\pageref: the number of the page its label is on, written in once the pages are laid out,
+      // App.refPages, as TeX writes it from the .aux)
+      // (cleveref's \cpageref and \Cpageref: "page" and the number)
+      const pc = /^[cC]pageref$/.test(name);
+      const pg = (name === 'pageref' || pc) && parts.length === 1 && parts[0].L && parts[0].L.at != null;
+      out.push(this.atom(ctx, { k: 'ref', s: nd.s, e: nd.e, text: pg ? '?' : pc ? '??' : text, key: A(0).trim(), cmd: name, missing: parts.some((p) => !p.L), ...(pg ? { pg: true, ...(pc ? { pre: name === 'Cpageref' ? 'Page ' : 'page ' } : {}) } : {}) }));
       return false;
     }
-    if (name === 'label') { this.label(A(0), ctx); return false; }
+    if (name === 'label') { this.label(A(0), ctx, nd.s); return false; }
     // (round 5) a file read in where words go (in a figure, a cell, a line): its name is no words of
     // the page but one thing, as a paragraph's own \input is when its file is not here. Drawn as
     // words, Bold over a figure made \input{fi\textbf{gures/plot}} and TeX found no file (the
@@ -3968,6 +4629,39 @@ class Builder {
       out.push(this.atom(ctx, { k: 'sp', s: nd.s, e: nd.e, w }));
       return false;
     }
+    // pifont: \ding{n} and \Pisymbol{pzd}{n} are the dingbat; \dingfill and \Pifill its leaders, one
+    // every 0.2in across the gap (\leaders\hbox{\makebox[0.2in]{..}}\hfill)
+    if (name === 'ding' || name === 'dingfill' || ((name === 'Pisymbol' || name === 'Pifill') && A(0).trim() === 'pzd')) {
+      const cn = charNum(A(name[0] === 'P' ? 1 : 0)), g = zapf(cn);
+      if (Number.isFinite(cn)) {
+        acc.flush();
+        if (/fill$/.test(name)) out.push(this.atom(ctx, { k: 'sp', s: nd.s, e: nd.e, w: 'fill', glyph: g, tile: 14.454 / this.opts.pt }));
+        else out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: g, plain: true, title: ctx.src.slice(nd.s, nd.e) }));
+        return false;
+      }
+    }
+    // blindtext's \blindtext[n]: its filler n times in the paragraph, in the document's language
+    if (name === 'blindtext') {
+      acc.flush();
+      const n = Math.max(1, Math.min(50, parseInt(nd.args[0] && nd.args[0].o ? this.argText(ctx, nd.args[0]) : '1', 10) || 1));
+      const T = blindOf(this.opts);
+      this.use('bt' + T.lang + n);
+      out.push({ k: 'mac', f: ctx.f, s: nd.s, e: nd.e, name, kids: blindWords(Array(n).fill(T.text).join(' ')) });
+      return false;
+    }
+    // (picture mode's \line(a,b){l} and \vector in a line of text: a box as wide as the line goes
+    // across, the line drawn from the baseline, as TeX sets it)
+    if ((name === 'line' || name === 'vector') && nd.args[0] && nd.args[0].o && nd.args[1] && !nd.args[1].o) {
+      acc.flush();
+      const ul = this.unitAt(ctx, nd.s), g = picLine(name, 0, 0, this.argText(ctx, nd.args[0]), this.argText(ctx, nd.args[1]), ul);
+      if (g) {
+        this.use('ul' + ul);
+        // (a box at least as tall as the line is thick, the line's middle 0.2pt over the baseline)
+        const x0 = Math.min(g.x1, g.x2), y0 = Math.min(0, g.y1, g.y2) - 0.2, y1 = Math.max(0, g.y1, g.y2) + 0.2;
+        out.push(this.atom(ctx, { k: 'pic', s: nd.s, e: nd.e, w: Math.abs(g.x2 - g.x1), h: y1 - y0, oy: -y0 - 0.2, items: [{ ...g, x1: g.x1 - x0, x2: g.x2 - x0, y1: g.y1 - y0, y2: g.y2 - y0 }] }));
+        return false;
+      }
+    }
     if (name === 'hrulefill' || name === 'dotfill') {
       acc.flush();
       out.push(this.atom(ctx, { k: 'sp', s: nd.s, e: nd.e, w: 'fill', rule: name === 'hrulefill', dots: name === 'dotfill' }));
@@ -3975,7 +4669,9 @@ class Builder {
     }
     if (name === 'rule') {
       acc.flush();
-      out.push(this.atom(ctx, { k: 'rule', s: nd.s, e: nd.e, w: A(0), h: A(1) }));
+      // (\rule[raise]{width}{height}: the optional raise first when it is there)
+      const m = nd.args.filter((x) => x && !x.o), o = nd.args[0] && nd.args[0].o ? this.argText(ctx, nd.args[0]) : '';
+      out.push(this.atom(ctx, { k: 'rule', s: nd.s, e: nd.e, w: m[0] ? this.argText(ctx, m[0]) : '', h: m[1] ? this.argText(ctx, m[1]) : '', raise: o }));
       return false;
     }
     if (SI_CMDS.has(name)) {
@@ -4021,7 +4717,8 @@ class Builder {
       this.depthLimit++;
       try {
         const exp = expandMacro(ctx, nd, M);
-        const sub = { f: ctx.f, src: exp.src, pm: exp.pm };
+        // (at: where the call stands in the file, for what the macro's own text writes there, a \label)
+        const sub = { f: ctx.f, src: exp.src, pm: exp.pm, at: ctx.pm ? ctx.at ?? -1 : nd.s };
         const subNodes = parse(exp.src, { userSigs: this.userSigs });
         const kids = this.inl(subNodes, sub, fns);
         this.use('x' + name);
@@ -4162,6 +4859,8 @@ class Builder {
       const L = p.L;
       const n = L.num || '??';
       if (cmd === 'eqref') return '(' + n + ')';
+        // (subcaption's prints the letter alone, subfig's and the subfigure package's in parentheses)
+      if (cmd === 'subref') return L.sub ? (this.opts.subcaption ? L.sub : '(' + L.sub + ')') : n;
       if (cmd === 'ref' || cmd === 'pageref' || cmd === 'vref' || cmd === 'labelcref') return n;
       if (cmd === 'nameref') return n;
       let nm = names[L.name === 'appendix' ? 'appendix' : L.kind];
