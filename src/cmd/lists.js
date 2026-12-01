@@ -462,13 +462,6 @@ export const methods = {
   // its list's end, they were written where the deletion had taken the list's \begin and \end,
   // TeX's "Lonely \item" (review W3): there the list goes in as it was copied
   listPaste(f, at, t, sel) {
-    if (sel) {
-      const src = this.src(f);
-      let X = null;
-      for (const B of this.renderer.blocks) if (B.f === f && B.s <= sel[0] && sel[0] <= B.e && (!X || B.s > X.s)) X = B;
-      const ch = X ? chainAt(readLists(src, X.s, X.e, this.model && this.model.userSigs), sel[0]) : [], I = ch[ch.length - 1], it = I && I.L.items[I.k];
-      if (!it || sel[0] < (it.lab ? it.lab.e : it.s + 5) || sel[1] > it.e || it.lists.some((L) => L.s < sel[1] && sel[0] < L.e)) return t;
-    }
     // A list pasted into an item (from a web page, Word's numbered paragraphs, "1. " lines): its
     // items join the item's list, the first one's words at the caret, numbered on, as Word gives
     // pasted list paragraphs the list's numbers. It went in as a list nested in the item, glued
@@ -476,17 +469,29 @@ export const methods = {
     const LM = /^\s*\\begin\s*\{(itemize|enumerate)\}(?:\[[^\]\n]*\])?\s*(\\item(?![A-Za-z@])[\s\S]*?)\s*\\end\s*\{\1\}\s*$/.exec(t);
     const parts = LM && !/\\(?:begin|end)\b|(^|[^\\])%/.test(LM[2]) ? LM[2].split(/\\item(?![A-Za-z@])[ \t]*/).slice(1).map((x) => x.trim()) : null;
     // (in an item's label of its own, a description's term, only words on one line: a pasted
-    // list's items, or paragraphs, run on in it. A list went inside the brackets, "\item[Bra
-    // \begin{enumerate}...o]", and TeX stopped: found by test/lists.py r5_fuzz)
+    // list's items, or paragraphs, run on in it, also over a selection that starts there (they go
+    // where it starts). A list went inside the brackets, "\item[Bra\begin{enumerate}...o]", and TeX
+    // stopped, and before the selection was asked about, a blank line: found by test/lists.py r5_fuzz)
     if (parts || /\n/.test(t)) {
       const src = this.src(f);
-      let X = null;
-      for (const B of this.renderer.blocks) if (B.f === f && B.s <= at && at <= B.e && (!X || B.s > X.s)) X = B;
-      const ch = X ? chainAt(readLists(src, X.s, X.e, this.model && this.model.userSigs), at) : [], I = ch[ch.length - 1], it = I && I.L.items[I.k];
-      if (it && it.lab && at >= it.lab.is && at <= it.lab.ie) {
+      const labelAt = (q) => {
+        let X = null;
+        for (const B of this.renderer.blocks) if (B.f === f && B.s <= q && q <= B.e && (!X || B.s > X.s)) X = B;
+        const ch = X ? chainAt(readLists(src, X.s, X.e, this.model && this.model.userSigs), q) : [], I = ch[ch.length - 1], it = I && I.L.items[I.k];
+        return !!(it && it.lab && q >= it.lab.is && q <= it.lab.ie);
+      };
+      if (labelAt(at) || (sel && labelAt(sel[0]))) {
         const w = (parts && parts.every((x) => x && !/[[\]{}%\\]/.test(x)) ? parts.join(' ') : t).replace(/\s*\n\s*/g, ' ').trim();
         return /\\(?:begin|end|item|par)\b|[[\]]/.test(w) ? '' : w;
       }
+    }
+    // (sel: the selection pasted over; items are made only where it lies in one item's words)
+    if (sel) {
+      const src = this.src(f);
+      let X = null;
+      for (const B of this.renderer.blocks) if (B.f === f && B.s <= sel[0] && sel[0] <= B.e && (!X || B.s > X.s)) X = B;
+      const ch = X ? chainAt(readLists(src, X.s, X.e, this.model && this.model.userSigs), sel[0]) : [], I = ch[ch.length - 1], it = I && I.L.items[I.k];
+      if (!it || sel[0] < (it.lab ? it.lab.e : it.s + 5) || sel[1] > it.e || it.lists.some((L) => L.s < sel[1] && sel[0] < L.e)) return t;
     }
     if (parts && parts.length && parts.every((x) => x && !x.startsWith('[') && !/\n[ \t]*\n/.test(x))) {
       const src = this.src(f);

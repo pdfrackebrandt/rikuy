@@ -1251,6 +1251,13 @@ def r5_edges(page):
             n = page.evaluate('''([w, one]) => { const g = window.rikuy, cs = g.currentChanges(), x = cs.find((c) => c.b.includes(w + '{itemize}'));
               if (!x) return -1; const G = one ? [x] : g.changeGroup(x); g.rejectChanges(G, null, true); return cs.length; }''', [which, how == 'one change alone']); settle(page, 300)
             check('r5_edges: a tracked Bulleted list, Reject of its %s by %s: the paragraphs as before' % (which, how), n > 1 and src(page) == paras, (n, src(page)[40:]))
+    # (fuzz, seeds 2 and 3) paragraphs or a list pasted over a selection that starts in a
+    # description's term: their words in the term, on its line (a blank line or a list went inside
+    # the brackets and TeX stopped)
+    DT = WRAP('\\begin{description}\n  \\item[Alpha] one\n  \\item[Bravo] two\n  \\item[Charlie] three\n\\end{description}')
+    for what, t, h in (('paragraphs', 'Pa\n\nPb', '<p>Pa</p><p>Pb</p>'), ('a list', 'Pa\nPb', '<ol><li>Pa</li><li>Pb</li></ol>')):
+        load_doc(page, DT); page.evaluate(SELX, ['Bravo', 'two', 1]); settle(page, 150); paste(t, h)
+        check('r5_edges: %s pasted over a selection from a description\'s term: their words in the term' % what, src(page) == DT.replace('\\item[Bravo] two', '\\item[Pa Pb] wo'), src(page)[40:])
     # (fuzz, seed 5) an item's own label with a list nested at its start: "Note: (a) oscar" on one
     # line, as TeX sets it
     load_doc(page, WRAP('\\begin{enumerate}\n  \\item Alpha\n  \\item[Note:]\n    \\begin{enumerate}\n      \\item oscar\n    \\end{enumerate}\n  \\item lima\n\\end{enumerate}')); settle(page, 300)
