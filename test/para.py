@@ -453,6 +453,72 @@ def r5_userenv3(page):
             pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in r['words'] for w in pg))
             check('R5: and TeX\'s PDF prints them so', r['ok'] and all(w in pt for w in want), pt[:120])
 
+def r5_userenv_para(page):
+    r"""Every paragraph command works on a paragraph inside an environment of the document's own as on
+    one outside it (they did nothing there, its paragraph read through the definition's map had no
+    places): each writes the same into the source in both, round a body the definition's opening and
+    closing stand round."""
+    pre = '\\newenvironment{note}{\\par\\noindent\\textbf{Note.}\\ }{\\par}\n'
+    plain = D('Before words.\n\nBody words here.\n\nAfter words.', pre)
+    inside = D('Before words.\n\n\\begin{note}\nBody words here.\n\\end{note}\n\nAfter words.', pre)
+    cmds = [('align-center', None), ('align-right', None), ('align-left', None), ('paragraph-indent', None), ('line-spacing', '1.5'), ('keep-with-next', None),
+            ('keep-lines-together', None), ('page-break-before', None), ('dont-hyphenate', None), ('hanging-indent', None), ('space-before', 12), ('space-after', 12)]
+    def run(doc, cmd, arg):
+        load_doc(page, doc); click_text(page, 'Body', 2)
+        page.evaluate('([id, a]) => a === null ? window.rikuy.runCommand(id) : window.rikuy.runCommand(id, a)', [cmd, arg]); settle(page, 250)
+        return src(page)
+    import difflib
+    def added(a, b):
+        return ''.join(b[j1:j2] for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op in ('insert', 'replace'))
+    bad, done = {}, []
+    # (the source written inside, the environment's own lines taken out, is the source written outside)
+    strip = lambda t: t.replace('\\begin{note}\n', '').replace('\n\\end{note}', '')
+    for cmd, arg in cmds:
+        a = run(plain, cmd, arg)
+        b = run(inside, cmd, arg)
+        if a == plain: continue  # (a command with nothing to write on this paragraph anywhere)
+        done.append(cmd)
+        if b == inside or strip(b) != a: bad[cmd] = (added(plain, a)[:80], added(inside, b)[:80])
+    check('R5: every paragraph command writes the same inside an environment of the document\'s own as outside it (%d commands)' % len(done), not bad and len(done) >= 10, (bad, done))
+    load_doc(page, inside); settle(page, 200)
+    t = page.evaluate("() => document.querySelector('#pages').innerText.replace(/\\s+/g, ' ')")
+    check('R5: and the environment is drawn as TeX prints it: Note. Body words here.', 'Note. Body words here.' in t, t[:120])
+
+
+def r5_userenv4(page):
+    r"""Theorem heads keep their full stop where TeX prints one (acmart, llncs, amsthm loaded by a project
+    .sty) and have none with LaTeX's own \newtheorem; \newenvironment{proof}{\paragraph{Proof:}} draws its
+    heading once; an environment defined twice (\renewenvironment after a use) is drawn as main draws it,
+    never the second definition at the first use. Against TeX's PDF (pdfLaTeX)."""
+    has_tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm'))
+    body = '\\begin{theorem}\nA statement.\n\\end{theorem}'
+    cases = [('acmart', {'main.tex': '\\documentclass{acmart}\n\\begin{document}\n' + body + '\n\\end{document}\n'}, True),
+             ('llncs', {'main.tex': '\\documentclass{llncs}\n\\begin{document}\n' + body + '\n\\end{document}\n'}, True),
+             ('amsthm from a project .sty', {'main.tex': '\\documentclass{article}\n\\usepackage{mythm}\n\\begin{document}\n' + body + '\n\\end{document}\n', 'mythm.sty': '\\RequirePackage{amsthm}\n\\newtheorem{theorem}{Theorem}\n'}, True),
+             ('LaTeX\'s own', {'main.tex': '\\documentclass{article}\n\\newtheorem{theorem}{Theorem}\n\\begin{document}\n' + body + '\n\\end{document}\n'}, False)]
+    for name, files, stop in cases:
+        load_doc(page, files); settle(page, 300)
+        t = page.evaluate("() => document.querySelector('#pages .it.p').textContent.replace(/\\s+/g, ' ').trim()")
+        check('R5: the theorem head %s a full stop (%s)' % ('with' if stop else 'without', name), re.match(r'Theorem [\d.]+%s A statement' % ('\\.' if stop else ''), t) is not None, t)
+        if has_tex:
+            page.evaluate('(fs) => { for (const [n, t] of Object.entries(fs)) if (n !== "main.tex") window.rikuy.files.set(n, t); }', files)
+            c = compile_doc(page, files['main.tex'])
+            pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in c['words'] for w in pg))
+            check('R5: and TeX\'s PDF (%s) prints it so' % name, c['ok'] and re.search(r'Theorem [\d.]*\d%s A statement' % ('\\.' if stop else ''), pt) is not None, pt[:120])
+    doc = D('Intro.\n\n\\begin{proof}\nUxa body.\n\\end{proof}', '\\usepackage{amssymb}\n\\newenvironment{proof}{\\paragraph{Proof:}}{\\hfill$\\square$}\n')
+    load_doc(page, doc); settle(page, 300)
+    t = page.evaluate("() => document.querySelector('#pages').innerText.replace(/\\s+/g, ' ')")
+    check('R5: \\paragraph{Proof:} in a definition drawn once: Proof: Uxa body.', t.count('Proof:') == 1 and 'Proof: Uxa body.' in t, t[:120])
+    if has_tex:
+        c = compile_doc(page, doc)
+        pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in c['words'] for w in pg))
+        check('R5: and TeX\'s PDF prints Proof: once', c['ok'] and pt.count('Proof:') == 1, pt[:120])
+    doc = D('\\begin{note}One.\\end{note}\n\n\\renewenvironment{note}{\\par\\noindent\\textbf{Second:} }{\\par}\n\\begin{note}Two.\\end{note}', '\\newenvironment{note}{\\par\\noindent\\textbf{First:} }{\\par}\n')
+    load_doc(page, doc); settle(page, 300)
+    t = page.evaluate("() => document.querySelector('#pages').innerText.replace(/\\s+/g, ' ')")
+    check('R5: an environment defined twice is never drawn with the later definition at the first use', 'Second: One.' not in t and 'One.' in t and 'Two.' in t, t[:120])
+
+
 def hinting(p):
     """A Chromium that hints its fonts in full (CI's runner did): the page's words keep TeX's
     widths, not widths rounded to whole pixels, so the page puts them where TeX does"""
@@ -995,7 +1061,7 @@ def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_indent2, r5_blindtext, r5_userenv, r5_userenv2, r5_userenv3):
+        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_indent2, r5_blindtext, r5_userenv, r5_userenv2, r5_userenv3, r5_userenv_para, r5_userenv4):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

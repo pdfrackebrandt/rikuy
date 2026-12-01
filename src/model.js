@@ -1147,6 +1147,8 @@ class Builder {
       else if (nd.name === 'usepackage' || nd.name === 'RequirePackage') {
         for (const p of this.argText(c, nd.args[1]).split(',')) {
           if (this.styFile(p.trim())) this.preFile(this.styFile(p.trim()), true);
+          // (amsthm loaded by the project's own .sty or .cls: its theorem heads)
+          if (p.trim() === 'amsthm') this.opts.amsthm = true;
           // (the project's own class or package may load what lays out the page or sets its sheet)
           if (p.trim() === 'geometry') this.geometry(this.argText(c, nd.args[0]));
           if (!this.styFile(p.trim()) && setsMedia(p.trim(), optsOf(this.argText(c, nd.args[0])))) this.opts.media = true;
@@ -1467,6 +1469,11 @@ class Builder {
       this.mathMacros['\\' + nd.def.name] = nd.def.body;
     } else if (nd.def && nd.def.kind === 'env') {
       this.envDefs.set(nd.def.name, nd.def);
+      // (where each definition of it stands: one defined twice, \renewenvironment after a use, is
+      // drawn as before by Builder.userEnv, which cannot tell which one is in force where)
+      const W = this.envDefAt || (this.envDefAt = new Map());
+      if (!W.has(nd.def.name)) W.set(nd.def.name, new Set());
+      W.get(nd.def.name).add(ctx.f + ':' + nd.s);
     } else if (nd.def && nd.def.kind === 'op') {
       const nm = A(0).trim();
       this.mathMacros[nm] = '\\operatorname' + (nd.star ? '*' : '') + '{' + A(1) + '}';
@@ -1878,6 +1885,14 @@ class Builder {
       // (where its words are in the source: the paragraph commands of src/cmd/para.js start there;
       // not for a macro's text, whose nodes are the macro's)
       if (!ctx.pm) { item.ps = s; item.pe = e; const v = visEdges(inl); if (v) { item.vs = v[0]; item.ve = v[1]; } }
+      // (a paragraph of an environment of the document's own, read through the map of its text
+      // (Builder.userEnv): where every character of it is the file's, in a row, its places are the
+      // file's, so the paragraph commands work on it as on any)
+      else if (ctx.userEnv && e > s && ctx.pm[s] >= 0 && ctx.pm[e - 1] >= 0 && ctx.pm[e - 1] - ctx.pm[s] === e - 1 - s) {
+        let ok = true;
+        for (let q = s + 1; q < e && ok; q++) ok = ctx.pm[q] === ctx.pm[q - 1] + 1;
+        if (ok) { item.ps = ctx.pm[s]; item.pe = ctx.pm[e - 1] + 1; const v = visEdges(inl); if (v) { item.vs = v[0]; item.ve = v[1]; } }
+      }
       if (dir) item.dir = dir;
       if (cont) item.cont = true;
       this.countWords(inl);
@@ -2806,6 +2821,7 @@ class Builder {
   userEnv(nd, ctx, env, ud) {
     const active = this.ueActive || (this.ueActive = new Set());
     if (active.has(nd.name) || active.size > 4) return null;
+    if (this.envDefAt && this.envDefAt.has(nd.name) && this.envDefAt.get(nd.name).size > 1) return null;
     let B = String(ud.begin || '').slice(0, 4000), E = String(ud.end || '').slice(0, 4000);
     // #1 from the optional argument or its default, #2 on from the groups the body starts with
     const opt = nd.args[0] && nd.args[0].o ? nd.args[0] : null;
@@ -2880,7 +2896,7 @@ class Builder {
     src.push('\n'); pm.push(-1);
     put(E);
     pm.push(-1);
-    const text = src.join(''), sub = { f: ctx.f, src: text, pm: Int32Array.from(pm) };
+    const text = src.join(''), sub = { f: ctx.f, src: text, pm: Int32Array.from(pm), userEnv: true };
     let parsed;
     try { parsed = parse(text, { userSigs: this.userSigs }); } catch (e) { return null; }
     const saveT = this.lastTarget, last = stepped.filter((x) => x.ref).pop();
@@ -2917,6 +2933,17 @@ class Builder {
       for (const k in v) if (k !== 'map' && v[k] && typeof v[k] === 'object') fix(v[k], depth + 1);
     };
     fix(items, 0);
+    // (a run in heading, \paragraph{Proof:}: its words in bold at the start of the paragraph after
+    // it, as TeX runs it in, once; the page's own drawing of run in headings over their paragraph
+    // takes a block of their own each)
+    for (let k = items.length - 2; k >= 0; k--) {
+      const h = items[k], p = items[k + 1];
+      if (h.type !== 'h' || h.runIn !== true || !p || p.type !== 'p' || !p.runIn) continue;
+      p.lead = [{ k: 'chr', text: (p.runIn.num ? p.runIn.num + ' ' : '') + p.runIn.text, cls: 'bf' }, { k: 'chr', text: '\u2003', cls: 'sp' }, ...(p.lead || [])];
+      delete p.runIn;
+      p.indent = false;
+      items.splice(k, 1);
+    }
     this.use('ue' + JSON.stringify(stepped) + B + '\u0001' + E);
     if (!items.length) items.push(this.emptyPara(ctx, nd.be, env.cls));
     return { f: ctx.f, s: nd.s, e: nd.e, items, fns };
@@ -3085,7 +3112,10 @@ class Builder {
     const opt = nd.args[0];
     // (LaTeX's own \newtheorem heads "Theorem 1 (Name)" in bold, with no full stop, and so does
     // ntheorem's plain style; amsthm's add one and set the name upright, in the head's weight elsewhere)
-    const ams = !!this.opts.amsthm;
+    // (the stop is left out only where LaTeX's own \newtheorem sets the head: a standard class with
+    // neither amsthm (the document's, a project .sty's or the class's own) nor a class that sets its
+    // theorems itself, acmart's, llncs's and the like keeping their stop)
+    const ams = !!this.opts.amsthm || !/^(article|report|book|extarticle|extreport|extbook|scrartcl|scrreprt|scrbook|memoir)$/.test(this.opts.cls);
     if (opt) {
       const st = !ams ? 'bf' : thm.style === 'plain' ? 'up' : '';
       lead.push({ k: 'chr', text: ' (', cls: st });
