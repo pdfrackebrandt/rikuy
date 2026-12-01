@@ -596,8 +596,10 @@ INSIDE = """() => { const p = [...document.querySelectorAll('.page')], d = docum
 
 
 def side_fit(p):
-    """Side to Side by every way out: Web Layout and back gives the zoom it was turned on at (it kept
-    the fitted 46 %)."""
+    """Side to Side by every way out and in: Web Layout and back gives the zoom it was turned on at
+    (it kept the fitted 46 %); the window made smaller or larger fits the pages again (from 1920 to
+    1280 px they ran past it); on a phone one whole page, two being wider than its screen at the
+    smallest zoom."""
     browser, page, errors = open_page(p, 1366, 768)
     until(page, FONTS); settle(page, 200, full=True)
     ev(page, 'window.rikuy.zoomTo(1.25, null)'); settle(page, 300, full=True)
@@ -605,7 +607,22 @@ def side_fit(p):
     for cmd in ('side-to-side', 'web-layout', 'print-layout'):
         ev(page, "window.rikuy.runCommand('%s')" % cmd); settle(page, 400, full=True)
     check('Side to Side, then Web Layout, then Print Layout: the zoom it was turned on at, back (125 %)', abs(ev(page, 'window.rikuy.px') - px0) < 0.005 and 'pg-side' not in ev(page, 'document.body.className'), [px0, ev(page, 'window.rikuy.px')])
+    # (fitted on a large window, then the window made smaller: the fit of the larger ran past it)
+    page.set_viewport_size({'width': 1920, 'height': 1080}); settle(page, 400, full=True)
+    ev(page, "window.rikuy.runCommand('side-to-side')"); settle(page, 400, full=True)
+    for w, h in ((1280, 720), (1024, 640)):
+        page.set_viewport_size({'width': w, 'height': h}); settle(page, 600, full=True)
+        r = ev(page, INSIDE)
+        check('Side to Side fitted at 1920 x 1080, the window made %d x %d: two whole pages in it again' % (w, h), r['first'] and r['second'], r)
+    ev(page, "window.rikuy.runCommand('side-to-side')"); settle(page, 400, full=True)
     check('no errors in the page (side_fit)', not errors, errors[:3])
+    browser.close()
+    browser, page, errors = open_page(p, 390, 844, touch=True)
+    until(page, FONTS); settle(page, 200, full=True)
+    ev(page, "window.rikuy.runCommand('side-to-side')"); settle(page, 600, full=True)
+    r = ev(page, INSIDE)
+    check('Side to Side on a 390 px phone: one whole page across the screen (two at the smallest zoom were wider than it)', r['first'] and r['across'] >= 0.75, r)
+    check('no errors in the page (side_fit, phone)', not errors, errors[:3])
     browser.close()
 
 

@@ -533,15 +533,18 @@ export const methods = {
     } else this.savePrefs();
     this.ribbonSync();
   },
-  // the zoom that sets two pages side by side in the window, the first at its top
-  fitSide() {
+  // the zoom that sets two pages side by side in the window, the first at its top; one whole page
+  // where two cannot be read (a phone: at the smallest zoom two pages are wider than its screen),
+  // the next beside it a swipe away
+  fitSide(keep) {
     const g = this.layout && this.layout.g;
     if (!g) return false;
     const D = this.desk, padY = window.innerWidth <= 520 ? 50 : 88, padX = 56;
     const byH = (D.clientHeight - padY) / (g.ph * PX_PER_PT);
-    const byW = (D.clientWidth - padX - 22) / (2 * g.pw * PX_PER_PT);
+    let byW = (D.clientWidth - padX - 22) / (2 * g.pw * PX_PER_PT);
+    if (byW < 0.25) byW = (D.clientWidth - padX) / (g.pw * PX_PER_PT);
     this.zoomTo(Math.max(0.25, Math.min(byH, byW)), null);
-    this.desk.scrollTop = 0;
+    if (!keep) this.desk.scrollTop = 0;
     this.zoomShow();
     return true;
   },
@@ -657,6 +660,16 @@ onInstall((app) => {
   document.addEventListener('selectionchange', () => { if (!app.prefs.ruler) return; clearTimeout(rt); rt = setTimeout(() => app.rulerSoon(), 90); });
   app.desk.addEventListener('scroll', () => { if (app.prefs.ruler) app.rulerSoon(); }, { passive: true });
   addEventListener('resize', () => { if (app.prefs.ruler) app.rulerSoon(); });
+  // Side to Side fits its pages to the window again when the window or the pages' column changes
+  // size (a pane docked or closed): from 1920 to 1280 px its pages ran past the window
+  let sideT = 0, sideWH = '';
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
+    const wh = app.desk.clientWidth + 'x' + app.desk.clientHeight;
+    if (wh === sideWH) return;
+    sideWH = wh;
+    if (!cls().contains('pg-side')) return;
+    clearTimeout(sideT); sideT = setTimeout(() => { if (cls().contains('pg-side')) app.fitSide(true); }, 120);
+  }).observe(app.desk);
   const mv = $('#sv-mobile');
   if (mv) { mv.addEventListener('mousedown', (e) => e.preventDefault()); mv.addEventListener('click', () => app.runCommand('mobile-view')); }
   for (const k of VIEWS) {
