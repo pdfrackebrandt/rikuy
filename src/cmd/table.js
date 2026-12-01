@@ -620,6 +620,16 @@ export const methods = {
     const at = this.ribbonAt(), h = at && this.tableHere(at);
     if (!h) return false;
     let grid = X.tabularCells(latex);
+    // (copied on the page: its LaTeX, a table float's tabular too, never its HTML, whose formulas
+    // are the characters KaTeX draws, ‾ and ↛, which pdfLaTeX refuses; LaTeX that is no one
+    // table goes in as a paste, its words and formulas: round 5, the corpus's musterloesung)
+    if (!grid && latex) {
+      const one = latex.match(/\\begin\s*\{tabular\}[\s\S]*?\\end\s*\{tabular\}/g);
+      // (one tabular and nothing else but its float's commands: words beside it make it no cells' paste)
+      const rest = one && one.length === 1 ? latex.replace(one[0], '').replace(/\\[A-Za-z]+\*?(?:\[[^\]]*\])?(?:\{[^{}]*\})*/g, '').trim() : 'x';
+      grid = !rest ? X.tabularCells(one[0]) : null;
+      if (!grid) return false;
+    }
     if (!grid) {
       // (plain text is read as cells only with no HTML beside it, as a terminal or a .tsv gives: a
       // spreadsheet or Word sends its table as HTML, an editor its code as HTML without one; and

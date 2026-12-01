@@ -67,6 +67,15 @@ export const SIG = own({
   onehalfspacing: '', doublespacing: '', singlespacing: '', frenchspacing: '', sloppy: '', fussy: '',
   protect: '', relax: '', makeatletter: '', makeatother: '', phantomsection: '', clubpenalty: '', widowpenalty: '',
   addcontentsline: 'mmm', index: 'om', printindex: 'o', glossary: 'm', setkeys: 'mm', allowdisplaybreaks: 'o',
+  // (round 5: nomencl's entry and list, and dummy text's paragraph numbers, are arguments: drawn as
+  // words, "[2]" and "[1.5cm]" took typing, and Enter in \lipsum[2] stopped TeX; the corpus's
+  // sicherheit-uebungsblatt and nomenclature)
+  nomenclature: 'omm', printnomenclature: 'o', lipsum: 'oo', blindtext: 'o', Blindtext: 'oo',
+  // (round 5) biblatex's multi-cites, \parencites(pre)(post)[pre][post]{key}[pre][post]{key}..: the
+  // global notes, then ten groups at most, each read only where its [ or { follows (g: a group
+  // taken only where a { follows). Read as \parencites alone, their notes and keys were words of
+  // the page, and typing in them stopped TeX (the corpus's seminar-paper)
+  ...Object.fromEntries(['cites', 'Cites', 'parencites', 'Parencites', 'textcites', 'Textcites', 'autocites', 'Autocites', 'footcites', 'footcitetexts', 'smartcites', 'Smartcites', 'supercites'].map((n) => [n, 'pp' + 'oog'.repeat(10)])),
   selectlanguage: 'm', foreignlanguage: 'omm', babelsublr: 'm', CJKfamily: 'm', ensure: 'm', textls: 'om', lowercase: 'm', uppercase: 'm',
   MakeUppercase: 'm', MakeLowercase: 'm', textcircled: 'm',
   setsecnumdepth: 'm', maxsecnumdepth: 'm',
@@ -421,6 +430,14 @@ export function parseJS(src, userSigs) {
           args.push(null);
           i = save;
         }
+      } else if (kind === 'g') {
+        // a group only where a { follows, else none (a multi-cite's next key); parse.cc: the same
+        const j = peekAfterSpaces();
+        if (j >= 0 && src[j] === '{') {
+          i = j;
+          const g = parseGroup();
+          args.push({ o: false, s: g.s, e: g.e, is: g.is, ie: g.ie, nodes: g.nodes });
+        } else { args.push(null); i = save; }
       } else if (kind === 'm' || kind === 'v') {
         const j = peekAfterSpaces();
         if (j < 0 || j >= n) { args.push(null); continue; }

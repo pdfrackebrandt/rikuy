@@ -522,6 +522,19 @@ struct Parser {
           o.push(A_NULL); o.inc(argc);
           i = save;
         }
+      } else if (kind == 'g') {
+        // a group only where a { follows, else none: a multi-cite's next key (parser.js: the same)
+        int j = peekAfterSpaces();
+        if (j >= 0 && j < n && src[j] == '{') {
+          i = j;
+          NodeInfo g = parseGroup(A_PLAIN);
+          o.inc(argc);
+          acc.allNull = false;
+          if (g.e > acc.maxE) acc.maxE = g.e;
+        } else {
+          o.push(A_NULL); o.inc(argc);
+          i = save;
+        }
       } else if (kind == 'm' || kind == 'v') {
         int j = peekAfterSpaces();
         if (j < 0 || j >= n) { o.push(A_NULL); o.inc(argc); continue; }

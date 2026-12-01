@@ -586,4 +586,26 @@ ok('with tables: Bold again over more than 400 parts takes the bold off (a butto
   assert.ok(!F.toggle(paras, 0, paras.length, 'bold').text.includes('\\textbf'));
 });
 
+// (round 5, the corpus's CV: Italic over a stretch of a page with comment lines between its
+// paragraphs closed each wrapper after the comment, in it, and TeX read on to the file's end; and
+// \emph{{\raggedleft 2012\par}}: \emph takes no paragraph)
+ok('a wrapper over parts with comments closes before them; comment lines alone get none; it goes inside a group with a \\par', () => {
+  const src = '{\\raggedright Developer\\\\\n\\textit{Building it}} tail\n\n%------\n% WORK -0-\n\n{\\raggedleft 2012\\par}\n\nEnd % note\n\nLast here.';
+  const r = F.wrapIn(src, src.indexOf('tail'), src.indexOf('Last') + 4, 'bold', { cmd: 'textbf' });
+  assert.equal(r.text, '{\\raggedright Developer\\\\\n\\textit{Building it}} \\textbf{tail}\n\n%------\n% WORK -0-\n\n{\\raggedleft \\textbf{2012}\\par}\n\n\\textbf{End} % note\n\n\\textbf{Last} here.');
+});
+
+// (round 5: \verb inside a wrapper, "\verb illegal in argument" (the corpus's booka4); a cell's
+// \multicolumn inside one, "Misplaced \omit" (the corpus's causality talk))
+ok('\\verb stays out of a wrapper; a wrapper goes inside a cell\'s \\multicolumn', () => {
+  const w = (src, from, to, g = 'italic', c = 'emph') => F.wrapIn(src, src.indexOf(from), src.indexOf(to) + to.length, g, { cmd: c }).text;
+  assert.equal(w('Uses \\verb+strcpy+ calls here.', 'Uses', 'here'), '\\emph{Uses} \\verb+strcpy+ \\emph{calls here}.');
+  assert.equal(w('A {\\bf uses \\verb|x| ok} end.', 'A', 'end'), '\\emph{A} {\\bf \\emph{uses} \\verb|x| \\emph{ok}} \\emph{end}.');
+  assert.equal(w('First.\n\nSee \\url{http://x.org/a%20b} now.', 'First', 'now', 'bold', 'textbf'), '\\textbf{First.}\n\n\\textbf{See} \\url{http://x.org/a%20b} \\textbf{now}.');
+  assert.equal(w('A \\href{http://x/%20}{link text} b.', 'A', 'b.', 'bold', 'textbf'), '\\textbf{A} \\href{http://x/%20}{\\textbf{link text}} \\textbf{b.}');
+  assert.equal(w('Run \\lstinline[language=R]{df %>% q} now.', 'Run', 'now'), '\\emph{Run} \\lstinline[language=R]{df %>% q} \\emph{now}.');
+  assert.equal(w('Run \\mintinline{c}{p{q}r} now.', 'Run', 'now'), '\\emph{Run} \\mintinline{c}{p{q}r} \\emph{now}.');
+  assert.equal(w('\\begin{tabular}{lr}\nAa & \\multicolumn{2}{c}{Erfolg} \\\\\nKleine & 93 \\\\\n\\end{tabular}', 'Aa', 'Kleine'), '\\begin{tabular}{lr}\n\\emph{Aa} & \\multicolumn{2}{c}{\\emph{Erfolg}} \\\\\n\\emph{Kleine} & 93 \\\\\n\\end{tabular}');
+});
+
 console.log('font: ' + n + ' groups of checks passed');

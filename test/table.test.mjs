@@ -770,6 +770,20 @@ ver('R8: grids with a double rule in two rows, comments on rule lines; rows next
 });
 
 // the corpus: every table put back together, a row and a column in and out again
+// (round 5, the corpus's wohnungsuebergabe-protokoll: a selection from inside \textbf{Ra|um} into the
+// next row's cell clears the first cell whole; its part took the closing brace, "m}")
+ok('a selection over cells from inside a format clears that cell whole, its braces kept balanced', () => {
+  const src = '\\begin{tabular}{ll}\n\\textbf{Raum} & \\textbf{Inventar} \\\\ \\hline\nZimmer & Schreibtisch \\\\\n\\end{tabular}';
+  const r = X.clearCells(src, src.indexOf('Raum') + 3, src.indexOf('Schreibtisch') + 4);
+  let t = src; for (const x of [...r].sort((p, q) => q.s - p.s)) t = t.slice(0, x.s) + t.slice(x.e);
+  assert.equal(t, '\\begin{tabular}{ll}\n &  \\\\ \\hline\n &  \\\\\n\\end{tabular}');
+  // (inside plain words the part selected goes, as before)
+  const s2 = '\\begin{tabular}{ll}\nAb & Bcd \\\\\nEf & Gh \\\\\n\\end{tabular}';
+  const r2 = X.clearCells(s2, s2.indexOf('Bcd') + 2, s2.indexOf('Gh') + 1);
+  let t2 = s2; for (const x of [...r2].sort((p, q) => q.s - p.s)) t2 = t2.slice(0, x.s) + t2.slice(x.e);
+  assert.equal(t2, '\\begin{tabular}{ll}\nAb & Bc \\\\\nEf &  \\\\\n\\end{tabular}');
+});
+
 const root = process.argv[2] || process.env.CORPUS_DIR || (fs.existsSync('/tmp/corpus-le/le') ? '/tmp/corpus-le/le' : null);
 if (root && fs.existsSync(root)) {
   ok('every table of the corpus: parsed, put back together, a row and a column in and out again', () => {
