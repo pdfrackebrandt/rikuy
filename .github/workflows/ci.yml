@@ -51,15 +51,16 @@ jobs:
       matrix:
         # shards: written by dev/ci_balance.py from .github/ci-shards.json
         include:
-          - {shard: 1, minutes: 13}
-          - {shard: 2, minutes: 13}
-          - {shard: 3, minutes: 13}
-          - {shard: 4, minutes: 13}
-          - {shard: 5, minutes: 13}
-          - {shard: 6, minutes: 13}
-          - {shard: 7, minutes: 13}
-          - {shard: 8, minutes: 13}
-          - {shard: 9, minutes: 13}
+          - {shard: 1, minutes: 14}
+          - {shard: 2, minutes: 14}
+          - {shard: 3, minutes: 14}
+          - {shard: 4, minutes: 14}
+          - {shard: 5, minutes: 15}
+          - {shard: 6, minutes: 15}
+          - {shard: 7, minutes: 15}
+          - {shard: 8, minutes: 15}
+          - {shard: 9, minutes: 15}
+          - {shard: 10, minutes: 15}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
