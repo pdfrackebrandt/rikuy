@@ -437,8 +437,17 @@ export function oneLineLatex(t, cell) {
     s = s.replace(/\\begin\s*\{(tikzpicture|picture|verbatim|Verbatim|lstlisting|minted|comment|pspicture)\}[\s\S]*?\\end\s*\{\1\}/g, ' ');
     s = s.replace(/\\begin\s*\{(align|gather|multline|eqnarray|flalign)(\*?)\}([\s\S]*?)\\end\s*\{\1\2\}/g, (m, e, st, x) => '$' + x.replace(/(^|[^\\])&/g, '$1').replace(/\\\\(?:\[[^\]\n]*\])?/g, '\\quad ').trim() + '$');
     s = s.replace(/\\includegraphics\*?\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}/g, ' ').replace(/\\caption\*?\s*(?:\[[^\]]*\])?\s*\{/g, '{');
-    s = s.replace(/\\(?:begin|end)\s*\{[^{}]*\}(?:\s*\[[^\]\n]*\])?(?:\s*\{(?:[^{}\n]|\{[^{}\n]*\})*\}){0,2}/g, ' ');
-    s = s.replace(/\\(?:hline|toprule|midrule|bottomrule|centering|clearpage|newpage)(?![A-Za-z])|\\c(?:mid)?rule\s*(?:\([^)]*\))?\s*\{[^{}]*\}/g, ' ');
+    // (an argument after \begin alone, \begin{tabular}{lcp{2cm}}: \end takes none, and a caption's
+    // words after \end{tabular} were taken for one; review of bfeca218)
+    s = s.replace(/\\begin\s*\{[^{}]*\}(?:\s*\[[^\]\n]*\])?(?:\s*\{(?:[^{}\n]|\{[^{}\n]*\})*\}){0,2}|\\end\s*\{[^{}]*\}/g, ' ');
+    // (a merged cell's words; what belongs to rows, never to a cell, goes: the rules with their
+    // widths and trims, booktabs' spaces, colortbl's row colours, hhline's lines; left in the cell,
+    // "Misplaced \omit", "Misplaced \noalign")
+    const G = String.raw`\{(?:[^{}]|\{[^{}]*\})*\}`;
+    s = s.replace(new RegExp(String.raw`\\multi(?:column|row)\s*\{[^{}]*\}\s*(?:\[[^\]\n]*\]\s*)?` + G + String.raw`\s*\{((?:[^{}]|\{[^{}]*\})*)\}`, 'g'), '$1');
+    s = s.replace(/\\(?:hline|toprule|midrule|bottomrule|addlinespace|morecmidrules|centering|clearpage|newpage)(?![A-Za-z])(?:\s*\[[^\]\n]*\])?/g, ' ');
+    s = s.replace(/\\(?:cline|cmidrule|hhline)\s*(?:\[[^\]\n]*\])?\s*(?:\([^)]*\))?\s*\{[^{}]*\}/g, ' ');
+    s = s.replace(/\\specialrule\s*\{[^{}]*\}\s*\{[^{}]*\}\s*\{[^{}]*\}|\\(?:rowcolor|arrayrulecolor|cellcolor)\s*(?:\[[^\]\n]*\])?\s*\{[^{}]*\}/g, ' ');
     s = cellAmpsOut(s);
   }
   if (cell) s = rowBreaksOut(s);

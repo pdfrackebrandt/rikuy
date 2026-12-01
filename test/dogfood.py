@@ -1135,6 +1135,19 @@ def real2(page):
     last = s_[s_.rfind('\\begin{tabular}{ll}'):]
     check('real2: cells of two tables pasted into a cell keep their formulas as LaTeX', '$S_1 = \\{\\overline{A}BC\\}$' in last and '$C \\nrightarrow D$' in last and '\u203e' not in s_ and '\u219b' not in s_, last[:220])
     three(page, s_, 'real2 cells pasted with formulas', ('Falsch',))
+    # (review of bfeca218) what belongs to rows goes, never into the cell: \cline, booktabs' rules
+    # with widths and \addlinespace, \specialrule, \rowcolor, \hhline, a row's [2pt]; a merged cell
+    # gives its words; a float's caption keeps its words. Left in, "Misplaced \omit", "Misplaced
+    # \noalign"; the caption's words went with \end{tabular}
+    Dc3 = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath,booktabs,hhline,multirow}\n\\usepackage[table]{xcolor}').replace('Agent income here.', '\\begin{table}[h]\n\\centering\n\\begin{tabular}{lcp{2cm}}\n\\toprule[1pt]\nAone & \\multicolumn{2}{c}{Btwo} \\\\ \\cline{1-2}\n\\rowcolor{gray!20} Cthree & $x^2$ & e \\\\[2pt] \\addlinespace[3pt]\n\\specialrule{1pt}{2pt}{2pt} \\hhline{---} Dfour & \\multirow{1}{*}{Efive} & F \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Capword here}\n\\end{table}\n\nWords between.\n\n\\begin{tabular}{ll}\n~ & RC \\\\\n\\end{tabular}\n\n\\begin{tabular}{ll}\nRichtig & Falsch \\\\\n\\end{tabular}')
+    load_doc(page, Dc3)
+    select_between(page, 'Aone', 0, 'RC', 2); settle(page, 100)
+    k.press('Control+c'); settle(page, 150)
+    click_text(page, 'Richtig', 3); k.press('Control+v'); settle(page, 300)
+    s_ = src(page)
+    last = s_[s_.rfind('\\begin{tabular}{ll}'):]
+    check('real2: cells pasted into a cell leave their rows\' rules out and keep a caption\'s words', all(w in last for w in ('Aone', 'Btwo', '$x^2$', 'Dfour', 'Efive', 'Capword here', 'Words between')) and not any(w in last for w in ('cline', 'rule', 'addlinespace', 'rowcolor', 'hhline', '[1pt]', '[2pt]', 'multi')), last[:300])
+    three(page, s_, 'real2 rules and a caption pasted into a cell', ('Capword here',))
     # Delete at a heading's end joins the paragraph under it, as Word's: a layout command of the
     # paragraph (\goodbreak, which is \par) stays out of the heading, after it, and a command not known
     # to be robust gets \protect, as a moving argument needs; joined as they were, TeX stopped
