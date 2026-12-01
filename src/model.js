@@ -1119,6 +1119,8 @@ class Builder {
         const op = A(0);
         for (const p of pk) {
           if (p === 'siunitx') Object.assign(this.siOpts, siOptions(op));
+          // (paralist widens a numbered list's margin where its labels do not fit: listBlock)
+          if (p === 'paralist') O.paralist = !/\bneveradjust\b/.test(op);
           if (p === 'natbib') {
             O.natbib = true;
             if (/numbers/.test(op)) O.forceNumeric = true;
@@ -2860,6 +2862,14 @@ class Builder {
     // the space between items (enumitem's nosep and itemsep, \setlength{\itemsep}, \tightlist)
     const sep = !F || !F.sep ? null : F.sep === 'nosep' ? 0 : F.sep === 'noitemsep' || F.sep === 'tight' ? 0.2 : itemSep(parseLen(F.sep, this.opts.pt));
     const out = [], fns = [];
+    // TeX's \leftmargin of this list by depth, after the lists it stands in; paralist widens a
+    // numbered list's where its widest label and \labelsep do not fit (at the fifth level, 1em, a
+    // "(a)" does not: its labels stood 8pt left of TeX's). The labels' width is told by their
+    // letters, about half an em each
+    const LMS = [2.5, 2.2, 1.87, 1.7, 1, 1];
+    let lmHere = LMS[Math.min(5, depth - 1)];
+    if (this.opts.paralist && kind === 'enum' && F) { const w = Math.max(0, ...items.map((_, i) => numText(F.label || '\\arabic*.', F.start + i, vals).length)) * 0.48; lmHere = Math.max(lmHere, w + 0.5); }
+    const lmChain = [...(env.lmChain || []), lmHere];
     // Words before the first \item (LaTeX's "perhaps a missing \item"): TeX prints them all the
     // same, a paragraph at the list's text margin above its items, and so does the page; they
     // were left out, so what was typed there showed nowhere (src/lists.js keepItemsFirst keeps
@@ -2898,7 +2908,7 @@ class Builder {
       }
       // (the label and the spacing are the block's own: a \setlist in the preamble changes them)
       this.use('L' + count + level + (label && label[0] && label[0].text != null ? label[0].text : picM ? 'img:' + picM[0] : '') + '|' + (sep ?? '') + (lm ? '|' + lm.text + ',' + lm.lab + ',' + lm.w : ''));
-      const sub = { ...env, ...FLUSH, top: false, listDepth: depth, list: true, lmBase: lm ? lm.text : env.lmBase, enumDepth: kind === 'enum' && !ownList ? level : (env.enumDepth || 0), itemDepth: kind === 'item' && !ownList ? level : (env.itemDepth || 0), newDepth: ownList ? { ...(env.newDepth || {}), [ownList]: level } : env.newDepth, ctxKind: 'li', noIndentFirst: true, depth: depth, cls: (env.cls || ''),
+      const sub = { ...env, ...FLUSH, top: false, listDepth: depth, list: true, lmBase: lm ? lm.text : env.lmBase, lmChain, enumDepth: kind === 'enum' && !ownList ? level : (env.enumDepth || 0), itemDepth: kind === 'item' && !ownList ? level : (env.itemDepth || 0), newDepth: ownList ? { ...(env.newDepth || {}), [ownList]: level } : env.newDepth, ctxKind: 'li', noIndentFirst: true, depth: depth, cls: (env.cls || ''),
         enumVals: kind === 'enum' ? [...vals.slice(0, level - 1), count] : vals, enumThe: kind === 'enum' ? [...thes.slice(0, level - 1), F.theStar] : thes,
         enumLabel: kind === 'enum' && label && label[0].text != null ? label[0].text : env.enumLabel };
       const us = this.flow(it.nodes, ctx, sub);
@@ -2915,7 +2925,7 @@ class Builder {
       const meta = { kind, itemS: it.cmd.s, itemE: itemEnd, listS: nd.s, listE: nd.e, cmdE: it.cmd.e, empty: !its.length };
       if (lm) for (const x of its) if (x.lmPad == null) { x.lmPad = lm.text; if (x === firstP) x.lm = lm; }
       if (firstP) { firstP.label = label; firstP.labelKind = kind; firstP.li = meta; firstP.indent = false; }
-      else if (nestedP) nestedP.outer = [{ label, labelKind: kind, depth, lm }, ...(nestedP.outer || [])];
+      else if (nestedP) nestedP.outer = [{ label, labelKind: kind, depth, lm, lmChain }, ...(nestedP.outer || [])];
       else {
         let php = optA ? optA.e : it.cmd.ne;
         if (ctx.src[php] === ' ') php++;
@@ -2923,7 +2933,7 @@ class Builder {
         its.unshift({ type: 'p', inl: [{ k: 'seg', f: ctx.f, t: '\u200B', map: [at, at], ph: true }], label, labelKind: kind, li: meta, indent: false, depth, cls: env.cls || '', ctx: 'li', f: ctx.f, dir: this.dirOf(), ...(lm ? { lmPad: lm.text, lm } : {}) });
       }
       if (sep != null && its[0]) { its[0].liSep = sep; if (F.sep === 'nosep') its[0].liTop = 0; }
-      for (const x of its) { if (x.type === 'p' && x.depth == null) x.depth = depth; if (x.type === 'p' && x !== its[0]) x.li = x.li || { ...meta, cont: true }; if (x.type !== 'p') x.depth = depth; }
+      for (const x of its) { if (x.type === 'p' && x.depth == null) x.depth = depth; if (x.type === 'p' && x !== its[0]) x.li = x.li || { ...meta, cont: true }; if (x.type !== 'p') x.depth = depth; if (x.type === 'p' && !x.lmChain && x.depth === depth) x.lmChain = lmChain; }
       out.push(...its);
       this.lastTarget = saveT;
     });

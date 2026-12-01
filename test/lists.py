@@ -1228,6 +1228,11 @@ def r5_edges(page):
     load_doc(page, WRAP('\\begin{enumerate}\\item a\\begin{itemize}\\item b\\begin{enumerate}\\item c\\begin{itemize}\\item d\\begin{enumerate}\\item e\\item f\\item g\\end{enumerate}\\end{itemize}\\end{enumerate}\\end{itemize}\\end{enumerate}')); settle(page, 300)
     g = page.evaluate("""() => { const l = [...document.querySelectorAll('#pages .lbl')].filter((x) => /^i+\\.$/.test(x.textContent.trim())); return l.map((x) => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(), c = x.getBoundingClientRect(); return [Math.round(c.right - parseFloat(getComputedStyle(x).paddingRight) - b.right), Math.round(b.height / parseFloat(getComputedStyle(x).fontSize) * 10) / 10]; }); }""")
     check('r5_edges: the fifth level\'s i. ii. iii. end where their box does, each on one line', len(g) == 3 and all(abs(d) <= 1 and h < 1.6 for d, h in g), g)
+    # (fuzz, seed 5) paralist widens a numbered list's margin where its labels do not fit: at the
+    # fifth level "(a)" and \labelsep take about 1.8em, not \leftmarginv's 1em
+    load_doc(page, WRAP('\\begin{itemize}\\item a\\begin{itemize}\\item b\\begin{enumerate}\\item c\\begin{itemize}\\item d\\begin{enumerate}\\item e\\item f\\end{enumerate}\\end{itemize}\\end{enumerate}\\end{itemize}\\end{itemize}', '\\usepackage{paralist}\n')); settle(page, 300)
+    g = page.evaluate("""() => { const x = [...document.querySelectorAll('#pages .lbl')].find((l) => l.textContent.trim() === '(a)'); return x ? x.getBoundingClientRect().width / parseFloat(getComputedStyle(x).fontSize) : null; }""")
+    check('r5_edges: with paralist, the fifth level\'s "(a)" gets a margin it fits in, as paralist gives it', g is not None and 1.6 < g < 2.1, g)
     # (fuzz, seed 3) two lists one after the other: one list's space after it and the next's before
     # it are one, as TeX's \addvspace makes them, 0.8em, not both (an item's step is its line and
     # 0.45em: the lists' is the line and 0.8em, where it was the line and 1.6em)
