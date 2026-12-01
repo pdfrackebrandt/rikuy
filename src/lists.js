@@ -1038,7 +1038,7 @@ export function keepItemsFirst(files, edits) {
   for (const ed of edits) {
     const src = files.get(ed.f);
     let x = ed;
-    if (typeof src === 'string' && ed.t && /^[^\s\\%]/.test(ed.t) && LIST_HEAD.test(src.slice(Math.max(0, ed.s - 600), ed.s))) {
+    if (typeof src === 'string' && ed.t && /^[^\s\\%[]/.test(ed.t) && LIST_HEAD.test(src.slice(Math.max(0, ed.s - 600), ed.s))) {
       // (after "\item " and its one space; inside its [label]'s bracket)
       const m = /^(\s*)\\item(?![A-Za-z@])(?:[ \t]*(\[)| ?)/.exec(src.slice(ed.e, ed.e + 200));
       if (m) {

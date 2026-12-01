@@ -1532,8 +1532,9 @@ class App {
       if (G.moved && caret && caret.f != null) { caret = { ...caret }; for (const k of ['p', 'selA', 'selB']) if (caret[k] != null) { const q = G.moved(caret.f, caret[k]); if (q != null) caret[k] = q; } }
       // (a split list's save and the \setcounter set from it kept a pair, its halves joined where
       // the paragraph between went whole: src/lists.js keepSavedPairs)
-      // (and no words written before a list's first \item: src/lists.js keepItemsFirst)
-      const W = keepItemsFirst(this.files, edits);
+      // (and no words typed or pasted before a list's first \item: src/lists.js keepItemsFirst;
+      // a command's options, \begin{itemize}[label=..], are not words)
+      const W = /^(type|paste|replace|autocorrect)$/.test(kind || '') ? keepItemsFirst(this.files, edits) : { moved: null };
       if (W.moved) { edits = W.edits; if (caret && caret.f != null) { caret = { ...caret }; for (const k of ['p', 'selA', 'selB']) if (caret[k] != null) { const q = W.moved(caret.f, caret[k]); if (q != null) caret[k] = q; } } }
       const P = keepSavedPairs(this.files, edits, /^(type|del|replace|paste|cut|delete|list)$/.test(kind || ''));
       if (P.moved) { edits = P.edits; if (caret && caret.f != null) { caret = { ...caret }; for (const k of ['p', 'selA', 'selB']) if (caret[k] != null) { const q = P.moved(caret.f, caret[k]); if (q != null) caret[k] = q; } } }
