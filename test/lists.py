@@ -1358,6 +1358,17 @@ SPLITGROW = ['End', 'Enter', 'Enter', 'type', 'ArrowUp', 'ArrowUp', 'End', 'Ente
 LABEL = re.compile(r'^(\(?\d{1,3}[.)]|\([a-z]{1,4}\)|[ivxlc]{1,6}\.|[A-Z]\.|[•–∗·*])$')
 
 
+def split_labels(tok):
+    """pypdf's word of labels set side by side with no space between, "iii.A." (an empty item a
+    nested list's empty first item opens): the labels, or [tok]"""
+    out, rest = [], tok
+    while rest:
+        m = re.match(r'\(?\d{1,3}[.)]|\([a-z]{1,4}\)|[ivxlc]{1,6}\.|[A-Z]\.|[•–∗·*]', rest)
+        if not m: return [tok]
+        out.append(m.group(0)); rest = rest[m.end():]
+    return out
+
+
 def page_labels(page):
     """The page's bullets and numbers (and \\item[*]), in reading order: [(text, line)], the labels
     one line of TeX sets side by side sharing a line number"""
@@ -1387,7 +1398,7 @@ def pdf_labels(pdf):
             # (a description's term may stand first, "Term 1. Sub": skipped up to the labels after
             # it; a theorem's head, "Theorem 1.", whose number is no label, too: a list at the
             # theorem's start has its first label after it, "Theorem 1. 1. Pp", as the page does)
-            toks, seen = ' '.join(ts).split(), False
+            toks, seen = [x for w in ' '.join(ts).split() for x in split_labels(w)], False
             if toks[:1] == ['Theorem']: toks = toks[2:]
             for i, tok in enumerate(toks):
                 if LABEL.match(tok): seen = True; out.append((tok, line))
@@ -1442,7 +1453,7 @@ def pdf_label_places(pdf):
             if rows and abs(rows[-1][0] - y) <= 2: rows[-1][1].append((t, x))
             else: rows.append([y, [(t, x)]])
         for i, (y, ts) in enumerate(rows):
-            tok = ts[0][0].split()[0] if ts[0][0].split() else ''
+            tok = split_labels(ts[0][0].split()[0])[0] if ts[0][0].split() else ''
             if LABEL.match(tok): out.append((tok, ts[0][1], H - y, i))
     return out
 
