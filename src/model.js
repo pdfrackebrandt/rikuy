@@ -3083,12 +3083,16 @@ class Builder {
     const fns = [];
     const lead = [{ k: 'chr', text: thm.title + (num ? ' ' + num : ''), cls: thm.style === 'remark' ? 'it' : 'bf' }];
     const opt = nd.args[0];
+    // (LaTeX's own \newtheorem heads "Theorem 1 (Name)" in bold, with no full stop, and so does
+    // ntheorem's plain style; amsthm's add one and set the name upright, in the head's weight elsewhere)
+    const ams = !!this.opts.amsthm;
     if (opt) {
-      lead.push({ k: 'chr', text: ' (', cls: thm.style === 'plain' ? 'up' : '' });
-      lead.push({ k: 'sty', st: thm.style === 'plain' ? 'up' : '', kids: this.inl(opt.nodes, ctx, fns), f: ctx.f, s: opt.s, e: opt.e, is: opt.is, ie: opt.ie });
-      lead.push({ k: 'chr', text: ')', cls: thm.style === 'plain' ? 'up' : '' });
+      const st = !ams ? 'bf' : thm.style === 'plain' ? 'up' : '';
+      lead.push({ k: 'chr', text: ' (', cls: st });
+      lead.push({ k: 'sty', st, kids: this.inl(opt.nodes, ctx, fns), f: ctx.f, s: opt.s, e: opt.e, is: opt.is, ie: opt.ie });
+      lead.push({ k: 'chr', text: ')', cls: st });
     }
-    lead.push({ k: 'chr', text: '.', cls: thm.style === 'remark' ? 'it' : 'bf' });
+    if (ams) lead.push({ k: 'chr', text: '.', cls: thm.style === 'remark' ? 'it' : 'bf' });
     lead.push({ k: 'chr', text: ' ', cls: 'sp' });
     const style = thm.style === 'definition' ? 'thm-def' : thm.style === 'remark' ? 'thm-rem' : 'thm-plain';
     const us = this.flow(nd.nodes, ctx, { ...env, top: false, cls: (env.cls || '') + ' thm ' + style, noIndentFirst: true, ...FLUSH });

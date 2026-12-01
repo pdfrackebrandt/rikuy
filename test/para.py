@@ -443,7 +443,15 @@ def r5_userenv3(page):
         ratio = difflib.SequenceMatcher(None, W(tex), W(drawn), autojunk=False).ratio()
         if ratio < c['main_ratio'] - 1e-6: worse[k] = (round(ratio, 3), c['main_ratio'], ' '.join(W(drawn))[:120], ' '.join(W(tex))[:120])
     check('R5: no environment of the document\'s own is drawn less like TeX\'s PDF than main drew it (%d cases)' % len(F), not worse, worse)
-
+    # LaTeX's \newtheorem heads have no full stop and set the name in bold; amsthm's have one
+    for pre, want in (('', ['Satz 1 A statement.', 'Definition 1 (Name) A meaning.']), ('\\usepackage{amsthm}\n', ['Satz 1. A statement.', 'Definition 1 (Name). A meaning.'])):
+        load_doc(page, D('\\begin{satzX}\nA statement.\n\\end{satzX}\n\\begin{defX}[Name]\nA meaning.\n\\end{defX}', pre + '\\newtheorem{satzX}{Satz}\n\\newtheorem{defX}{Definition}\n')); settle(page, 200)
+        t = page.evaluate("() => [...document.querySelectorAll('#pages .it.p')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim())")
+        check('R5: theorem heads %s: %s' % ('with amsthm' if pre else 'of LaTeX\'s \\newtheorem', want), t == want, t)
+        if has_tex:
+            r = compile_doc(page, D('\\begin{satzX}\nA statement.\n\\end{satzX}\n\\begin{defX}[Name]\nA meaning.\n\\end{defX}', pre + '\\newtheorem{satzX}{Satz}\n\\newtheorem{defX}{Definition}\n'))
+            pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in r['words'] for w in pg))
+            check('R5: and TeX\'s PDF prints them so', r['ok'] and all(w in pt for w in want), pt[:120])
 
 def hinting(p):
     """A Chromium that hints its fonts in full (CI's runner did): the page's words keep TeX's
