@@ -48,8 +48,11 @@ const VERBISH = /\\(?:verb|Verb|lstinline|mintinline)(?![A-Za-z])/;
 // and citations, logos and text symbols); any other gets \protect there (blockJoin)
 const ROBUST = new Set(('textbf textit emph texttt textsc textsf textrm textup textsl textmd textnormal underline ref eqref pageref autoref cref Cref nameref cite citep citet citealt citeauthor citeyear parencite textcite autocite footcite '
   + 'LaTeX TeX LaTeXe XeLaTeX LuaLaTeX BibTeX today ldots dots textbackslash textendash textemdash textquoteleft textquoteright textasciitilde textasciicircum textbar ss ae AE oe OE aa AA o O l L i j S P protect relax').split(' '));
-// \protect before every command of t outside a formula that is not known to be robust
-function protectFragile(t) {
+// \protect before every command of t outside a formula that is not known to be robust; with
+// hyperref (hyper), one that takes arguments goes in \texorpdfstring with its words for the
+// bookmark: hyperref reads a protected \fbox command into the bookmark all the same, and with
+// xcolor TeX stopped, "Argument of \boxframe has an extra }" (verification of the round 5 branch)
+function protectFragile(t, hyper) {
   let out = '', math = false;
   for (let i = 0; i < t.length; i++) {
     const c = t[i];
@@ -58,8 +61,24 @@ function protectFragile(t) {
     if (c !== '\\') { out += c; continue; }
     const m = /^\\([A-Za-z@]+)/.exec(t.slice(i, i + 60));
     if (!m) { out += t.slice(i, i + 2); i++; continue; }
-    if (!math && !ROBUST.has(m[1]) && !/\\protect\s*$/.test(out)) out += '\\protect';
-    out += m[0]; i += m[0].length - 1;
+    if (math || ROBUST.has(m[1]) || /\\protect\s*$/.test(out) || /\\texorpdfstring\{$/.test(out)) { out += m[0]; i += m[0].length - 1; continue; }
+    // (its arguments right after it: [..] and {..})
+    let z = i + m[0].length, last = null;
+    for (let n = 0; n < 9 && (t[z] === '{' || t[z] === '['); n++) {
+      const close = t[z] === '{' ? '}' : ']';
+      let d = 0, k = z;
+      for (; k < t.length; k++) { if (t[k] === '\\') { k++; continue; } if (t[k] === t[z]) d++; else if (t[k] === close && --d === 0) break; }
+      if (k >= t.length) break;
+      if (close === '}') last = t.slice(z + 1, k);
+      z = k + 1;
+    }
+    if (hyper && last != null) {
+      const words = last.replace(/\\[A-Za-z@]+\*?|[{}$\\]/g, ' ').replace(/\s+/g, ' ').trim();
+      out += '\\texorpdfstring{' + t.slice(i, z) + '}{' + words + '}';
+      i = z - 1;
+      continue;
+    }
+    out += '\\protect' + m[0]; i += m[0].length - 1;
   }
   return out;
 }
@@ -479,7 +498,7 @@ export const methods = {
       words = words.replace(LAYOUT, (m, i, all) => (COMMENT.test(all.slice(all.lastIndexOf('\n', i) + 1, i)) ? m : (keep.push(m.trim()), ''))).replace(/[ \t]{2,}/g, ' ').replace(/[ \t]*\r?\n(?:[ \t]*\r?\n)+[ \t]*/g, NL0).trim();
       moved = keep.join(NL0);
       if (!words) return false;
-      words = protectFragile(words);
+      words = protectFragile(words, /\\usepackage\s*(?:\[[^\]]*\])?\s*\{[^}]*\bhyperref\b/.test(stripComments(this.src(this.main)).split(/\\begin\s*\{document\}/)[0]));
     }
     // (after a comment that ends the first block's words: on a line of their own, or the comment
     // would take them off the page)

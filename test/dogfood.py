@@ -1153,11 +1153,11 @@ def real2(page):
     # to be robust gets \protect, as a moving argument needs; joined as they were, TeX stopped
     # ("Paragraph ended before \HyPsd@@ProtectSpacesFi", "Undefined control sequence" at
     # \end{document}: the corpus's Proseminar paper and manual)
-    Dh = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath,hyperref}\n\\makeatletter\\def\\keys#1{\\fbox{#1}}\\makeatother').replace('Agent income here.', '\\tableofcontents\n\n\\section{Sprungtypen}\nDie beiden Sprungtypen werden erklärt.\n\\goodbreak\nDrücke \\keys{Tab} und \\textbf{fett} hier.')
+    Dh = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath,xcolor,hyperref}\n\\makeatletter\\def\\keys#1{\\fbox{#1}}\\makeatother').replace('Agent income here.', '\\tableofcontents\n\n\\section{Sprungtypen}\nDie beiden Sprungtypen werden erklärt.\n\\goodbreak\nDrücke \\keys{Tab} und \\textbf{fett} hier.')
     load_doc(page, Dh)
     click_text(page, 'Sprungtypen', 11); k.press('Delete'); settle(page, 300)
     s_ = src(page)
-    check('real2: Delete at a heading\'s end joins the paragraph, \\goodbreak after it, \\keys protected', '\\section{Sprungtypen Die beiden Sprungtypen werden erklärt. Drücke \\protect\\keys{Tab} und \\textbf{fett} hier.} \\goodbreak' in ' '.join(s_.split()) and '\n\n' not in s_[s_.find('\\section'):s_.find('\\goodbreak')], s_[s_.find('\\section'):][:200])
+    check('real2: Delete at a heading\'s end joins the paragraph, \\goodbreak after it, \\keys in \\texorpdfstring with hyperref (xcolor loaded)', '\\section{Sprungtypen Die beiden Sprungtypen werden erklärt. Drücke \\texorpdfstring{\\keys{Tab}}{Tab} und \\textbf{fett} hier.} \\goodbreak' in ' '.join(s_.split()) and '\n\n' not in s_[s_.find('\\section'):s_.find('\\goodbreak')], s_[s_.find('\\section'):][:200])
     three(page, s_, 'real2 paragraph joined into a heading', ('Sprungtypen Die beiden',))
     # A list pasted into an item of an inline list (enumitem's enumerate*) goes in as words on the
     # line: it went in whole, and TeX looped without end (the corpus's letter-dsgvo). And a compile
