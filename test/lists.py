@@ -1258,6 +1258,12 @@ def r5_edges(page):
     for what, t, h in (('paragraphs', 'Pa\n\nPb', '<p>Pa</p><p>Pb</p>'), ('a list', 'Pa\nPb', '<ol><li>Pa</li><li>Pb</li></ol>')):
         load_doc(page, DT); page.evaluate(SELX, ['Bravo', 'two', 1]); settle(page, 150); paste(t, h)
         check('r5_edges: %s pasted over a selection from a description\'s term: their words in the term' % what, src(page) == DT.replace('\\item[Bravo] two', '\\item[Pa Pb] wo'), src(page)[40:])
+    # (fuzz, seed 4) Delete after a list nested at a description item's end, nothing after it: the
+    # nested list's first item stays (its words were taken out after \end{enumerate})
+    ND = WRAP('\\begin{description}\n  \\item[Alpha] one\n  \\item[] Pa\n\nPb\n\\end{description}')
+    load_doc(page, ND); click_text(page, 'Pb', 2); paste('Pp\nQq', '<ol><li>Pp</li><li>Qq</li></ol>')
+    t = src(page); key(page, 'Delete')
+    check('r5_edges: Delete after a list nested at a description item\'s end: the list as it was', '\\begin{enumerate}' in t and src(page) == t, (t[40:], src(page)[40:]))
     # (fuzz, seed 5) an item's own label with a list nested at its start: "Note: (a) oscar" on one
     # line, as TeX sets it
     load_doc(page, WRAP('\\begin{enumerate}\n  \\item Alpha\n  \\item[Note:]\n    \\begin{enumerate}\n      \\item oscar\n    \\end{enumerate}\n  \\item lima\n\\end{enumerate}')); settle(page, 300)

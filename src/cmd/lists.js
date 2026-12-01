@@ -367,7 +367,9 @@ export const methods = {
     // on a line of their own after it, or the comment would take them)
     // (before a list nested in the item, right after its words: that list's first item's words
     // come up, as Word's Delete brings the next paragraph up whatever its level; it did nothing)
-    if (it.lists.length && p >= head) {
+    // (only before it: after the nested list, at the item's end, its first item's words were taken
+    // there, "\end{enumerate} Pp", found by test/lists.py r5_fuzz)
+    if (it.lists.length && p >= head && p <= it.lists[0].s) {
       const C = it.lists[0], first = C.items[0];
       if (!first || !C.editable || /\S/.test(src.slice(p, C.s)) || hasComment(src.slice(head, p)) || first.lists.length) return false;
       const fw = src.slice(textStart(src, first), first.e), t = fw ? (words ? ' ' : '') + labelWords(src, first) + fw : '';
