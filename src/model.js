@@ -118,7 +118,7 @@ const INVIS = new Set([...LAYOUT_REGS,
   'hangindent', 'hangafter', 'displaywidowpenalty', 'interlinepenalty', 'linepenalty', 'hyphenpenalty', 'exhyphenpenalty',
   'tolerance', 'pretolerance', 'emergencystretch', 'looseness', 'leftskip', 'rightskip', 'OnehalfSpacing', 'DoubleSpacing', 'SingleSpacing', 'setSpacing'
 ]);
-const MULTI_CITES = /^(?:[cC]ites|[pP]arencites|[tT]extcites|[aA]utocites|footcites|[sS]martcites|supercites)$/;
+const MULTI_CITES = /^(?:[cC]ites|[pP]arencites|[tT]extcites|[aA]utocites|footcites|footcitetexts|[sS]martcites|supercites)$/;
 const CITE_CMDS = new Set(['cite', 'citet', 'citep', 'citealt', 'citealp', 'citeauthor', 'citeyear', 'citeyearpar',
   'Citet', 'Citep', 'Citealt', 'Citealp', 'Citeauthor', 'textcite', 'parencite', 'autocite', 'Textcite',
   'Parencite', 'Autocite', 'footcite', 'smartcite', 'citenum']);
@@ -3795,13 +3795,10 @@ class Builder {
       }
       const all = groups.flatMap((g) => g.keys);
       for (const key of all) if (!this.citeSet.has(key)) { this.citeSet.add(key); this.cites.push(key); }
-      const base = name.replace(/s$/, ''), parts = groups.map((g) => this.citeText(base, g.keys, g.pre, g.post));
-      const wrap = parts.length && parts.every((r) => /^\(.*\)$|^\[.*\]$/.test(r.text)) ? parts[0].text[0] : '';
       const gp = nd.args[0] && nd.args[1] ? T(nd.args[0]) : '', gq = nd.args[1] ? T(nd.args[1]) : T(nd.args[0]);
-      const inner = parts.map((r) => (wrap ? r.text.slice(1, -1) : r.text)).join('; ');
-      const text = !groups.length ? '[?]' : wrap ? wrap + (gp ? gp + ' ' : '') + inner + (gq ? ', ' + gq : '') + (wrap === '(' ? ')' : ']') : inner;
+      const { text, missing } = this.multiCiteText(name, groups, gp, gq);
       this.use('c' + text);
-      out.push(this.atom(ctx, { k: 'cite', s: nd.s, e: nd.e, text, keys: all, cmd: name, missing: parts.some((r) => r.missing) }));
+      out.push(this.atom(ctx, { k: 'cite', s: nd.s, e: nd.e, text, keys: all, cmd: name, missing }));
       return false;
     }
     if (CITE_CMDS.has(name)) {
@@ -4085,6 +4082,32 @@ class Builder {
       if (a.s < 0 || a.is < 0) a.ro = true;
     }
     return a;
+  }
+
+  // (round 5) a multi-cite as biblatex prints it: its groups each with their notes, the global
+  // notes round all of them; \textcites' groups "Smith (see 2001, p. 12) and Jones (2002)",
+  // numeric's groups apart by commas, authoryear's by semicolons, a name and its year by a space
+  // (biblatex's own; checked against TeX's PDF with biber)
+  multiCiteText(name, groups, gp, gq) {
+    const base = name.toLowerCase().replace(/s$/, ''), num = this.opts.citeStyle === 'numeric';
+    const P = (s) => (s ? s + ' ' : ''), Q = (s) => (s ? ', ' + s : '');
+    let missing = false;
+    const info = (k) => { const x = { k, ...this.citeInfo(k) }; if (!x.ok) missing = true; return x; };
+    const A = (x) => (x.ok ? x.author : x.k + '?'), Y = (x) => (x.ok ? x.year : '?'), N = (x) => (x.ok ? x.num : '?');
+    let text;
+    if (base === 'textcite') {
+      const parts = groups.flatMap((g) => g.keys.map(info).map((x, i, all) => A(x) + (num ? ' [' : ' (') + (i === 0 ? P(g.pre) : '') + (num ? N(x) : Y(x)) + (i === all.length - 1 ? Q(g.post) : '') + (num ? ']' : ')')));
+      text = P(gp) + (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts.join('')) + Q(gq);
+    } else if (base === 'supercite' && num) {
+      text = P(gp) + groups.flatMap((g) => g.keys.map(info).map(N)).join(',') + Q(gq);
+    } else {
+      const parts = groups.map((g) => P(g.pre) + g.keys.map(info).map((x) => (num ? N(x) : A(x) + ' ' + Y(x))).join(num ? ', ' : '; ') + Q(g.post));
+      const inner = P(gp) + parts.join(num ? ', ' : '; ') + Q(gq);
+      text = num ? '[' + inner + ']' : base === 'cite' ? inner : '(' + inner + ')';
+    }
+    if (/^[A-Z]/.test(name)) text = text.charAt(0).toUpperCase() + text.slice(1);
+    if (!groups.some((g) => g.keys.length)) text = '[?]';
+    return { text, missing };
   }
 
   citeText(cmd, keys, pre, post) {

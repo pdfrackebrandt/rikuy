@@ -178,3 +178,28 @@ if (bad) process.exitCode = 1;
   console.log('multi-cites', fails.length ? 'FAIL ' + fails.join('; ') : 'ok');
   if (fails.length) process.exitCode = 1;
 }
+
+// (verification of 86231597) every multi-cite form as biblatex prints it, read off TeX's PDF with
+// biber: the global notes kept by \cites and \textcites, \textcites' notes in numeric, groups
+// apart by commas in numeric, \footcitetexts a citation, no words
+{
+  const fails = [];
+  const bib = '@book{bob, author={Bob Smith}, title={T}, year={2001}}\n@book{alice, author={Alice Jones}, title={U}, year={2002}}\n';
+  const cite = (style, cmd) => {
+    const src = '\\documentclass{article}\n\\usepackage[style=' + style + ']{biblatex}\n\\addbibresource{b.bib}\n\\begin{document}\nX \\' + cmd + '(Gpre)(gpost)[see][p. 12]{bob}[p. 34]{alice} Y.\n\\end{document}\n';
+    const m = buildModel({ files: new Map([['main.tex', src], ['b.bib', bib]]), main: 'main.tex' });
+    const c = m.blocks.flatMap((b) => b.items).flatMap((x) => x.inl || []).find((x) => x.k === 'cite');
+    return c ? c.text : null;
+  };
+  const want = [
+    ['authoryear', 'cites', 'Gpre see Smith 2001, p. 12; Jones 2002, p. 34, gpost'],
+    ['authoryear', 'parencites', '(Gpre see Smith 2001, p. 12; Jones 2002, p. 34, gpost)'],
+    ['authoryear', 'textcites', 'Gpre Smith (see 2001, p. 12) and Jones (2002, p. 34), gpost'],
+    ['numeric', 'cites', '[Gpre see 2, p. 12, 1, p. 34, gpost]'],
+    ['numeric', 'textcites', 'Gpre Smith [see 2, p. 12] and Jones [1, p. 34], gpost'],
+    ['numeric', 'supercites', 'Gpre 2,1, gpost'],
+    ['numeric', 'footcitetexts', '[Gpre see 2, p. 12, 1, p. 34, gpost]']];
+  for (const [style, cmd, text] of want) { const got = cite(style, cmd); if (got !== text) fails.push(style + ' \\' + cmd + ': ' + got); }
+  console.log('multi-cites as biblatex prints them', fails.length ? 'FAIL ' + fails.join('; ') : 'ok');
+  if (fails.length) process.exitCode = 1;
+}

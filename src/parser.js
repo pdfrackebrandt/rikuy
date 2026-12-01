@@ -75,7 +75,7 @@ export const SIG = own({
   // global notes, then ten groups at most, each read only where its [ or { follows (g: a group
   // taken only where a { follows). Read as \parencites alone, their notes and keys were words of
   // the page, and typing in them stopped TeX (the corpus's seminar-paper)
-  ...Object.fromEntries(['cites', 'Cites', 'parencites', 'Parencites', 'textcites', 'Textcites', 'autocites', 'Autocites', 'footcites', 'smartcites', 'Smartcites', 'supercites'].map((n) => [n, 'pp' + 'oog'.repeat(10)])),
+  ...Object.fromEntries(['cites', 'Cites', 'parencites', 'Parencites', 'textcites', 'Textcites', 'autocites', 'Autocites', 'footcites', 'footcitetexts', 'smartcites', 'Smartcites', 'supercites'].map((n) => [n, 'pp' + 'oog'.repeat(10)])),
   selectlanguage: 'm', foreignlanguage: 'omm', babelsublr: 'm', CJKfamily: 'm', ensure: 'm', textls: 'om', lowercase: 'm', uppercase: 'm',
   MakeUppercase: 'm', MakeLowercase: 'm', textcircled: 'm',
   setsecnumdepth: 'm', maxsecnumdepth: 'm',
