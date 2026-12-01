@@ -1204,6 +1204,21 @@ def r5_edges(page):
     check('r5_edges: a list nested right after a description\'s term: the term on its first line, as TeX sets it', page_flat(page).startswith('AlphawordsBra1.Pp2.Qq') and page_labels(page) == [('1.', 0), ('2.', 1)] and page.evaluate("(() => { const t = document.querySelector('#pages .dlbl-outer'), l = [...document.querySelectorAll('#pages .lbl-enum')][0]; return !!t && Math.abs(t.getBoundingClientRect().top - l.getBoundingClientRect().top) < 3; })()"), page_flat(page))
     click_text(page, 'Bra', 2); page.keyboard.type('X'); settle(page, 200)
     check('r5_edges: and the term takes what is typed', '\\item[BrXa]' in src(page), src(page)[40:])
+    # (fuzz, seeds 2 and 3) a list nested right after an empty description term: TeX sets its first
+    # label in the term's line, its right edge the inner list's \leftmargin after the term
+    NDL = WRAP('\\begin{description}\n  \\item[Alpha] words\n  \\item[] \\begin{itemize}\n  \\item Nn\n  \\begin{enumerate}\n    \\item kilo\n  \\end{enumerate}\n\\end{itemize}\n\\end{description}', EI)
+    load_doc(page, NDL); settle(page, 200)
+    g = page.evaluate("""() => { const b = [...document.querySelectorAll('#pages .lbl')].find((x) => x.textContent.trim() === '•'), t = b && b.previousElementSibling, r = document.createRange(); r.selectNodeContents(b);
+      const em = parseFloat(getComputedStyle(b).fontSize), br = r.getBoundingClientRect(), tr = t.getBoundingClientRect();
+      return { inline: b.classList.contains('lbl-inline'), term: t.classList.contains('dlbl-outer'), dx: (br.right - tr.left) / em, dy: Math.abs(br.top - tr.top) }; }""")
+    check('r5_edges: a list nested after an empty description term: its bullet in the term\'s line, 2.2em from it as TeX sets it', g['inline'] and g['term'] and abs(g['dx'] - 2.2) < 0.15 and g['dy'] < 3, g)
+    if os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')) and not os.environ.get('LISTS_NO_PDF'):
+        page.set_default_timeout(600000)
+        drawn, labs = page_label_places(page), page_labels(page)
+        r = page.evaluate("""async () => { const r = await window.rikuy.api.compile(); let s = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) s += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return s ? btoa(s) : ''; }""")
+        pdf = base64.b64decode(r) if r else b''
+        check('r5_edges: and TeX puts its labels where the page draws them', pdf and pdf_labels(pdf) == labs and places_agree(drawn, pdf_label_places(pdf)), (labs, drawn, pdf_label_places(pdf) if pdf else None))
+        page.set_default_timeout(30000)
     # (fuzz) a list or paragraphs pasted in a description's term run on in it as words
     load_doc(page, D3); click_text(page, 'Bravo', 3); paste('Pp\nQq', '<ol><li>Pp</li><li>Qq</li></ol>')
     check('r5_edges: a list pasted in a description\'s term: its words run on in the term, no list in the brackets', '\\item[BraPp Qqvo] words two' in src(page), src(page)[40:])
@@ -1280,7 +1295,10 @@ def page_label_places(page):
     corner (x of the label's first glyph, y of its bottom), the page's px made pt by its width"""
     return page.evaluate("""() => { const pg = document.querySelector('#pages .page'), P = pg.getBoundingClientRect(), k = (P.width / (window.rikuy.paperWidthPt ? window.rikuy.paperWidthPt() : 612));
       const out = []; let top = null;
-      for (const x of document.querySelectorAll('#pages .lbl')) { const t = x.textContent.trim(); if (!/^(\\(?\\d{1,3}[.)]|\\([a-z]{1,4}\\)|[ivxlc]{1,6}\\.|[A-Z]\\.|[•–∗·*])$/.test(t)) continue;
+      for (const x of document.querySelectorAll('#pages .lbl')) { const t = x.textContent.trim();
+        // (a label after a description's term in its line: pypdf gives the line's start alone, not where it stands)
+        const pv = x.previousElementSibling; if (x.classList.contains('lbl-inline') && pv && pv.textContent.replace(/\\u200B/g, '').trim()) continue;
+        if (!/^(\\(?\\d{1,3}[.)]|\\([a-z]{1,4}\\)|[ivxlc]{1,6}\\.|[A-Z]\\.|[•–∗·*])$/.test(t)) continue;
         const n = [...x.querySelectorAll('*'), x].map((e) => [...e.childNodes].find((c) => c.nodeType === 3 && c.data.trim())).find(Boolean); if (!n) continue;
         const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect();
         if (top != null && Math.abs(b.top - top) <= 4) continue; top = b.top;

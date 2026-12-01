@@ -710,6 +710,10 @@ body.pdf-on #pdfpane { display: flex; }
 .lbl { text-align-last: end; position: absolute; top: 0; inset-inline-start: var(--lab-in, calc((var(--depth, 1) - 1) * 2.5em)); width: var(--lab-w, 2.5em); padding-inline-end: .5em; text-align: end; text-indent: 0; box-sizing: border-box; user-select: none; }
 .lbl-bib { width: 2.2em; }
 .lbl.dlbl-outer { width: auto; text-align: start; text-align-last: auto; padding-inline-end: 0; font-weight: bold; user-select: text; }
+.lbl.lbl-inline { position: static; display: inline-block; padding: 0; margin-inline-end: .5em; text-indent: 0; }
+.it.p[data-ctx="li"] .dlbl.dlbl-outer { margin-inline-start: 0; }
+/* (an empty term takes no room, as TeX's: the label after it stands where TeX sets it) */
+.dlbl-outer .ph { min-width: 0; }
 .dlbl { font-weight: bold; }
 .it.p[data-ctx="li"] .dlbl { margin-inline-start: -1.6em; }
 .pad-after { padding-bottom: .8em; }

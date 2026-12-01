@@ -258,7 +258,20 @@ export class Renderer {
         if (it.lmPad != null) el.style.paddingInlineStart = it.lmPad + 'em';
         // (the labels of items whose words start with this nested list, on its first line in their
         // own columns, read before its own, as TeX sets "2. (a) Sub": src/model.js listBlock)
+        // (after a description's term TeX sets the nested list's first label in the term's line:
+        // from the outer margin, the term, then the label in a box as wide as the inner list's
+        // \leftmargin, flush right, then \labelsep and the words (LaTeX's \@donoparitem). The label
+        // stood in its own column, 2em right of TeX's with an empty term)
+        const dOuter = it.outer && it.label && it.labelKind !== 'desc' ? it.outer.find((o) => o.labelKind === 'desc') : null;
+        if (dOuter) {
+          const t = document.createElement('span');
+          t.className = 'dlbl dlbl-outer';
+          this.inl(dOuter.label, t);
+          el.appendChild(t);
+          el.style.textIndent = -(LEFTMARGINS[Math.max(0, Math.min(5, dOuter.depth - 1))] + LEFTMARGINS[Math.max(0, Math.min(5, it.depth - 1))]) + 'em';
+        }
         if (it.outer) for (const o of it.outer) {
+          if (o === dOuter) continue;
           const lab = document.createElement('span');
           // (a description's term from the outer margin, bold, its words to edit as on its own line)
           lab.className = o.labelKind === 'desc' ? 'lbl lbl-outer dlbl-outer' : 'lbl lbl-' + (o.labelKind || 'item') + ' lbl-outer';
@@ -275,6 +288,7 @@ export class Renderer {
           this.inl(it.label, lab);
           // description labels are editable inline text
           if (it.labelKind === 'desc') { lab.removeAttribute('contenteditable'); lab.className = 'dlbl'; }
+          if (dOuter) lab.classList.add('lbl-inline');
           el.appendChild(lab);
           if (it.labelKind === 'desc') el.appendChild(chr(' ', 'sp'));
         }
