@@ -1219,6 +1219,27 @@ def r5_edges(page):
         pdf = base64.b64decode(r) if r else b''
         check('r5_edges: and TeX puts its labels where the page draws them', pdf and pdf_labels(pdf) == labs and places_agree(drawn, pdf_label_places(pdf)), (labs, drawn, pdf_label_places(pdf) if pdf else None))
         page.set_default_timeout(30000)
+    # (review W1) two paragraphs pasted over the paragraph between a split list's halves into the
+    # second half: the save and its \\setcounter stay one pair, every list closed
+    SELX = '''([a, b, bo]) => { const sp = [...document.querySelectorAll('#pages span.t')]; const s = sp.find((x) => x.textContent.includes(a)), e = sp.find((x) => x.textContent.includes(b));
+      const r = document.createRange(); r.setStart(s.firstChild, s.textContent.indexOf(a)); r.setEnd(e.firstChild, e.textContent.indexOf(b) + bo); document.getElementById('pages').focus(); getSelection().removeAllRanges(); getSelection().addRange(r); }'''
+    for name, pre in R5_PRE[2:]:
+        load_doc(page, WRAP(E3B, pre)); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); page.keyboard.type('Mid'); settle(page, 200)
+        page.evaluate(SELX, ['Mid', 'Three', 5]); settle(page, 150); paste('A\n\nB', '<p>A</p><p>B</p>')
+        t = src(page)
+        check('r5_edges (%s): paragraphs pasted over the paragraph between and the second half: one save, one \\setcounter, every list closed, "Mid" gone' % name, t.count('\\xdef\\rkenumi') == 1 and t.count('{\\rkenumi}') == 1 and t.count('\\begin{enumerate}') == t.count('\\end{enumerate}') and 'Mid' not in t, t[60:])
+    # (review W3) a list pasted over a selection from an item out past the list's end goes in whole
+    load_doc(page, WRAP('\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\nMid\n\nTail.')); page.evaluate(SELX, ['One', 'Mid', 3]); settle(page, 150); paste('X\nY', '<ol><li>X</li><li>Y</li></ol>')
+    check('r5_edges: a list pasted over a selection from an item past the list\'s end: its \\begin and \\end kept', src(page) == WRAP('\\begin{enumerate}\n  \\item X\n  \\item Y\n\\end{enumerate}\n\nTail.'), src(page)[40:])
+    # (review W2) Continue Numbering tracked: its save and its \\setcounter are one change to Accept
+    # or Reject, and Reject of either alone takes the other
+    two = WRAP('\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\nBetween.\n\n\\begin{enumerate}\n  \\item Three\n\\end{enumerate}', '\\usepackage{enumerate}\n')
+    for k in (0, 1):
+        load_doc(page, two); page.evaluate("() => { const g = window.rikuy; g.setBase({ t: Date.now(), label: 'Opened', files: new Map(g.files), track: true }); }"); settle(page, 150)
+        click_text(page, 'Three', 1); run(page, 'list-continue')
+        g = page.evaluate("(k) => { const g = window.rikuy, cs = g.currentChanges(); return [cs.length, g.changeGroup(cs[k]).length]; }", k)
+        page.evaluate("(k) => { const g = window.rikuy; g.rejectChanges([g.currentChanges()[k]], null, true); }", k); settle(page, 300)
+        check('r5_edges: Continue Numbering tracked, its %s rejected alone: one group of the two, and the source as before' % ('save' if k == 0 else '\\setcounter'), g == [2, 2] and src(page) == two, (g, src(page)[60:]))
     # (fuzz, seed 5) an item's own label with a list nested at its start: "Note: (a) oscar" on one
     # line, as TeX sets it
     load_doc(page, WRAP('\\begin{enumerate}\n  \\item Alpha\n  \\item[Note:]\n    \\begin{enumerate}\n      \\item oscar\n    \\end{enumerate}\n  \\item lima\n\\end{enumerate}')); settle(page, 300)
@@ -1286,7 +1307,7 @@ FUZZ_KINDS = (
     ('nested', '\\begin{enumerate}\n  \\item Alpha words\n  \\item \n    \\begin{enumerate}\n      \\item Bravo words\n    \\end{enumerate}\n  % a note of the author\'s\n  \\item Charlie words % why\n  \\item Delta words\n\\end{enumerate}', ''),
     # in a theorem
     ('theorem', '\\begin{theorem}\nSay.\n\\begin{enumerate}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{enumerate}\n\\end{theorem}', '\\newtheorem{theorem}{Theorem}\n'))
-FUZZ_ACTS = ['Enter', 'Enter', 'Backspace', 'Backspace', 'Delete', 'Tab', 'Shift+Tab', 'type', 'type', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'ArrowLeft', 'paste', 'splitgrow', 'splitgrow', 'seldel', 'seldel', 'pastenest']
+FUZZ_ACTS = ['Enter', 'Enter', 'Backspace', 'Backspace', 'Delete', 'Tab', 'Shift+Tab', 'type', 'type', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'ArrowLeft', 'paste', 'splitgrow', 'splitgrow', 'seldel', 'seldel', 'pastenest', 'selpaste', 'selpaste', 'reject']
 # a split by Enter twice at an item's end, words typed between, then the item above grown by one
 SPLITGROW = ['End', 'Enter', 'Enter', 'type', 'ArrowUp', 'ArrowUp', 'End', 'Enter', 'type']
 LABEL = re.compile(r'^(\(?\d{1,3}[.)]|\([a-z]{1,4}\)|[ivxlc]{1,6}\.|[A-Z]\.|[•–∗·*])$')
@@ -1421,17 +1442,25 @@ def r5_fuzz(page):
             for kind, body, kpre in FUZZ_KINDS:
                 R = random.Random('%d %s %s' % (seed, pn, kind))
                 load_doc(page, WRAP(body, pre + kpre)); click_text(page, R.choice(['Alpha', 'Bravo', 'Charlie', 'Delta']), R.choice([0, 3, 5]))
+                # (a third of the runs track their changes from here)
+                if R.random() < 0.34: page.evaluate("() => { const g = window.rikuy; g.setBase({ t: Date.now(), label: 'Opened', files: new Map(g.files), track: true }); }"); settle(page, 150)
                 log, prev, numbered = [], '', kind in ('enumerate', 'own labels', 'theorem')
                 for _ in range(steps):
                     a = R.choice(FUZZ_ACTS)
                     if a == 'type' and prev == 'type': a = 'Enter'
                     # (seldel: a selection by Shift and the arrows or End, one to three keys, deleted)
-                    seq = SPLITGROW if a == 'splitgrow' else [R.choice(['Shift+ArrowDown', 'Shift+ArrowUp', 'Shift+End', 'Shift+ArrowRight']) for _ in range(R.randint(1, 3))] + [R.choice(['Backspace', 'Delete'])] if a == 'seldel' else [a]
+                    # (selpaste: the same selection, a numbered list or two paragraphs pasted over it;
+                    # reject: one tracked change put back, where the run tracks changes)
+                    sel = [R.choice(['Shift+ArrowDown', 'Shift+ArrowUp', 'Shift+End', 'Shift+ArrowRight']) for _ in range(R.randint(1, 3))]
+                    seq = SPLITGROW if a == 'splitgrow' else sel + [R.choice(['Backspace', 'Delete'])] if a == 'seldel' else sel + [R.choice(['paste', 'pastepar'])] if a == 'selpaste' else [a]
                     for k in seq:
                         before = src(page)
                         if k == 'type': page.keyboard.type(next(words)); settle(page, 200)
                         elif k == 'paste': paste_ol()
                         elif k == 'pastenest': paste_ol('<ul><li>Nn<ol><li>Aa</li><li>Bb</li><li>Cc</li></ol></li></ul>', 'Nn\nAa\nBb\nCc')
+                        elif k == 'pastepar': paste_ol('<p>Pa</p><p>Pb</p>', 'Pa\n\nPb')
+                        elif k == 'reject':
+                            page.evaluate('(i) => { const g = window.rikuy, cs = g.currentChanges(); if (cs.length) g.rejectChanges([cs[i % cs.length]], null, true); }', R.randint(0, 9)); settle(page, 250)
                         else: key(page, k)
                         after, prev = src(page), k
                         log.append(k)
