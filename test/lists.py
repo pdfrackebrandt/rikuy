@@ -1219,6 +1219,15 @@ def r5_edges(page):
         pdf = base64.b64decode(r) if r else b''
         check('r5_edges: and TeX puts its labels where the page draws them', pdf and pdf_labels(pdf) == labs and places_agree(drawn, pdf_label_places(pdf)), (labs, drawn, pdf_label_places(pdf) if pdf else None))
         page.set_default_timeout(30000)
+    # (fuzz, seed 5) an item's own label with a list nested at its start: "Note: (a) oscar" on one
+    # line, as TeX sets it
+    load_doc(page, WRAP('\\begin{enumerate}\n  \\item Alpha\n  \\item[Note:]\n    \\begin{enumerate}\n      \\item oscar\n    \\end{enumerate}\n  \\item lima\n\\end{enumerate}')); settle(page, 300)
+    g = page.evaluate("""() => { const l = [...document.querySelectorAll('#pages .lbl')]; const n = l.find((x) => x.textContent.includes('Note')), a = l.find((x) => x.textContent.trim() === '(a)'); return n && a ? Math.abs(n.getBoundingClientRect().top - a.getBoundingClientRect().top) : null; }""")
+    check('r5_edges: an own label and a nested list\'s first label on one line', g is not None and g < 3, g)
+    # (fuzz, seed 6) a label wider than its box at the fifth level, "iii.": out to the left, on one line
+    load_doc(page, WRAP('\\begin{enumerate}\\item a\\begin{itemize}\\item b\\begin{enumerate}\\item c\\begin{itemize}\\item d\\begin{enumerate}\\item e\\item f\\item g\\end{enumerate}\\end{itemize}\\end{enumerate}\\end{itemize}\\end{enumerate}')); settle(page, 300)
+    g = page.evaluate("""() => { const l = [...document.querySelectorAll('#pages .lbl')].filter((x) => /^i+\\.$/.test(x.textContent.trim())); return l.map((x) => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(), c = x.getBoundingClientRect(); return [Math.round(c.right - parseFloat(getComputedStyle(x).paddingRight) - b.right), Math.round(b.height / parseFloat(getComputedStyle(x).fontSize) * 10) / 10]; }); }""")
+    check('r5_edges: the fifth level\'s i. ii. iii. end where their box does, each on one line', len(g) == 3 and all(abs(d) <= 1 and h < 1.6 for d, h in g), g)
     # (fuzz, seed 3) two lists one after the other: one list's space after it and the next's before
     # it are one, as TeX's \addvspace makes them, 0.8em, not both (an item's step is its line and
     # 0.45em: the lists' is the line and 0.8em, where it was the line and 1.6em)
@@ -1324,13 +1333,15 @@ def page_label_places(page):
     corner (x of the label's first glyph, y of its bottom), the page's px made pt by its width"""
     return page.evaluate("""() => { const pg = document.querySelector('#pages .page'), P = pg.getBoundingClientRect(), k = (P.width / (window.rikuy.paperWidthPt ? window.rikuy.paperWidthPt() : 612));
       const out = []; let top = null;
-      for (const x of document.querySelectorAll('#pages .lbl')) { const t = x.textContent.trim();
-        // (a label after a description's term in its line: pypdf gives the line's start alone, not where it stands)
-        const pv = x.previousElementSibling; if (x.classList.contains('lbl-inline') && pv && pv.textContent.replace(/\\u200B/g, '').trim()) continue;
+      for (const x of document.querySelectorAll('#pages .lbl')) {
+        // (the first label of each line: where that is words, an own label \\item[Note:] beside a
+        // nested list's, or a bullet after a description's term with words, pypdf gives no place)
+        const r0 = x.getBoundingClientRect(); if (top != null && Math.abs(r0.top - top) <= 4) continue; top = r0.top;
+        const t = x.textContent.trim(), pv = x.previousElementSibling;
+        if (x.classList.contains('lbl-inline') && pv && pv.textContent.replace(/\\u200B/g, '').trim()) continue;
         if (!/^(\\(?\\d{1,3}[.)]|\\([a-z]{1,4}\\)|[ivxlc]{1,6}\\.|[A-Z]\\.|[•–∗·*])$/.test(t)) continue;
         const n = [...x.querySelectorAll('*'), x].map((e) => [...e.childNodes].find((c) => c.nodeType === 3 && c.data.trim())).find(Boolean); if (!n) continue;
         const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect();
-        if (top != null && Math.abs(b.top - top) <= 4) continue; top = b.top;
         out.push([t, (b.left - P.left) / k, (b.bottom - P.top) / k]); }
       return out; }""")
 
