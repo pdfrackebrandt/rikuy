@@ -1219,6 +1219,12 @@ def r5_edges(page):
         pdf = base64.b64decode(r) if r else b''
         check('r5_edges: and TeX puts its labels where the page draws them', pdf and pdf_labels(pdf) == labs and places_agree(drawn, pdf_label_places(pdf)), (labs, drawn, pdf_label_places(pdf) if pdf else None))
         page.set_default_timeout(30000)
+    # (fuzz, seed 3) two lists one after the other: one list's space after it and the next's before
+    # it are one, as TeX's \addvspace makes them, 0.8em, not both (an item's step is its line and
+    # 0.45em: the lists' is the line and 0.8em, where it was the line and 1.6em)
+    load_doc(page, WRAP('\\begin{itemize}\n  \\item A\n  \\item B\n\\end{itemize}\n\n\\begin{itemize}\n  \\item C\n\\end{itemize}')); settle(page, 300)
+    g = page.evaluate("""() => { const l = [...document.querySelectorAll('#pages .lbl')].map((x) => x.getBoundingClientRect().top), em = parseFloat(getComputedStyle(document.querySelector('#pages .lbl')).fontSize); return [(l[1] - l[0]) / em, (l[2] - l[1]) / em]; }""")
+    check('r5_edges: between two lists the space is one 0.8em, not a list\'s after and the next\'s before added', g and abs(g[1] - (g[0] - 0.45) - 0.8) < 0.2, g)
     # (fuzz, seed 1) words before a list's first \item: TeX prints them above the items at the list's
     # text margin, and so does the page; what is typed at a caret before the first \item goes in it
     load_doc(page, WRAP('Intro.\n\\begin{enumerate}\n  oscar\n  \\item One\n  \\item Two\n\\end{enumerate}')); settle(page, 200)

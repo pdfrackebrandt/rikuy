@@ -376,7 +376,10 @@ export class Layout {
           it.fnLine.push(li);
         }
       }
-      it.sb = (it.sbEm || 0) * this.g.pt * this.px;
+      it.sb = it.sb0 = (it.sbEm || 0) * this.g.pt * this.px;
+      // (the space a list or a theorem leaves after it, its padding, which plan() lets the next
+      // block's space before it take in)
+      it.padAfter = it.el.classList.contains('pad-after') ? parseFloat(getComputedStyle(it.el).paddingBottom) || 0 : 0;
       it.measured = true;
       it.mv = (it.mv || 0) + 1;
       it.pieces = null;
@@ -402,6 +405,11 @@ export class Layout {
   // multicols) are set in bands of columns: filled one after another and, in multicols, balanced
   // where the environment ends on the page.
   plan(items) {
+    // TeX's \addvspace: the space a list or a theorem leaves after it and the space the next
+    // block asks before it are one, the larger of the two, not both. Two lists apart stood 1.6em
+    // apart and TeX's 0.8em; after nested lists' ends, a list 19 pt below TeX's (test/lists.py
+    // r5_fuzz). Worked out each plan, as a block's neighbour may change without it
+    for (let k = 0; k < items.length; k++) { const it = items[k]; if (it.sb0 == null) continue; const P = items[k - 1]; it.sb = Math.max(0, it.sb0 - ((P && P.padAfter) || 0)); }
     // (R1: a landscape page's text is as tall as the portrait page's is wide)
     // (R1) TeX's first line on a page stands \topskip (the font's size) below the text's top, not a
     // whole line: a page holds (height - topskip) / baselineskip + 1 lines, a line more than a
