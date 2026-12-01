@@ -725,7 +725,7 @@ def split_long(page):
     check('Split on a long document: every page there, only those near the second view\'s window copied (%d of %d)' % (n[1], n[0]), n[0] == n[2] and n[0] > 15 and 1 <= n[1] <= 6, n)
     words = page.evaluate("(() => { const v = document.getElementById('split-view'), r = v.getBoundingClientRect(); return [...v.querySelectorAll('.split-pages > .page:not(.split-stub) span.t')].some((x) => { const b = x.getBoundingClientRect(); return b.top > r.top && b.bottom < r.bottom && /Paragraph number/.test(x.textContent); }); })()")
     check('and its window shows the pages\' words', words)
-    page.evaluate("window.__lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(e.duration); }).observe({ type: 'longtask', buffered: false })")
+    page.evaluate("window.__lt = []; window.__ltObs = new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(e.duration); }); window.__ltObs.observe({ type: 'longtask', buffered: false })")
     click_text(page, 'Paragraph number 3 ', 5); page.wait_for_timeout(200)
     page.keyboard.type('abcde', delay=60); page.wait_for_timeout(1200)
     lt = page.evaluate("window.__lt")
@@ -742,7 +742,12 @@ def split_long(page):
     pre = ''.join('\\newcommand{\\m%s}{x} %% %s\n' % (chr(97 + k % 26) * (1 + k // 26), 'y' * 60) for k in range(1500))
     body_ = '\\tableofcontents\n\n' + '\n\n'.join('\\subsection{Head %d}\nWords of paragraph %d here.' % (k, k) for k in range(1500))
     load_doc(page, '\\documentclass{article}\n' + pre + '\\begin{document}\n' + body_ + '\n\\end{document}\n'); page.wait_for_timeout(1500)
-    page.evaluate("window.__lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(e.duration); }).observe({ type: 'longtask', buffered: false })")
+    # (one observer: the one above, left observing, wrote every long task twice)
+    page.evaluate("window.__lt = []; window.__ltObs.disconnect(); window.__ltObs = new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(e.duration); }); window.__ltObs.observe({ type: 'longtask', buffered: false })")
+    # (letters typed first and not counted, so the side without Split is not the document's first
+    # keystrokes, colder than the side after it)
+    click_text(page, 'Words of paragraph 5 ', 2); page.wait_for_timeout(500)
+    page.keyboard.type('abcde', delay=80); page.wait_for_timeout(2000)
     res = {}
     for on in (False, True):
         if on:
@@ -753,8 +758,16 @@ def split_long(page):
         res[on] = (page.evaluate('window.__lt'), len(src(page)) - n0)
         page.wait_for_timeout(2000)
     off, on = res[False][0], res[True][0]
-    check('typing ten letters with Split on a 125 page document: the long tasks no longer than without Split, but for 40 ms (%d ms in all, %d ms without)' % (sum(on), sum(off)),
-          res[False][1] == 10 and res[True][1] == 10 and (max(on) if on else 0) <= (max(off) if off else 0) + 40 and sum(on) <= 1.5 * sum(off) + 150, ([round(x) for x in on], [round(x) for x in off]))
+    # A keystroke here costs about 50 ms on either side (the profile of 20 letters, four times each
+    # way, put Split's own share at 1 ms a key), and the browser reports only tasks past 50 ms: a
+    # 48 ms keystroke counted 0 and a 52 ms one 52, so one keystroke crossing the line on one side
+    # failed the check. A side with no long task had none past 50 ms, so 50 is its longest that
+    # can be seen, and the sum is the time past 50 ms (Lighthouse's Total Blocking Time), which
+    # does not jump at the line
+    worst = lambda xs: max([50] + xs)
+    past = lambda xs: sum(max(0, x - 50) for x in xs)
+    check('typing ten letters with Split on a 125 page document: the long tasks no longer than without Split, but for 40 ms (%d ms past 50 ms, %d ms without)' % (past(on), past(off)),
+          res[False][1] == 10 and res[True][1] == 10 and worst(on) <= worst(off) + 40 and past(on) <= 1.5 * past(off) + 150, ([round(x) for x in on], [round(x) for x in off]))
     page.evaluate("window.rikuy.runCommand('split-view')"); page.wait_for_timeout(300)
 
 
