@@ -142,3 +142,64 @@ if (bad) process.exitCode = 1;
   console.log('ensuremath', fails.length ? 'FAIL ' + fails.join('; ') : 'ok');
   if (fails.length) process.exitCode = 1;
 }
+
+// beamer's \subject and \keywords go into the PDF's properties only, no slide prints them; the page
+// drew "Computer Science" (round 5: the corpus's Basic talk). KOMA-Script's \subject still shows.
+{
+  const fails = [];
+  const words = (cls) => {
+    const s = '\\documentclass{' + cls + '}\n\\begin{document}\n\\subject{Computer Science}\n\\keywords{alpha}\n\\frame{\\titlepage}\nWords here.\n\\end{document}\n';
+    return (JSON.stringify(buildModel({ files: new Map([['main.tex', s]]), main: 'main.tex' }).blocks).match(/"t":"[^"]*"/g) || []).join(' ');
+  };
+  if (/Computer Science|alpha/.test(words('beamer'))) fails.push('beamer draws \\subject or \\keywords');
+  if (!/Computer Science/.test(words('scrartcl'))) fails.push('scrartcl lost its \\subject');
+  console.log('beamer subject', fails.length ? 'FAIL ' + fails.join('; ') : 'ok');
+  if (fails.length) process.exitCode = 1;
+}
+
+// biblatex's multi-cites are one citation with each group's notes, as biblatex prints them; read
+// as \parencites alone their notes and keys were words of the page, and typing there stopped TeX
+// (round 5: the corpus's seminar-paper)
+{
+  const fails = [];
+  const src = '\\documentclass{article}\n\\usepackage[style=authoryear]{biblatex}\n\\addbibresource{b.bib}\n\\begin{document}\nSeen \\parencites(see)(etc.)[p. 1]{bob}[2]{alice} and \\textcites{bob}{alice} after [x] here.\n\\end{document}\n';
+  const bib = '@book{bob, author={Bob Smith}, title={T}, year={2001}}\n@book{alice, author={Alice Jones}, title={U}, year={2002}}\n';
+  const m = buildModel({ files: new Map([['main.tex', src], ['b.bib', bib]]), main: 'main.tex' });
+  const items = m.blocks.flatMap((b) => b.items).filter((x) => x.type === 'p');
+  const cites = items.flatMap((x) => x.inl || []).filter((x) => x.k === 'cite');
+  const words = (JSON.stringify(m.blocks).match(/"t":"[^"]*"/g) || []).join(' ');
+  if (cites.length !== 2) fails.push(cites.length + ' citations');
+  else {
+    if (!/^\(see Smith.*2001, p\. 1; Jones.*2002, 2, etc\.\)$/.test(cites[0].text)) fails.push(cites[0].text);
+    if (src.slice(cites[0].s, cites[0].e) !== '\\parencites(see)(etc.)[p. 1]{bob}[2]{alice}') fails.push('maps to ' + src.slice(cites[0].s, cites[0].e));
+    if (cites[0].keys.join() !== 'bob,alice') fails.push('keys ' + cites[0].keys);
+  }
+  if (/bob|alice|p\. 1/.test(words) || !/after \[x\] here/.test(words)) fails.push('words: ' + words);
+  console.log('multi-cites', fails.length ? 'FAIL ' + fails.join('; ') : 'ok');
+  if (fails.length) process.exitCode = 1;
+}
+
+// (verification of 86231597) every multi-cite form as biblatex prints it, read off TeX's PDF with
+// biber: the global notes kept by \cites and \textcites, \textcites' notes in numeric, groups
+// apart by commas in numeric, \footcitetexts a citation, no words
+{
+  const fails = [];
+  const bib = '@book{bob, author={Bob Smith}, title={T}, year={2001}}\n@book{alice, author={Alice Jones}, title={U}, year={2002}}\n';
+  const cite = (style, cmd) => {
+    const src = '\\documentclass{article}\n\\usepackage[style=' + style + ']{biblatex}\n\\addbibresource{b.bib}\n\\begin{document}\nX \\' + cmd + '(Gpre)(gpost)[see][p. 12]{bob}[p. 34]{alice} Y.\n\\end{document}\n';
+    const m = buildModel({ files: new Map([['main.tex', src], ['b.bib', bib]]), main: 'main.tex' });
+    const c = m.blocks.flatMap((b) => b.items).flatMap((x) => x.inl || []).find((x) => x.k === 'cite');
+    return c ? c.text : null;
+  };
+  const want = [
+    ['authoryear', 'cites', 'Gpre see Smith 2001, p. 12; Jones 2002, p. 34, gpost'],
+    ['authoryear', 'parencites', '(Gpre see Smith 2001, p. 12; Jones 2002, p. 34, gpost)'],
+    ['authoryear', 'textcites', 'Gpre Smith (see 2001, p. 12) and Jones (2002, p. 34), gpost'],
+    ['numeric', 'cites', '[Gpre see 2, p. 12, 1, p. 34, gpost]'],
+    ['numeric', 'textcites', 'Gpre Smith [see 2, p. 12] and Jones [1, p. 34], gpost'],
+    ['numeric', 'supercites', 'Gpre 2,1, gpost'],
+    ['numeric', 'footcitetexts', '[Gpre see 2, p. 12, 1, p. 34, gpost]']];
+  for (const [style, cmd, text] of want) { const got = cite(style, cmd); if (got !== text) fails.push(style + ' \\' + cmd + ': ' + got); }
+  console.log('multi-cites as biblatex prints them', fails.length ? 'FAIL ' + fails.join('; ') : 'ok');
+  if (fails.length) process.exitCode = 1;
+}

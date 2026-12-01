@@ -21,15 +21,26 @@ Round four, real documents (`real`): Enter in the words of a command of the docu
 a word typed after an acronym's or a glossary entry's command (\\ac{KDE}, \\Gls{slp}); enumitem's
 \\newlist lists; \\marginnote's offset and \\columnseprule=.4pt drawn as no words; German quotes typed in a German document.
 
+Round five, a second sweep of real documents (`real2`): a selection over a heading, list items and
+nested lists, deleted or typed over, takes whole the commands, items and lists it holds; italic
+over paragraphs with comment lines between them closes each wrapper before the comments;
+enumitem's (\\Roman{*}) labels drawn (I), (II); Backspace and Delete where a word is hyphenated
+over a page's end take one letter; cells cleared from a bold word, bold over \\verb and \\multicolumn,
+and a file read in inside a figure drawn as one thing; \\lipsum's and nomencl's arguments no words;
+paragraphs pasted into a letter's closing or a frame's title on one line; cells copied on the page
+pasted into a cell with their formulas; a paragraph joined into a heading leaves \\goodbreak after it and
+\\protects a fragile command; a list pasted into an inline list as words; a compile that runs on stops at its
+limit, said while it runs, the last PDF kept; biblatex's multi-cites drawn as citations.
+
   python3 dogfood.py [part ...]   parts: formula arrows textfield styles table caption cite paste
-                                  split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real
+                                  split filename undo_words enter reload_undo mathpkg intertext envlist replace review review2 review3 real real2
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from browser import settle, saved, until, ready, open_page, check, results, src, load_doc, click_text, ROOT
+from browser import settle, saved, until, ready, open_page, check, results, src, load_doc, click_text, select_between, ROOT
 from playwright.sync_api import sync_playwright
 
-PARTS = sys.argv[1:] or ['formula', 'arrows', 'textfield', 'styles', 'table', 'caption', 'cite', 'paste', 'split', 'filename', 'undo_words', 'enter', 'reload_undo', 'mathpkg', 'intertext', 'envlist', 'replace', 'review', 'review2', 'review3', 'real']
+PARTS = sys.argv[1:] or ['formula', 'arrows', 'textfield', 'styles', 'table', 'caption', 'cite', 'paste', 'split', 'filename', 'undo_words', 'enter', 'reload_undo', 'mathpkg', 'intertext', 'envlist', 'replace', 'review', 'review2', 'review3', 'real', 'real2']
 DIST = os.environ.get('RIKUY_DIST') or os.path.join(ROOT, 'dist')
 TEX = os.path.isdir(os.path.join(DIST, 'tex')) and any(n.endswith('.wasm') for n in os.listdir(os.path.join(DIST, 'tex')))
 
@@ -970,6 +981,250 @@ def real(page):
         want = "``Hallo''" if 'alone' in name else '\u201eHallo\u201c'
         check('real: German set by ' + name + ': ' + want, 'Text ' + want + ' und hier.' in src(page), src(page)[-80:])
         three(page, src(page), 'real quotes, ' + name)
+
+
+
+def real2(page):
+    """Round 5: a second sweep of real documents (theses, talks, letters, a CV, books, papers with
+    floats; German, Russian, Spanish, French, Chinese, Arabic), edited at random as a Word user does."""
+    k = page.keyboard
+    # A selection from a heading's words into a list item, typed over: the commands it holds whole
+    # go whole (a package's \keys{..}, \textbf{..}), as Word takes a field or a formatted word the
+    # selection holds. Their words alone went, and \keys{} drew an empty key box in TeX's PDF and
+    # "\keys" on the page (the corpus's manual)
+    D = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath}\n\\newcommand{\\keys}[1]{\\fbox{#1}}').replace('Agent income here.', '\\section{Heading words}\nPara text here.\n\n\\begin{itemize}\n\\item Item one \\keys{Ctrl} and \\textbf{bold} finish\n\\item Item two end\n\\end{itemize}')
+    load_doc(page, D)
+    select_between(page, 'Heading words', 9, 'finish', 3); settle(page, 150)
+    k.type('Q'); settle(page, 300)
+    check('real2: a selection from a heading into an item takes whole the commands it holds', '\\section{Heading wQ}\n\n\\begin{itemize}\n\\item ish\n\\item Item two end' in src(page), src(page)[-170:])
+    three(page, src(page), 'real2 commands inside a selection', ('Heading wQ', 'ish', 'Item two end'))
+    # (in one paragraph, from plain words into an italic one: \keys{A} goes, the italic stays)
+    D = D.replace('Para text here.', 'Plain \\keys{A} words \\emph{italic end} tail.')
+    load_doc(page, D)
+    select_between(page, 'Plain', 0, 'italic', 3); settle(page, 150)
+    k.press('Delete'); settle(page, 300)
+    check('real2: a selection into an italic word takes \\keys{A} whole, the italic stays', '\\section{Heading words}\n\\emph{lic end} tail.\n' in src(page), src(page)[-200:])
+    # A selection from an item over two nested lists into a letter's closing, deleted: the items and
+    # lists it holds go whole, as Word takes the paragraphs; five lists of empty \item stood, which
+    # enumitem refuses, "Misplaced \item" (the corpus's letter-dsgvo)
+    Dl = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath}\n\\usepackage[inline]{enumitem}').replace('Agent income here.', '\\begin{enumerate}\n    \\item First request here.\n    \\item Second request words:\n\n    \\begin{enumerate*}[label=(\\roman*)]\n        \\item firewall;\n        \\item audit tools;\n    \\end{enumerate*}\n    \\item Third request.\n\\end{enumerate}\n\n\\textbf{Kind regards}, Ana')
+    load_doc(page, Dl)
+    select_between(page, 'Second request', 9, 'Kind regards', 4); settle(page, 150)
+    k.press('Delete'); settle(page, 300)
+    s_ = src(page)
+    check('real2: a selection from an item over nested lists takes the items and lists it holds', '\\item Second re' in s_ and 'firewall' not in s_ and 'enumerate*' not in s_ and s_.count('\\item') == 2 and '\\textbf{ regards}, Ana' in s_, s_[s_.find('\\begin{doc'):][:260])
+    three(page, s_, 'real2 nested lists inside a selection', ('Second re', 'regards, Ana'))
+    # Italic over paragraphs with comment lines between them (a CV's rules of dashes): each wrapper
+    # closes before the comments its part ends with, comment lines alone get none; the closing brace
+    # went into the comment, and TeX read on to the file's end ("File ended while scanning use of
+    # \emph", the corpus's cv-curriculum-vitae); in a group that holds a \par it goes round the words
+    # inside it, \emph taking no paragraph
+    Dc = DOC.replace('Agent income here.', '{\\raggedright Software Developer\\\\\n\\textit{Building an architecture}}\n\n%----------------\n% WORK EXPERIENCE\n\n{\\raggedleft 2012\\par}\n\nTutor here % a note\n\nLast words.')
+    load_doc(page, Dc)
+    select_between(page, 'Developer', 3, 'Last words', 4); settle(page, 150)
+    k.press('Control+i'); settle(page, 300)
+    s_ = src(page)
+    check('real2: italic over paragraphs closes each part before a comment, none round comment lines alone, inside a group with a \\par', '%----------------\n% WORK EXPERIENCE\n\n{\\raggedleft \\emph{2012}\\par}' in s_ and '\\emph{Tutor here} % a note' in s_ and '\\emph{Last} words.' in s_, s_[s_.find('\\begin{doc'):][:400])
+    three(page, s_, 'real2 italic over comment lines', ('Tutor here', 'Last words.'))
+    # enumitem's label=(\Roman{*}) is \Roman*: the page draws (I), (II) as TeX prints them; it drew
+    # the text "(\Roman*)" on every item (the corpus's facharbeit-rsa)
+    Dr = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath}\n\\usepackage{enumitem}').replace('Agent income here.', '\\begin{enumerate}[label=(\\Roman{*}),labelsep=0.5em,noitemsep]\n    \\item First step\n    \\item Second step\n\\end{enumerate}')
+    load_doc(page, Dr)
+    labs = page.evaluate("[...document.querySelectorAll('#pages .lbl')].map((e) => e.textContent.trim())")
+    check('real2: label=(\\Roman{*}) draws (I) and (II)', labs[:2] == ['(I)', '(II)'], labs)
+    three(page, Dr, 'real2 (\\Roman{*}) labels', ('(I)First step', '(II)Second step'))
+    # A word hyphenated over a page's end, "tempor inv-" and "idunt" on the next page: Delete at the
+    # page's last letter takes the next one, Backspace at the next page's first the one before, as
+    # Word's do. Delete took the rest of the paragraph with a join, Backspace all of it on the page
+    # before (the corpus's index: 593 characters gone)
+    # (a paragraph of one long word, its syllables apart by soft hyphens: every line of it, and so
+    # every page, ends inside the word, whatever hyphenation dictionary the browser has; a page of
+    # lorem ipsum ended inside a word only where the browser hyphenates, which a runner's did not)
+    syl = 'lo rem ip sum do lor sit am et con se te tur sa dip scing el itr sed di am non umy eir mod tem por in vi dunt'.split()
+    paras = 'Start words. ' + '\u00ad'.join(syl[i % len(syl)] for i in range(2600)) + ' end.'
+    SPLIT = """() => { const pages = [...document.querySelectorAll('#pages .page')], txt = (x) => x.firstChild && x.firstChild.nodeType === 3 && x.firstChild.data.trim();
+      const at = (node, off) => { const r = document.createRange(); r.setStart(node, off); r.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(r); const c = window.rikuy.caretNow(); return c && c.a; };
+      document.getElementById('pages').focus();
+      for (let i = 0; i + 1 < pages.length; i++) {
+        const A = [...pages[i].querySelectorAll('span.t:not(.ph)')].filter(txt).pop(), B = [...pages[i + 1].querySelectorAll('span.t:not(.ph)')].filter(txt)[0];
+        if (!A || !B) continue;
+        const pa = at(A.firstChild, A.firstChild.data.trimEnd().length), pb = at(B.firstChild, 0);
+        if (pa != null && pa === pb && /[a-z][-\u2010\u00ad]?$/.test(A.firstChild.data.trimEnd()) && /^[a-z\u00ad]/.test(B.firstChild.data)) return { i, p: pa, a: A.firstChild.data.slice(-12), b: B.firstChild.data.slice(0, 12) };
+      }
+      return null; }"""
+    load_doc(page, '\\documentclass{article}\n\\begin{document}\n' + paras + '\n\\end{document}\n')
+    sp = page.evaluate(SPLIT)
+    check('real2: the test document\'s first page ends inside a word', sp is not None, sp)
+    if sp:
+        for key, want in (('Delete', sp['p']), ('Backspace', sp['p'] - 1)):
+            load_doc(page, '\\documentclass{article}\n\\begin{document}\n' + paras + '\n\\end{document}\n')
+            sp = page.evaluate(SPLIT)
+            page.evaluate("""(i) => { const pages = [...document.querySelectorAll('#pages .page')], txt = (x) => x.firstChild && x.firstChild.nodeType === 3 && x.firstChild.data.trim();
+              const A = [...pages[i].querySelectorAll('span.t:not(.ph)')].filter(txt).pop(), B = [...pages[i + 1].querySelectorAll('span.t:not(.ph)')].filter(txt)[0];
+              const r = document.createRange(); if (KEY === 'Delete') r.setStart(A.firstChild, A.firstChild.data.trimEnd().length); else r.setStart(B.firstChild, 0); r.collapse(true);
+              getSelection().removeAllRanges(); getSelection().addRange(r); }""".replace('KEY', repr(key)), sp['i'])
+            settle(page, 150)
+            before = src(page); k.press(key); settle(page, 300); after = src(page)
+            check('real2: ' + key + ' where a word is hyphenated over a page\'s end takes one letter', len(before) - len(after) == 1 and before[:want] + before[want + 1:] == after, (len(before) - len(after), sp))
+    # A selection from inside a bold word of a table's first cell into the next row, deleted: that
+    # cell is cleared whole, its braces with it; "m}" went from \textbf{Raum}, and TeX read on to the
+    # file's end (the corpus's wohnungsuebergabe-protokoll)
+    Dt = DOC.replace('Agent income here.', '\\begin{tabular}{|l|l|}\n\\hline\n\\textbf{Raum} & \\textbf{Inventar} \\\\ \\hline\nZimmer & Schreibtisch \\\\ \\hline\n\\end{tabular}')
+    load_doc(page, Dt)
+    select_between(page, 'Raum', 3, 'Schreibtisch', 4); settle(page, 150)
+    k.press('Delete'); settle(page, 300)
+    s_ = src(page)
+    check('real2: a selection over cells from inside a bold word clears the cells, braces balanced', '\\hline\n &  \\\\ \\hline\n & tisch \\\\ \\hline' in s_ or '\\hline\n &  \\\\ \\hline\n &  \\\\ \\hline' in s_, s_[s_.find('\\begin{tab'):][:200])
+    three(page, s_, 'real2 cells cleared from a bold word', ())
+    # Bold over words with \verb in them: \verb stays out of the wrapper ("\verb illegal in
+    # argument", the corpus's booka4); over a table with a \multicolumn cell, the wrapper goes inside
+    # it ("Misplaced \omit", the corpus's causality talk)
+    Dv = DOC.replace('Agent income here.', 'It calls \\verb+strcpy+ without checks.\n\n\\begin{tabular}{lrr}\nCase & \\multicolumn{2}{c}{Outcome} \\\\\nSmall & 93 & 87 \\\\\n\\end{tabular}')
+    load_doc(page, Dv)
+    select_between(page, 'It calls', 0, 'Small', 5); settle(page, 150)
+    k.press('Control+b'); settle(page, 300)
+    s_ = src(page)
+    check('real2: bold leaves \\verb out and goes inside \\multicolumn', '\\verb+strcpy+' in s_ and '\\textbf{\\verb' not in s_ and '\\multicolumn{2}{c}{\\textbf{Outcome}}' in s_, s_[s_.find('\\begin{doc'):][:300])
+    three(page, s_, 'real2 bold over \\verb and \\multicolumn', ('strcpy', 'Outcome'))
+    # A file read in inside a figure is one thing on the page, its name no words: Bold over the figure
+    # made \input{fi\textbf{gures/plot}}, and TeX found no file (the corpus's pdfa-paper)
+    Di = {'main.tex': DOC.replace('Agent income here.', 'Words before.\n\n\\begin{figure}[h]\n\\centering\n\\input{figures/plot}\n\\caption{Training error}\n\\end{figure}\n\nWords after.'), 'figures/plot.tex': 'A plotted line.\n'}
+    load_doc(page, Di)
+    txt = page.evaluate("document.getElementById('pages').innerText")
+    chips = page.evaluate("[...document.querySelectorAll('#pages .atom')].map((e) => e.textContent)")
+    check('real2: \\input in a figure is one thing on the page, its name no words to edit', 'figures/plot' not in page.evaluate("[...document.querySelectorAll('#pages span.t:not(.ph)')].map((e) => e.textContent).join(' ')"), (txt[:200], chips[:4]))
+    # nomencl's entry and list and dummy text's paragraph numbers are arguments, no words: "[2]" and
+    # "[1.5cm]" were drawn as words and took typing, Enter in \lipsum[2] stopped TeX, and an entry's
+    # description stood in the line (the corpus's sicherheit-uebungsblatt and nomenclature)
+    Dn = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath,lipsum,nomencl}\n\\makenomenclature').replace('Agent income here.', 'Before \\lipsum[2] after \\nomenclature{$x$}{the variable} end.\n\n\\printnomenclature[1.5cm]')
+    load_doc(page, Dn)
+    words = page.evaluate("[...document.querySelectorAll('#pages span.t:not(.ph)')].map((e) => e.textContent).join(' ')")
+    check('real2: \\lipsum[2], \\nomenclature{..}{..} and \\printnomenclature[1.5cm] draw no words of their arguments', '[2]' not in words and '[1.5cm]' not in words and 'the variable' not in words and 'Before' in words and 'end.' in words, words[:200])
+    three(page, Dn, 'real2 lipsum and nomencl', ('Before Nam dui ligula', 'end.'))
+    # Paragraphs copied on the page and pasted into an argument that takes no paragraph (a letter's
+    # \closing, a frame's title) go in on one line, as Enter there makes no paragraph: they went in
+    # as they were, and TeX stopped, "Paragraph ended before \closing was complete" (the corpus's
+    # internet-sonderkuendigung; a frame pasted into a frame's title in the Basic talk)
+    page.context.grant_permissions(['clipboard-read', 'clipboard-write'])
+    Dk = '\\documentclass{letter}\n\\signature{Ana}\n\\begin{document}\n\\begin{letter}{Firm\\\\Town}\n\\opening{Dear Sir,}\nFirst body paragraph here.\n\nSecond body paragraph here.\n\n\\closing{Mit \\textbf{freundlichen} Gruessen,}\n\\end{letter}\n\\end{document}\n'
+    Df = '\\documentclass{beamer}\n\\begin{document}\n\\begin{frame}{Slide title}\n    First slide words.\n\n    Second slide words.\n\\end{frame}\n\\end{document}\n'
+    for D, a, z, into, off, name in ((Dk, 'First body', 'Second body', 'freundlichen', 2, '\\closing'), (Df, 'First slide', 'Second slide', 'Slide title', 5, 'a frame\'s title')):
+        load_doc(page, D)
+        select_between(page, a, 0, z, len(z)); settle(page, 100)
+        k.press('Control+c'); settle(page, 150)
+        click_text(page, into, off); k.press('Control+v'); settle(page, 300)
+        s_ = src(page)
+        i0 = s_.find('\\closing{') if 'closing' in name else s_.find('\\begin{frame}{') + 13
+        i1, d = s_.index('{', i0), 0
+        for i2 in range(i1, len(s_)):
+            d += {'{': 1, '}': -1}.get(s_[i2], 0) if s_[i2 - 1] != '\\' else 0
+            if d == 0: break
+        arg = s_[i1:i2 + 1]
+        check('real2: paragraphs pasted into ' + name + ' go in on one line', z in arg and '\n' not in arg.strip(), arg)
+        three(page, s_, 'real2 paste into ' + name, ())
+    # Cells of two tables and the words between them, copied on the page and pasted into a cell of a
+    # third: their formulas go as their LaTeX, \overline and \nrightarrow; they went in through the
+    # page's HTML as the characters KaTeX draws, U+203E and U+219B, which pdfLaTeX refuses (the
+    # corpus's musterloesung). One table copied alone still fills the cells from the caret's.
+    Dc2 = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath,amssymb}').replace('Agent income here.', '\\begin{tabular}{lcp{2cm}}\nZerlegung & 3NF & Bemerkung \\\\\n\\hline\n$S_1 = \\{\\overline{A}BC\\}$ & no & $C \\nrightarrow D$ \\\\\n\\end{tabular}\n\nWords between the tables.\n\n\\begin{tabular}{l|lll}\n~ & RC & ACA & ST \\\\ \\hline\n$T_4$ reads & yes & yes & yes \\\\\n\\end{tabular}\n\n\\begin{tabular}{ll}\nRichtig & Falsch \\\\\n\\end{tabular}')
+    load_doc(page, Dc2)
+    select_between(page, 'Zerlegung', 0, 'RC', 2); settle(page, 100)
+    k.press('Control+c'); settle(page, 150)
+    click_text(page, 'Richtig', 3); k.press('Control+v'); settle(page, 300)
+    s_ = src(page)
+    last = s_[s_.rfind('\\begin{tabular}{ll}'):]
+    check('real2: cells of two tables pasted into a cell keep their formulas as LaTeX', '$S_1 = \\{\\overline{A}BC\\}$' in last and '$C \\nrightarrow D$' in last and '\u203e' not in s_ and '\u219b' not in s_, last[:220])
+    three(page, s_, 'real2 cells pasted with formulas', ('Falsch',))
+    # (review of bfeca218) what belongs to rows goes, never into the cell: \cline, booktabs' rules
+    # with widths and \addlinespace, \specialrule, \rowcolor, \hhline, a row's [2pt]; a merged cell
+    # gives its words; a float's caption keeps its words. Left in, "Misplaced \omit", "Misplaced
+    # \noalign"; the caption's words went with \end{tabular}
+    Dc3 = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath,booktabs,hhline,multirow}\n\\usepackage[table]{xcolor}').replace('Agent income here.', '\\begin{table}[h]\n\\centering\n\\begin{tabular}{lcp{2cm}}\n\\toprule[1pt]\nAone & \\multicolumn{2}{c}{Btwo} \\\\ \\cline{1-2}\n\\rowcolor{gray!20} Cthree & $x^2$ & e \\\\[2pt] \\addlinespace[3pt]\n\\specialrule{1pt}{2pt}{2pt} \\hhline{---} Dfour & \\multirow{1}{*}{Efive} & F \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Capword here}\n\\end{table}\n\nWords between.\n\n\\begin{tabular}{ll}\n~ & RC \\\\\n\\end{tabular}\n\n\\begin{tabular}{ll}\nRichtig & Falsch \\\\\n\\end{tabular}')
+    load_doc(page, Dc3)
+    select_between(page, 'Aone', 0, 'RC', 2); settle(page, 100)
+    k.press('Control+c'); settle(page, 150)
+    click_text(page, 'Richtig', 3); k.press('Control+v'); settle(page, 300)
+    s_ = src(page)
+    last = s_[s_.rfind('\\begin{tabular}{ll}'):]
+    check('real2: cells pasted into a cell leave their rows\' rules out and keep a caption\'s words', all(w in last for w in ('Aone', 'Btwo', '$x^2$', 'Dfour', 'Efive', 'Capword here', 'Words between')) and not any(w in last for w in ('cline', 'rule', 'addlinespace', 'rowcolor', 'hhline', '[1pt]', '[2pt]', 'multi')), last[:300])
+    three(page, s_, 'real2 rules and a caption pasted into a cell', ('Capword here',))
+    # Delete at a heading's end joins the paragraph under it, as Word's: a layout command of the
+    # paragraph (\goodbreak, which is \par) stays out of the heading, after it, and a command not known
+    # to be robust gets \protect, as a moving argument needs; joined as they were, TeX stopped
+    # ("Paragraph ended before \HyPsd@@ProtectSpacesFi", "Undefined control sequence" at
+    # \end{document}: the corpus's Proseminar paper and manual)
+    Dh = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath,xcolor,hyperref}\n\\makeatletter\\def\\keys#1{\\fbox{#1}}\\makeatother').replace('Agent income here.', '\\tableofcontents\n\n\\section{Sprungtypen}\nDie beiden Sprungtypen werden erklärt.\n\\goodbreak\nDrücke \\keys{Tab} und \\textbf{fett} hier.')
+    load_doc(page, Dh)
+    click_text(page, 'Sprungtypen', 11); k.press('Delete'); settle(page, 300)
+    s_ = src(page)
+    check('real2: Delete at a heading\'s end joins the paragraph, \\goodbreak after it, \\keys in \\texorpdfstring with hyperref (xcolor loaded)', '\\section{Sprungtypen Die beiden Sprungtypen werden erklärt. Drücke \\texorpdfstring{\\keys{Tab}}{Tab} und \\textbf{fett} hier.} \\goodbreak' in ' '.join(s_.split()) and '\n\n' not in s_[s_.find('\\section'):s_.find('\\goodbreak')], s_[s_.find('\\section'):][:200])
+    three(page, s_, 'real2 paragraph joined into a heading', ('Sprungtypen Die beiden',))
+    # A list pasted into an item of an inline list (enumitem's enumerate*) goes in as words on the
+    # line: it went in whole, and TeX looped without end (the corpus's letter-dsgvo). And a compile
+    # that does not end shows its limit with Stop, stops by itself there, keeps the last PDF made
+    # and lists why
+    Dl2 = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath}\n\\usepackage[inline]{enumitem}').replace('Agent income here.', 'Tools: \\begin{enumerate*}[label=(\\roman*)]\n\\item firewall;\n\\item audit tools.\n\\end{enumerate*}\n\n\\begin{itemize}\n\\item Copied one\n\\item Copied two\n\\end{itemize}')
+    load_doc(page, Dl2)
+    select_between(page, 'Copied one', 0, 'Copied two', 10); settle(page, 100)
+    k.press('Control+c'); settle(page, 150)
+    click_text(page, 'firewall', 8); k.press('Control+v'); settle(page, 300)
+    s_ = src(page)
+    inl = s_[s_.find('\\begin{enumerate*}'):s_.find('\\end{enumerate*}')]
+    check('real2: a list pasted into an item of enumerate* goes in as words on the line', 'Copied one' in inl and 'Copied two' in inl and '\\begin{itemize}' not in inl and inl.count('\\item') == 2, inl)
+    if TEX:
+        page.set_default_timeout(300000)
+        r = page.evaluate("async () => { const r = await window.rikuy.api.compile(); return [r.ok, r.problems.filter((p) => p.severity === 'error').map((p) => p.message)]; }")
+        check('real2: and it compiles', r[0] and not r[1], r)
+        page.evaluate('window.rikuy.texLimit = 8')
+        load_doc(page, Dl2.replace('\\item audit tools.', '\\item audit tools\n\\begin{enumerate}\n\\item nested\n\\end{enumerate}'))
+        page.evaluate("() => { window.__r = null; window.rikuy.api.compile().then((r) => { window.__r = { ok: r.ok, problems: r.problems.map((p) => p.message) }; }); }")
+        page.wait_for_timeout(6000)  # (the time itself is under test: the note while TeX runs)
+        note = page.evaluate("document.getElementById('pdf-status').textContent + ' | ' + document.getElementById('pdf-re').textContent")
+        check('real2: a compile running on says its limit and offers Stop', 'stops by itself at 8 s' in note and 'Stop' in note, note)
+        until(page, '() => !!window.__r', timeout=60000)
+        r = page.evaluate('window.__r')
+        kept = page.evaluate("!!window.rikuy.lastPdf && !!document.querySelector('#pdf-host canvas, #pdf-host .pdf-page, #pdf-host img')")
+        check('real2: at its limit it stops, keeps the last PDF and lists why', not r['ok'] and any('stopped' in x and 'last one made' in x for x in r['problems']) and kept, (r, kept))
+        # (verification nit) with no PDF made yet it says so, never "the PDF shown"; the stop's note goes
+        # as the next run starts
+        page.evaluate('() => { window.rikuy.lastPdf = null; }')
+        page.evaluate("() => { window.__r = null; window.rikuy.api.compile().then((r) => { window.__r = { ok: r.ok, problems: r.problems.map((p) => p.message) }; }); }")
+        until(page, '() => !!window.__r', timeout=60000)
+        r = page.evaluate('window.__r')
+        check('real2: stopped with no PDF yet, it says none was made', any('No PDF has been made yet' in x for x in r['problems']) and not any('PDF shown' in x for x in r['problems']), r)
+        page.evaluate('window.rikuy.texLimit = 0')
+        load_doc(page, Dl2)
+        page.evaluate("() => { window.__r = null; window.rikuy.api.compile().then((r) => { window.__r = r.ok; }); }")
+        until(page, "() => document.getElementById('pdf-msg').hidden || !/Stopped after/.test(document.getElementById('pdf-msg').textContent)", timeout=20000)
+        check('real2: the stop\'s note goes as the next run starts', page.evaluate("document.getElementById('pdf-msg').hidden || !/Stopped after/.test(document.getElementById('pdf-msg').textContent)"), page.evaluate("document.getElementById('pdf-msg').textContent"))
+        until(page, '() => window.__r !== null', timeout=120000)
+        page.set_default_timeout(30000)
+    # (review blocker 1) a deletion from a heading's or a theorem's words to the end of a list's last
+    # item takes the list whole: its items alone went, \begin{itemize}\end{itemize} stood empty, and
+    # TeX stopped, "perhaps a missing \item". (review nit 4) a heading kept keeps its \label
+    cases = (('\\section{Intro words}\\label{sec:intro}\nA paragraph between.\n\n\\begin{itemize}\n\\item First item words\n\\item Second item words\n\\end{itemize}\n\nAfter it.', 'Intro', 'Second item words', '\\section{Int}\\label{sec:intro}', ''),
+             ('\\section{Intro words}\n\\begin{description}\n\\item[One] First item words\n\\item[Two] Second item words\n\\end{description}\n\nAfter it.', 'Intro', 'Second item words', '\\section{Int}', ''),
+             ('\\begin{theorem}\nTheorem words here.\n\\begin{enumerate}\n\\item First item words\n\\item Second item words\n\\end{enumerate}\n\\end{theorem}\n\nAfter it.', 'Theorem words', 'Second item words', '\\begin{theorem}\nThe', '\\newtheorem{theorem}{Theorem}\n'))
+    for body, a0, z0, want, pre in cases:
+        Dd = DOC.replace('\\usepackage{amsmath}', '\\usepackage{amsmath}\n' + pre).replace('Agent income here.', body)
+        load_doc(page, Dd)
+        select_between(page, a0, 3, z0, len(z0)); settle(page, 100)
+        k.press('Delete'); settle(page, 300)
+        s_ = src(page)
+        check('real2: a deletion to a list\'s last item\'s end takes the list whole (' + body[:20] + ')', want in s_ and '\\item' not in s_ and 'itemize}' not in s_ and 'description}' not in s_ and 'enumerate}' not in s_, s_[s_.find('\\begin{document}'):][:200])
+        three(page, s_, 'real2 list taken whole (' + body[:12] + ')', ())
+    # biblatex's multi-cites, \parencites[p. 123]{bob}[p. 456]{alice}: one citation on the page, no
+    # words of it to type in; drawn as words, typing in them stopped TeX ("File ended while scanning
+    # use of \blx@citeargs", the corpus's seminar-paper)
+    Dm2 = {'main.tex': '\\documentclass{article}\n\\usepackage[style=authoryear]{biblatex}\n\\addbibresource{refs.bib}\n\\begin{document}\nSentences cite \\parencites[p. 123]{bob}[p. 456]{alice} and \\textcites{bob}{alice} here.\n\\printbibliography\n\\end{document}\n',
+           'refs.bib': '@book{bob, author={Bob Smith}, title={First}, publisher={P}, year={2001}}\n@book{alice, author={Alice Jones}, title={Second}, publisher={P}, year={2002}}\n'}
+    load_doc(page, Dm2)
+    words = page.evaluate("[...document.querySelectorAll('#pages span.t:not(.ph)')].map((e) => e.textContent).join(' ')")
+    atoms = page.evaluate("[...document.querySelectorAll('#pages .atom')].map((e) => e.textContent)")
+    check('real2: \\parencites and \\textcites are citations on the page, their keys and notes no words', 'parencites' not in words and 'p. 456' not in words and 'alice' not in words and any('Smith' in x and 'p. 456' in x for x in atoms), (words[:160], atoms[:3]))
+    click_text(page, ' and', 0); k.type(' zq'); settle(page, 200)
+    check('real2: a word typed right after a multi-cite goes after it', '{alice} zq and' in src(page), src(page)[100:220])
+    three(page, src(page), 'real2 multi-cites', ('zq and',))  # (three() compiles the main file alone: no .bib, the keys unresolved)
 
 
 with sync_playwright() as p:

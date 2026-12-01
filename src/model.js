@@ -87,7 +87,7 @@ const LAYOUT_REGS = ['columnseprule', 'columnsep', 'baselineskip', 'lineskip', '
 const INVIS = new Set([...LAYOUT_REGS,
   // (changepage's and KOMA's indents as commands, \adjustwidth{..}{..}..\endadjustwidth: no words)
   'adjustwidth', 'endadjustwidth', 'addmargin', 'endaddmargin', 'ignorespaces', 'goodbreak',
-  'label', 'index', 'glossary', 'nocite', 'phantomsection', 'protect', 'relax', 'indent', 'sloppy', 'fussy',
+  'label', 'index', 'glossary', 'nomenclature', 'nocite', 'phantomsection', 'protect', 'relax', 'indent', 'sloppy', 'fussy',
   'frenchspacing', 'makeatletter', 'makeatother', 'raggedright', 'raggedleft', 'addcontentsline', 'setlength',
   'addtolength', 'setcounter', 'addtocounter', 'stepcounter', 'refstepcounter', 'hypersetup', 'pagestyle',
   'thispagestyle', 'pagenumbering', 'allowdisplaybreaks', 'linespread', 'setstretch', 'selectlanguage',
@@ -120,6 +120,7 @@ const INVIS = new Set([...LAYOUT_REGS,
   'hangindent', 'hangafter', 'displaywidowpenalty', 'interlinepenalty', 'linepenalty', 'hyphenpenalty', 'exhyphenpenalty',
   'tolerance', 'pretolerance', 'emergencystretch', 'looseness', 'leftskip', 'rightskip', 'OnehalfSpacing', 'DoubleSpacing', 'SingleSpacing', 'setSpacing'
 ]);
+const MULTI_CITES = /^(?:[cC]ites|[pP]arencites|[tT]extcites|[aA]utocites|footcites|footcitetexts|[sS]martcites|supercites)$/;
 const CITE_CMDS = new Set(['cite', 'citet', 'citep', 'citealt', 'citealp', 'citeauthor', 'citeyear', 'citeyearpar',
   'Citet', 'Citep', 'Citealt', 'Citealp', 'Citeauthor', 'textcite', 'parencite', 'autocite', 'Textcite',
   'Parencite', 'Autocite', 'footcite', 'smartcite', 'citenum']);
@@ -1411,6 +1412,10 @@ class Builder {
   }
 
   // \definecolor{name}{HTML}{C00000}: the name stands for that colour on the page
+  // (round 5) beamer's \subject and \keywords go into the PDF's properties only: no slide prints
+  // them. The page drew "Computer Science" where TeX's PDF has nothing (the corpus's Basic talk)
+  pdfInfoOnly(name) { return (name === 'subject' || name === 'keywords') && this.opts.cls === 'beamer'; }
+
   defColor(nd, ctx) {
     const name = this.argText(ctx, nd.args[0]).trim();
     const v = colorValue(this.argText(ctx, nd.args[1]), this.argText(ctx, nd.args[2]));
@@ -1807,7 +1812,7 @@ class Builder {
     const startUnit = () => { if (env.top) this.sig = []; };
     let pendingSig = null;
     // nothing of it shows on the page
-    const blank = (n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && (INVIS.has(n.name) || n.name === 'label'));
+    const blank = (n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && (INVIS.has(n.name) || n.name === 'label' || this.pdfInfoOnly(n.name)));
     // A language, direction or CJK environment around some words of a line (text before it, or
     // after it before the paragraph ends) stays in that line, as TeX sets it; alone, or holding
     // paragraphs, it is a block of its own.
@@ -1833,7 +1838,7 @@ class Builder {
       seen = 0; shows = false;
       if (!ns.length) return;
       // Skip paragraphs with no visible content.
-      if (ns.every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && (INVIS.has(n.name) || n.name === 'label')))) {
+      if (ns.every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && (INVIS.has(n.name) || n.name === 'label' || this.pdfInfoOnly(n.name))))) {
         // labels still need registering
         for (const n of ns) if (n.t === 'cmd' && n.name === 'label') this.label(this.argText(ctx, n.args[0]), ctx, n.s); else if (n.t === 'cmd' && (n.name === 'index' || n.name === 'addcontentsline')) this.refMark(n, ctx);
         return;
@@ -4432,6 +4437,26 @@ class Builder {
       fns.push({ num: this.withinPrefix('footnote') + this.counterText(this.c.footnote, this.opts.fnStyle), inl: kids, f: ctx.f, dir: this.dirOf() });
       return false;
     }
+    // (round 5) biblatex's multi-cites, \parencites(pre)(post)[pre][post]{key}..: one citation,
+    // each group with its notes, as biblatex prints it ("(A 2001, p. 1; B 2002)"); parser.js reads
+    // the groups (SIG, 'pp' and up to ten 'oog')
+    if (MULTI_CITES.test(name)) {
+      acc.flush();
+      const T = (a) => (a ? texToPlain(this.argText(ctx, a)) : '');
+      const groups = [];
+      for (let q = 2; q + 2 < nd.args.length && nd.args[q + 2]; q += 3) {
+        const keys = this.argText(ctx, nd.args[q + 2]).split(',').map((x) => x.trim()).filter(Boolean);
+        const o1 = nd.args[q], o2 = nd.args[q + 1];
+        groups.push({ keys, pre: o1 && o2 ? T(o1) : '', post: o2 ? T(o2) : T(o1) });
+      }
+      const all = groups.flatMap((g) => g.keys);
+      for (const key of all) if (!this.citeSet.has(key)) { this.citeSet.add(key); this.cites.push(key); }
+      const gp = nd.args[0] && nd.args[1] ? T(nd.args[0]) : '', gq = nd.args[1] ? T(nd.args[1]) : T(nd.args[0]);
+      const { text, missing } = this.multiCiteText(name, groups, gp, gq);
+      this.use('c' + text);
+      out.push(this.atom(ctx, { k: 'cite', s: nd.s, e: nd.e, text, keys: all, cmd: name, missing }));
+      return false;
+    }
     if (CITE_CMDS.has(name)) {
       acc.flush();
       const keysRaw = A(2) || A(0);
@@ -4474,6 +4499,16 @@ class Builder {
       return false;
     }
     if (name === 'label') { this.label(A(0), ctx, nd.s); return false; }
+    // (round 5) a file read in where words go (in a figure, a cell, a line): its name is no words of
+    // the page but one thing, as a paragraph's own \input is when its file is not here. Drawn as
+    // words, Bold over a figure made \input{fi\textbf{gures/plot}} and TeX found no file (the
+    // corpus's pdfa-paper)
+    if ((name === 'input' || name === 'include') && nd.args[0] && nd.args[0].nodes) {
+      acc.flush();
+      const path = A(0), here = this.resolveFile(path, ctx.f, false);
+      out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: '\\' + name + '{' + path + '}', title: here ? 'The file ' + path + ', read in here' : 'File not loaded. Open it alongside the main file.', err: !here }));
+      return false;
+    }
     // (R1) a running head's mark: nothing in the text (src/layout.js marks)
     if (name === 'markboth' || name === 'markright') return false;
     if (name === 'index' || name === 'addcontentsline') { this.refMark(nd, ctx); return false; }
@@ -4667,7 +4702,7 @@ class Builder {
     }
     // vertical space inside a line (\title{\vspace{-1.5em}...}, a box's \smallskip) has no width: TeX
     // ends the paragraph or ignores it, and the page shows nothing either
-    if (INVIS.has(name) || nd.def || name === 'vspace' || name === 'smallskip' || name === 'medskip' || name === 'bigskip') return false;
+    if (INVIS.has(name) || nd.def || name === 'vspace' || name === 'smallskip' || name === 'medskip' || name === 'bigskip' || this.pdfInfoOnly(name)) return false;
     // (marginnote's \marginnote[left page's text]{text}[offset]: its offset after the text, drawn as words "[0cm]")
     if (name === 'marginpar' || name === 'todo' || name === 'marginnote') {
       acc.flush();
@@ -4744,6 +4779,32 @@ class Builder {
       if (a.s < 0 || a.is < 0) a.ro = true;
     }
     return a;
+  }
+
+  // (round 5) a multi-cite as biblatex prints it: its groups each with their notes, the global
+  // notes round all of them; \textcites' groups "Smith (see 2001, p. 12) and Jones (2002)",
+  // numeric's groups apart by commas, authoryear's by semicolons, a name and its year by a space
+  // (biblatex's own; checked against TeX's PDF with biber)
+  multiCiteText(name, groups, gp, gq) {
+    const base = name.toLowerCase().replace(/s$/, ''), num = this.opts.citeStyle === 'numeric';
+    const P = (s) => (s ? s + ' ' : ''), Q = (s) => (s ? ', ' + s : '');
+    let missing = false;
+    const info = (k) => { const x = { k, ...this.citeInfo(k) }; if (!x.ok) missing = true; return x; };
+    const A = (x) => (x.ok ? x.author : x.k + '?'), Y = (x) => (x.ok ? x.year : '?'), N = (x) => (x.ok ? x.num : '?');
+    let text;
+    if (base === 'textcite') {
+      const parts = groups.flatMap((g) => g.keys.map(info).map((x, i, all) => A(x) + (num ? ' [' : ' (') + (i === 0 ? P(g.pre) : '') + (num ? N(x) : Y(x)) + (i === all.length - 1 ? Q(g.post) : '') + (num ? ']' : ')')));
+      text = P(gp) + (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts.join('')) + Q(gq);
+    } else if (base === 'supercite' && num) {
+      text = P(gp) + groups.flatMap((g) => g.keys.map(info).map(N)).join(',') + Q(gq);
+    } else {
+      const parts = groups.map((g) => P(g.pre) + g.keys.map(info).map((x) => (num ? N(x) : A(x) + ' ' + Y(x))).join(num ? ', ' : '; ') + Q(g.post));
+      const inner = P(gp) + parts.join(num ? ', ' : '; ') + Q(gq);
+      text = num ? '[' + inner + ']' : base === 'cite' ? inner : '(' + inner + ')';
+    }
+    if (/^[A-Z]/.test(name)) text = text.charAt(0).toUpperCase() + text.slice(1);
+    if (!groups.some((g) => g.keys.length)) text = '[?]';
+    return { text, missing };
   }
 
   citeText(cmd, keys, pre, post) {
