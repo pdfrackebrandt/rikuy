@@ -1103,7 +1103,9 @@ export function keepSavedPairs(files, edits, joins = true, drop = false) {
     out = (out || edits).filter((ed) => ed.f !== f);
     if (apart) out.push(...E, ...own.map((x) => ({ ...es[0], ...x })));
     else {
-      const fin = fixes.reduce((t, x) => t.slice(0, x.s) + x.t + t.slice(x.e), mid);
+      // (from the end: fixes are places of mid, and one applied first moved those after it. Read
+      // from the start, a save dropped before a join cut the join 33 letters early, "\begin{enumera")
+      const fin = fixes.reduceRight((t, x) => t.slice(0, x.s) + x.t + t.slice(x.e), mid);
       let a0 = 0;
       while (a0 < src.length && a0 < fin.length && src[a0] === fin[a0]) a0++;
       let z = 0;

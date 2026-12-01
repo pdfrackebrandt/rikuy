@@ -502,6 +502,12 @@ ok('a list split by an unnumbered paragraph goes on numbering with each package,
   const W1 = SP.replace('Mid', 'Mid more');
   const wa = W1.indexOf('Mid'), wb = wa + 'Mid more'.length;
   assert.equal(kp(W1, [{ s: wa, e: wb, t: '' }, { s: wa, e: wa, t: 'A' }]), W1.replace('Mid more', 'A'));
+  // (fuzz, seed 3) two fixes of one step that meets them, a save dropped before two lists joined:
+  // applied from the end, the join not cut early ("\begin{enumera")
+  const F3 = '\\begin{enumerate}\n  \\item Qq\n  \\item lima\n  \\item rlie\n\\end{enumerate}' + SV + '\n\nkilo\n\n\\begin{enumerate}\n  ' + SC + '\n  \\item Delta\n\\end{enumerate}\n';
+  const f3a = F3.indexOf('\n  \\item lima'), f3b = F3.indexOf('lima'), f3c = F3.indexOf('kilo') + 4, PL = '\\begin{enumerate}\n  \\item Pp\n\\end{enumerate}';
+  assert.equal(kp(F3, [{ s: f3a, e: f3b, t: '\n\\end{enumerate}' + SV + '\n\n' }, { s: f3b, e: f3c, t: '' }, { s: f3b, e: f3b, t: PL }]),
+    '\\begin{enumerate}\n  \\item Qq\n\\end{enumerate}\n\n\\begin{enumerate}\n  \\item Pp\n  \\item Delta\n\\end{enumerate}\n');
   // a Reject that takes the save alone takes the \setcounter too; one that takes the \setcounter, the save
   const kd = (t, eds) => { const r = X.keepSavedPairs(new Map([['m', t]]), eds.map((x) => ({ f: 'm', ...x })), false, true); return apE(t, r.edits); };
   const base0 = SP.replace(SV, '').replace('  ' + SC + '\n', '');
