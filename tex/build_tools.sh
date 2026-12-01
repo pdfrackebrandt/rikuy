@@ -323,7 +323,9 @@ hunspell() {
 # Grammar (src/spell/grammar.js): Harper 3.2.0, Automattic's English grammar checker, as its own
 # release builds it to WebAssembly (Rust, so not a recipe here): the npm package harper.js, pinned
 # by SHA-256, whose slim module (the smaller of its two builds), its JavaScript glue and license are copied
-# unchanged into vendor/harper/. Measured against link-grammar 5.12 (C, AbiWord's checker) on 40
+# unchanged into vendor/harper/. Its package.json stays behind: nothing here reads it, and its list of
+# Harper's own build tools (api-extractor and the rest, never installed here) made GitHub's
+# dependency alerts flag the repository for packages Rikuy neither installs nor ships. Measured against link-grammar 5.12 (C, AbiWord's checker) on 40
 # sentences with one error each and 312 sentences of the corpus's English prose (PLAN.md task 64):
 # Harper found 24 of 40 and flagged 31 clean sentences (most of them real slips), with the words
 # and a correction; link-grammar 25 of 40 and 82 clean ones, a whole sentence each, with no
@@ -333,7 +335,7 @@ harper() {
   fetch https://registry.npmjs.org/harper.js/-/harper.js-$HARPER_V.tgz 99bbcbb4cbd630d2e802fd693a826926b1726ca1ac40ef109127a215d9fa2da6
   P="$SRC/harper" && rm -rf "$P" && mkdir -p "$P" && tar --no-same-owner -xzf "$SRC/dl/harper.js-$HARPER_V.tgz" -C "$P" --strip-components=1
   rm -rf "$VENDOR/harper" && mkdir -p "$VENDOR/harper"
-  for f in dist/harper_wasm_slim_bg.wasm dist/index.js dist/BinaryModule-DMhzYB6c.js LICENSE package.json; do cp "$P/$f" "$VENDOR/harper/$(basename "$f")"; chmod 644 "$VENDOR/harper/$(basename "$f")"; done
+  for f in dist/harper_wasm_slim_bg.wasm dist/index.js dist/BinaryModule-DMhzYB6c.js LICENSE; do cp "$P/$f" "$VENDOR/harper/$(basename "$f")"; chmod 644 "$VENDOR/harper/$(basename "$f")"; done
   ls -l "$VENDOR/harper"
 }
 
