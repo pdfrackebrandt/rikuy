@@ -1377,10 +1377,12 @@ def pdf_labels(pdf):
         for _, ts in rows:
             line += 1
             # (a description's term may stand first, "Term 1. Sub": skipped up to the labels after
-            # it; never a theorem's head, "Theorem 1.", whose number is no label)
+            # it; a theorem's head, "Theorem 1.", whose number is no label, too: a list at the
+            # theorem's start has its first label after it, "Theorem 1. 1. Pp", as the page does)
             toks, seen = ' '.join(ts).split(), False
+            if toks[:1] == ['Theorem']: toks = toks[2:]
             for i, tok in enumerate(toks):
-                if LABEL.match(tok) and not (i and toks[0] == 'Theorem'): seen = True; out.append((tok, line))
+                if LABEL.match(tok): seen = True; out.append((tok, line))
                 elif seen or i > 2: break
     # (the lines numbered from the first with a label, as the page's are)
     first = out[0][1] if out else 0
@@ -1400,6 +1402,9 @@ def page_label_places(page):
       for (let n; (n = w.nextNode());) { if (!n.data.replace(/[\\u200B\\uFEFF]/g, '').trim()) continue; const r = document.createRange(); r.selectNodeContents(n);
         for (const b of r.getClientRects()) if (b.width > 0.5 && b.height > 0.5) ys.push((b.bottom - P.top) / k); }
       ys.sort((a, b) => a - b); const rows = []; for (const y of ys) if (!rows.length || y - rows[rows.length - 1] > 3) rows.push(y);
+      // (a theorem's head: a label on its line stands after "Theorem 1.", where pypdf gives the row's
+      // first words, the head's, and no place for the label)
+      const heads = [...pg.querySelectorAll('[data-thm="1"]')].map((h) => { const n = [...h.querySelectorAll('*'), h].map((e) => [...e.childNodes].find((c) => c.nodeType === 3 && /\\S/.test(c.data))).find(Boolean); if (!n) return null; const r = document.createRange(); r.selectNodeContents(n); return (r.getBoundingClientRect().bottom - P.top) / k; }).filter((y) => y != null);
       const out = []; let top = null;
       for (const x of pg.querySelectorAll('.lbl')) {
         // (the first label of each line: where that is words, an own label \\item[Note:] beside a
@@ -1410,6 +1415,7 @@ def page_label_places(page):
         if (!/^(\\(?\\d{1,3}[.)]|\\([a-z]{1,4}\\)|[ivxlc]{1,6}\\.|[A-Z]\\.|[•–∗·*])$/.test(t)) continue;
         const n = [...x.querySelectorAll('*'), x].map((e) => [...e.childNodes].find((c) => c.nodeType === 3 && c.data.trim())).find(Boolean); if (!n) continue;
         const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(), y = (b.bottom - P.top) / k;
+        if (heads.some((q) => Math.abs(q - y) < 3)) continue;
         out.push([t, (b.left - P.left) / k, y, rows.filter((q) => q < y - 3).length]); }
       return out; }""")
 
@@ -1451,13 +1457,21 @@ def places_agree(a, b, tx=5.0, ty=8.0):
     return True
 
 
-def word_numbers(places):
-    """Word's oracle for one list split and grown however: its first level's numbers run 1, 2, 3...
-    (the numbers of the leftmost column: a numbered list pasted nested in it counts its own)"""
-    ar = [(int(t[:-1]), x) for t, x, *_ in places if re.match(r'^\d+\.$', t)]
+def page_numbers(page):
+    """The page's numbers 1., 2., ... of its leftmost column (a numbered list's first level), in
+    reading order; a column by the labels' right edges, as they are set flush right ("10." starts
+    further left than "9.")"""
+    xs = page.evaluate("""() => [...document.querySelectorAll('#pages .lbl')].map((x) => { const r = document.createRange(); r.selectNodeContents(x); return [x.textContent.trim(), r.getBoundingClientRect().right]; })""")
+    ar = [(int(t[:-1]), x) for t, x in xs if re.match(r'^\d+\.$', t)]
     x0 = min((x for _, x in ar), default=0)
-    nums = [n for n, x in ar if abs(x - x0) < 3]
-    return nums == list(range(1, len(nums) + 1))
+    return [n for n, x in ar if abs(x - x0) < 4]
+
+
+def word_numbers(nums, restarts=None):
+    """Word's oracle for one list split and grown however: its first level's numbers run on by one
+    from each 1, and the split and the item grown made no new 1 (restarts: the 1s before; a list
+    pasted after the list, its own, starts at 1 and stays so)"""
+    return (not nums or nums[0] == 1) and all(y == x + 1 or y == 1 for x, y in zip(nums, nums[1:])) and (restarts is None or nums.count(1) == restarts)
 
 
 def r5_fuzz(page):
@@ -1500,6 +1514,7 @@ def r5_fuzz(page):
                     # (selpaste: the same selection, a numbered list or two paragraphs pasted over it;
                     # reject: one tracked change put back, where the run tracks changes)
                     sel = [R.choice(['Shift+ArrowDown', 'Shift+ArrowUp', 'Shift+End', 'Shift+ArrowRight']) for _ in range(R.randint(1, 3))]
+                    if a == 'splitgrow' and numbered: ones = page_numbers(page).count(1)
                     seq = SPLITGROW if a == 'splitgrow' else sel + [R.choice(['Backspace', 'Delete'])] if a == 'seldel' else sel + [R.choice(['paste', 'pastepar'])] if a == 'selpaste' else [a]
                     for k in seq:
                         before = src(page)
@@ -1522,8 +1537,8 @@ def r5_fuzz(page):
                         if src(page) != before: bad_undo.append(('undo', seed, pn, kind, ' '.join(log), src(page)[-160:]))
                         key(page, 'Control+y')
                         if src(page) != after: bad_undo.append(('redo', seed, pn, kind, ' '.join(log))); load_doc(page, after)
-                    if a == 'splitgrow' and numbered and not word_numbers(page_label_places(page)):
-                        bad_word.append((seed, pn, kind, ' '.join(log), [t for t, *_ in page_label_places(page)]))
+                    if a == 'splitgrow' and numbered and not word_numbers(page_numbers(page), ones):
+                        bad_word.append((seed, pn, kind, ' '.join(log), ones, page_numbers(page)))
                 runs += 1
                 if not tex: continue
                 # (the page as it draws the run's source, opened afresh: the empty paragraph Enter
@@ -1544,7 +1559,7 @@ def r5_fuzz(page):
                 if not r['ok'] or r['errs'] or tl != labs or flat.replace('.', '') != drawn.replace('.', '') or not places_agree(pp, tp):
                     bad_tex.append((seed, pn, kind, eng, ' '.join(log), r['errs'][:2], labs, tl, drawn[:100], flat[:100], [(t, round(x), round(y), n) for t, x, y, n in pp], [(t, round(x), round(y), n) for t, x, y, n in tp]))
     check('r5_fuzz: Undo gives each key\'s source back byte for byte and Redo the key (%d runs of %d actions)' % (runs, steps), not bad_undo, bad_undo[:3])
-    check('r5_fuzz: a numbered list split and grown numbers on as Word\'s: 1, 2, 3 at its first level', not bad_word, bad_word[:3])
+    check('r5_fuzz: a numbered list split and grown numbers on as Word\'s: 1, 2, 3 at its first level, no new 1', not bad_word, bad_word[:3])
     check('r5_fuzz: no key leaves a save without its \\setcounter or the other way', not bad_pair, bad_pair[:3])
     if tex:
         check('r5_fuzz: every run compiles and TeX prints the page\'s labels one by one on the lines the page draws them, its text too (%d runs)' % runs, not bad_tex, bad_tex[:2])
