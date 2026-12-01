@@ -42,10 +42,12 @@ const BB = { C: 'ℂ', H: 'ℍ', N: 'ℕ', P: 'ℙ', Q: 'ℚ', R: 'ℝ', Z: 'ℤ
 const bb = (t) => t.replace(/[A-Z]/g, (c) => BB[c] || String.fromCodePoint(0x1D538 + c.charCodeAt(0) - 65)).replace(/[a-z]/g, (c) => String.fromCodePoint(0x1D552 + c.charCodeAt(0) - 97));
 function plainer(t) {
   for (let i = 0; i < 4; i++) {
-    t = t.replace(/\\mathbb\s*\{([A-Za-z]+)\}/g, (m, x) => bb(x)).replace(/\\mathbb\s*([A-Za-z])/g, (m, x) => bb(x))
-      .replace(/\\(?:mathbf|boldsymbol|bm|mathrm|mathit|mathsf|mathtt|mathcal|mathscr|mathfrak|operatorname)\s*\{([^{}]*)\}/g, '$1')
-      .replace(/\\(hat|widehat|bar|overline|dot|ddot|tilde|widetilde|vec|check|breve|acute|grave)\s*\{([^{}]*)\}/g, (m, a, x) => x + ACCENT[a])
-      .replace(/\\(hat|bar|dot|ddot|tilde|vec|check|breve|acute|grave)\s*(\\[A-Za-z]+|[A-Za-z0-9])/g, (m, a, x) => x + ACCENT[a]);
+    // (each with a space before it: after a command, \cdot\vec{w}, its letter would end the
+    // command's name, \cdotw⃗; the linear format drops the space)
+    t = t.replace(/\\mathbb\s*\{([A-Za-z]+)\}/g, (m, x) => ' ' + bb(x)).replace(/\\mathbb\s*([A-Za-z])/g, (m, x) => ' ' + bb(x))
+      .replace(/\\(?:mathbf|boldsymbol|bm|mathrm|mathit|mathsf|mathtt|mathcal|mathscr|mathfrak|operatorname)\s*\{([^{}]*)\}/g, ' $1')
+      .replace(/\\(hat|widehat|bar|overline|dot|ddot|tilde|widetilde|vec|check|breve|acute|grave)\s*\{([^{}]*)\}/g, (m, a, x) => ' ' + x + ACCENT[a])
+      .replace(/\\(hat|bar|dot|ddot|tilde|vec|check|breve|acute|grave)\s*(\\[A-Za-z]+|[A-Za-z0-9])/g, (m, a, x) => ' ' + x + ACCENT[a]);
   }
   return t.replace(/\\top(?![A-Za-z])/g, '⊤').replace(/\\bot(?![A-Za-z])/g, '⊥');
 }

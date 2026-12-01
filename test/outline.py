@@ -200,7 +200,7 @@ def outline_view(page):
 # The Outline view's rows say what the page shows: a citation, a logo, a formula, a reference and a
 # list's labels in their words. Built from Find's text (the source's own characters) they dropped
 # every one: "Knuth (1984) designed TeX around" read "designed around".
-WORDS_DOC = WRAP('\\section{Words}\nAs \\cite{knuth} said, \\TeX{} and \\LaTeX{} set $\\alpha + \\beta = \\gamma$ in the line, see~\\eqref{eq:v}.\nThen $\\hat{\\beta} = (X^\\top X)^{-1} X^\\top y$ and $\\mathbb{E}[y]$ with a note\\footnote{A note.} and on.\n\\begin{equation}\n  V(k) = \\max_{c} \\bigl\\{ u(c) \\bigr\\} \\label{eq:v}\n\\end{equation}\n\\begin{itemize}\n\\item First point.\n\\item Second point.\n\\end{itemize}\n\n\\begin{thebibliography}{9}\n\\bibitem{knuth} D. Knuth. The TeXbook.\n\\end{thebibliography}')
+WORDS_DOC = WRAP('\\section{Words}\nAs \\cite{knuth} said, \\TeX{} and \\LaTeX{} set $\\alpha + \\beta = \\gamma$ in the line, see~\\eqref{eq:v}.\nThen $\\hat{\\beta} = (X^\\top X)^{-1} X^\\top y$ and $\\mathbb{E}[y]$ with a note\\footnote{A note.} and on.\nLast $\\vec{v}\\cdot\\vec{w}$ and $\\alpha\\hat{x}$ here.\n\\begin{equation}\n  V(k) = \\max_{c} \\bigl\\{ u(c) \\bigr\\} \\label{eq:v}\n\\end{equation}\n\\begin{itemize}\n\\item First point.\n\\item Second point.\n\\end{itemize}\n\n\\begin{thebibliography}{9}\n\\bibitem{knuth} D. Knuth. The TeXbook.\n\\end{thebibliography}')
 
 
 def outline_words(page):
@@ -210,7 +210,8 @@ def outline_words(page):
     check('the Outline view\'s rows keep a citation, the logos, a formula and a reference: "As [1] said, TeX and LaTeX set α+β=γ in the line, see (1)."', any(r.startswith('As [1] said, TeX and LaTeX set α+β=γ in the line, see (1).') for r in rows), rows)
     check('a display equation\'s row has its number and its formula as Word writes it: "Equation (1): V(k)=max_c{u(c)}"', 'Equation (1): V(k)=max_c{u(c)}' in rows, rows)
     check('a list\'s row has its labels set off from the words: "• First point. • Second point."', '• First point. • Second point.' in rows, rows)
-    check('accents, \\top and \\mathbb as Word\'s linear format writes them, a footnote\'s mark raised: "As [1] said, ... Then β̂=(X^⊤X)^(-1)X^⊤y and 𝔼[y] with a note¹ and on."', any(r.endswith('Then β̂=(X^⊤X)^(-1)X^⊤y and 𝔼[y] with a note¹ and on.') for r in rows), rows)
+    check('accents, \\top and \\mathbb as Word\'s linear format writes them, a footnote\'s mark raised: "As [1] said, ... Then β̂=(X^⊤X)^(-1)X^⊤y and 𝔼[y] with a note¹ and on."', any('Then β̂=(X^⊤X)^(-1)X^⊤y and 𝔼[y] with a note¹ and on.' in r for r in rows), rows)
+    check('an accent after a command stays its own: "v⃗⋅w⃗ and αx̂", not "v⃗\\\\cdotw⃗"', any(r.endswith('Last v⃗⋅w⃗ and αx̂ here.') for r in rows), rows)
     page.keyboard.press('Control+Alt+o'); settle(page, 250)
 
 
