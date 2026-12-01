@@ -3221,6 +3221,22 @@ class App {
     // Enter twice at the list's end left it: Enter there is a paragraph's, as Word's after a list.
     // It wrote \item outside any list, TeX's "Lonely \item")
     // (or before its \begin: drawn at the start of a list's first item, in the blank lines above it)
+    // (the caret at the start of an item that a nested list opens, the item no words of its own:
+    // drawn at that list's first item's start, "• i. Cc", Enter is that item's, an empty item above
+    // it, as at any item's start. It was a paragraph's, a blank line after \item, and words typed
+    // there after a list's \end lost the item's label to TeX's \@doendpe, "papa" then "• i. Cc",
+    // where the page drew "• papa": found by test/lists.py r5_fuzz)
+    if (kind === 'li' && itemEl && itemEl.dataset.li && c.collapsed && !edits.length) {
+      const [is1, , ls1, , cmdE1, lk1] = itemEl.dataset.li.split(','), B1 = BLOCKS.get(+itemEl.dataset.b);
+      if (B1 && c.f === B1.f && p < +ls1 + B1.base && !/\S/.test(src.slice(p, +ls1 + B1.base)) && /\\item(?![A-Za-z@])(?:\[[^\]\n]*\])?[ \t]*$/.test(src.slice(Math.max(0, p - 120), p))) {
+        const NL = /\r\n/.test(src) ? '\r\n' : '\n', CE = +cmdE1 + B1.base;
+        let q = +is1 + B1.base, ind = '';
+        while (q > 0 && (src[q - 1] === ' ' || src[q - 1] === '\t')) { ind = src[q - 1] + ind; q--; }
+        const t = NL + ind + (lk1 === 'desc' ? '\\item[] ' : '\\item ');
+        this.commit([{ f, s: CE, e: CE, t }], { f, p: CE + t.length, bias: 1 }, 'enter');
+        return;
+      }
+    }
     const liOut = kind === 'li' && itemEl && itemEl.dataset.li ? (() => { const [, , ls, le] = itemEl.dataset.li.split(','), B = BLOCKS.get(+itemEl.dataset.b); return !!B && c.collapsed && c.f === B.f && (p >= +le + B.base || p < +ls + B.base); })() : false;
     if (kind === 'li' && itemEl && itemEl.dataset.li && !liOut) {
       const [is, ie, ls, le, cmdE, lkind] = itemEl.dataset.li.split(',');

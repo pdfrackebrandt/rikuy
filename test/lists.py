@@ -1277,6 +1277,14 @@ def r5_edges(page):
         load_doc(page, WRAP('\\begin{description}\n  \\item[Alpha] words\n  ' + it + '\\begin{itemize}\n  \\item Nn\n\\end{itemize}\n\\end{description}')); settle(page, 300)
         xs.append(page.evaluate("""() => { const b = [...document.querySelectorAll('#pages .lbl')].find((x) => x.textContent.trim() === '•'); if (!b) return null; const r = document.createRange(); r.selectNodeContents(b); return [b.classList.contains('lbl-inline'), Math.round(r.getBoundingClientRect().left)]; }"""))
     check('r5_edges: a description\'s \\item with no term and a list at its start: the bullet where \\item[] puts it, in the item\'s line', xs[0] and xs[0][0] and xs[0] == xs[1], xs)
+    # (fuzz, seed 1) Enter at the start of an item that a nested list opens (an empty nested item
+    # moved up by Enter): an empty item above the nested list's first, the caret before its words.
+    # It wrote a blank line after \\item, and words typed there, after a list's \\end, lost the
+    # item's label to TeX's \\@doendpe: "papa" then "• i. Cc", the page drawing "• papa"
+    load_doc(page, WRAP('\\begin{itemize}\n  \\item Nn\n\n\\begin{enumerate}\n  \\item Aa\n  \\item Bb\n  \\item \n  \\item Cc\n\\end{enumerate}\n  \\item lima\n\\end{itemize}'))
+    click_text(page, 'Bb', 2); key(page, 'ArrowDown'); key(page, 'Enter')
+    one = src(page); key(page, 'Enter'); page.keyboard.type('papa'); settle(page, 200)
+    check('r5_edges: Enter at an item\'s start that a nested list opens: an empty item above that list\'s first, no blank line after \\item', '\\item \n    \\begin{enumerate}' in one and '\\item \n    \\begin{enumerate}\n      \\item \n      \\item papaCc' in src(page) and not re.search(r'\\item[ \t]*\n[ \t]*\n', src(page)), src(page)[40:])
     # (fuzz, seed 5) an item's own label with a list nested at its start: "Note: (a) oscar" on one
     # line, as TeX sets it
     load_doc(page, WRAP('\\begin{enumerate}\n  \\item Alpha\n  \\item[Note:]\n    \\begin{enumerate}\n      \\item oscar\n    \\end{enumerate}\n  \\item lima\n\\end{enumerate}')); settle(page, 300)
