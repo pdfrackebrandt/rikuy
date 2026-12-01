@@ -194,7 +194,8 @@ export function keepCodeSyntax(files, edits, o = {}) {
     const x0 = mine[0];
     if (o.typing && mine.length === 1 && x0.s === x0.e && x0.t === '{' && codeRuns(src, x0.s, x0.s).some((R) => R.bal && R.is <= x0.s && x0.s <= R.ie)) continue;
     let t = src.slice(lo, hi);
-    for (const x of [...mine].sort((a, b) => b.s - a.s)) t = t.slice(0, x.s - lo) + x.t + t.slice(x.e - lo);
+    // (in App.commit's order: a range before an insertion at its start)
+    for (const x of [...mine].sort((a, b) => b.s - a.s || b.e - a.e)) t = t.slice(0, x.s - lo) + x.t + t.slice(x.e - lo);
     const A = intact(src, lo, hi), B = intact(t, 0, t.length);
     if (A.closed && (!B.closed || A.net !== B.net)) return { edits: [], moved: null, why: o.typing ? 'That would break the inline code here: its closing character or a brace in it would go.' : 'This cannot reach into inline code, which is printed as it is typed: select the words beside it.' };
   }
@@ -228,20 +229,32 @@ function guardStep(files, edits) {
   });
   if (!changed) return { edits, moved: null };
   // (edits of the step that now overlap, an insertion in the code of a run another edit grew to
-  // take whole: one edit, the later one's text after the earlier one's. Apart, the insertion was
+  // take whole: one edit, their texts in the order of their places. Apart, the insertion was
   // made first and the run's taking then cut through its syntax: p_q pasted over a selection from
   // a run's start into the next paragraph left the code's "% q}" in the prose, a comment)
-  const sorted = [...out].sort((x, y) => (x.f < y.f ? -1 : x.f > y.f ? 1 : 0) || x.s - y.s || (y.e - y.s) - (x.e - x.s));
+  // (as intervals: ranges sorted by their start merge while they overlap the cluster so far, whose
+  // end is the furthest any of them reaches; an insertion folds into the cluster it lies strictly
+  // inside, one at a cluster's edge stays apart, as App.commit makes it in its place. Compared with
+  // the last edit alone, an insertion at a range's start hid that range from an edit inside it)
+  const byPos = (x, y) => (x.f < y.f ? -1 : x.f > y.f ? 1 : 0) || x.s - y.s || x.e - y.e;
   const groups = [];
-  for (const x of sorted) {
+  for (const x of out.filter((z) => z.e > z.s).sort(byPos)) {
     const G = groups[groups.length - 1];
-    if (G && G.ed.f === x.f && x.s < G.ed.e && (x.s > G.ed.s || x.e > x.s)) { G.of.push([x, G.ed.t.length]); G.ed = { ...G.ed, e: Math.max(G.ed.e, x.e), t: G.ed.t + x.t }; continue; }
-    groups.push({ ed: x, of: [[x, 0]] });
+    if (G && G.f === x.f && x.s < G.e) { G.of.push(x); G.e = Math.max(G.e, x.e); } else groups.push({ f: x.f, s: x.s, e: x.e, of: [x] });
+  }
+  for (const x of out.filter((z) => z.e === z.s)) {
+    const G = groups.find((g) => g.f === x.f && g.s < x.s && x.s < g.e);
+    if (G) G.of.push(x); else groups.push({ f: x.f, s: x.s, e: x.e, of: [x] });
   }
   const home = new Map();
   if (groups.length < out.length) {
-    for (const G of groups) for (const [x, off] of G.of) home.set(x, { x: G.ed, off });
-    out.splice(0, out.length, ...groups.map((G) => G.ed));
+    out.splice(0, out.length, ...groups.map((G) => {
+      if (G.of.length === 1) return G.of[0];
+      // (the members' texts in the order of their places, an insertion before a range at its place)
+      const of = G.of.sort(byPos), ed = { ...of[0], s: G.s, e: G.e, t: '' };
+      for (const x of of) { home.set(x, { x: ed, off: ed.t.length }); ed.t += x.t; }
+      return ed;
+    }));
   }
   // a place in the text as the old edits write it: through the old edits back to the source (or
   // into an edit's inserted text), then forward through the new ones

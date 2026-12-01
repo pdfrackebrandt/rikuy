@@ -67,4 +67,16 @@ ok('the caret after words pasted where a range of the same step starts', () => {
   const r = keepCodeSyntax(files, [{ f: 'm', s: s0, e: s0 + 2, t: '' }, { f: 'm', s: is, e: is + 5, t: '' }, { f: 'm', s: s0, e: s0, t: 'p\\_q' }], { typing: true });
   assert.equal(r.moved('m', s0 + 4), s0 + 4);
 });
+ok('an insertion at a range\'s start hides no overlap after it', () => {
+  // (review of a6e554a5: the insertion at the run's start, kept apart from the grown range, was
+  // the only edit an edit inside that range was compared with; left overlapping, it ate one
+  // newline of the paragraph break, 'end A\nso')
+  const T = 'end \\lstinline[language=R]{df %>% q}\n\nAlso', is = T.indexOf('df'), ie = T.indexOf('}'), al = T.indexOf('Al');
+  const r = keepCodeSyntax(new Map([['m', T]]), [{ f: 'm', s: is, e: ie, t: '' }, { f: 'm', s: ie, e: ie + 1, t: '' }, { f: 'm', s: al, e: al + 2, t: '' }, { f: 'm', s: 4, e: 4, t: 'A' }], { typing: true });
+  const E = [...r.edits].sort((x, y) => x.s - y.s || x.e - y.e);
+  for (let i = 1; i < E.length; i++) assert.ok(E[i].s >= E[i - 1].e, 'edits overlap: ' + JSON.stringify(E));
+  let out = T;
+  for (const ed of [...r.edits].sort((x, y) => y.s - x.s || y.e - x.e)) out = out.slice(0, ed.s) + ed.t + out.slice(ed.e);
+  assert.equal(out, 'end A\n\nso');
+});
 console.log('codeguard: ' + n + ' passed');
