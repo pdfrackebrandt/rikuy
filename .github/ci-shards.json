@@ -114,7 +114,7 @@
     {"name": "Print, outline, problems and rich copy", "argv": ["python3", "frontier.py"], "p95": 8.1, "n": 1},
     {"name": "Lists (levels by Tab, the libraries, numbering values, multilevel lists, sorting, automatic lists)", "argv": ["python3", "lists.py"], "p95": 85.3, "n": 1},
     {"name": "The math field", "argv": ["python3", "mathfield.py"], "p95": 9.7, "n": 1},
-    {"name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)", "argv": ["python3", "ux.py", "motion", "tap_alternatives", "dialog_kinds", "widen", "caret_back", "help_pane", "mobile_view", "first_comment", "status_bar", "first_visit", "android_input", "keyboard_caret", "desktop_input"], "p95": 132.2, "n": 1},
+    {"name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)", "argv": ["python3", "ux.py", "motion", "tap_alternatives", "dialog_kinds", "widen", "caret_back", "help_pane", "mobile_view", "first_comment", "status_bar", "first_visit", "android_input", "keyboard_caret", "desktop_input", "file_short"], "p95": 132.2, "n": 1},
     {"name": "Tables (the grid of sizes, Table Design and Table Layout, round trips, the page's drawing)", "argv": ["python3", "table.py"], "p95": 64.3, "n": 1}
    ]
   },
@@ -139,7 +139,7 @@
     {"name": "The outline (promote, demote, move; the Navigation pane's headings, pages and results; the Outline view)", "argv": ["python3", "outline.py"], "p95": 41.9, "n": 1},
     {"name": "A power user's keys (footnotes, formulas typed as LaTeX, Tab, the pickers, KeyTips, Alt+Q, the insert list, F4, Go to File) (part)", "argv": ["python3", "power.py", "accept", "dollars", "tab", "pickers", "linear", "keytips", "burst", "paste"], "p95": 96.3, "n": 1},
     {"name": "The ribbon's frame (tabs, contextual tabs, folding, keys, search, the right click menu, the kit) (part)", "argv": ["python3", "tabs.py", "contextual", "widths", "collapse", "every_command", "search_box", "round_trips", "kept_braces", "review_fixes", "tablet", "frontier"], "p95": 118.4, "n": 1},
-    {"name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)", "argv": ["python3", "ux.py", "bar_room", "tooltips", "text_spacing", "menus", "focus_rules", "place_kept", "pane_room", "wide_print", "sample_spelling", "doc_name", "dialogs", "phone_dialogs", "box_tab"], "p95": 123.9, "n": 1}
+    {"name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)", "argv": ["python3", "ux.py", "bar_room", "tooltips", "text_spacing", "menus", "focus_rules", "place_kept", "pane_room", "wide_print", "sample_spelling", "doc_name", "dialogs", "phone_dialogs", "box_tab", "math_selection"], "p95": 123.9, "n": 1}
    ]
   }
  ]
