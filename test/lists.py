@@ -1219,6 +1219,29 @@ def r5_edges(page):
         pdf = base64.b64decode(r) if r else b''
         check('r5_edges: and TeX puts its labels where the page draws them', pdf and pdf_labels(pdf) == labs and places_agree(drawn, pdf_label_places(pdf)), (labs, drawn, pdf_label_places(pdf) if pdf else None))
         page.set_default_timeout(30000)
+    # (fuzz, seed 1) words before a list's first \item: TeX prints them above the items at the list's
+    # text margin, and so does the page; what is typed at a caret before the first \item goes in it
+    load_doc(page, WRAP('Intro.\n\\begin{enumerate}\n  oscar\n  \\item One\n  \\item Two\n\\end{enumerate}')); settle(page, 200)
+    g = page.evaluate("""() => { const sp = [...document.querySelectorAll('#pages span.t')], o = sp.find((x) => x.textContent.includes('oscar')), n = sp.find((x) => x.textContent.includes('One'));
+      return o && n ? { above: o.getBoundingClientRect().bottom <= n.getBoundingClientRect().top + 1, x: Math.round(o.getBoundingClientRect().left - n.getBoundingClientRect().left) } : null; }""")
+    check('r5_edges: words before a list\'s first \\item are drawn above its items at the text\'s margin, as TeX prints them', page_flat(page).startswith('Intro.oscar1.One') and g and g['above'] and abs(g['x']) <= 2, (page_flat(page)[:40], g))
+    for name, body, want in (('a description\'s term', '\\begin{description}\n  \\item[kilo] lima\n\\end{description}', '\\item[Xkilo] lima'), ('a bulleted item', '\\begin{itemize}\n  \\item lima\n\\end{itemize}', '\\item Xlima'),
+                             ('an empty numbered item after its set up', '\\begin{enumerate}\n  \\setcounter{enumi}{2}\n  \\item\n\\end{enumerate}', '\\item X\n')):
+        load_doc(page, WRAP(body)); settle(page, 200)
+        page.evaluate("(b) => { const s = window.rikuy.src('main.tex'); window.rikuy.restoreCaret({ f: 'main.tex', p: s.indexOf('\\\\item'), bias: 1 }); }", body)
+        settle(page, 150); page.keyboard.type('X'); settle(page, 200)
+        check('r5_edges: typed with the caret before the first \\item of %s: the words go in it, none before it' % name, want in src(page) and not re.search(r'\\begin\{\w+\}\s*(\\setcounter\{enumi\}\{2\}\s*)?X', src(page)), src(page)[40:])
+    # (fuzz, seed 1) Redo of a split gives the page back as after it: the empty paragraph between
+    for name, pre in R5_PRE:
+        d = WRAP(E3B, pre)
+        load_doc(page, d); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); split = src(page)
+        key(page, 'Control+z'); key(page, 'Control+y')
+        ghost = page.evaluate('!!window.rikuy.ghost')
+        page.keyboard.type('Mid'); settle(page, 200)
+        check('r5_edges (%s): Redo of a split gives its source and its empty paragraph back; what is typed goes between the halves' % name, ghost and src(page).count('Mid') == 1 and '\n\nMid\n\n' in src(page) and '\\item TwoMid' not in src(page), (ghost, src(page)[60:]))
+    load_doc(page, WRAP('\\begin{description}\n  \\item[]\n  \\item[kilo] lima\n\\end{description}')); click_text(page, 'kilo', 0); key(page, 'ArrowUp'); key(page, 'End'); key(page, 'Enter'); after = src(page)
+    key(page, 'Control+z'); key(page, 'Control+y'); page.keyboard.type('oscar'); settle(page, 200)
+    check('r5_edges: Redo of Enter on an empty first item: the empty paragraph above the list again, what is typed there', src(page).startswith(after.replace('\\begin{description}', '\noscar\n\n\\begin{description}')[:60]) and 'oscar\\item' not in src(page), src(page)[40:])
     # (fuzz) a list or paragraphs pasted in a description's term run on in it as words
     load_doc(page, D3); click_text(page, 'Bravo', 3); paste('Pp\nQq', '<ol><li>Pp</li><li>Qq</li></ol>')
     check('r5_edges: a list pasted in a description\'s term: its words run on in the term, no list in the brackets', '\\item[BraPp Qqvo] words two' in src(page), src(page)[40:])

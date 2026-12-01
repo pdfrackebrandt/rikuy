@@ -2796,11 +2796,12 @@ class Builder {
     const ownList = this.listsOf().newlist[nd.name] ? nd.name : null;
     const level = ownList ? ((env.newDepth || {})[ownList] || 0) + 1 : kind === 'enum' ? (env.enumDepth || 0) + 1 : (env.itemDepth || 0) + 1;
     // split by \item
-    const items = [];
+    const items = [], pre = [];
     let cur = null;
     for (const n of nd.nodes) {
       if (n.t === 'cmd' && n.name === 'item') { cur = { cmd: n, nodes: [] }; items.push(cur); }
       else if (cur) cur.nodes.push(n);
+      else pre.push(n);
     }
     // beamer's overlay specification (\item<2->, \item<+->[label]) says on which slides an item
     // shows: the page draws every item and leaves it out of the text, its source untouched
@@ -2859,6 +2860,14 @@ class Builder {
     // the space between items (enumitem's nosep and itemsep, \setlength{\itemsep}, \tightlist)
     const sep = !F || !F.sep ? null : F.sep === 'nosep' ? 0 : F.sep === 'noitemsep' || F.sep === 'tight' ? 0.2 : itemSep(parseLen(F.sep, this.opts.pt));
     const out = [], fns = [];
+    // Words before the first \item (LaTeX's "perhaps a missing \item"): TeX prints them all the
+    // same, a paragraph at the list's text margin above its items, and so does the page; they
+    // were left out, so what was typed there showed nowhere (src/lists.js keepItemsFirst keeps
+    // what is typed out of there)
+    if (pre.some((n) => !(n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && (INVIS.has(n.name) || /^(tightlist|itemsep|label|setcounter|setlength|renewcommand|def|addtocounter)$/.test(n.name)))))) {
+      const us = this.flow(pre, ctx, { ...env, ...FLUSH, top: false, listDepth: depth, list: true, ctxKind: 'li', noIndentFirst: true, depth, cls: env.cls || '' });
+      for (const u of us) { for (const x of u.items) { if (x.type === 'p' && x.depth == null) x.depth = depth; out.push(x); } fns.push(...u.fns); }
+    }
     const outer = scope;
     this.enumScope = { last: outer.last };
     // what a \label in an item refers to: the item's number, or with a label of its own the one

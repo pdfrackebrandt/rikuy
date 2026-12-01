@@ -1026,6 +1026,39 @@ export function saveEdits(src, L, cfg, P) {
   else edits.push({ s: L.be, e: L.be, t: NL + itemInd(src, L) + line });
   return { edits, pkgs: [] };
 }
+// Words typed or pasted between a list's \begin (its options and set up) and its first \item went
+// there, where LaTeX stops ("perhaps a missing \item"): a caret at an item's very start, put back
+// by Redo or a relayout before the \item, wrote "\begin{description} oscar\item[kilo]". Every
+// edit made on the page writes them at the first item's start instead: in its label of its own
+// (a description's term) where it has one, else after "\item ". { edits, moved }
+const LIST_HEAD = /\\begin\s*\{(?:itemize|enumerate|description)\*?\}(?:\s*\[[^\]\n]{0,400}\])?(?:\s|%[^\n]*\n|\\(?:setcounter|setlength|addtocounter|renewcommand|def|tightlist)\b[^\n]*\n)*$/;
+export function keepItemsFirst(files, edits) {
+  let out = null;
+  const shifts = [];
+  for (const ed of edits) {
+    const src = files.get(ed.f);
+    let x = ed;
+    if (typeof src === 'string' && ed.t && /^[^\s\\%]/.test(ed.t) && LIST_HEAD.test(src.slice(Math.max(0, ed.s - 600), ed.s))) {
+      // (after "\item " and its one space; inside its [label]'s bracket)
+      const m = /^(\s*)\\item(?![A-Za-z@])(?:[ \t]*(\[)| ?)/.exec(src.slice(ed.e, ed.e + 200));
+      if (m) {
+        // (what the edit took stays taken; the words go to the item's start)
+        const at = ed.e + m[0].length;
+        x = null;
+        if (ed.e > ed.s) (out = out || edits.slice(0, edits.indexOf(ed))).push({ ...ed, t: '' });
+        // (\item with no space after it: one, or the words would make its name longer, \itemX)
+        const pad = !m[2] && !/ $/.test(m[0]) ? ' ' : '';
+        (out = out || edits.slice(0, edits.indexOf(ed))).push({ ...ed, s: at, e: at, t: pad + ed.t });
+        shifts.push({ f: ed.f, from: ed.s, to: at - (ed.e - ed.s), len: ed.t.length, pad: pad.length });
+      }
+    }
+    if (x && out) out.push(x);
+  }
+  if (!out) return { edits, moved: null };
+  // (a place right after what was typed goes with it)
+  const moved = (f, q) => { const S = shifts.find((z) => z.f === f && q === z.from + z.len); return S ? S.to + S.pad + S.len : null; };
+  return { edits: out, moved };
+}
 // Every edit made on the page keeps each save and its \setcounter a pair (src/app.js commit, as
 // src/codeguard.js keeps inline code whole): where the edits leave a list set from a save that is
 // gone, the count is saved again right after the numbered list before it at its level; a save no
