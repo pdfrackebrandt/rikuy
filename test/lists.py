@@ -1264,6 +1264,12 @@ def r5_edges(page):
     load_doc(page, ND); click_text(page, 'Pb', 2); paste('Pp\nQq', '<ol><li>Pp</li><li>Qq</li></ol>')
     t = src(page); key(page, 'Delete')
     check('r5_edges: Delete after a list nested at a description item\'s end: the list as it was', '\\begin{enumerate}' in t and src(page) == t, (t[40:], src(page)[40:]))
+    # (fuzz, seed 6) a theorem whose words start with a list: "Theorem 1." first, then the list's
+    # "1." in its box and the words, on one line, as TeX sets it (the label stood left of the head)
+    load_doc(page, WRAP('\\begin{theorem}\n\\begin{enumerate}\n  \\item Pp\n  \\item Qq\n\\end{enumerate}\n\\end{theorem}', '\\newtheorem{theorem}{Theorem}\n')); settle(page, 300)
+    g = page.evaluate("""() => { const l = document.querySelector('#pages .lbl'), h = document.querySelector('#pages .thm-lead'); if (!l || !h) return null; const em = parseFloat(getComputedStyle(l).fontSize);
+      const r = document.createRange(); r.selectNodeContents(l); const lb = r.getBoundingClientRect(), hb = h.getBoundingClientRect(); return { flat: document.querySelector('#pages .it.p').textContent.replace(/\\s|\\u200B/g, ''), gap: (lb.right - hb.right) / em, dy: Math.abs(lb.bottom - hb.bottom) }; }""")
+    check('r5_edges: a list at a theorem\'s start: "Theorem 1." then "1." ending 2.5em after it, on one line, as TeX sets it', g is not None and g['flat'].startswith('Theorem1.1.Pp') and abs(g['gap'] - 2.5) < 0.15 and g['dy'] < 3, g)
     # (fuzz, seed 5) an item's own label with a list nested at its start: "Note: (a) oscar" on one
     # line, as TeX sets it
     load_doc(page, WRAP('\\begin{enumerate}\n  \\item Alpha\n  \\item[Note:]\n    \\begin{enumerate}\n      \\item oscar\n    \\end{enumerate}\n  \\item lima\n\\end{enumerate}')); settle(page, 300)

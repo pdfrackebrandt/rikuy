@@ -272,6 +272,19 @@ export class Renderer {
           el.appendChild(t);
           el.style.textIndent = -(LEFTMARGINS[Math.max(0, Math.min(5, dOuter.depth - 1))] + LEFTMARGINS[Math.max(0, Math.min(5, it.depth - 1))]) + 'em';
         }
+        // (a theorem whose words start with a list: TeX sets its head first, from the theorem's
+        // margin, then the list's first label in its box and \labelsep, then the words, all on one
+        // line (\@donoparitem, as after a description's term). The label stood in its column,
+        // left of "Theorem 1.", found by test/lists.py r5_fuzz)
+        const leadIn = !!(it.lead && it.thmFirst && it.label && it.ctx === 'li' && it.labelKind !== 'desc' && !it.outer && !dOuter);
+        if (leadIn) {
+          const t = document.createElement('span');
+          t.className = 'thm-lead';
+          // (the space after the head is the label's box's own: TeX's \labelsep after the head)
+          this.inl(it.lead.filter((x, i, a) => !(i === a.length - 1 && x.cls === 'sp')), t);
+          el.appendChild(t);
+          el.style.textIndent = it.lmPad != null ? -it.lmPad + 'em' : 'calc(-1 * var(--ind))';
+        }
         if (it.outer) for (const o of it.outer) {
           if (o === dOuter) continue;
           const lab = document.createElement('span');
@@ -290,7 +303,7 @@ export class Renderer {
           this.inl(it.label, lab);
           // description labels are editable inline text
           if (it.labelKind === 'desc') { lab.removeAttribute('contenteditable'); lab.className = 'dlbl'; }
-          if (dOuter) lab.classList.add('lbl-inline');
+          if (dOuter || leadIn) lab.classList.add('lbl-inline');
           el.appendChild(lab);
           if (it.labelKind === 'desc') el.appendChild(chr(' ', 'sp'));
         }
@@ -312,7 +325,7 @@ export class Renderer {
           el.appendChild(g);
           el.classList.add('ri' + it.runIn.level);
         }
-        if (it.lead) this.inl(it.lead, el);
+        if (it.lead && !leadIn) this.inl(it.lead, el);
         this.inl(it.inl, el);
         // a paragraph style of the document's own (\newenvironment of formatting alone)
         if (it.look) headLook(el, { ...it.look, bf: !!it.look.bf }, false);
