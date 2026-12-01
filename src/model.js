@@ -1234,6 +1234,8 @@ class Builder {
         const op = A(0);
         for (const p of pk) {
           if (p === 'siunitx') Object.assign(this.siOpts, siOptions(op));
+          // (paralist widens a numbered list's margin where its labels do not fit: listBlock)
+          if (p === 'paralist') O.paralist = !/\bneveradjust\b/.test(op);
           if (p === 'amsthm') O.amsthm = true;
           if (p === 'subfigure') O.subfigure = true;
           if (p === 'subcaption') O.subcaption = true;
@@ -3138,8 +3140,11 @@ class Builder {
     const items = [];
     for (const u of us) { items.push(...u.items); fns.push(...u.fns); }
     const first = items[0];
-    // (a list right after the head starts on the line under it, as TeX sets it: the head a line of its own)
-    if (first && first.type === 'p' && !first.label) { first.lead = lead; first.indent = false; first.thmFirst = true; }
+    // (a list right after the head: TeX sets the head, then the list's first label and words on its
+    // line, with amsthm too (\@donoparitem): src/render.js draws them so for a number or a bullet.
+    // A description's term or labels of lists nested there: the head a line of its own, the words
+    // in TeX's order still)
+    if (first && first.type === 'p' && (!first.label || (first.ctx === 'li' && first.labelKind !== 'desc' && !first.outer))) { first.lead = lead; first.indent = false; first.thmFirst = true; }
     else {
       let php = nd.be;
       if (ctx.src[php] === '\n') php++;
@@ -3185,11 +3190,12 @@ class Builder {
     const ownList = this.listsOf().newlist[nd.name] ? nd.name : null;
     const level = ownList ? ((env.newDepth || {})[ownList] || 0) + 1 : kind === 'enum' ? (env.enumDepth || 0) + 1 : (env.itemDepth || 0) + 1;
     // split by \item
-    const items = [];
+    const items = [], pre = [];
     let cur = null;
     for (const n of nd.nodes) {
       if (n.t === 'cmd' && n.name === 'item') { cur = { cmd: n, nodes: [] }; items.push(cur); }
       else if (cur) cur.nodes.push(n);
+      else pre.push(n);
     }
     // beamer's overlay specification (\item<2->, \item<+->[label]) says on which slides an item
     // shows: the page draws every item and leaves it out of the text, its source untouched
@@ -3242,12 +3248,29 @@ class Builder {
     if ((I && INDENT_KEYS.some((k) => I[k])) || env.lmBase != null) {
       const em = (k) => { const v = I && I[k] ? parseLen(I[k], this.opts.pt) : null; return typeof v === 'number' && isFinite(v) ? Math.max(-20, Math.min(40, v / this.opts.pt)) : null; };
       const left = em('leftmargin') ?? 2.5, sep = em('labelsep') ?? 0.5, w = em('labelwidth') ?? Math.max(0, left - sep);
-      const base = env.lmBase ?? (depth - 1) * 2.5;
+      const base = env.lmBase ?? [2.5, 2.2, 1.87, 1.7, 1, 1].slice(0, depth - 1).reduce((a, b) => a + b, 0);
       lm = { text: base + left, lab: base + left - sep - w, w, sep };
     }
     // the space between items (enumitem's nosep and itemsep, \setlength{\itemsep}, \tightlist)
     const sep = !F || !F.sep ? null : F.sep === 'nosep' ? 0 : F.sep === 'noitemsep' || F.sep === 'tight' ? 0.2 : itemSep(parseLen(F.sep, this.opts.pt));
     const out = [], fns = [];
+    // TeX's \leftmargin of this list by depth, after the lists it stands in; paralist widens a
+    // numbered list's where its widest label and \labelsep do not fit (at the fifth level, 1em, a
+    // "(a)" does not: its labels stood 8pt left of TeX's). The labels' width is told by their
+    // letters as Computer Modern sets them, in em (i, l and stops narrow; "iv." fits 1.7em)
+    const LMS = [2.5, 2.2, 1.87, 1.7, 1, 1];
+    const cmW = (t) => [...t].reduce((a, c) => a + (/[il.:;,!'|]/.test(c) ? 0.28 : /[()[\]]/.test(c) ? 0.39 : /[mw]/.test(c) ? 0.8 : /[A-Z]/.test(c) ? 0.72 : 0.5), 0);
+    let lmHere = LMS[Math.min(5, depth - 1)];
+    if (this.opts.paralist && kind === 'enum' && F) { const w = Math.max(0, ...items.map((_, i) => cmW(numText(F.label || '\\arabic*.', F.start + i, vals)))); lmHere = Math.max(lmHere, w + 0.5); }
+    const lmChain = [...(env.lmChain || []), lmHere];
+    // Words before the first \item (LaTeX's "perhaps a missing \item"): TeX prints them all the
+    // same, a paragraph at the list's text margin above its items, and so does the page; they
+    // were left out, so what was typed there showed nowhere (src/lists.js keepItemsFirst keeps
+    // what is typed out of there)
+    if (pre.some((n) => !(n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim()) || (n.t === 'cmd' && (INVIS.has(n.name) || /^(tightlist|itemsep|label|setcounter|setlength|renewcommand|def|addtocounter)$/.test(n.name)))))) {
+      const us = this.flow(pre, ctx, { ...env, ...FLUSH, top: false, listDepth: depth, list: true, ctxKind: 'li', noIndentFirst: true, depth, cls: env.cls || '' });
+      for (const u of us) { for (const x of u.items) { if (x.type === 'p' && x.depth == null) x.depth = depth; out.push(x); } fns.push(...u.fns); }
+    }
     const outer = scope;
     this.enumScope = { last: outer.last };
     // what a \label in an item refers to: the item's number, or with a label of its own the one
@@ -3278,17 +3301,26 @@ class Builder {
       }
       // (the label and the spacing are the block's own: a \setlist in the preamble changes them)
       this.use('L' + count + level + (label && label[0] && label[0].text != null ? label[0].text : picM ? 'img:' + picM[0] : '') + '|' + (sep ?? '') + (lm ? '|' + lm.text + ',' + lm.lab + ',' + lm.w : ''));
-      const sub = { ...env, ...FLUSH, top: false, listDepth: depth, list: true, lmBase: lm ? lm.text : env.lmBase, enumDepth: kind === 'enum' && !ownList ? level : (env.enumDepth || 0), itemDepth: kind === 'item' && !ownList ? level : (env.itemDepth || 0), newDepth: ownList ? { ...(env.newDepth || {}), [ownList]: level } : env.newDepth, ctxKind: 'li', noIndentFirst: true, depth: depth, cls: (env.cls || ''),
+      const sub = { ...env, ...FLUSH, top: false, listDepth: depth, list: true, lmBase: lm ? lm.text : env.lmBase, lmChain, enumDepth: kind === 'enum' && !ownList ? level : (env.enumDepth || 0), itemDepth: kind === 'item' && !ownList ? level : (env.itemDepth || 0), newDepth: ownList ? { ...(env.newDepth || {}), [ownList]: level } : env.newDepth, ctxKind: 'li', noIndentFirst: true, depth: depth, cls: (env.cls || ''),
         enumVals: kind === 'enum' ? [...vals.slice(0, level - 1), count] : vals, enumThe: kind === 'enum' ? [...thes.slice(0, level - 1), F.theStar] : thes,
         enumLabel: kind === 'enum' && label && label[0].text != null ? label[0].text : env.enumLabel };
       const us = this.flow(it.nodes, ctx, sub);
       const its = [];
       for (const u of us) { its.push(...u.items); fns.push(...u.fns); }
-      const firstP = its[0] && its[0].type === 'p' ? its[0] : null;
+      // (a list nested at the item's start, its words none: that list's first item keeps its own
+      // label and place, and this item's label is drawn on that same line, in its own column, as
+      // TeX sets it ("2. (a) Sub"); the nested item's "(a)" was drawn as this item's "2.", and its
+      // keys acted on this item. A description's term too: TeX sets "Term 1. Sub" on one line)
+      const firstP = its[0] && its[0].type === 'p' && !its[0].li ? its[0] : null;
+      // (an item's own label too, \item[Note:]: TeX sets "Note: (a) oscar" on one line)
+      // (a description's \item with no term too: TeX's label is the empty term then, as \item[]'s,
+      // and the nested list's first label in its line; it stood in its own column, 27 pt right)
+      const nestedP = !firstP && its[0] && its[0].type === 'p' && its[0].li && its[0].label && its[0].labelKind !== 'desc' ? its[0] : null;
       const itemEnd = it.nodes.length ? it.nodes[it.nodes.length - 1].e : it.cmd.e;
       const meta = { kind, itemS: it.cmd.s, itemE: itemEnd, listS: nd.s, listE: nd.e, cmdE: it.cmd.e, empty: !its.length };
       if (lm) for (const x of its) if (x.lmPad == null) { x.lmPad = lm.text; if (x === firstP) x.lm = lm; }
       if (firstP) { firstP.label = label; firstP.labelKind = kind; firstP.li = meta; firstP.indent = false; }
+      else if (nestedP) nestedP.outer = [{ label: label || [], labelKind: kind, depth, lm, lmChain }, ...(nestedP.outer || [])];
       else {
         let php = optA ? optA.e : it.cmd.ne;
         if (ctx.src[php] === ' ') php++;
@@ -3296,7 +3328,7 @@ class Builder {
         its.unshift({ type: 'p', inl: [{ k: 'seg', f: ctx.f, t: '\u200B', map: [at, at], ph: true }], label, labelKind: kind, li: meta, indent: false, depth, cls: env.cls || '', ctx: 'li', f: ctx.f, dir: this.dirOf(), ...(lm ? { lmPad: lm.text, lm } : {}) });
       }
       if (sep != null && its[0]) { its[0].liSep = sep; if (F.sep === 'nosep') its[0].liTop = 0; }
-      for (const x of its) { if (x.type === 'p' && x.depth == null) x.depth = depth; if (x.type === 'p' && x !== its[0]) x.li = x.li || { ...meta, cont: true }; if (x.type !== 'p') x.depth = depth; }
+      for (const x of its) { if (x.type === 'p' && x.depth == null) x.depth = depth; if (x.type === 'p' && x !== its[0]) x.li = x.li || { ...meta, cont: true }; if (x.type !== 'p') x.depth = depth; if (x.type === 'p' && !x.lmChain && x.depth === depth) x.lmChain = lmChain; }
       out.push(...its);
       this.lastTarget = saveT;
     });

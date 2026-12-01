@@ -58,6 +58,7 @@ import { installWebMcp } from './webmcp.js';
 import { TOOLS, agentTools, callTool as callAgentTool, describeCommand } from './agent.js';
 import * as kit from './ui/kit.js';
 import { usePackages, hasPackage, usePackage, preambleEnd, stripComments, packages, docClass, pickMain, groupEnd } from './preamble.js';
+import { keepSavedPairs, keepItemsFirst } from './lists.js';
 import { LATEX_MARK, lineStart as lineAt, isEnvStyle, envOf, THM_STYLES, titleInfo } from './styles.js';
 import { tableAt, cellAt as tableCellAt, colAlign, clipToCell, clearCells, blockTabular } from './table.js';
 import { eolAt } from './blockenv.js';
@@ -1530,7 +1531,18 @@ class App {
       if (G.why && !G.edits.length && !raw.length) { if (caret) this.restoreCaret(caret); return; }
       if (G.edits !== page) edits = [...raw, ...G.edits];
       if (G.moved && caret && caret.f != null) { caret = { ...caret }; for (const k of ['p', 'selA', 'selB']) if (caret[k] != null) { const q = G.moved(caret.f, caret[k]); if (q != null) caret[k] = q; } }
+      // (a split list's save and the \setcounter set from it kept a pair, its halves joined where
+      // the paragraph between went whole: src/lists.js keepSavedPairs)
+      // (and no words typed or pasted before a list's first \item: src/lists.js keepItemsFirst;
+      // a command's options, \begin{itemize}[label=..], are not words)
+      const W = /^(type|paste|replace|autocorrect)$/.test(kind || '') ? keepItemsFirst(this.files, edits) : { moved: null };
+      if (W.moved) { edits = W.edits; if (caret && caret.f != null) { caret = { ...caret }; for (const k of ['p', 'selA', 'selB']) if (caret[k] != null) { const q = W.moved(caret.f, caret[k]); if (q != null) caret[k] = q; } } }
+      const P = keepSavedPairs(this.files, edits, /^(type|del|replace|paste|cut|delete|list)$/.test(kind || ''));
+      if (P.moved) { edits = P.edits; if (caret && caret.f != null) { caret = { ...caret }; for (const k of ['p', 'selA', 'selB']) if (caret[k] != null) { const q = P.moved(caret.f, caret[k]); if (q != null) caret[k] = q; } } }
     }
+    // (a Reject that takes one part of a split list's save and \setcounter out takes the other
+    // too, never leaving \rkenumi undefined: src/lists.js keepSavedPairs, review W2)
+    if (kind === 'reject') { const P = keepSavedPairs(this.files, edits, false, true); if (P.moved) edits = P.edits; }
     if (!/^(restore|reject|merge|other-tab|api)$/.test(kind || '')) ({ edits, caret } = crlfKept(this.files, edits, caret));
     const swaps = (blobs || []).map(({ name, blob }) => ({ name, before: this.assetBlobs.get(name) || null, after: blob }));
     if (!edits.length && !swaps.length) { if (caret) this.restoreCaret(caret); return; }
@@ -1725,6 +1737,8 @@ class App {
     this.rvStep = h;
     const c = h.caretAfter || (h.files[0] ? { f: h.files[0].f, p: h.files[0].s + h.files[0].ins.length } : null);
     this.rebuild(c);
+    // (the empty paragraph the step showed, shown again: src/cmd/lists.js ghostPlaced)
+    if (h.place && this.files.has(h.place.f)) { this.ghostAt(h.place.f, h.place.pos); if (this.ghost) this.ghost.place = true; }
     this.pushToSource();
     if (inPane) this.srcStepShown(h, false);
     this.saveSoon();
@@ -3284,12 +3298,36 @@ class App {
       if (B) { this.showGhost(itemEl, f, B.e + (lab ? lab[0].length : 0)); this.enterAct(); }
       return;
     }
-    if (kind === 'li' && itemEl && itemEl.dataset.li) {
+    // (a caret drawn in a list's last item but standing in the source after the list's \end, where
+    // Enter twice at the list's end left it: Enter there is a paragraph's, as Word's after a list.
+    // It wrote \item outside any list, TeX's "Lonely \item")
+    // (or before its \begin: drawn at the start of a list's first item, in the blank lines above it)
+    // (the caret at the start of an item that a nested list opens, the item no words of its own:
+    // drawn at that list's first item's start, "• i. Cc", Enter is that item's, an empty item above
+    // it, as at any item's start. It was a paragraph's, a blank line after \item, and words typed
+    // there after a list's \end lost the item's label to TeX's \@doendpe, "papa" then "• i. Cc",
+    // where the page drew "• papa": found by test/lists.py r5_fuzz)
+    if (kind === 'li' && itemEl && itemEl.dataset.li && c.collapsed && !edits.length) {
+      const [is1, , ls1, , cmdE1, lk1] = itemEl.dataset.li.split(','), B1 = BLOCKS.get(+itemEl.dataset.b);
+      if (B1 && c.f === B1.f && p < +ls1 + B1.base && !/\S/.test(src.slice(p, +ls1 + B1.base)) && /\\item(?![A-Za-z@])(?:\[[^\]\n]*\])?[ \t]*$/.test(src.slice(Math.max(0, p - 120), p))) {
+        const NL = /\r\n/.test(src) ? '\r\n' : '\n', CE = +cmdE1 + B1.base;
+        let q = +is1 + B1.base, ind = '';
+        while (q > 0 && (src[q - 1] === ' ' || src[q - 1] === '\t')) { ind = src[q - 1] + ind; q--; }
+        const t = NL + ind + (lk1 === 'desc' ? '\\item[] ' : '\\item ');
+        this.commit([{ f, s: CE, e: CE, t }], { f, p: CE + t.length, bias: 1 }, 'enter');
+        return;
+      }
+    }
+    const liOut = kind === 'li' && itemEl && itemEl.dataset.li ? (() => { const [, , ls, le] = itemEl.dataset.li.split(','), B = BLOCKS.get(+itemEl.dataset.b); return !!B && c.collapsed && c.f === B.f && (p >= +le + B.base || p < +ls + B.base); })() : false;
+    if (kind === 'li' && itemEl && itemEl.dataset.li && !liOut) {
       const [is, ie, ls, le, cmdE, lkind] = itemEl.dataset.li.split(',');
       const B = BLOCKS.get(+itemEl.dataset.b);
       const base = B.base;
       const itemText = src.slice(+cmdE + base, +ie + base);
-      if (!itemText.trim() && c.collapsed) {
+      // (a label of its own with words, a description's term, makes the item no empty one: Enter
+      // took it out, its term with it)
+      const ownLab = /^\\item[ \t]*\[([\s\S]*)\]/.exec(src.slice(+is + base, +cmdE + base));
+      if (!itemText.trim() && !(ownLab && ownLab[1].trim()) && c.collapsed) {
         // (an empty item before the list's last: src/cmd/lists.js listEnterEmpty)
         if (this.listEnterEmpty()) return;
         // exit the list: remove empty item, continue after the list
@@ -3301,8 +3339,25 @@ class App {
         let s2 = s; while (s2 > 0 && (src[s2 - 1] === ' ' || src[s2 - 1] === '\t')) s2--;
         if (src[s2 - 1] === '\n' && nl >= s) { s2--; if (src[s2 - 1] === '\r') s2--; }
         const listEnd = +le + base;
-        const removed = e - s2;
         const NL = /\r\n/.test(src) ? '\r\n' : '\n';
+        // (the list's only item: the list goes with it, the empty paragraph where it stood; a list
+        // left with no \item stopped TeX, "perhaps a missing \item": a description's or a nested
+        // list's only empty item, which nothing else takes)
+        const L0 = +ls + base;
+        if (!/\\item(?![A-Za-z@])/.test(stripComments(src.slice(L0, s2) + src.slice(e, listEnd)))) {
+          let a = L0, z = listEnd;
+          while (a > 0 && /[ \t\r\n]/.test(src[a - 1])) a--;
+          while (z < src.length && /[ \t\r\n]/.test(src[z])) z++;
+          const alone = this.listAlone(f, L0, listEnd), mid = a > 0 && z < src.length && /\n[ \t\r]*\n/.test(src.slice(a, L0) + src.slice(listEnd, z));
+          // (its comment lines and \label stay where the list stood: they went with it, review B6)
+          const keep = src.slice(L0, listEnd).split(/\r?\n/).map((x) => x.trim()).filter((x) => /^%/.test(x) || /^\\label\s*\{[^{}]*\}$/.test(x));
+          const kept = keep.length ? keep.join(NL) : '';
+          const tt = kept ? (a > 0 ? (mid && alone ? NL + NL : NL) : '') + kept + (z < src.length ? (mid && alone ? NL + NL : NL) : '') : mid && alone ? NL + NL : a > 0 && z < src.length ? NL : '';
+          this.commit([{ f, s: a, e: z, t: tt }], { f, p: a, bias: -1 }, 'enter');
+          if (alone) { this.ghostAt(f, a + (kept ? tt.length - (z < src.length ? (mid ? NL.length * 2 : NL.length) : 0) : tt ? NL.length : 0)); this.ghostPlaced(); }
+          return;
+        }
+        const removed = e - s2;
         // (a comment on \end's line stays on it, and what follows goes in after it: before it, what
         // was typed met the comment, and the words after it, "Out%" then "After")
         const at = listEnd + (/^[ \t]*%[^\n]*/.exec(src.slice(listEnd)) || [''])[0].replace(/\r$/, '').length;
@@ -3313,7 +3368,7 @@ class App {
         if (this.listAlone(f, +ls + base, listEnd) && /^[ \t]*(?:\r?\n)?[ \t]*(?!\\end\b|%)\S/.test(src.slice(at, at + 200))) {
           this.commit([{ f, s: s2, e, t: '' }], { f, p: s2, bias: -1 }, 'enter');
           this.ghostAt(f, at - removed);
-          if (this.ghost) this.ghost.place = true;
+          this.ghostPlaced();
           return;
         }
         // (words right after the list, in the paragraph the list is part of, get a paragraph of
@@ -3331,6 +3386,28 @@ class App {
       // indent like the current item line
       let ls2 = +is + base; let ind = '';
       while (ls2 > 0 && (src[ls2 - 1] === ' ' || src[ls2 - 1] === '\t')) { ind = src[ls2 - 1] + ind; ls2--; }
+      // In an item's label of its own (a description's term, \item[a)]): Enter at its start puts an
+      // empty item above, inside it splits the label between two items, at its end the words go on
+      // in a new item. \item and its brackets were written where the caret stood, inside the
+      // label: "\item[Br]" then "\item[] [avo] words", the brackets printed as words.
+      const I0 = +is + base, CE = +cmdE + base, lm = c.collapsed && !edits.length ? /^\\item[ \t]*\[/.exec(src.slice(I0, CE)) : null;
+      const rb = lm ? src.lastIndexOf(']', CE - 1) : -1, lb = I0 + (lm ? lm[0].length : 0);
+      if (lm && rb >= lb && p >= lb && p <= CE) {
+        const own = src.slice(lb, rb), plain = !/[{}]/.test(own);
+        if (p === lb && own.trim()) {
+          const ins = t.slice(NL.length).trimEnd() + NL + ind;
+          this.commit([{ f, s: I0, e: I0, t: ins }], { f, p: p + ins.length, bias: 1 }, 'enter');
+        } else if (p > lb && p < rb && plain) {
+          const ins = ']' + NL + ind + '\\item[';
+          this.commit([{ f, s: p, e: p, t: ins }], { f, p: p + ins.length, bias: 1 }, 'enter');
+        } else {
+          let ws = rb + 1;
+          while (ws < src.length && (src[ws] === ' ' || src[ws] === '\t')) ws++;
+          const ins = NL + ind + t.slice(NL.length);
+          this.commit([{ f, s: rb + 1, e: ws, t: ins }], { f, p: rb + 1 + ins.length, bias: 1 }, 'enter');
+        }
+        return;
+      }
       const w = c.collapsed ? this.wrapBreak(el, f, p, true) : { p, close: '', open: '' };
       if (w.refuse) return;
       const ins = w.close + NL + ind + t.slice(NL.length) + w.open;
@@ -3696,6 +3773,10 @@ class App {
       this.ribbonSoon();
       return true;
     }
+    // (between the two halves of a list Enter split: Word's Backspace or Delete takes the empty
+    // paragraph and the list is one again, src/cmd/lists.js listJoinPlan; the split stayed)
+    const J = how !== 'undo' && !g.pend && !g.tex && g.style !== 'latex' && this.listJoinPlan ? this.listJoinPlan(g.f, g.pos, how === 'back') : null;
+    if (J) { this.removeGhost(); this.closeGroup(); this.commit(J.edits, J.caret, 'list'); this.closeGroup(); this.ribbonSoon(); return true; }
     const nx = how === 'del' && !(kept || over) && !(g.before || g.tex === 'before') ? this.ghostSide(true) : null, next = Array.isArray(nx) ? nx : null;
     this.removeGhost();
     if (kept || over) back();
@@ -4392,7 +4473,7 @@ class App {
     if (!raw && /^[A-Za-z]/.test(t) && endsWithControlWord(src, at)) t = '{}' + t;
     if (!raw && /^[[*]/.test(t) && grabsBracket(src, at, t[0])) t = '{' + t[0] + '}' + t.slice(1);
     // (paragraphs pasted into a list item: items of its list, src/cmd/lists.js listPaste)
-    if (!raw) t = this.listPaste(c.f, at, t);
+    if (!raw) t = this.listPaste(c.f, at, t, c.collapsed ? null : [c.a, c.b]);
     const removedBefore = edits.filter((ed) => ed.e <= at).reduce((s, ed) => s + (ed.e - ed.s), 0);
     const pk = raw ? [] : this.pastePackages(t), grew = pk.filter((x) => x.f === c.f && x.s <= at).reduce((n, x) => n + x.t.length - (x.e - x.s), 0);
     // (words over a selection from inline code's start or end into the words after it: one edit

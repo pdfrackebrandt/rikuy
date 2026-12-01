@@ -8,6 +8,15 @@ import { drawRaw, drawSmart, drawIcon, smartItems } from './drawing.js';
 import { parseKV } from './preamble.js';
 // (what each part says to a screen reader and to an agent reading the accessibility tree)
 import * as A11Y from './a11y.js';
+// TeX's \leftmargin by list depth (article, report, book: \leftmargini to vi), in em; the text's
+// indent is their sum to the depth, the label's box the last one, standing at the sum before it
+export const LEFTMARGINS = [2.5, 2.2, 1.87, 1.7, 1, 1];
+// (chain: the margins of the lists the paragraph stands in, outermost first, where the model gives
+// them: paralist widens one)
+function setListIndent(el, depth, chain) {
+  const d = Math.max(1, Math.min(6, depth)), M = chain && chain.length === depth ? chain : LEFTMARGINS, sum = (n) => M.slice(0, n).reduce((a, b) => a + b, 0);
+  el.style.setProperty('--ind', sum(d) + 'em'); el.style.setProperty('--lab-in', sum(d - 1) + 'em'); el.style.setProperty('--lab-w', M[d - 1] + 'em');
+}
 
 export const BLOCKS = new Map();
 let blockSeq = 1;
@@ -244,8 +253,49 @@ export class Renderer {
         el.dataset.ctx = it.ctx || 'p';
         if (it.depth) el.style.setProperty('--depth', it.depth);
         if (it.depth) el.classList.add('deep');
+        // (a list's text and label where TeX's \leftmargini to vi put them, by depth: 2.5em then
+        // 2.2, 1.87, 1.7, 1; at 2.5em each, a nested list's labels stood 3.6pt right of TeX's)
+        if (it.depth) setListIndent(el, it.depth, it.lmChain);
         // (a list's own indents, enumitem's: the text's margin and the label's box, in em; R2)
         if (it.lmPad != null) el.style.paddingInlineStart = it.lmPad + 'em';
+        // (the labels of items whose words start with this nested list, on its first line in their
+        // own columns, read before its own, as TeX sets "2. (a) Sub": src/model.js listBlock)
+        // (after a description's term TeX sets the nested list's first label in the term's line:
+        // from the outer margin, the term, then the label in a box as wide as the inner list's
+        // \leftmargin, flush right, then \labelsep and the words (LaTeX's \@donoparitem). The label
+        // stood in its own column, 2em right of TeX's with an empty term)
+        const dOuter = it.outer && it.label && it.labelKind !== 'desc' ? it.outer.find((o) => o.labelKind === 'desc') : null;
+        if (dOuter) {
+          const t = document.createElement('span');
+          t.className = 'dlbl dlbl-outer';
+          this.inl(dOuter.label, t);
+          el.appendChild(t);
+          el.style.textIndent = -(LEFTMARGINS[Math.max(0, Math.min(5, dOuter.depth - 1))] + LEFTMARGINS[Math.max(0, Math.min(5, it.depth - 1))]) + 'em';
+        }
+        // (a theorem whose words start with a list: TeX sets its head first, from the theorem's
+        // margin, then the list's first label in its box and \labelsep, then the words, all on one
+        // line (\@donoparitem, as after a description's term). The label stood in its column,
+        // left of "Theorem 1.", found by test/lists.py r5_fuzz)
+        const leadIn = !!(it.lead && it.thmFirst && it.label && it.ctx === 'li' && it.labelKind !== 'desc' && !it.outer && !dOuter);
+        if (leadIn) {
+          const t = document.createElement('span');
+          t.className = 'thm-lead';
+          // (the space after the head is the label's box's own: TeX's \labelsep after the head)
+          this.inl(it.lead.filter((x, i, a) => !(i === a.length - 1 && x.cls === 'sp')), t);
+          el.appendChild(t);
+          el.style.textIndent = it.lmPad != null ? -it.lmPad + 'em' : 'calc(-1 * var(--ind))';
+        }
+        if (it.outer) for (const o of it.outer) {
+          if (o === dOuter) continue;
+          const lab = document.createElement('span');
+          // (a description's term from the outer margin, bold, its words to edit as on its own line)
+          lab.className = o.labelKind === 'desc' ? 'lbl lbl-outer dlbl-outer' : 'lbl lbl-' + (o.labelKind || 'item') + ' lbl-outer';
+          lab.style.setProperty('--depth', o.depth);
+          setListIndent(lab, o.depth, o.lmChain);
+          if (o.lm) { lab.style.insetInlineStart = o.lm.lab + 'em'; lab.style.width = (o.lm.w + o.lm.sep) + 'em'; lab.style.paddingInlineEnd = o.lm.sep + 'em'; }
+          this.inl(o.label, lab);
+          el.appendChild(lab);
+        }
         if (it.label) {
           const lab = document.createElement('span');
           lab.className = 'lbl lbl-' + (it.labelKind || 'item');
@@ -253,6 +303,7 @@ export class Renderer {
           this.inl(it.label, lab);
           // description labels are editable inline text
           if (it.labelKind === 'desc') { lab.removeAttribute('contenteditable'); lab.className = 'dlbl'; }
+          if (dOuter || leadIn) lab.classList.add('lbl-inline');
           el.appendChild(lab);
           if (it.labelKind === 'desc') el.appendChild(chr(' ', 'sp'));
         }
@@ -274,7 +325,7 @@ export class Renderer {
           el.appendChild(g);
           el.classList.add('ri' + it.runIn.level);
         }
-        if (it.lead) this.inl(it.lead, el);
+        if (it.lead && !leadIn) this.inl(it.lead, el);
         this.inl(it.inl, el);
         // a paragraph style of the document's own (\newenvironment of formatting alone)
         if (it.look) headLook(el, { ...it.look, bf: !!it.look.bf }, false);

@@ -487,6 +487,13 @@ export const review = {
     // the list may be a moment behind the text: act only on changes still exactly there
     cs = cs.filter((c) => this.src(c.f).slice(c.bs, c.be) === c.b);
     if (!cs.length) { this.refreshNav(); return; }
+    // (each with the changes it is one with, src/cmd/review.js changeGroup: a split list's save and
+    // its \setcounter, a \begin and its \end with their \item's, a brace and its mate; Reject by
+    // author or of the changes shown took one without the other and TeX stopped)
+    if (this.changeGroup && cs.length < this.currentChanges().length) {
+      const same = (x, y) => x.f === y.f && x.bs === y.bs && x.be === y.be && x.as === y.as;
+      for (let i = 0; i < cs.length && cs.length < 2000; i++) for (const y of this.changeGroup(cs[i])) if (!cs.some((x) => same(x, y))) cs.push(y);
+    }
     if (cs.length > 1 && !one) this.snapshot(label || 'Before rejecting changes', { force: true });
     // (changes at one place of the text now, two authors' deletions side by side, go back as one
     // edit, their old words in their old order: as separate edits at one point the later went in

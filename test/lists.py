@@ -941,7 +941,8 @@ def review_edges(page):
     TH = lambda b: WRAP('\\begin{theorem}\n' + b + '\n\\end{theorem}', '\\newtheorem{theorem}{Theorem}\n')
     load_doc(page, TH('\\begin{enumerate}\n  \\item One\n  \\item Two\n  \\item Three\n\\end{enumerate}')); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); page.keyboard.type('Mid'); settle(page, 200)
     s = src(page)
-    check('review_edges: in a theorem, Enter on an empty middle item: what is typed is not in an item, and the list is not split', '\\item TwoMid' not in s and 'resume' not in s and 'Mid' in s, s[40:])
+    # (round 5, review B5: the list splits inside the theorem, what is typed between its halves)
+    check('review_edges: in a theorem, Enter on an empty middle item: what is typed stands between the two halves, numbered on', '\\item Two\n\\end{enumerate}\n\nMid\n\n\\begin{enumerate}[resume]\n  \\item Three' in s and labels(page) == ['1.', '2.', '3.'], s[40:])
     load_doc(page, TH('Say.\n\\begin{itemize}\n  \\item \n  \\item One\n\\end{itemize}')); click_text(page, 'One', 0); key(page, 'ArrowUp'); key(page, 'Enter'); page.keyboard.type('Top'); settle(page, 200)
     s = src(page)
     check('review_edges: in a theorem, Enter on an empty first item: nothing typed before the first \\item', not re.search(r'\\begin\{itemize\}\s*[^\s\\]', s), s[40:])
@@ -1012,6 +1013,576 @@ def r2_nested(page):
     C = N.replace('\n', '\r\n')
     load_doc(page, C); click_text(page, 'One', 3); key(page, 'Delete')
     check('r2_nested: with CRLF line ends', src(page) == C.replace('One\r\n  \\begin{enumerate}\r\n    \\item Alef\r\n', 'One Alef\r\n  \\begin{enumerate}\r\n'), repr(src(page)[40:]))
+
+
+def compile_text(page, doc):
+    """doc compiled in the page: (ok, the first page's text with no spaces, TeX's errors)"""
+    from pypdf import PdfReader
+    load_doc(page, doc); settle(page, 200)
+    r = page.evaluate("""async () => { const r = await window.rikuy.api.compile(); let s = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) s += String.fromCharCode(...r.pdf.subarray(i, i + 8192));
+      return { ok: r.ok, pdf: s ? btoa(s) : '', errs: r.problems.filter((x) => x.severity === 'error').map((x) => x.message) }; }""")
+    text = ''.join(pg.extract_text() for pg in PdfReader(io.BytesIO(base64.b64decode(r['pdf']))).pages) if r['pdf'] else ''
+    return r['ok'] and not r['errs'], re.sub(r'\s+', '', text), r['errs']
+
+
+E3B = '\\begin{enumerate}\n  \\item One\n  \\item Two\n  \\item Three\n\\end{enumerate}'
+R5_PRE = (('LaTeX\'s own', ''), ('enumitem', EI), ('the enumerate package', '\\usepackage{enumerate}\n'), ('paralist', '\\usepackage{paralist}\n'))
+
+
+def r5_split(page):
+    """(round 5) Enter twice at a numbered item's end splits the list round an empty paragraph; Word
+    numbers on after it. With the enumerate package or paralist (where enumitem would break their
+    lists) the second half started at 1 again, and Continue Numbering was off there. Backspace in
+    that empty paragraph, or in the one left where its words were deleted, joins the halves, as
+    Word's: the split and its [resume] stayed, the paragraph's place gone but the list two."""
+    for name, pre in R5_PRE:
+        d = WRAP(E3B, pre)
+        load_doc(page, d); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter')
+        split = src(page)
+        check('r5_split (%s): Enter twice at the second item\'s end, the list goes on numbering after the empty paragraph' % name, labels(page) == ['1.', '2.', '3.'] and ('resume' in split) == (name in ('LaTeX\'s own', 'enumitem')) and ('\\end{enumerate}\\xdef\\rkenumi{\\the\\value{enumi}}\n\n\\begin{enumerate}\n  \\setcounter{enumi}{\\rkenumi}' in split) == (name not in ('LaTeX\'s own', 'enumitem')), (labels(page), split[30:]))
+        check('r5_split (%s): never enumitem beside the enumerate package or paralist' % name, ('enumitem' in split) == (name in ('LaTeX\'s own', 'enumitem')), split[:120])
+        h0 = hist(page); key(page, 'Backspace')
+        check('r5_split (%s): Backspace in the empty paragraph joins the halves, the source as before the split byte for byte' % name, src(page) == d, src(page)[30:])
+        check('r5_split (%s): one step, the page numbers 1, 2, 3' % name, hist(page) == h0 + 1 and labels(page) == ['1.', '2.', '3.'], (hist(page) - h0, labels(page)))
+        page.keyboard.type('X'); settle(page, 200)
+        check('r5_split (%s): the caret at the end of the item above' % name, src(page) == d.replace('Two', 'TwoX'), src(page)[30:])
+        key(page, 'Control+z'); key(page, 'Control+z')
+        check('r5_split (%s): Undo gives the split back byte for byte' % name, src(page) == split, src(page)[30:])
+        # the empty paragraph's words typed, then deleted letter by letter: Backspace again
+        load_doc(page, d); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); page.keyboard.type('Mid'); settle(page, 200)
+        for _ in range(4): key(page, 'Backspace')
+        check('r5_split (%s): words typed there and deleted, then Backspace: one list again' % name, src(page) == d, src(page)[30:])
+        # Delete in the empty paragraph: the caret at the next item's start
+        load_doc(page, d); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); key(page, 'Delete'); page.keyboard.type('Y'); settle(page, 200)
+        check('r5_split (%s): Delete in the empty paragraph joins them too, the caret at the next item\'s start' % name, src(page) == d.replace('Three', 'YThree'), src(page)[30:])
+    # (review B1, B2) the first half grown after the split: Word numbers the second on, TeX too, and
+    # the halves still join; an \item[*] in the first half steps no number
+    for name, pre in R5_PRE:
+        d = WRAP(E3B, pre)
+        load_doc(page, d); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); page.keyboard.type('Mid'); settle(page, 200)
+        click_text(page, 'One', 3); key(page, 'Enter'); page.keyboard.type('New'); settle(page, 200)
+        check('r5_split (%s): the first half grown after the split, the second numbers on: 1. 2. 3. Mid 4.' % name, labels(page) == ['1.', '2.', '3.', '4.'], (labels(page), src(page)[60:]))
+        click_text(page, 'Mid', 3)
+        for _ in range(4): key(page, 'Backspace')
+        check('r5_split (%s): and the halves still join, byte for byte' % name, src(page) == d.replace('\\item One\n', '\\item One\n  \\item New\n'), src(page)[30:])
+        st = WRAP('\\begin{enumerate}\n  \\item One\n  \\item[*] Star\n  \\item Two\n  \\item Three\n\\end{enumerate}', pre)
+        load_doc(page, st); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter')
+        check('r5_split (%s): with an \\item[*] in the first half, the second goes on at 3' % name, labels(page) == ['1.', '*', '2.', '3.'], (labels(page), src(page)[60:]))
+        key(page, 'Backspace')
+        check('r5_split (%s): and joins back byte for byte' % name, src(page) == st, src(page)[30:])
+    # (verification V1) the paragraph between deleted with its line break, or from it into the
+    # second half: the halves join back, no \setcounter left without its save
+    SEL = '''([a, b, bo]) => { const sp = [...document.querySelectorAll('#pages span.t')]; const s = sp.find((x) => x.textContent.includes(a)), e = sp.find((x) => x.textContent.includes(b));
+      const r = document.createRange(); r.setStart(s.firstChild, s.textContent.indexOf(a)); r.setEnd(e.firstChild, e.textContent.indexOf(b) + bo); document.getElementById('pages').focus(); getSelection().removeAllRanges(); getSelection().addRange(r); }'''
+    for name, pre in R5_PRE:
+        d = WRAP(E3B, pre)
+        for how, sel, k, want in (('the paragraph between and its line break, Delete', ['Mid', 'Three', 0], 'Delete', d),
+                                  ('from the paragraph between to the second half\'s end, Backspace', ['Mid', 'Three', 5], 'Backspace', d.replace('\\item Three', '\\item '))):
+            load_doc(page, d); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); page.keyboard.type('Mid'); settle(page, 200)
+            page.evaluate(SEL, sel); settle(page, 150); key(page, k)
+            got = src(page).replace('\\usepackage{enumitem}\n', '') if name == 'LaTeX\'s own' else src(page)
+            check('r5_split (%s): %s: one list again, as before the split' % (name, how), got == want and ('\\rkenumi' in got) == ('\\xdef\\rkenumi' in got), got[30:])
+    # (verification V2) a numbered list inside a bulleted one between the halves: the second half
+    # goes on from the first half's own count
+    NV = WRAP('\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\\xdef\\rkenumi{\\the\\value{enumi}}\n\n\\begin{itemize}\n  \\item x\n  \\begin{enumerate}\n    \\item a\n    \\item b\n    \\item c\n    \\item d\n  \\end{enumerate}\n\\end{itemize}\n\n\\begin{enumerate}\n  \\setcounter{enumi}{\\rkenumi}\n  \\item Three\n\\end{enumerate}', '\\usepackage{enumerate}\n')
+    load_doc(page, NV); click_text(page, 'Three', 1)
+    check('r5_split: a numbered list nested between the halves leaves the second at 3.', labels(page)[-1] == '3.', labels(page))
+    # a bulleted list and a list with its own start join back as well
+    load_doc(page, L3); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); key(page, 'Backspace')
+    check('r5_split: a bulleted list split and joined back byte for byte', src(page) == L3, src(page)[30:])
+    S5 = WRAP('\\begin{enumerate}[start=5]\n  \\item One\n  \\item Two\n  \\item Three\n\\end{enumerate}', EI)
+    load_doc(page, S5); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter')
+    check('r5_split: a list starting at 5 split goes on at 7, counted by TeX (resume)', '\\begin{enumerate}[resume]' in src(page) and labels(page) == ['5.', '6.', '7.'], (src(page)[60:], labels(page)))
+    key(page, 'Backspace')
+    check('r5_split: and joined back byte for byte', src(page) == S5, src(page)[30:])
+    # two lists that do not go on from each other: Backspace in the place between joins nothing
+    R = WRAP('\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\\begin{enumerate}\n  \\item Uno\n\\end{enumerate}')
+    load_doc(page, R); click_text(page, 'Uno', 0); key(page, 'Backspace')
+    check('r5_split: Backspace at the start of a list numbered from 1 again after another: its number goes, it is not joined to that list', '\\item Uno' not in src(page) and '\\item Two\n\\end{enumerate}\nUno' in src(page).replace('  \\item Two', '\\item Two'), src(page)[30:])
+    # Continue Numbering and Restart at 1 where enumitem cannot be added
+    two = '\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\nBetween.\n\n\\begin{enumerate}\n  \\item Three\n\\end{enumerate}'
+    for name, pre in R5_PRE[2:]:
+        d = WRAP(two, pre)
+        roundtrip(page, d, ('Three', 1), 'list-continue', d.replace('\\item Two\n\\end{enumerate}', '\\item Two\n\\end{enumerate}\\xdef\\rkenumi{\\the\\value{enumi}}').replace('\\begin{enumerate}\n  \\item Three', '\\begin{enumerate}\n  \\setcounter{enumi}{\\rkenumi}\n  \\item Three'),
+                  off_command='list-restart', label='r5_split: Continue Numbering beside %s' % name)
+        load_doc(page, d.replace('\\begin{enumerate}\n  \\item Three', '\\begin{enumerate}\n  \\setcounter{enumi}{2}\n  \\item Three')); click_text(page, 'Three', 1)
+        check('r5_split: and the page goes on: 3. (%s)' % name, labels(page) == ['1.', '2.', '3.'], labels(page))
+        load_doc(page, d.replace('\\begin{enumerate}\n  \\item Three', '\\begin{enumerate}\n  \\setcounter{enumi}{4}\n  \\item Three')); click_text(page, 'Three', 1)
+        check('r5_split: a \\setcounter that is no continuation is not shown as one, and Continue Numbering is on (%s)' % name, state(page, 'list-continue')[:2] == [True, False] and state(page, 'list-restart')[0] is True, (state(page, 'list-continue'), state(page, 'list-restart')))
+    # the Set Numbering Value dialog reads a \setcounter continuation as Continue
+    load_doc(page, WRAP(two.replace('\\begin{enumerate}\n  \\item Three', '\\begin{enumerate}\n  \\setcounter{enumi}{2}\n  \\item Three'), '\\usepackage{enumerate}\n')); click_text(page, 'Three', 1); run(page, 'list-value')
+    dl = page.get_by_role('dialog', name='Set Numbering Value')
+    check('r5_split: Set Numbering Value shows Continue from previous list beside the enumerate package', dl.get_by_role('radio', name='Continue from previous list').is_checked())
+    page.keyboard.press('Escape'); settle(page, 150)
+    # compiled: TeX numbers the halves as the page does, on the three engines
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')) or os.environ.get('LISTS_NO_PDF'):
+        print('SKIP r5_split\'s compiles: no TeX tree in %s' % DIST)
+        return
+    page.set_default_timeout(900000)
+    for name, pre in R5_PRE:
+        load_doc(page, WRAP(E3B, pre)); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); page.keyboard.type('Mid'); settle(page, 200)
+        click_text(page, 'One', 3); key(page, 'Enter'); page.keyboard.type('New'); settle(page, 200)
+        d, drawn = src(page), labels(page)
+        for eng in ('pdflatex', 'xelatex', 'lualatex'):
+            ok, flat, errs = compile_text(page, ('% !TeX program = ' + eng + '\n' if eng != 'pdflatex' else '') + d)
+            check('r5_split (%s, %s): split, then the first half grown: it compiles and TeX numbers 1. 2. 3. Mid 4. as the page does' % (name, eng), ok and '1.One2.New3.TwoMid4.Three' in flat and drawn == ['1.', '2.', '3.', '4.'], (errs[:2], flat[:80], drawn))
+    # beamer, where enumerate counts with LaTeX's counter too
+    bd = '\\documentclass{beamer}\n\\begin{document}\n\\begin{frame}\n\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\\xdef\\rkenumi{\\the\\value{enumi}}\n\nMid\n\n\\begin{enumerate}\n  \\setcounter{enumi}{\\rkenumi}\n  \\item Three\n\\end{enumerate}\n\\end{frame}\n\\end{document}\n'
+    ok, flat, errs = compile_text(page, bd)
+    check('r5_split: the saved count compiles in beamer and numbers 3. after the paragraph', ok and '3.Three' in flat, (errs[:2], flat[:80]))
+    ok, flat, errs = compile_text(page, NV)
+    check('r5_split: with a numbered list nested between the halves TeX numbers the second 3., as the page and Word do', ok and '3.Three' in flat, (errs[:2], flat[-80:]))
+    page.set_default_timeout(30000)
+
+
+def r5_edges(page):
+    """(round 5, found by r5_fuzz) Keys at a list's edges as Word has them, each a construct TeX
+    takes: Enter three times at a list's end before \\end{document} wrote \\item outside the list
+    (TeX's "Lonely \\item"); Enter on a list's only empty item, a description's or one nested, left a
+    list with no item ("perhaps a missing \\item"); Enter in a description's term wrote \\item and
+    brackets inside it, printed as words; Enter on a term with no words took the item, term and
+    all; Enter on an empty middle item of a description put the caret after the whole list;
+    Backspace and Delete at a term's edges did nothing; a list nested at an empty item's start had
+    its "(a)" drawn as the item's "2."."""
+    D3 = WRAP('\\begin{description}\n  \\item[Alpha] words one\n  \\item[Bravo] words two\n  \\item[Charlie] words three\n\\end{description}')
+    I2 = WRAP('\\begin{itemize}\n  \\item Alpha\n  \\item Bravo\n\\end{itemize}')
+    def do(d, at, keys, typed=None):
+        load_doc(page, d); click_text(page, *at)
+        for k in keys: key(page, k)
+        if typed: page.keyboard.type(typed); settle(page, 200)
+        return src(page)
+    s = do(I2, ('Bravo', 5), ['Enter', 'Enter', 'Enter'], 'X')
+    check('r5_edges: Enter three times at a list\'s end, the document\'s end after it: what is typed is a paragraph, no \\item outside the list', s.count('\\item') == 2 and '\\end{itemize}\n\nX' in s, s[30:])
+    s = do(D3.replace('words three', 'words three\n  \\item[Delta] four'), ('Bravo', 0), ['Enter'])
+    check('r5_edges: Enter at a term\'s start: an empty item above, the term kept', '\\item[Alpha] words one\n  \\item[]\n  \\item[Bravo] words two' in s, s[30:])
+    s = do(D3, ('Bravo', 2), ['Enter'])
+    check('r5_edges: Enter inside a term splits it between two items', '\\item[Br]\n  \\item[avo] words two' in s, s[30:])
+    s = do(D3, ('Bravo', 5), ['Enter'])
+    check('r5_edges: Enter at a term\'s end: the words go on in a new item', '\\item[Bravo]\n  \\item[] words two' in s, s[30:])
+    s = do(WRAP('\\begin{description}\n  \\item[A] \n  \\item[B] Bravo\n\\end{description}'), ('Bravo', 0), ['ArrowUp', 'End', 'Enter'])
+    check('r5_edges: Enter on a term with no words keeps the term', '\\item[A]' in s, s[30:])
+    s = do(D3, ('two', 3), ['Enter', 'Enter'], 'Mid')
+    check('r5_edges: Enter twice in a description\'s middle: the empty paragraph between two halves, what is typed there', '\\item[Bravo] words two\n\\end{description}\n\nMid\n\n\\begin{description}\n  \\item[Charlie]' in s, s[30:])
+    for name, d in (('a description\'s', WRAP('Hello.\n\n\\begin{description}\n  \\item[] \n\\end{description}\n\nTail.')), ('a bulleted list\'s', WRAP('Hello.\n\n\\begin{itemize}\n  \\item \n\\end{itemize}\n\nTail.'))):
+        s = do(d, ('Tail', 0), ['ArrowUp', 'Enter'], 'X')
+        check('r5_edges: Enter on %s only, empty item: the list goes, what is typed a paragraph there' % name, s == WRAP('Hello.\n\nX\n\nTail.'), s[30:])
+    s = do(WRAP('\\begin{description}\n  \\item[Delta] word\n    \\begin{description}\n      \\item[] \n    \\end{description}\n\\end{description}'), ('word', 4), ['ArrowDown', 'Enter'])
+    check('r5_edges: Enter on a nested description\'s only, empty item takes it a level up', s == WRAP('\\begin{description}\n  \\item[Delta] word\n  \\item[] \n\\end{description}'), s[30:])
+    s = do(D3, ('Bravo', 0), ['Backspace'])
+    check('r5_edges: Backspace at a term\'s start: its words a paragraph of the item above, the term bold', '\\item[Alpha] words one\n\n  \\textbf{Bravo} words two' in s, s[30:])
+    key(page, 'Control+z')
+    check('r5_edges: one undo gives the term back', src(page) == D3, src(page)[30:])
+    s = do(D3, ('Alpha', 0), ['Backspace'], 'Q')
+    check('r5_edges: Backspace at the first term\'s start: a paragraph before the list, the caret in the term\'s words', s.startswith(WRAP('\\textbf{QAlpha} words one')[:60]), s[30:])
+    s = do(D3, ('one', 3), ['Delete'])
+    check('r5_edges: Delete at an item\'s end in a description brings the next item up', '\\item[Alpha] words one Bravo words two\n  \\item[Charlie]' in s, s[30:])
+    N = WRAP('\\begin{enumerate}\n  \\item One\n  \\item \n    \\begin{enumerate}\n      \\item Sub\n    \\end{enumerate}\n  \\item Two\n\\end{enumerate}')
+    load_doc(page, N); click_text(page, 'Sub', 1)
+    check('r5_edges: a list nested at an empty item\'s start keeps its own label: 1. 2. (a) 3.', labels(page) == ['1.', '2.', '(a)', '3.'], labels(page))
+    check('r5_edges: and 2. and (a) on one line, as TeX sets them', page_labels(page) == [('1.', 0), ('2.', 1), ('(a)', 1), ('3.', 2)], page_labels(page))
+    key(page, 'End'); page.keyboard.type('X'); settle(page, 200)
+    check('r5_edges: and its keys act on the nested item', '\\item SubX' in src(page), src(page)[30:])
+    # a numbered list pasted into a numbered item joins its list, numbered on (it went in nested,
+    # glued to the item's words, numbered (a), (b))
+    def paste(t, h=None):
+        page.evaluate('''([t, h]) => { const dt = new DataTransfer(); dt.setData('text/plain', t); if (h) dt.setData('text/html', h);
+          document.getElementById('pages').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }''', [t, h])
+        settle(page, 400)
+    for name, t, h in (('from a web page', 'X\nY', '<ol><li>X</li><li>Y</li></ol>'), ('as "1. " lines', '1. X\n2. Y', None)):
+        load_doc(page, E3); click_text(page, 'Two', 3); h0 = hist(page); paste(t, h)
+        check('r5_edges: a numbered list pasted %s at an item\'s end: its items join the list, numbered on' % name, src(page) == E3.replace('\\item Two\n', '\\item TwoX\n  \\item Y\n') and labels(page) == ['1.', '2.', '3.', '4.'] and hist(page) == h0 + 1, (src(page)[40:], labels(page)))
+        key(page, 'Control+z')
+        check('r5_edges: one undo gives the list back (%s)' % name, src(page) == E3, src(page)[40:])
+    # (review B4) before a comment, a \label or a nested list ending the item: no empty item made
+    for name, tail, want in (('a comment', ' % note', '\\item TwoX\n  \\item Y % note\n'), ('a \\label', '\\label{it:two}', '\\item TwoX\n  \\item Y\\label{it:two}\n'),
+                             ('a nested list', '\n    \\begin{enumerate}\n      \\item Sub\n    \\end{enumerate}', '\\item TwoX\n  \\item Y\n    \\begin{enumerate}')):
+        dd = E3.replace('\\item Two\n', '\\item Two' + tail + '\n')
+        load_doc(page, dd); click_text(page, 'Two', 3); paste('X\nY', '<ol><li>X</li><li>Y</li></ol>')
+        check('r5_edges: a list pasted at an item\'s end before %s: no empty item' % name, want in src(page) and not re.search(r'\\item\s*(%|\\label|\n)', src(page)), src(page)[40:])
+    # (fuzz) a list nested at a description item's start: its first line holds the term too
+    load_doc(page, WRAP('\\begin{description}\n  \\item[Alpha] words\n  \\item[Bra]\\begin{enumerate}\n  \\item Pp\n  \\item Qq\n\\end{enumerate}\n\\end{description}')); click_text(page, 'Pp', 1)
+    check('r5_edges: a list nested right after a description\'s term: the term on its first line, as TeX sets it', page_flat(page).startswith('AlphawordsBra1.Pp2.Qq') and page_labels(page) == [('1.', 0), ('2.', 1)] and page.evaluate("(() => { const t = document.querySelector('#pages .dlbl-outer'), l = [...document.querySelectorAll('#pages .lbl-enum')][0]; return !!t && Math.abs(t.getBoundingClientRect().top - l.getBoundingClientRect().top) < 3; })()"), page_flat(page))
+    click_text(page, 'Bra', 2); page.keyboard.type('X'); settle(page, 200)
+    check('r5_edges: and the term takes what is typed', '\\item[BrXa]' in src(page), src(page)[40:])
+    # (fuzz, seeds 2 and 3) a list nested right after an empty description term: TeX sets its first
+    # label in the term's line, its right edge the inner list's \leftmargin after the term
+    NDL = WRAP('\\begin{description}\n  \\item[Alpha] words\n  \\item[] \\begin{itemize}\n  \\item Nn\n  \\begin{enumerate}\n    \\item kilo\n  \\end{enumerate}\n\\end{itemize}\n\\end{description}', EI)
+    load_doc(page, NDL); settle(page, 200)
+    g = page.evaluate("""() => { const b = [...document.querySelectorAll('#pages .lbl')].find((x) => x.textContent.trim() === '•'), t = b && b.previousElementSibling, r = document.createRange(); r.selectNodeContents(b);
+      const em = parseFloat(getComputedStyle(b).fontSize), br = r.getBoundingClientRect(), tr = t.getBoundingClientRect();
+      return { inline: b.classList.contains('lbl-inline'), term: t.classList.contains('dlbl-outer'), dx: (br.right - tr.left) / em, dy: Math.abs(br.top - tr.top) }; }""")
+    check('r5_edges: a list nested after an empty description term: its bullet in the term\'s line, 2.2em from it as TeX sets it', g['inline'] and g['term'] and abs(g['dx'] - 2.2) < 0.15 and g['dy'] < 3, g)
+    if os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')) and not os.environ.get('LISTS_NO_PDF'):
+        page.set_default_timeout(600000)
+        drawn, labs = page_label_places(page), page_labels(page)
+        r = page.evaluate("""async () => { const r = await window.rikuy.api.compile(); let s = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) s += String.fromCharCode(...r.pdf.subarray(i, i + 8192)); return s ? btoa(s) : ''; }""")
+        pdf = base64.b64decode(r) if r else b''
+        check('r5_edges: and TeX puts its labels where the page draws them', pdf and pdf_labels(pdf) == labs and places_agree(drawn, pdf_label_places(pdf)), (labs, drawn, pdf_label_places(pdf) if pdf else None))
+        page.set_default_timeout(30000)
+    # (review W1) two paragraphs pasted over the paragraph between a split list's halves into the
+    # second half: the save and its \\setcounter stay one pair, every list closed
+    SELX = '''([a, b, bo]) => { const sp = [...document.querySelectorAll('#pages span.t')]; const s = sp.find((x) => x.textContent.includes(a)), e = sp.find((x) => x.textContent.includes(b));
+      const r = document.createRange(); r.setStart(s.firstChild, s.textContent.indexOf(a)); r.setEnd(e.firstChild, e.textContent.indexOf(b) + bo); document.getElementById('pages').focus(); getSelection().removeAllRanges(); getSelection().addRange(r); }'''
+    for name, pre in R5_PRE[2:]:
+        load_doc(page, WRAP(E3B, pre)); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); page.keyboard.type('Mid'); settle(page, 200)
+        page.evaluate(SELX, ['Mid', 'Three', 5]); settle(page, 150); paste('A\n\nB', '<p>A</p><p>B</p>')
+        t = src(page)
+        check('r5_edges (%s): paragraphs pasted over the paragraph between and the second half: one save, one \\setcounter, every list closed, "Mid" gone' % name, t.count('\\xdef\\rkenumi') == 1 and t.count('{\\rkenumi}') == 1 and t.count('\\begin{enumerate}') == t.count('\\end{enumerate}') and 'Mid' not in t, t[60:])
+    # (review W3) a list pasted over a selection from an item out past the list's end goes in whole
+    load_doc(page, WRAP('\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\nMid\n\nTail.')); page.evaluate(SELX, ['One', 'Mid', 3]); settle(page, 150); paste('X\nY', '<ol><li>X</li><li>Y</li></ol>')
+    check('r5_edges: a list pasted over a selection from an item past the list\'s end: its \\begin and \\end kept', src(page) == WRAP('\\begin{enumerate}\n  \\item X\n  \\item Y\n\\end{enumerate}\n\nTail.'), src(page)[40:])
+    # (review W2) Continue Numbering tracked: its save and its \\setcounter are one change to Accept
+    # or Reject, and Reject of either alone takes the other
+    two = WRAP('\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\nBetween.\n\n\\begin{enumerate}\n  \\item Three\n\\end{enumerate}', '\\usepackage{enumerate}\n')
+    for k in (0, 1):
+        load_doc(page, two); page.evaluate("() => { const g = window.rikuy; g.setBase({ t: Date.now(), label: 'Opened', files: new Map(g.files), track: true }); }"); settle(page, 150)
+        click_text(page, 'Three', 1); run(page, 'list-continue')
+        g = page.evaluate("(k) => { const g = window.rikuy, cs = g.currentChanges(); return [cs.length, g.changeGroup(cs[k]).length]; }", k)
+        page.evaluate("(k) => { const g = window.rikuy; g.rejectChanges([g.currentChanges()[k]], null, true); }", k); settle(page, 300)
+        check('r5_edges: Continue Numbering tracked, its %s rejected alone: one group of the two, and the source as before' % ('save' if k == 0 else '\\setcounter'), g == [2, 2] and src(page) == two, (g, src(page)[60:]))
+    # (fuzz, seed 1) Bulleted list on three paragraphs, tracked: Reject of the change with its
+    # \begin, or of the one with its \end, takes the list whole, its \item's too (as the Reject
+    # button asks and as rejectChanges is given one change alone)
+    paras = WRAP('Lead.\n\nOne.\n\nTwo.\n\nThree.\n\nTail.')
+    for which in ('\\begin', '\\end'):
+        for how in ('the button\'s group', 'one change alone'):
+            load_doc(page, paras); page.evaluate("() => { const g = window.rikuy; g.setBase({ t: Date.now(), label: 'Opened', files: new Map(g.files), track: true }); }"); settle(page, 150)
+            page.evaluate(SELX, ['One', 'Three', 3]); settle(page, 150); run(page, 'bullets'); settle(page, 300)
+            n = page.evaluate('''([w, one]) => { const g = window.rikuy, cs = g.currentChanges(), x = cs.find((c) => c.b.includes(w + '{itemize}'));
+              if (!x) return -1; const G = one ? [x] : g.changeGroup(x); g.rejectChanges(G, null, true); return cs.length; }''', [which, how == 'one change alone']); settle(page, 300)
+            check('r5_edges: a tracked Bulleted list, Reject of its %s by %s: the paragraphs as before' % (which, how), n > 1 and src(page) == paras, (n, src(page)[40:]))
+    # (fuzz, seeds 2 and 3) paragraphs or a list pasted over a selection that starts in a
+    # description's term: their words in the term, on its line (a blank line or a list went inside
+    # the brackets and TeX stopped)
+    DT = WRAP('\\begin{description}\n  \\item[Alpha] one\n  \\item[Bravo] two\n  \\item[Charlie] three\n\\end{description}')
+    for what, t, h in (('paragraphs', 'Pa\n\nPb', '<p>Pa</p><p>Pb</p>'), ('a list', 'Pa\nPb', '<ol><li>Pa</li><li>Pb</li></ol>')):
+        load_doc(page, DT); page.evaluate(SELX, ['Bravo', 'two', 1]); settle(page, 150); paste(t, h)
+        check('r5_edges: %s pasted over a selection from a description\'s term: their words in the term' % what, src(page) == DT.replace('\\item[Bravo] two', '\\item[Pa Pb] wo'), src(page)[40:])
+    # (fuzz, seed 4) Delete after a list nested at a description item's end, nothing after it: the
+    # nested list's first item stays (its words were taken out after \end{enumerate})
+    ND = WRAP('\\begin{description}\n  \\item[Alpha] one\n  \\item[] Pa\n\nPb\n\\end{description}')
+    load_doc(page, ND); click_text(page, 'Pb', 2); paste('Pp\nQq', '<ol><li>Pp</li><li>Qq</li></ol>')
+    t = src(page); key(page, 'Delete')
+    check('r5_edges: Delete after a list nested at a description item\'s end: the list as it was', '\\begin{enumerate}' in t and src(page) == t, (t[40:], src(page)[40:]))
+    # (fuzz, seed 6) a theorem whose words start with a list: "Theorem 1" first, then the list's
+    # "1." in its box and the words, on one line, as TeX sets it (the label stood left of the head)
+    load_doc(page, WRAP('\\begin{theorem}\n\\begin{enumerate}\n  \\item Pp\n  \\item Qq\n\\end{enumerate}\n\\end{theorem}', '\\newtheorem{theorem}{Theorem}\n')); settle(page, 300)
+    g = page.evaluate("""() => { const l = document.querySelector('#pages .lbl'), h = document.querySelector('#pages .thm-lead'); if (!l || !h) return null; const em = parseFloat(getComputedStyle(l).fontSize);
+      const r = document.createRange(); r.selectNodeContents(l); const lb = r.getBoundingClientRect(), hb = h.getBoundingClientRect(); return { flat: document.querySelector('#pages .it.p').textContent.replace(/\\s|\\u200B/g, ''), gap: (lb.right - hb.right) / em, dy: Math.abs(lb.bottom - hb.bottom) }; }""")
+    check('r5_edges: a list at a theorem\'s start: "Theorem 1" then "1." ending 2.5em after it, on one line, as TeX sets it', g is not None and g['flat'].startswith('Theorem11.Pp') and abs(g['gap'] - 2.5) < 0.15 and g['dy'] < 3, g)
+    # (fuzz, seed 1) a description's \item with no term and a list nested at its start: the list's
+    # bullet in the item's line where \item[] puts it (it stood in its own column, 27 pt right)
+    xs = []
+    for it in ('\\item[]', '\\item'):
+        load_doc(page, WRAP('\\begin{description}\n  \\item[Alpha] words\n  ' + it + '\\begin{itemize}\n  \\item Nn\n\\end{itemize}\n\\end{description}')); settle(page, 300)
+        xs.append(page.evaluate("""() => { const b = [...document.querySelectorAll('#pages .lbl')].find((x) => x.textContent.trim() === '•'); if (!b) return null; const r = document.createRange(); r.selectNodeContents(b); return [b.classList.contains('lbl-inline'), Math.round(r.getBoundingClientRect().left)]; }"""))
+    check('r5_edges: a description\'s \\item with no term and a list at its start: the bullet where \\item[] puts it, in the item\'s line', xs[0] and xs[0][0] and xs[0] == xs[1], xs)
+    # (fuzz, seed 1) Enter at the start of an item that a nested list opens (an empty nested item
+    # moved up by Enter): an empty item above the nested list's first, the caret before its words.
+    # It wrote a blank line after \\item, and words typed there, after a list's \\end, lost the
+    # item's label to TeX's \\@doendpe: "papa" then "• i. Cc", the page drawing "• papa"
+    load_doc(page, WRAP('\\begin{itemize}\n  \\item Nn\n\n\\begin{enumerate}\n  \\item Aa\n  \\item Bb\n  \\item \n  \\item Cc\n\\end{enumerate}\n  \\item lima\n\\end{itemize}'))
+    click_text(page, 'Bb', 2); key(page, 'ArrowDown'); key(page, 'Enter')
+    one = src(page); key(page, 'Enter'); page.keyboard.type('papa'); settle(page, 200)
+    check('r5_edges: Enter at an item\'s start that a nested list opens: an empty item above that list\'s first, no blank line after \\item', '\\item \n    \\begin{enumerate}' in one and '\\item \n    \\begin{enumerate}\n      \\item \n      \\item papaCc' in src(page) and not re.search(r'\\item[ \t]*\n[ \t]*\n', src(page)), src(page)[40:])
+    # (fuzz, seed 5) an item's own label with a list nested at its start: "Note: (a) oscar" on one
+    # line, as TeX sets it
+    load_doc(page, WRAP('\\begin{enumerate}\n  \\item Alpha\n  \\item[Note:]\n    \\begin{enumerate}\n      \\item oscar\n    \\end{enumerate}\n  \\item lima\n\\end{enumerate}')); settle(page, 300)
+    g = page.evaluate("""() => { const l = [...document.querySelectorAll('#pages .lbl')]; const n = l.find((x) => x.textContent.includes('Note')), a = l.find((x) => x.textContent.trim() === '(a)'); return n && a ? Math.abs(n.getBoundingClientRect().top - a.getBoundingClientRect().top) : null; }""")
+    check('r5_edges: an own label and a nested list\'s first label on one line', g is not None and g < 3, g)
+    # (fuzz, seed 6) a label wider than its box at the fifth level, "iii.": out to the left, on one line
+    load_doc(page, WRAP('\\begin{enumerate}\\item a\\begin{itemize}\\item b\\begin{enumerate}\\item c\\begin{itemize}\\item d\\begin{enumerate}\\item e\\item f\\item g\\end{enumerate}\\end{itemize}\\end{enumerate}\\end{itemize}\\end{enumerate}')); settle(page, 300)
+    g = page.evaluate("""() => { const l = [...document.querySelectorAll('#pages .lbl')].filter((x) => /^i+\\.$/.test(x.textContent.trim())); return l.map((x) => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(), c = x.getBoundingClientRect(); return [Math.round(c.right - parseFloat(getComputedStyle(x).paddingRight) - b.right), Math.round(b.height / parseFloat(getComputedStyle(x).fontSize) * 10) / 10]; }); }""")
+    check('r5_edges: the fifth level\'s i. ii. iii. end where their box does, each on one line', len(g) == 3 and all(abs(d) <= 1 and h < 1.6 for d, h in g), g)
+    # (fuzz, seed 5) paralist widens a numbered list's margin where its labels do not fit: at the
+    # fifth level "(a)" and \labelsep take about 1.8em, not \leftmarginv's 1em
+    load_doc(page, WRAP('\\begin{itemize}\\item a\\begin{itemize}\\item b\\begin{enumerate}\\item c\\begin{itemize}\\item d\\begin{enumerate}\\item e\\item f\\end{enumerate}\\end{itemize}\\end{enumerate}\\end{itemize}\\end{itemize}', '\\usepackage{paralist}\n')); settle(page, 300)
+    g = page.evaluate("""() => { const x = [...document.querySelectorAll('#pages .lbl')].find((l) => l.textContent.trim() === '(a)'); return x ? x.getBoundingClientRect().width / parseFloat(getComputedStyle(x).fontSize) : null; }""")
+    check('r5_edges: with paralist, the fifth level\'s "(a)" gets a margin it fits in, as paralist gives it', g is not None and 1.6 < g < 2.1, g)
+    # (fuzz, seed 3) two lists one after the other: one list's space after it and the next's before
+    # it are one, as TeX's \addvspace makes them, 0.8em, not both (an item's step is its line and
+    # 0.45em: the lists' is the line and 0.8em, where it was the line and 1.6em)
+    load_doc(page, WRAP('\\begin{itemize}\n  \\item A\n  \\item B\n\\end{itemize}\n\n\\begin{itemize}\n  \\item C\n\\end{itemize}')); settle(page, 300)
+    g = page.evaluate("""() => { const l = [...document.querySelectorAll('#pages .lbl')].map((x) => x.getBoundingClientRect().top), em = parseFloat(getComputedStyle(document.querySelector('#pages .lbl')).fontSize); return [(l[1] - l[0]) / em, (l[2] - l[1]) / em]; }""")
+    check('r5_edges: between two lists the space is one 0.8em, not a list\'s after and the next\'s before added', g and abs(g[1] - (g[0] - 0.45) - 0.8) < 0.2, g)
+    # (fuzz, seed 1) words before a list's first \item: TeX prints them above the items at the list's
+    # text margin, and so does the page; what is typed at a caret before the first \item goes in it
+    load_doc(page, WRAP('Intro.\n\\begin{enumerate}\n  oscar\n  \\item One\n  \\item Two\n\\end{enumerate}')); settle(page, 200)
+    g = page.evaluate("""() => { const sp = [...document.querySelectorAll('#pages span.t')], o = sp.find((x) => x.textContent.includes('oscar')), n = sp.find((x) => x.textContent.includes('One'));
+      return o && n ? { above: o.getBoundingClientRect().bottom <= n.getBoundingClientRect().top + 1, x: Math.round(o.getBoundingClientRect().left - n.getBoundingClientRect().left) } : null; }""")
+    check('r5_edges: words before a list\'s first \\item are drawn above its items at the text\'s margin, as TeX prints them', page_flat(page).startswith('Intro.oscar1.One') and g and g['above'] and abs(g['x']) <= 2, (page_flat(page)[:40], g))
+    for name, body, want in (('a description\'s term', '\\begin{description}\n  \\item[kilo] lima\n\\end{description}', '\\item[Xkilo] lima'), ('a bulleted item', '\\begin{itemize}\n  \\item lima\n\\end{itemize}', '\\item Xlima'),
+                             ('an empty numbered item after its set up', '\\begin{enumerate}\n  \\setcounter{enumi}{2}\n  \\item\n\\end{enumerate}', '\\item X\n')):
+        load_doc(page, WRAP(body)); settle(page, 200)
+        page.evaluate("(b) => { const s = window.rikuy.src('main.tex'); window.rikuy.restoreCaret({ f: 'main.tex', p: s.indexOf('\\\\item'), bias: 1 }); }", body)
+        settle(page, 150); page.keyboard.type('X'); settle(page, 200)
+        check('r5_edges: typed with the caret before the first \\item of %s: the words go in it, none before it' % name, want in src(page) and not re.search(r'\\begin\{\w+\}\s*(\\setcounter\{enumi\}\{2\}\s*)?X', src(page)), src(page)[40:])
+    # (fuzz, seed 1) Redo of a split gives the page back as after it: the empty paragraph between
+    for name, pre in R5_PRE:
+        d = WRAP(E3B, pre)
+        load_doc(page, d); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter'); split = src(page)
+        key(page, 'Control+z'); key(page, 'Control+y')
+        ghost = page.evaluate('!!window.rikuy.ghost')
+        page.keyboard.type('Mid'); settle(page, 200)
+        check('r5_edges (%s): Redo of a split gives its source and its empty paragraph back; what is typed goes between the halves' % name, ghost and src(page).count('Mid') == 1 and '\n\nMid\n\n' in src(page) and '\\item TwoMid' not in src(page), (ghost, src(page)[60:]))
+    load_doc(page, WRAP('\\begin{description}\n  \\item[]\n  \\item[kilo] lima\n\\end{description}')); click_text(page, 'kilo', 0); key(page, 'ArrowUp'); key(page, 'End'); key(page, 'Enter'); after = src(page)
+    key(page, 'Control+z'); key(page, 'Control+y'); page.keyboard.type('oscar'); settle(page, 200)
+    check('r5_edges: Redo of Enter on an empty first item: the empty paragraph above the list again, what is typed there', src(page).startswith(after.replace('\\begin{description}', '\noscar\n\n\\begin{description}')[:60]) and 'oscar\\item' not in src(page), src(page)[40:])
+    # (fuzz) a list or paragraphs pasted in a description's term run on in it as words
+    load_doc(page, D3); click_text(page, 'Bravo', 3); paste('Pp\nQq', '<ol><li>Pp</li><li>Qq</li></ol>')
+    check('r5_edges: a list pasted in a description\'s term: its words run on in the term, no list in the brackets', '\\item[BraPp Qqvo] words two' in src(page), src(page)[40:])
+    # (review B6) Enter on a list's only empty item keeps its comment lines
+    s = do(WRAP('Hello.\n\n\\begin{itemize}\n  % keep: the points go here\n  \\item \n\\end{itemize}\n\nTail.'), ('Tail', 0), ['ArrowUp', 'Enter'], 'X')
+    check('r5_edges: Enter on a list\'s only empty item: its comment line stays where the list stood', s == WRAP('Hello.\n\n% keep: the points go here\n\nX\n\nTail.'), s[30:])
+    # (fuzz) Enter in the blank lines between the halves of a split list writes no \item there
+    s = do(WRAP('\\begin{enumerate}\n  \\item One\n  \\item \n\\end{enumerate}\n\n\\begin{enumerate}[resume]\n  \\item Two\n\\end{enumerate}', EI), ('Two', 0), ['ArrowUp', 'Enter', 'Enter'], 'Z')
+    check('r5_edges: Enter on an empty last item before the list\'s second half, then Enter: no \\item outside a list', s.count('\\item') == 2 and '\\item Z' not in s and 'Z' in s, s[30:])
+    load_doc(page, E3); click_text(page, 'Two', 1); paste('X\nY', '<ol><li>X</li><li>Y</li></ol>')
+    check('r5_edges: pasted inside an item\'s words: the item split round the pasted items', src(page) == E3.replace('\\item Two\n', '\\item TX\n  \\item Y\n  \\item wo\n'), src(page)[40:])
+
+
+FUZZ_KINDS = (
+    ('itemize', '\\begin{itemize}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{itemize}', ''),
+    ('enumerate', '\\begin{enumerate}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{enumerate}', ''),
+    ('description', '\\begin{description}\n  \\item[Alpha] words\n  \\item[Bravo] words\n  \\item[Charlie] words\n  \\item[Delta] words\n\\end{description}', ''),
+    # items with labels of their own, which step no counter (a word: a "*" made words by Backspace
+    # starts a line of TeX's text as a label would)
+    ('own labels', '\\begin{enumerate}\n  \\item Alpha words\n  \\item[Note:] Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{enumerate}', ''),
+    # a list nested at an empty item's start, a comment line and one ending an item
+    ('nested', '\\begin{enumerate}\n  \\item Alpha words\n  \\item \n    \\begin{enumerate}\n      \\item Bravo words\n    \\end{enumerate}\n  % a note of the author\'s\n  \\item Charlie words % why\n  \\item Delta words\n\\end{enumerate}', ''),
+    # in a theorem
+    ('theorem', '\\begin{theorem}\nSay.\n\\begin{enumerate}\n  \\item Alpha words\n  \\item Bravo words\n  \\item Charlie words\n  \\item Delta words\n\\end{enumerate}\n\\end{theorem}', '\\newtheorem{theorem}{Theorem}\n'))
+FUZZ_ACTS = ['Enter', 'Enter', 'Backspace', 'Backspace', 'Delete', 'Tab', 'Shift+Tab', 'type', 'type', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'ArrowLeft', 'paste', 'splitgrow', 'splitgrow', 'seldel', 'seldel', 'pastenest', 'selpaste', 'selpaste', 'reject']
+# a split by Enter twice at an item's end, words typed between, then the item above grown by one
+SPLITGROW = ['End', 'Enter', 'Enter', 'type', 'ArrowUp', 'ArrowUp', 'End', 'Enter', 'type']
+LABEL = re.compile(r'^(\(?\d{1,3}[.)]|\([a-z]{1,4}\)|[ivxlc]{1,6}\.|[A-Z]\.|[•–∗·*])$')
+
+
+def split_labels(tok):
+    """pypdf's word of labels set side by side with no space between, "iii.A." (an empty item a
+    nested list's empty first item opens): the labels, or [tok]"""
+    out, rest = [], tok
+    while rest:
+        m = re.match(r'\(?\d{1,3}[.)]|\([a-z]{1,4}\)|[ivxlc]{1,6}\.|[A-Z]\.|[•–∗·*]', rest)
+        if not m: return [tok]
+        out.append(m.group(0)); rest = rest[m.end():]
+    return out
+
+
+def page_labels(page):
+    """The page's bullets and numbers (and \\item[*]), in reading order: [(text, line)], the labels
+    one line of TeX sets side by side sharing a line number"""
+    xs = page.evaluate("[...document.querySelectorAll('#pages .lbl')].map((x) => { const r = x.getBoundingClientRect(); return [x.textContent.trim(), r.top, r.left]; })")
+    xs = sorted([x for x in xs if LABEL.match(x[0])], key=lambda x: (round(x[1]), x[2]))
+    out, line, top = [], -1, None
+    for t, y, _ in xs:
+        if top is None or abs(y - top) > 4: line += 1; top = y
+        out.append((t, line))
+    return out
+
+
+def pdf_labels(pdf):
+    """The same of TeX's PDF: pypdf's text with its places, read line by line (2 pt apart), each
+    line's labels the tokens at its start that are labels ("2. (a) Sub": 2. and (a) on one line)"""
+    from pypdf import PdfReader
+    out, line = [], -1
+    for pg in PdfReader(io.BytesIO(pdf)).pages:
+        xs = []
+        pg.extract_text(visitor_text=lambda t, cm, tm, fd, fs: xs.append((t, tm[5] * cm[3] + cm[5], tm[4] * cm[0] + cm[4])) if t.strip() else None)
+        rows = []
+        for t, y, x in sorted(xs, key=lambda q: (-q[1], q[2])):
+            if rows and abs(rows[-1][0] - y) <= 2: rows[-1][1].append(t)
+            else: rows.append([y, [t]])
+        for _, ts in rows:
+            line += 1
+            # (a description's term may stand first, "Term 1. Sub": skipped up to the labels after
+            # it; a theorem's head, "Theorem 1.", whose number is no label, too: a list at the
+            # theorem's start has its first label after it, "Theorem 1. 1. Pp", as the page does)
+            toks, seen = [x for w in ' '.join(ts).split() for x in split_labels(w)], False
+            if toks[:1] == ['Theorem']: toks = toks[2:]
+            for i, tok in enumerate(toks):
+                if LABEL.match(tok): seen = True; out.append((tok, line))
+                elif seen or i > 2: break
+    # (the lines numbered from the first with a label, as the page's are)
+    first = out[0][1] if out else 0
+    seen, n, res = {}, -1, []
+    for t, ln in out:
+        if ln not in seen: n += 1; seen[ln] = n
+        res.append((t, seen[ln]))
+    return res
+
+
+def page_label_places(page):
+    """Where the page draws the first label of each line: [(text, x, y, row)] in pt from the page's
+    corner (x of the label's first glyph, y of its bottom), the page's px made pt by its width;
+    row: the label's line among all the first page's lines with words, labels or a page number"""
+    return page.evaluate("""() => { const pg = document.querySelector('#pages .page'), P = pg.getBoundingClientRect(), k = (P.width / (window.rikuy.paperWidthPt ? window.rikuy.paperWidthPt() : 612));
+      const ys = [], w = document.createTreeWalker(pg, NodeFilter.SHOW_TEXT);
+      for (let n; (n = w.nextNode());) { if (!n.data.replace(/[\\u200B\\uFEFF]/g, '').trim()) continue; const r = document.createRange(); r.selectNodeContents(n);
+        for (const b of r.getClientRects()) if (b.width > 0.5 && b.height > 0.5) ys.push((b.bottom - P.top) / k); }
+      ys.sort((a, b) => a - b); const rows = []; for (const y of ys) if (!rows.length || y - rows[rows.length - 1] > 3) rows.push(y);
+      // (a theorem's head: a label on its line stands after "Theorem 1.", where pypdf gives the row's
+      // first words, the head's, and no place for the label)
+      const heads = [...pg.querySelectorAll('[data-thm="1"]')].map((h) => { const n = [...h.querySelectorAll('*'), h].map((e) => [...e.childNodes].find((c) => c.nodeType === 3 && /\\S/.test(c.data))).find(Boolean); if (!n) return null; const r = document.createRange(); r.selectNodeContents(n); return (r.getBoundingClientRect().bottom - P.top) / k; }).filter((y) => y != null);
+      const out = []; let top = null;
+      for (const x of pg.querySelectorAll('.lbl')) {
+        // (the first label of each line: where that is words, an own label \\item[Note:] beside a
+        // nested list's, or a bullet after a description's term with words, pypdf gives no place)
+        const r0 = x.getBoundingClientRect(); if (top != null && Math.abs(r0.top - top) <= 4) continue; top = r0.top;
+        const t = x.textContent.trim(), pv = x.previousElementSibling;
+        if (x.classList.contains('lbl-inline') && pv && pv.textContent.replace(/\\u200B/g, '').trim()) continue;
+        if (!/^(\\(?\\d{1,3}[.)]|\\([a-z]{1,4}\\)|[ivxlc]{1,6}\\.|[A-Z]\\.|[•–∗·*])$/.test(t)) continue;
+        const n = [...x.querySelectorAll('*'), x].map((e) => [...e.childNodes].find((c) => c.nodeType === 3 && c.data.trim())).find(Boolean); if (!n) continue;
+        const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(), y = (b.bottom - P.top) / k;
+        if (heads.some((q) => Math.abs(q - y) < 3)) continue;
+        out.push([t, (b.left - P.left) / k, y, rows.filter((q) => q < y - 3).length]); }
+      return out; }""")
+
+
+def pdf_label_places(pdf):
+    """The same of TeX's PDF: each line's first label, its x, its baseline's y from the top, pt,
+    and its line among all the first page's lines"""
+    from pypdf import PdfReader
+    out = []
+    for pg in PdfReader(io.BytesIO(pdf)).pages[:1]:
+        H = float(pg.mediabox.height)
+        xs = []
+        pg.extract_text(visitor_text=lambda t, cm, tm, fd, fs: xs.append((t, tm[5] * cm[3] + cm[5], tm[4] * cm[0] + cm[4])) if t.strip() else None)
+        rows = []
+        for t, y, x in sorted(xs, key=lambda q: (-q[1], q[2])):
+            if rows and abs(rows[-1][0] - y) <= 2: rows[-1][1].append((t, x))
+            else: rows.append([y, [(t, x)]])
+        for i, (y, ts) in enumerate(rows):
+            tok = split_labels(ts[0][0].split()[0])[0] if ts[0][0].split() else ''
+            if LABEL.match(tok): out.append((tok, ts[0][1], H - y, i))
+    return out
+
+
+def places_agree(a, b, tx=5.0, ty=8.0):
+    """Whether two lists of (text, x, y, row) agree: the same labels; each line's x, from the
+    first's, within tx (a label a level off is 18 pt off; a bullet's glyph, set flush right, is up
+    to 3 pt wider on the page than \\textbullet); between two labels, as many lines of words as TeX
+    sets (a line the page added or left out); and, between two labels of one column on lines next
+    to each other, the step down within ty (the page's list spacing is within 7 pt of TeX's
+    itemsep, parsep and topsep: seen 3 pt between items, 7 between lists). Over lines of words
+    between, the page's spacing is not TeX's by depth (3 pt an item short at the first level), so
+    the steps there are the lines' count, not their sum"""
+    if [t for t, *_ in a] != [t for t, *_ in b] or not a:
+        return [t for t, *_ in a] == [t for t, *_ in b]
+    for i in range(1, len(a)):
+        if abs((a[i][1] - a[0][1]) - (b[i][1] - b[0][1])) > tx: return False
+        if a[i][3] - a[i - 1][3] != b[i][3] - b[i - 1][3]: return False
+        if abs(a[i][1] - a[i - 1][1]) < 2 and abs(b[i][1] - b[i - 1][1]) < 2 and b[i][3] - b[i - 1][3] == 1 and abs((a[i][2] - a[i - 1][2]) - (b[i][2] - b[i - 1][2])) > ty: return False
+    return True
+
+
+def page_numbers(page):
+    """The page's numbers 1., 2., ... of its leftmost column (a numbered list's first level), in
+    reading order; a column by the labels' right edges, as they are set flush right ("10." starts
+    further left than "9.")"""
+    xs = page.evaluate("""() => [...document.querySelectorAll('#pages .lbl')].map((x) => { const r = document.createRange(); r.selectNodeContents(x); return [x.textContent.trim(), r.getBoundingClientRect().right]; })""")
+    ar = [(int(t[:-1]), x) for t, x in xs if re.match(r'^\d+\.$', t)]
+    x0 = min((x for _, x in ar), default=0)
+    return [n for n, x in ar if abs(x - x0) < 4]
+
+
+def word_numbers(nums, restarts=None):
+    """Word's oracle for one list split and grown however: its first level's numbers run on by one
+    from each 1, and the split and the item grown made no new 1 (restarts: the 1s before; a list
+    pasted after the list, its own, starts at 1 and stays so)"""
+    return (not nums or nums[0] == 1) and all(y == x + 1 or y == 1 for x, y in zip(nums, nums[1:])) and (restarts is None or nums.count(1) == restarts)
+
+
+def r5_fuzz(page):
+    """(round 5) Random keys over lists: bulleted, numbered and description lists, items with labels
+    of their own, a list nested at an empty item's start with comments, a list in a theorem, each
+    with LaTeX's own lists, enumitem, the enumerate package and paralist. Keys: Enter, Backspace,
+    Delete, Tab, Shift+Tab, a word typed, the arrows, Home and End, a numbered list pasted, and a
+    split by Enter twice with the item above grown after it; fixed seeds (seeds=1,2 on the command
+    line, RIKUY_FUZZ_STEPS). After each key that changes the source, Undo gives the source before
+    it byte for byte and Redo the one after. Word's numbers: a numbered list's first level runs 1,
+    2, 3 whatever was split or grown. Where dist/tex exists, each run's source compiles (pdfLaTeX,
+    XeLaTeX and LuaLaTeX in turn) and TeX prints the page's labels one by one, each on the line it
+    shares with the others as the page draws it (the text, labels and all, as well)."""
+    import random
+    arg = [x for x in sys.argv[1:] if x.startswith('seeds=')]
+    seeds = [int(x) for x in (arg[0][6:].split(',') if arg else os.environ.get('RIKUY_FUZZ_SEEDS', '1 2').split())]
+    steps = int(os.environ.get('RIKUY_FUZZ_STEPS', '10'))
+    tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')) and not os.environ.get('LISTS_NO_PDF')
+    if tex: page.set_default_timeout(900000)
+    words = iter('kilo lima mike oscar papa quebec romeo sierra tango victor whiskey xray yankee zulu'.split() * 400)
+    bad_undo, bad_tex, bad_word, runs = [], [], [], 0
+    def paste_ol(html='<ol><li>Pp</li><li>Qq</li></ol>', text='Pp\nQq'):
+        page.evaluate("""([h, t]) => { const dt = new DataTransfer(); dt.setData('text/plain', t); dt.setData('text/html', h);
+          document.getElementById('pages').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }""", [html, text])
+        settle(page, 400)
+    bad_pair = []
+    for seed in seeds:
+        for pn, pre in R5_PRE:
+            for kind, body, kpre in FUZZ_KINDS:
+                R = random.Random('%d %s %s' % (seed, pn, kind))
+                load_doc(page, WRAP(body, pre + kpre)); click_text(page, R.choice(['Alpha', 'Bravo', 'Charlie', 'Delta']), R.choice([0, 3, 5]))
+                # (a third of the runs track their changes from here)
+                tracking = R.random() < 0.34
+                if tracking: page.evaluate("() => { const g = window.rikuy; g.setBase({ t: Date.now(), label: 'Opened', files: new Map(g.files), track: true }); }"); settle(page, 150)
+                log, prev, numbered = [], '', kind in ('enumerate', 'own labels', 'theorem')
+                for _ in range(steps):
+                    a = R.choice(FUZZ_ACTS)
+                    if a == 'type' and prev == 'type': a = 'Enter'
+                    # (seldel: a selection by Shift and the arrows or End, one to three keys, deleted)
+                    # (selpaste: the same selection, a numbered list or two paragraphs pasted over it;
+                    # reject: one tracked change put back, where the run tracks changes)
+                    sel = [R.choice(['Shift+ArrowDown', 'Shift+ArrowUp', 'Shift+End', 'Shift+ArrowRight']) for _ in range(R.randint(1, 3))]
+                    if a == 'splitgrow' and numbered: ones = page_numbers(page).count(1)
+                    seq = SPLITGROW if a == 'splitgrow' else sel + [R.choice(['Backspace', 'Delete'])] if a == 'seldel' else sel + [R.choice(['paste', 'pastepar'])] if a == 'selpaste' else [a]
+                    for k in seq:
+                        before = src(page)
+                        if k == 'type': page.keyboard.type(next(words)); settle(page, 200)
+                        elif k == 'paste': paste_ol()
+                        elif k == 'pastenest': paste_ol('<ul><li>Nn<ol><li>Aa</li><li>Bb</li><li>Cc</li></ol></li></ul>', 'Nn\nAa\nBb\nCc')
+                        elif k == 'pastepar': paste_ol('<p>Pa</p><p>Pb</p>', 'Pa\n\nPb')
+                        elif k == 'reject':
+                            # (as the Reject button does it: the change with those its edit made with
+                            # it; only where the run tracks, its base being the run's opening source)
+                            i = R.randint(0, 9)
+                            if tracking: page.evaluate('(i) => { const g = window.rikuy, cs = g.currentChanges(); if (cs.length) g.rejectChanges(g.changeGroup(cs[i % cs.length]), null, true); }', i); settle(page, 250)
+                        else: key(page, k)
+                        after, prev = src(page), k
+                        log.append(k)
+                        if after == before: continue
+                        # (a save and its \setcounter, always both or neither: keepSavedPairs)
+                        if any(after.count('\\xdef\\rkenum' + r + '{') != after.count('{\\rkenum' + r + '}') for r in ('i', 'ii', 'iii', 'iv')): bad_pair.append((seed, pn, kind, ' '.join(log), after[-240:]))
+                        key(page, 'Control+z')
+                        if src(page) != before: bad_undo.append(('undo', seed, pn, kind, ' '.join(log), src(page)[-160:]))
+                        key(page, 'Control+y')
+                        if src(page) != after: bad_undo.append(('redo', seed, pn, kind, ' '.join(log))); load_doc(page, after)
+                    if a == 'splitgrow' and numbered and not word_numbers(page_numbers(page), ones):
+                        bad_word.append((seed, pn, kind, ' '.join(log), ones, page_numbers(page)))
+                runs += 1
+                if not tex: continue
+                # (the page as it draws the run's source, opened afresh: the empty paragraph Enter
+                # last showed, a place for the caret TeX has no line for, is not drawn then)
+                final = src(page)
+                eng = ('pdflatex', 'xelatex', 'lualatex')[runs % 3]
+                load_doc(page, ('% !TeX program = ' + eng + '\n' if eng != 'pdflatex' else '') + final); settle(page, 200)
+                drawn, labs, places = re.sub(r'\d+$', '', page_flat(page)), page_labels(page), page_label_places(page)
+                r = page.evaluate("""async () => { const r = await window.rikuy.api.compile(); let s = ''; if (r.pdf) for (let i = 0; i < r.pdf.length; i += 8192) s += String.fromCharCode(...r.pdf.subarray(i, i + 8192));
+                  return { ok: r.ok, pdf: s ? btoa(s) : '', errs: r.problems.filter((x) => x.severity === 'error').map((x) => x.message) }; }""")
+                pdf = base64.b64decode(r['pdf']) if r['pdf'] else b''
+                from pypdf import PdfReader
+                flat = re.sub(r'\d+$', '', re.sub(r'\s+', '', ''.join(pg.extract_text() for pg in PdfReader(io.BytesIO(pdf)).pages))) if pdf else ''
+                tl = pdf_labels(pdf) if pdf else []
+                # (the text without its full stops: pypdf drops the one after a theorem's number; and
+                # where: each line's first label across and down, as the page drew it)
+                pp, tp = places, pdf_label_places(pdf) if pdf else []
+                if not r['ok'] or r['errs'] or tl != labs or flat.replace('.', '') != drawn.replace('.', '') or not places_agree(pp, tp):
+                    bad_tex.append((seed, pn, kind, eng, ' '.join(log), r['errs'][:2], labs, tl, drawn[:100], flat[:100], [(t, round(x), round(y), n) for t, x, y, n in pp], [(t, round(x), round(y), n) for t, x, y, n in tp]))
+    check('r5_fuzz: Undo gives each key\'s source back byte for byte and Redo the key (%d runs of %d actions)' % (runs, steps), not bad_undo, bad_undo[:3])
+    check('r5_fuzz: a numbered list split and grown numbers on as Word\'s: 1, 2, 3 at its first level, no new 1', not bad_word, bad_word[:3])
+    check('r5_fuzz: no key leaves a save without its \\setcounter or the other way', not bad_pair, bad_pair[:3])
+    if tex:
+        check('r5_fuzz: every run compiles and TeX prints the page\'s labels one by one on the lines the page draws them, its text too (%d runs)' % runs, not bad_tex, bad_tex[:2])
+        page.set_default_timeout(30000)
 
 
 def r2_phone(p, w, h, dark=False):
@@ -1101,12 +1672,12 @@ def r5_pifont2(page):
 
 def run_all():
     # (names on the command line run those parts alone: r2, r2_pdf, phones, review, ...)
-    only = set(sys.argv[1:])
+    only = set(x for x in sys.argv[1:] if '=' not in x)
     want = lambda n: not only or n in only
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested, r5_pifont, r5_pifont2):
-            if not want(f.__name__): continue
+        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested, r5_pifont, r5_pifont2, r5_split, r5_edges, r5_fuzz):
+            if not want(f.__name__) or (f is r5_fuzz and 'r5_fuzz' not in only): continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])
         check('no page errors', not [e for e in errors if 'tree.wasm' not in e and 'TeX' not in e], errors[:4])

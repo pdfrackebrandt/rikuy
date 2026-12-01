@@ -705,10 +705,18 @@ body.pdf-on #pdfpane { display: flex; }
 .al-right { text-align: right; }
 /* (sides are named by the way the text runs, inline-start and inline-end: left and right in a
    left to right paragraph, mirrored in one that carries dir="rtl") */
-.it.deep { padding-inline-start: calc(var(--depth) * 2.5em); }
+.it.deep { padding-inline-start: var(--ind, calc(var(--depth) * 2.5em)); }
 .it.split-b .lbl, .it.split-b .envtag { display: none; }
-.lbl { text-align-last: end; position: absolute; top: 0; inset-inline-start: calc((var(--depth, 1) - 1) * 2.5em); width: 2.5em; padding-inline-end: .5em; text-align: end; text-indent: 0; box-sizing: border-box; user-select: none; }
+.lbl { text-align-last: end; position: absolute; top: 0; inset-inline-start: var(--lab-in, calc((var(--depth, 1) - 1) * 2.5em)); width: var(--lab-w, 2.5em); padding-inline-end: .5em; text-align: end; text-indent: 0; box-sizing: border-box; user-select: none; }
 .lbl-bib { width: 2.2em; }
+/* (a label wider than its box, "iii." in a fifth level's 0.5em, runs out to the left as TeX's
+   \llap sets it, on one line: it ran out to the right, in two lines) */
+.lbl:not(.lbl-inline):not(.dlbl-outer):not(.lbl-bib) { display: flex; justify-content: flex-end; white-space: nowrap; }
+.lbl.dlbl-outer { width: auto; text-align: start; text-align-last: auto; padding-inline-end: 0; font-weight: bold; user-select: text; }
+.lbl.lbl-inline { position: static; display: inline-block; padding: 0; margin-inline-end: .5em; text-indent: 0; }
+.it.p[data-ctx="li"] .dlbl.dlbl-outer { margin-inline-start: 0; }
+/* (an empty term takes no room, as TeX's: the label after it stands where TeX sets it) */
+.dlbl-outer .ph { min-width: 0; }
 .dlbl { font-weight: bold; }
 .it.p[data-ctx="li"] .dlbl { margin-inline-start: -1.6em; }
 .pad-after { padding-bottom: .8em; }

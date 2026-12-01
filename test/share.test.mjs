@@ -1,12 +1,19 @@
 // Share links, comments in the source and the three way merge (src/share.js).
 import assert from 'node:assert/strict';
-import { packShare, unpackShare, shareParam, texParam, unpackTex, findComments, commentEdit, stripComments, merge3, mergeProjects, commentOnly, base32, unbase32, parseCommentLine, commentBodyAt, wideSaid } from '../src/share.js';
+import { packShare, unpackShare, shareParam, texParam, unpackTex, findComments, commentEdit, stripComments, merge3 as merge3_, mergeProjects as mergeProjects_, commentOnly, base32, unbase32, parseCommentLine, commentBodyAt, wideSaid } from '../src/share.js';
 import { changes } from '../src/diff.js';
 import { TeXEngine } from '../src/tex.js';
 import { graphShort, graphWhole, graphHtml, readGraph, OTHER_VERSION } from '../src/graph.js';
 
 import zlib from 'node:zlib';
 import { llms, llmsFull, robots, sitemap, structured } from '../build/app.mjs';
+import fs from 'node:fs';
+
+// Every merge with a conflict is kept, so test/share.py's merges_compile compiles each result in
+// the page (RIKUY_MERGE_OUT names the file): a conflict must leave a text TeX takes
+const conflicts = [];
+const merge3 = (...a) => { const r = merge3_(...a); if (!r.clean) conflicts.push(r.text); return r; };
+const mergeProjects = (...a) => { const r = mergeProjects_(...a); for (const f of r.conflicts) if (/\.tex$/.test(f) && typeof r.files.get(f) === 'string') conflicts.push(r.files.get(f)); return r; };
 
 let n = 0;
 const ok = (name, f) => Promise.resolve(f()).then(() => { n++; }, (e) => { console.error('FAIL', name); throw e; });
@@ -501,6 +508,24 @@ await ok('a conflict that would split a pair takes the lines up to its other hal
   assert.equal(wideSaid(new Map()), '');
 });
 
+await ok('a conflict never ends one environment with another\'s \\end: an itemize made enumerate on one side, its first item changed on the other (review V5-A)', () => {
+  // (each environment closed by its own name, in order)
+  const named = (t) => { const st = []; for (const [, k, x] of t.matchAll(/\\(begin|end)\s*\{([^{}\n]*)\}/g)) { if (k === 'begin') st.push(x); else if (st.pop() !== x) return false; } return !st.length; };
+  const D = (b) => '\\documentclass{article}\n\\begin{document}\n' + b + '\\end{document}\n';
+  for (const [b, m, t] of [
+    [D('\\begin{itemize}\n\\item First item here\n\\item Second item\n\\end{itemize}\n'), D('\\begin{enumerate}\n\\item Firstly item here with $x$\n\\item Second item\n\\end{enumerate}\n'), D('\\begin{itemize}\n\\item Primary item here\n\\item Second item\n\\end{itemize}\n')],
+    [D('\\begin{itemize}\\item First item here\n\\item Second item\n\\end{itemize}\n'), D('\\begin{enumerate}\\item Firstly item here with $x$\n\\item Second item\n\\end{enumerate}\n'), D('\\begin{itemize}\\item Primary item here\n\\item Second item\n\\end{itemize}\n')],
+    // the last item changed on both sides, the list renamed on mine: the \end line in the conflict
+    [D('\\begin{itemize}\n\\item One\n\\item Last item here\n\\end{itemize}\n'), D('\\begin{enumerate}\n\\item One\n\\item Lastly item here with $y$\n\\end{enumerate}\n'), D('\\begin{itemize}\n\\item One\n\\item Final item here\n\\end{itemize}\n')],
+    // a quote made a quotation round a paragraph whose words both changed
+    [D('\\begin{quote}\nAlpha beta gamma.\n\\end{quote}\n'), D('\\begin{quotation}\nAlpha BETA gamma.\n\\end{quotation}\n'), D('\\begin{quote}\nAlpha Beta gamma.\n\\end{quote}\n')],
+  ]) {
+    const r = merge3(b, m, t);
+    assert.equal(r.clean, false, m);
+    assert.ok(named(r.text), JSON.stringify(r.text));
+  }
+});
+
 await ok('a comment line\'s own words start after its head\'s colon, not one in the quoted words (R4)', () => {
   const l = '% comment (Ana) on "ratio: two": Check this';
   assert.equal(l.slice(commentBodyAt(l)), 'Check this');
@@ -555,3 +580,4 @@ await ok('the worker that compiled a document from a link is let go before anyth
 });
 
 console.log(n + '/' + n + ' passed');
+if (process.env.RIKUY_MERGE_OUT) fs.writeFileSync(process.env.RIKUY_MERGE_OUT, JSON.stringify([...new Set(conflicts)]));
