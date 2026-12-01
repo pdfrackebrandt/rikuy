@@ -1282,8 +1282,10 @@ def code_fuzz(page):
     byte for byte; no _, ^, #, & or % is left bare in the prose (a body with no formula or
     comment); with dist/tex a sample of the results compiles. The seed is CODE_FUZZ_SEED, or
     the commit's (GITHUB_SHA), printed with a failure so it is found again; and always 153620966,
-    whose Shift+End and paste from the code's start wrote p_q raw into the paragraph."""
-    seeds = [int(os.environ['CODE_FUZZ_SEED'])] if os.environ.get('CODE_FUZZ_SEED') else [153620966, int((os.environ.get('GITHUB_SHA') or '4')[:8], 16)]
+    whose Shift+End and paste from the code's start wrote p_q raw into the paragraph, and 432233,
+    whose paste over a selection from a run's start into the next paragraph cut the run's opening
+    and left its code's % in the prose (the guard's two edits overlapping)."""
+    seeds = [int(os.environ['CODE_FUZZ_SEED'])] if os.environ.get('CODE_FUZZ_SEED') else [153620966, 432233, int((os.environ.get('GITHUB_SHA') or '4')[:8], 16)]
     for seed in seeds:
         code_fuzz_seed(page, seed)
 

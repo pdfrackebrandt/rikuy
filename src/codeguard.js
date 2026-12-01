@@ -194,7 +194,8 @@ export function keepCodeSyntax(files, edits, o = {}) {
     const x0 = mine[0];
     if (o.typing && mine.length === 1 && x0.s === x0.e && x0.t === '{' && codeRuns(src, x0.s, x0.s).some((R) => R.bal && R.is <= x0.s && x0.s <= R.ie)) continue;
     let t = src.slice(lo, hi);
-    for (const x of [...mine].sort((a, b) => b.s - a.s)) t = t.slice(0, x.s - lo) + x.t + t.slice(x.e - lo);
+    // (in App.commit's order: a range before an insertion at its start)
+    for (const x of [...mine].sort((a, b) => b.s - a.s || b.e - a.e)) t = t.slice(0, x.s - lo) + x.t + t.slice(x.e - lo);
     const A = intact(src, lo, hi), B = intact(t, 0, t.length);
     if (A.closed && (!B.closed || A.net !== B.net)) return { edits: [], moved: null, why: o.typing ? 'That would break the inline code here: its closing character or a brace in it would go.' : 'This cannot reach into inline code, which is printed as it is typed: select the words beside it.' };
   }
@@ -227,10 +228,40 @@ function guardStep(files, edits) {
     out.push(...g); pairs.push([o, g]);
   });
   if (!changed) return { edits, moved: null };
+  // (edits of the step that now overlap, an insertion in the code of a run another edit grew to
+  // take whole: one edit, their texts in the order of their places. Apart, the insertion was
+  // made first and the run's taking then cut through its syntax: p_q pasted over a selection from
+  // a run's start into the next paragraph left the code's "% q}" in the prose, a comment)
+  // (as intervals: ranges sorted by their start merge while they overlap the cluster so far, whose
+  // end is the furthest any of them reaches; an insertion folds into the cluster it lies strictly
+  // inside, one at a cluster's edge stays apart, as App.commit makes it in its place. Compared with
+  // the last edit alone, an insertion at a range's start hid that range from an edit inside it)
+  const byPos = (x, y) => (x.f < y.f ? -1 : x.f > y.f ? 1 : 0) || x.s - y.s || x.e - y.e;
+  const groups = [];
+  for (const x of out.filter((z) => z.e > z.s).sort(byPos)) {
+    const G = groups[groups.length - 1];
+    if (G && G.f === x.f && x.s < G.e) { G.of.push(x); G.e = Math.max(G.e, x.e); } else groups.push({ f: x.f, s: x.s, e: x.e, of: [x] });
+  }
+  for (const x of out.filter((z) => z.e === z.s)) {
+    const G = groups.find((g) => g.f === x.f && g.s < x.s && x.s < g.e);
+    if (G) G.of.push(x); else groups.push({ f: x.f, s: x.s, e: x.e, of: [x] });
+  }
+  const home = new Map();
+  if (groups.length < out.length) {
+    out.splice(0, out.length, ...groups.map((G) => {
+      if (G.of.length === 1) return G.of[0];
+      // (the members' texts in the order of their places, an insertion before a range at its place)
+      const of = G.of.sort(byPos), ed = { ...of[0], s: G.s, e: G.e, t: '' };
+      for (const x of of) { home.set(x, { x: ed, off: ed.t.length }); ed.t += x.t; }
+      return ed;
+    }));
+  }
   // a place in the text as the old edits write it: through the old edits back to the source (or
   // into an edit's inserted text), then forward through the new ones
   const moved = (f, p) => {
-    const old = pairs.filter(([o]) => o.f === f).sort((x, y) => x[0].s - y[0].s);
+    // (an insertion before a range that starts where it does: App.commit makes the range first,
+    // so the inserted text stands there)
+    const old = pairs.filter(([o]) => o.f === f).sort((x, y) => x[0].s - y[0].s || x[0].e - y[0].e);
     let shift = 0, src = null, inT = null;
     for (const [o, g] of old) {
       const s2 = o.s + shift;
@@ -239,10 +270,11 @@ function guardStep(files, edits) {
       shift += o.t.length - (o.e - o.s);
     }
     if (!inT && src == null) src = p - shift;
-    const neu = out.filter((x) => x.f === f).sort((x, y) => x.s - y.s);
+    const neu = out.filter((x) => x.f === f).sort((x, y) => x.s - y.s || x.e - y.e);
+    const y = inT && inT.g.find((z) => z.t), H = y && (home.get(y) || { x: y, off: 0 });
     let d = 0;
     for (const x of neu) {
-      if (inT && inT.g.includes(x) && x.t) return x.s + d + inT.k;
+      if (H && x === H.x) return x.s + d + H.off + inT.k;
       if (!inT && src < x.s) break;
       if (!inT && src < x.e) return x.s + d + x.t.length;
       d += x.t.length - (x.e - x.s);
