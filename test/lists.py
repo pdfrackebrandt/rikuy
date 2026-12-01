@@ -1270,6 +1270,13 @@ def r5_edges(page):
     g = page.evaluate("""() => { const l = document.querySelector('#pages .lbl'), h = document.querySelector('#pages .thm-lead'); if (!l || !h) return null; const em = parseFloat(getComputedStyle(l).fontSize);
       const r = document.createRange(); r.selectNodeContents(l); const lb = r.getBoundingClientRect(), hb = h.getBoundingClientRect(); return { flat: document.querySelector('#pages .it.p').textContent.replace(/\\s|\\u200B/g, ''), gap: (lb.right - hb.right) / em, dy: Math.abs(lb.bottom - hb.bottom) }; }""")
     check('r5_edges: a list at a theorem\'s start: "Theorem 1." then "1." ending 2.5em after it, on one line, as TeX sets it', g is not None and g['flat'].startswith('Theorem1.1.Pp') and abs(g['gap'] - 2.5) < 0.15 and g['dy'] < 3, g)
+    # (fuzz, seed 1) a description's \item with no term and a list nested at its start: the list's
+    # bullet in the item's line where \item[] puts it (it stood in its own column, 27 pt right)
+    xs = []
+    for it in ('\\item[]', '\\item'):
+        load_doc(page, WRAP('\\begin{description}\n  \\item[Alpha] words\n  ' + it + '\\begin{itemize}\n  \\item Nn\n\\end{itemize}\n\\end{description}')); settle(page, 300)
+        xs.append(page.evaluate("""() => { const b = [...document.querySelectorAll('#pages .lbl')].find((x) => x.textContent.trim() === '•'); if (!b) return null; const r = document.createRange(); r.selectNodeContents(b); return [b.classList.contains('lbl-inline'), Math.round(r.getBoundingClientRect().left)]; }"""))
+    check('r5_edges: a description\'s \\item with no term and a list at its start: the bullet where \\item[] puts it, in the item\'s line', xs[0] and xs[0][0] and xs[0] == xs[1], xs)
     # (fuzz, seed 5) an item's own label with a list nested at its start: "Note: (a) oscar" on one
     # line, as TeX sets it
     load_doc(page, WRAP('\\begin{enumerate}\n  \\item Alpha\n  \\item[Note:]\n    \\begin{enumerate}\n      \\item oscar\n    \\end{enumerate}\n  \\item lima\n\\end{enumerate}')); settle(page, 300)

@@ -2921,12 +2921,14 @@ class Builder {
       // keys acted on this item. A description's term too: TeX sets "Term 1. Sub" on one line)
       const firstP = its[0] && its[0].type === 'p' && !its[0].li ? its[0] : null;
       // (an item's own label too, \item[Note:]: TeX sets "Note: (a) oscar" on one line)
-      const nestedP = !firstP && (kind === 'desc' ? !!optA : true) && its[0] && its[0].type === 'p' && its[0].li && its[0].label && its[0].labelKind !== 'desc' ? its[0] : null;
+      // (a description's \item with no term too: TeX's label is the empty term then, as \item[]'s,
+      // and the nested list's first label in its line; it stood in its own column, 27 pt right)
+      const nestedP = !firstP && its[0] && its[0].type === 'p' && its[0].li && its[0].label && its[0].labelKind !== 'desc' ? its[0] : null;
       const itemEnd = it.nodes.length ? it.nodes[it.nodes.length - 1].e : it.cmd.e;
       const meta = { kind, itemS: it.cmd.s, itemE: itemEnd, listS: nd.s, listE: nd.e, cmdE: it.cmd.e, empty: !its.length };
       if (lm) for (const x of its) if (x.lmPad == null) { x.lmPad = lm.text; if (x === firstP) x.lm = lm; }
       if (firstP) { firstP.label = label; firstP.labelKind = kind; firstP.li = meta; firstP.indent = false; }
-      else if (nestedP) nestedP.outer = [{ label, labelKind: kind, depth, lm, lmChain }, ...(nestedP.outer || [])];
+      else if (nestedP) nestedP.outer = [{ label: label || [], labelKind: kind, depth, lm, lmChain }, ...(nestedP.outer || [])];
       else {
         let php = optA ? optA.e : it.cmd.ne;
         if (ctx.src[php] === ' ') php++;
