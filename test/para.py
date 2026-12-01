@@ -519,6 +519,22 @@ def r5_userenv4(page):
     check('R5: an environment defined twice is never drawn with the later definition at the first use', 'Second: One.' not in t and 'One.' in t and 'Two.' in t, t[:120])
 
 
+def r5_userenv5(page):
+    r"""An environment of the document's own the page cannot run (corpus definitions round contlabelframe,
+    test/fixtures/r5_userenv_fallback.json) is drawn exactly as main drew it, its built in theorem head
+    "Definition 1." included, never the unknown environment's tag; TeX's PDF prints the heads too."""
+    import json
+    F = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'r5_userenv_fallback.json'), encoding='utf8'))['cases']
+    for k, c in F.items():
+        load_doc(page, c['doc']); settle(page, 300)
+        drawn = page.evaluate("() => [...document.querySelectorAll('#pages .it')].map((e) => e.innerText).join(' ')")
+        check('R5: %s: drawn as main drew it (%s)' % (k, re.sub(r'\s+', ' ', c['main'])[:40]), drawn == c['main'], (re.sub(r'\s+', ' ', drawn)[:160], re.sub(r'\s+', ' ', c['main'])[:160]))
+        if os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')):
+            r = compile_doc(page, c['doc'])
+            pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in r['words'] for w in pg))
+            check('R5: %s: TeX\'s PDF has the heads the page draws (Definition 1, Definition 2 or Satz)' % k, r['ok'] and 'Definition 1:' in pt and all(w in drawn for w in ('Definition 1', 'Ein')), pt[:120])
+
+
 def hinting(p):
     """A Chromium that hints its fonts in full (CI's runner did): the page's words keep TeX's
     widths, not widths rounded to whole pixels, so the page puts them where TeX does"""
@@ -1061,7 +1077,7 @@ def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_indent2, r5_blindtext, r5_userenv, r5_userenv2, r5_userenv3, r5_userenv_para, r5_userenv4):
+        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, r5_indent, r5_indent2, r5_blindtext, r5_userenv, r5_userenv2, r5_userenv3, r5_userenv_para, r5_userenv4, r5_userenv5):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

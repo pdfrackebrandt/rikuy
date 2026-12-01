@@ -2658,7 +2658,9 @@ class Builder {
       else if (last.type === 'math') last.qed = true;
       return { f: ctx.f, s: nd.s, e: nd.e, items, fns };
     }
-    const thm = this.thms.get(name) || this.thms.get(base) || (DEFAULT_THMS[base] && !this.envDefs.has(name) ? { title: DEFAULT_THMS[base], counter: base, style: /definition|assumption|example|remark|notation|condition|problem|exercise|question/.test(base) ? 'definition' : 'plain', auto: true } : null);
+    // (a document's own definition that could not be run, Builder.userEnv: drawn as main draws it, the
+    // built in theorem of that name where there is one)
+    const thm = this.thms.get(name) || this.thms.get(base) || (DEFAULT_THMS[base] ? { title: DEFAULT_THMS[base], counter: base, style: /definition|assumption|example|remark|notation|condition|problem|exercise|question/.test(base) ? 'definition' : 'plain', auto: true } : null);
     if (thm) return this.theorem(nd, ctx, env, thm, name);
     if (['quote', 'quotation', 'verse'].includes(name)) {
       return this.container(nd, ctx, env, { cls: (env.cls || '') + ' quote', noIndentFirst: name !== 'quotation', ...FLUSH });
@@ -3115,7 +3117,9 @@ class Builder {
     // (the stop is left out only where LaTeX's own \newtheorem sets the head: a standard class with
     // neither amsthm (the document's, a project .sty's or the class's own) nor a class that sets its
     // theorems itself, acmart's, llncs's and the like keeping their stop)
-    const ams = !!this.opts.amsthm || !/^(article|report|book|extarticle|extreport|extbook|scrartcl|scrreprt|scrbook|memoir)$/.test(this.opts.cls);
+    // (a built in theorem the document never declared, drawn for an environment the page could not
+    // run, keeps the head main draws)
+    const ams = !!this.opts.amsthm || !!thm.auto || !/^(article|report|book|extarticle|extreport|extbook|scrartcl|scrreprt|scrbook|memoir)$/.test(this.opts.cls);
     if (opt) {
       const st = !ams ? 'bf' : thm.style === 'plain' ? 'up' : '';
       lead.push({ k: 'chr', text: ' (', cls: st });
