@@ -1240,6 +1240,17 @@ def r5_edges(page):
         g = page.evaluate("(k) => { const g = window.rikuy, cs = g.currentChanges(); return [cs.length, g.changeGroup(cs[k]).length]; }", k)
         page.evaluate("(k) => { const g = window.rikuy; g.rejectChanges([g.currentChanges()[k]], null, true); }", k); settle(page, 300)
         check('r5_edges: Continue Numbering tracked, its %s rejected alone: one group of the two, and the source as before' % ('save' if k == 0 else '\\setcounter'), g == [2, 2] and src(page) == two, (g, src(page)[60:]))
+    # (fuzz, seed 1) Bulleted list on three paragraphs, tracked: Reject of the change with its
+    # \begin, or of the one with its \end, takes the list whole, its \item's too (as the Reject
+    # button asks and as rejectChanges is given one change alone)
+    paras = WRAP('Lead.\n\nOne.\n\nTwo.\n\nThree.\n\nTail.')
+    for which in ('\\begin', '\\end'):
+        for how in ('the button\'s group', 'one change alone'):
+            load_doc(page, paras); page.evaluate("() => { const g = window.rikuy; g.setBase({ t: Date.now(), label: 'Opened', files: new Map(g.files), track: true }); }"); settle(page, 150)
+            page.evaluate(SELX, ['One', 'Three', 3]); settle(page, 150); run(page, 'bullets'); settle(page, 300)
+            n = page.evaluate('''([w, one]) => { const g = window.rikuy, cs = g.currentChanges(), x = cs.find((c) => c.b.includes(w + '{itemize}'));
+              if (!x) return -1; const G = one ? [x] : g.changeGroup(x); g.rejectChanges(G, null, true); return cs.length; }''', [which, how == 'one change alone']); settle(page, 300)
+            check('r5_edges: a tracked Bulleted list, Reject of its %s by %s: the paragraphs as before' % (which, how), n > 1 and src(page) == paras, (n, src(page)[40:]))
     # (fuzz, seed 5) an item's own label with a list nested at its start: "Note: (a) oscar" on one
     # line, as TeX sets it
     load_doc(page, WRAP('\\begin{enumerate}\n  \\item Alpha\n  \\item[Note:]\n    \\begin{enumerate}\n      \\item oscar\n    \\end{enumerate}\n  \\item lima\n\\end{enumerate}')); settle(page, 300)

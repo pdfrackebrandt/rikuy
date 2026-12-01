@@ -708,11 +708,25 @@ export const methods = {
       const mate = save.test(txt(x)) ? all.filter((y) => y.bs >= x.be && use.test(txt(y))).sort((p, q) => p.bs - q.bs)[0] : all.filter((y) => y.be <= x.bs && save.test(txt(y))).sort((p, q) => q.bs - p.bs)[0];
       return mate ? [x, mate].sort((p, q) => p.bs - q.bs) : [x];
     }
-    if (!braceNet(x)) return [x];
+    // (an environment's \begin and \end are mates as braces are, and with them the \item's between
+    // that a change wrote or took: Reject of the change that wrote a list's \begin alone left its
+    // \end, "\begin{description} ended by \end{enumerate}", found by test/lists.py r5_fuzz, and of
+    // its \begin and \end alone its items, "Lonely \item")
+    const envs = /\\(?:begin|end)\s*\{/.test((x.b || '') + ' ' + (x.a || ''));
+    if (!braceNet(x) && !envs) return [x];
     // (every change of the file, spacing ones too: each moves the places after it)
     const all = this.currentChanges().filter((y) => y.f === x.f).sort((p, q) => p.bs - q.bs || p.as - q.as);
     const cur = this.src(x.f), base = (this.base && this.base.files.get(x.f)) ?? '';
     const mc = braceMates(cur), mb = braceMates(base);
+    const envMates = (t) => {
+      const m = new Map(), st = [];
+      for (const z of t.matchAll(/\\(begin|end)\s*\{([^{}\n]{1,60})\}/g)) {
+        if (z[1] === 'begin') { st.push([z.index, z[2]]); continue; }
+        for (let i = st.length - 1; i >= 0; i--) if (st[i][1] === z[2]) { m.set(st[i][0], z.index); m.set(z.index, st[i][0]); st.splice(i); break; }
+      }
+      return m;
+    };
+    const ec = envs ? envMates(cur) : new Map(), eb = envs ? envMates(base) : new Map();
     // (a place in text no change touches, from one side to the other; -1 inside a change)
     const across = (q, toCur) => {
       let d = 0;
@@ -726,8 +740,29 @@ export const methods = {
     };
     const inCur = (q) => all.find((y) => y.bs <= q && q < y.be), inBase = (q) => all.find((y) => y.as <= q && q < y.ae);
     const out = [x], has = (y) => out.some((z) => z.bs === y.bs && z.be === y.be && z.as === y.as);
-    for (let k = 0; k < out.length && out.length < 8; k++) {
+    const ITEM = /\\item(?![A-Za-z@])/;
+    for (let k = 0; k < out.length && out.length < 64; k++) {
       const c = out[k], add = (y) => { if (y && !has(y)) out.push(y); };
+      // (environments: a \begin or \end the change takes out or puts in, its mate in another, and
+      // the changes between them with an \item, on the same side)
+      for (const [p, q] of ec) {
+        if (p < c.bs || p >= c.be) continue;
+        for (const y of all) if (y.bs > Math.min(p, q) && y.bs < Math.max(p, q) && ITEM.test(y.b || '')) add(y);
+        if (q >= c.bs && q < c.be) continue;
+        const y = inCur(q);
+        if (y) { add(y); continue; }
+        const q0 = across(q, false), r = q0 < 0 ? undefined : eb.get(q0);
+        if (r != null) add(inBase(r));
+      }
+      for (const [p, q] of eb) {
+        if (p < c.as || p >= c.ae) continue;
+        for (const y of all) if (y.as > Math.min(p, q) && y.as < Math.max(p, q) && ITEM.test(y.a || '')) add(y);
+        if (q >= c.as && q < c.ae) continue;
+        const y = inBase(q);
+        if (y) { add(y); continue; }
+        const q1 = across(q, true), r = q1 < 0 ? undefined : ec.get(q1);
+        if (r != null) add(inCur(r));
+      }
       for (let p = c.bs; p < c.be; p++) {
         const q = mc[p];
         if (q < 0 || (q >= c.bs && q < c.be)) continue;
