@@ -1306,9 +1306,10 @@ def pdf_label_places(pdf):
     return out
 
 
-def places_agree(a, b, tx=3.0, ty=8.0):
+def places_agree(a, b, tx=5.0, ty=8.0):
     """Whether two lists of (text, x, y) agree: the same labels; each line's x, from the first's,
-    within tx (a label a level off is 20 pt off); each line's step down from the one before within
+    within tx (a label a level off is 18 pt off; a bullet's glyph, set flush right, is up to 3 pt
+    wider on the page than \\textbullet); each line's step down from the one before within
     ty: a line the page added or left out is 12 pt or more, while the page's list spacing is
     within 7 pt of TeX's itemsep, parsep and topsep (seen: 3 pt between items, 7 between lists)"""
     if [t for t, _, _ in a] != [t for t, _, _ in b] or not a:
