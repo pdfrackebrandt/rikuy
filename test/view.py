@@ -590,6 +590,25 @@ def r5_ruler(page):
     ev(page, "window.rikuy.setRuler(false)")
 
 
+
+INSIDE = """() => { const p = [...document.querySelectorAll('.page')], d = document.getElementById('desk').getBoundingClientRect(), a = p[0].getBoundingClientRect(), b = p[1] && p[1].getBoundingClientRect();
+  return { first: a.left >= d.left - 1 && a.right <= d.right + 1 && a.top >= d.top - 1 && a.bottom <= d.bottom + 1, second: !!b && b.right <= d.right + 1 && b.bottom <= d.bottom + 1, zoom: Math.round(window.rikuy.px / (96 / 72.27) * 100), across: Math.round(a.width / d.width * 100) / 100 }; }"""
+
+
+def side_fit(p):
+    """Side to Side by every way out: Web Layout and back gives the zoom it was turned on at (it kept
+    the fitted 46 %)."""
+    browser, page, errors = open_page(p, 1366, 768)
+    until(page, FONTS); settle(page, 200, full=True)
+    ev(page, 'window.rikuy.zoomTo(1.25, null)'); settle(page, 300, full=True)
+    px0 = ev(page, 'window.rikuy.px')
+    for cmd in ('side-to-side', 'web-layout', 'print-layout'):
+        ev(page, "window.rikuy.runCommand('%s')" % cmd); settle(page, 400, full=True)
+    check('Side to Side, then Web Layout, then Print Layout: the zoom it was turned on at, back (125 %)', abs(ev(page, 'window.rikuy.px') - px0) < 0.005 and 'pg-side' not in ev(page, 'document.body.className'), [px0, ev(page, 'window.rikuy.px')])
+    check('no errors in the page (side_fit)', not errors, errors[:3])
+    browser.close()
+
+
 with sync_playwright() as p:
     want = sys.argv[1:]
     browser, page, errors = open_page(p, 1366, 800)
@@ -603,6 +622,8 @@ with sync_playwright() as p:
     browser.close()
     if not want or 'phones' in want:
         phones(p)
+    if not want or 'side_fit' in want:
+        side_fit(p)
 
 bad = [r for r in results if not r[1]]
 print('%d checks, %d failed' % (len(results), len(bad)))

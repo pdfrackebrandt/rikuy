@@ -468,6 +468,9 @@ export const methods = {
   // the view of its width)
   setWeb(on, remember = true) {
     on = !!on;
+    // (Side to Side left by the one way out every view takes, which gives its zoom back: Web Layout
+    // took its class away itself and kept the zoom it had fitted, 46 % for a page at 125 %)
+    if (on && cls().contains('pg-side')) this.setPagesAcross(0);
     // (the caret and the reader's place read before the view's class changes the page's geometry)
     const c0 = this.model ? this.caretNow() : null, sp = this.model && this.readerSpot ? this.readerSpot() : null;
     if (on) { cls().remove('pg-draft', 'pg-side', 'pg-grid'); this.prefs.draft = false; this.prefs.pages = 0; }
@@ -611,6 +614,8 @@ function restorePrefs(app) {
   if (web) cls().add('pg-web');
   if (P.darkPage) cls().add('dark-page');
   if (!web && (P.pages === 'side' || P.pages === 'grid')) cls().add(P.pages === 'side' ? 'pg-side' : 'pg-grid');
+  // (Side to Side kept from a wide window, opened in Mobile View: not on, so its zoom given back)
+  if (web && P.pages === 'side') { if (P.sideZoom != null) P.zoom = P.sideZoom; delete P.sideZoom; P.pages = 0; }
 }
 
 // The bar's and the status bar's tooltips as the ribbon's (UI-PRINCIPLES.md C14): the control's
