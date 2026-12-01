@@ -2865,10 +2865,11 @@ class Builder {
     // TeX's \leftmargin of this list by depth, after the lists it stands in; paralist widens a
     // numbered list's where its widest label and \labelsep do not fit (at the fifth level, 1em, a
     // "(a)" does not: its labels stood 8pt left of TeX's). The labels' width is told by their
-    // letters, about half an em each
+    // letters as Computer Modern sets them, in em (i, l and stops narrow; "iv." fits 1.7em)
     const LMS = [2.5, 2.2, 1.87, 1.7, 1, 1];
+    const cmW = (t) => [...t].reduce((a, c) => a + (/[il.:;,!'|]/.test(c) ? 0.28 : /[()[\]]/.test(c) ? 0.39 : /[mw]/.test(c) ? 0.8 : /[A-Z]/.test(c) ? 0.72 : 0.5), 0);
     let lmHere = LMS[Math.min(5, depth - 1)];
-    if (this.opts.paralist && kind === 'enum' && F) { const w = Math.max(0, ...items.map((_, i) => numText(F.label || '\\arabic*.', F.start + i, vals).length)) * 0.48; lmHere = Math.max(lmHere, w + 0.5); }
+    if (this.opts.paralist && kind === 'enum' && F) { const w = Math.max(0, ...items.map((_, i) => cmW(numText(F.label || '\\arabic*.', F.start + i, vals)))); lmHere = Math.max(lmHere, w + 0.5); }
     const lmChain = [...(env.lmChain || []), lmHere];
     // Words before the first \item (LaTeX's "perhaps a missing \item"): TeX prints them all the
     // same, a paragraph at the list's text margin above its items, and so does the page; they
