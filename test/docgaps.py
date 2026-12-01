@@ -742,33 +742,51 @@ def split_long(page):
     pre = ''.join('\\newcommand{\\m%s}{x} %% %s\n' % (chr(97 + k % 26) * (1 + k // 26), 'y' * 60) for k in range(1500))
     body_ = '\\tableofcontents\n\n' + '\n\n'.join('\\subsection{Head %d}\nWords of paragraph %d here.' % (k, k) for k in range(1500))
     load_doc(page, '\\documentclass{article}\n' + pre + '\\begin{document}\n' + body_ + '\n\\end{document}\n'); page.wait_for_timeout(1500)
-    # (one observer: the one above, left observing, wrote every long task twice)
-    page.evaluate("window.__lt = []; window.__ltObs.disconnect(); window.__ltObs = new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(e.duration); }); window.__ltObs.observe({ type: 'longtask', buffered: false })")
-    # (letters typed first and not counted, so the side without Split is not the document's first
-    # keystrokes, colder than the side after it)
+    # Each key's own time, keydown to the next paint (a frame's callbacks, then a task after them, as
+    # dev/bench_typing.py times it), and the long tasks with their start, under one observer (the
+    # one above, left observing, wrote every long task twice)
+    page.evaluate("""() => { window.__kt = []; window.__lt = []; window.__ltObs && window.__ltObs.disconnect();
+      window.__ltObs = new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push([e.startTime, e.duration]); }); window.__ltObs.observe({ type: 'longtask', buffered: false });
+      addEventListener('keydown', (e) => { const t0 = e.timeStamp; requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = () => { window.__kpaint = performance.now(); window.__kt.push(window.__kpaint - t0); }; c.port2.postMessage(0); }); }, true); }""")
+    # (letters typed first and not counted, so neither side gets the document's first keystrokes)
     click_text(page, 'Words of paragraph 5 ', 2); page.wait_for_timeout(500)
-    page.keyboard.type('abcde', delay=80); page.wait_for_timeout(2000)
-    res = {}
-    for on in (False, True):
+    page.keyboard.type('abcde', delay=80); page.wait_for_timeout(1000)
+    # Without Split and with it in turn, twice (off, on, on, off), so a slow stretch of the machine
+    # falls on both; with it, the second view shows the page typed on, so its copy of that page,
+    # after the pause it waits for, is part of what is measured, up to the letters showing there
+    keys, copies, typed, split = {False: [], True: []}, [], [], False
+    for k, on in enumerate((False, True, True, False)):
+        if on != split:
+            page.evaluate("window.rikuy.runCommand('split-view')"); split = on
+            if on:
+                until(page, "() => document.querySelectorAll('#split-view .split-pages > .page:not(.split-stub)').length > 0")
+        n = 10 + k
+        click_text(page, 'Words of paragraph %d ' % n, 2)
         if on:
-            page.evaluate("window.rikuy.runCommand('split-view')"); page.wait_for_timeout(2500)
-        click_text(page, 'Words of paragraph %d ' % (3 if on else 4), 2); page.wait_for_timeout(500)
+            i = page.evaluate("""(n) => { const P = [...document.querySelectorAll('#pages > .page')], i = P.findIndex((p) => p.textContent.includes('Words of paragraph ' + n + ' here'));
+              const v = document.getElementById('split-view'), c = v.querySelectorAll('.split-pages > .page')[i]; v.scrollTop += c.getBoundingClientRect().top - v.getBoundingClientRect().top; return i; }""", n)
+            until(page, "([i, n]) => { const c = document.querySelectorAll('#split-view .split-pages > .page')[i]; return !!c && !c.classList.contains('split-stub') && c.textContent.includes('Words of paragraph ' + n + ' here'); }", [i, n])
+        page.wait_for_timeout(500)
         n0 = len(src(page))
-        page.evaluate("window.__lt = []"); page.keyboard.type('abcdefghij', delay=80); page.wait_for_timeout(300)
-        res[on] = (page.evaluate('window.__lt'), len(src(page)) - n0)
-        page.wait_for_timeout(2000)
-    off, on = res[False][0], res[True][0]
-    # A keystroke here costs about 50 ms on either side (the profile of 20 letters, four times each
-    # way, put Split's own share at 1 ms a key), and the browser reports only tasks past 50 ms: a
-    # 48 ms keystroke counted 0 and a 52 ms one 52, so one keystroke crossing the line on one side
-    # failed the check. A side with no long task had none past 50 ms, so 50 is its longest that
-    # can be seen, and the sum is the time past 50 ms (Lighthouse's Total Blocking Time), which
-    # does not jump at the line
-    worst = lambda xs: max([50] + xs)
-    past = lambda xs: sum(max(0, x - 50) for x in xs)
-    check('typing ten letters with Split on a 125 page document: the long tasks no longer than without Split, but for 40 ms (%d ms past 50 ms, %d ms without)' % (past(on), past(off)),
-          res[False][1] == 10 and res[True][1] == 10 and worst(on) <= worst(off) + 40 and past(on) <= 1.5 * past(off) + 150, ([round(x) for x in on], [round(x) for x in off]))
-    page.evaluate("window.rikuy.runCommand('split-view')"); page.wait_for_timeout(300)
+        page.evaluate("window.__kt = []; window.__lt = []"); page.keyboard.type('abcdefghij', delay=80)
+        until(page, "() => window.__kt.length >= 10")
+        if on:
+            shown = until(page, "(w) => document.getElementById('split-view').textContent.includes(w)", 'Woabcdefghijrds of paragraph %d' % n)
+            lt, last = page.evaluate('[window.__lt, window.__kpaint]')
+            copies.append((shown, [round(d) for t, d in lt if t >= last - 1]))
+        keys[on] += page.evaluate('window.__kt')
+        typed.append(len(src(page)) - n0)
+        page.wait_for_timeout(1000)
+    med = lambda xs: sorted(xs)[len(xs) // 2] if xs else 0
+    # (the verification of 3d3bfc4: typing with Split on cost 2.2 s of long tasks on this document,
+    # 190 ms a key; and the review of 908a4ea3: 30 ms a key more must show. A key here costs about
+    # 50 ms on CI's runners and Split's own share is about 1 ms: a profile of 20 letters, four
+    # times each way, gave 514 ms busy without Split and 505 with)
+    check('typing ten letters twice each way with Split on and off in turn on a 125 page document: each key, keydown to next paint, no more than 15 ms longer with Split (median %d ms, %d without)' % (med(keys[True]), med(keys[False])),
+          typed == [10] * 4 and len(keys[True]) == len(keys[False]) == 20 and med(keys[True]) <= med(keys[False]) + 15, (typed, [round(x) for x in keys[True]], [round(x) for x in keys[False]]))
+    past = sum(max(0, d - 50) for c in copies for d in c[1])
+    check('and Split\'s copy of the page typed on, after the pause: the letters show in the second view, the tasks from the last key to then no more than 40 ms past 50 ms (%d ms)' % past,
+          len(copies) == 2 and all(c[0] for c in copies) and past <= 40, copies)
 
 
 # ---- References: Update Table, Update Index -----------------------------------------------------------------
