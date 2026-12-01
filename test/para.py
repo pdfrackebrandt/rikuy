@@ -293,6 +293,249 @@ def page_x(page, word):
       const r = document.createRange(), i = sp.textContent.indexOf(w); r.setStart(sp.firstChild, i); r.setEnd(sp.firstChild, i + w.length); const b = r.getBoundingClientRect(), pb = sp.closest('.pb, .flow').getBoundingClientRect();
       return { l: (b.left - pb.left) / px, r: (b.right - pb.left) / px, w: pb.width / px }; }''', word)
 
+# ---- R5: which paragraphs TeX indents after an environment ------------------------------------------
+R5_ENVS = ('itemize', 'quote', 'center', 'verbatim', 'equation', 'align', 'theorem', 'tcolorbox')
+
+
+def r5_indent(page):
+    """Text right after \\end{itemize}, a quote, center, verbatim or a display (no blank line) goes on
+    with no indent; after a blank line it is indented, displays too; after a LaTeX theorem none,
+    after amsthm's one an indent; after a tcolorbox an indent. The page draws each as TeX's PDF sets
+    it, on pdfLaTeX, XeLaTeX and LuaLaTeX."""
+    body = []
+    for e in R5_ENVS:
+        inner = '\\item x' if e == 'itemize' else 'x'
+        body.append('Before %s.\n\\begin{%s}\n%s\n\\end{%s}\nAfter%s text.\n\nPlain %s.\n\\begin{%s}\n%s\n\\end{%s}\n\nBlank%s text.\n' % (e, e, inner, e, e, e, e, inner, e, e))
+    for thm in ('', '\\usepackage{amsthm}\n'):
+        doc = D('\n'.join(body), '\\usepackage{amsmath}\n\\usepackage{tcolorbox}\n' + thm + '\\newtheorem{theorem}{Theorem}\n')
+        load_doc(page, doc); settle(page, 300)
+        got = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#pages .it.p')].filter((e) => /^(After|Blank)[a-z]/.test(e.textContent)).map((e) => [e.textContent.split(' ')[0], e.classList.contains('ind') && !e.classList.contains('cont')]))")
+        tex_ind = {'Aftertheorem': bool(thm), 'Aftertcolorbox': True}
+        want = {('After' if k < len(R5_ENVS) else 'Blank') + R5_ENVS[k % len(R5_ENVS)]: tex_ind.get(('After' if k < len(R5_ENVS) else 'Blank') + R5_ENVS[k % len(R5_ENVS)], k >= len(R5_ENVS)) for k in range(2 * len(R5_ENVS))}
+        check('R5: the page indents the paragraph after an environment as TeX does (%s): none right after a list, a quote, center, verbatim or a display, one after a blank line' % ('amsthm' if thm else 'LaTeX\'s theorems'),
+              got == want, {k: (got.get(k), v) for k, v in want.items() if got.get(k) != v})
+        if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): continue
+        for eng in (('pdflatex', 'xelatex', 'lualatex') if thm else ('pdflatex',)):
+            c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+            W = [w for pg in c['words'] for w in pg]
+            left = min((w[0] for w in W), default=0)
+            pdf = {w[4]: w[0] - left > 5 for w in W if re.match(r'^(After|Blank)[a-z]+$', w[4])}
+            check('R5: and TeX\'s PDF (%s, %s) indents the same paragraphs' % (eng, 'amsthm' if thm else 'LaTeX\'s theorems'), c['ok'] and pdf == want, {k: (pdf.get(k), v) for k, v in want.items() if pdf.get(k) != v})
+
+
+# ---- R5: blindtext's filler, and what a document's own environment prints as it opens -------------------
+def r5_blindtext(page):
+    """\\blindtext and \\Blindtext[n][m] are drawn as the filler TeX prints (Latin without babel, English
+    and German with it), not as their source: the same paragraphs with the same words as TeX's PDF."""
+    body = 'AAA\n\n\\blindtext\n\nBBB\n\n\\blindtext[2]\n\nCCC\n\n\\Blindtext\n\nDDD\n\n\\Blindtext[2][2]\n\nEEE'
+    # (letters without their accents: pdfTeX's OT1 umlauts come out of the PDF as u and \u00a8)
+    import unicodedata
+    norm = lambda t: re.sub(r'[^A-Za-z0-9ß]+', '', unicodedata.normalize('NFKD', t))
+    for lang, pre in (('Latin', ''), ('English', '\\usepackage[english]{babel}\n'), ('German', '\\usepackage[ngerman]{babel}\n')):
+        doc = D(body, pre + '\\usepackage{blindtext}\n')
+        load_doc(page, doc); settle(page, 300)
+        paras = page.evaluate("() => [...document.querySelectorAll('#pages .it.p')].map((e) => e.textContent)")
+        whole = page.evaluate("() => [...document.querySelectorAll('#pages .it.p:not(.split-b)')].length")
+        check('R5: blindtext\'s filler drawn (%s): 14 paragraphs, no source' % lang, whole == 14 and not any('\\\\' in t for t in paras) and len(paras[1]) > 500, [whole] + [t[:30] for t in paras])
+        if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): continue
+        for eng in (('pdflatex', 'xelatex', 'lualatex') if lang == 'English' else ('pdflatex',)):
+            c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+            pdf = norm(' '.join(w[4] for pg in c['words'] for w in pg if not w[4].isdigit()))
+            check('R5: and TeX\'s PDF (%s, %s) prints the same words in the same order' % (eng, lang), c['ok'] and pdf.startswith(norm(''.join(paras))), (len(pdf), len(norm(''.join(paras))), pdf[:80]))
+
+
+def r5_userenv(page):
+    """A document's own environment whose opening prints words (custom-environment's "Beispiel 1:" from
+    a list's \\item[...] and its counter) draws them before its text, numbered as TeX numbers them, its
+    optional argument after them; TeX's PDF has the same (pdfLaTeX, XeLaTeX, LuaLaTeX)."""
+    pre = ('\\newcounter{examplecounter}\n\\renewcommand{\\theexamplecounter}{\\arabic{examplecounter}}\n\\newenvironment{Beispiel}[1][]{%\n\\goodbreak%\n\\refstepcounter{examplecounter}%\n'
+           '\\begin{list}{}{\\setlength{\\rightmargin}{\\leftmargin}}%\n\\item[{\\textbf{Beispiel~\\theexamplecounter:}}]#1\\par\\nobreak}{%\n\\end{list}}\n'
+           '\\newenvironment{note}{\\par\\noindent\\textit{Note.}\\ }{\\par}\n')
+    doc = D('Intro.\n\n\\begin{Beispiel}[A title]\\label{b:one}\nFirst body.\n\\end{Beispiel}\n\n\\begin{Beispiel}\nSecond body.\n\\end{Beispiel}\n\n\\begin{note}\nMind this.\n\\end{note}\n\nSee \\ref{b:one}.', pre)
+    load_doc(page, doc); settle(page, 300)
+    t = page.evaluate("() => document.querySelector('#pages').textContent.replace(/[\\u200b]/g, '').replace(/\\u00a0/g, ' ').replace(/\\s+/g, ' ')")
+    want = ['Beispiel 1: A title', 'First body.', 'Beispiel 2:', 'Second body.', 'Note. Mind this.', 'See 1.']
+    # (the words compared without their spaces: a list item's label stands apart from its text in a box of its own)
+    t = t.replace(' ', '')
+    pos = [t.find(w.replace(' ', '')) for w in want]
+    check('R5: a document\'s own environment draws what its opening prints, numbered: Beispiel 1: A title, Beispiel 2:, Note., and \\ref gives 1', all(p >= 0 for p in pos) and pos == sorted(pos), (pos, t[:200]))
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+        pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in c['words'] for w in pg))
+        pp = [pt.find(w) for w in want]
+        check('R5: and TeX\'s PDF (%s) prints the same in the same order' % eng, c['ok'] and all(p >= 0 for p in pp) and pp == sorted(pp), (pp, pt[:200]))
+
+
+def r5_indent2(page):
+    r"""The indent after an environment as each class and package sets it: \par after a list gives it back,
+    the AMS classes' theorems (amsthm built in) indent after them, report's and the titlepage option's
+    abstract (a page of its own) too, a \newenvironment named like a theorem is a group (indent after), one
+    wrapping itemize is a list (none), a figure between a list and the text changes nothing. TeX's PDF sets
+    the same (pdfLaTeX; the first case on XeLaTeX and LuaLaTeX too)."""
+    cases = [
+        ('\\par after a list', D('Lead text.\n\\begin{itemize}\n\\item x\n\\end{itemize}\n\\par\nMarkone text.\n\\begin{equation}\nx\n\\end{equation}\n\\par\nMarktwo text.'), {'Markone': True, 'Marktwo': True}),
+        ('amsart\'s theorem', D('Lead text.\n\\begin{theorem}\nx\n\\end{theorem}\nMarkone text.', '\\newtheorem{theorem}{Theorem}\n', '\\documentclass{amsart}'), {'Markone': True}),
+        ('report\'s abstract', D('\\begin{abstract}\nx\n\\end{abstract}\nMarkone text.', '', '\\documentclass{report}'), {'Markone': True}),
+        ('a \\newenvironment named remark, and one wrapping itemize', D('Lead text.\n\\begin{remark}\nx\n\\end{remark}\nMarkone text.\n\\begin{mylist}\n\\item x\n\\end{mylist}\nMarktwo text.',
+                                                     '\\newenvironment{remark}{\\par\\textbf{Remark.}}{\\par}\n\\newenvironment{mylist}{\\begin{itemize}}{\\end{itemize}}\n'), {'Markone': True, 'Marktwo': False}),
+        ('a figure between a list and the text', D('Lead text.\n\\begin{itemize}\n\\item x\n\\end{itemize}\n\\begin{figure}[h]\n\\centering\nPicture\n\\caption{Cap}\n\\end{figure}\nMarkone text.'), {'Markone': False}),
+    ]
+    has_tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm'))
+    for k, (name, doc, want) in enumerate(cases):
+        # (a word at the margin to measure from: \\noindent Zero, as the page's first paragraph)
+        doc = doc.replace('\\begin{document}\n', '\\begin{document}\n\\noindent Zero.\n\n')
+        load_doc(page, doc); settle(page, 300)
+        got = page.evaluate("(ws) => Object.fromEntries(ws.map((w) => { const p = [...document.querySelectorAll('#pages .it.p')].find((e) => e.textContent.trim().startsWith(w)); return [w, p ? p.classList.contains('ind') && !p.classList.contains('cont') : null]; }))", list(want))
+        check('R5: the indent after an environment, %s: %s' % (name, want), got == want, got)
+        if not has_tex: continue
+        for eng in (('pdflatex', 'xelatex', 'lualatex') if k == 0 else ('pdflatex',)):
+            c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+            W = [w for pg in c['words'] for w in pg]
+            left = next((w[0] for w in W if w[4] == 'Zero.'), 0)
+            pdf = {w[4]: w[0] - left > 5 for w in W if w[4] in want}
+            check('R5: and TeX\'s PDF (%s, %s) indents the same' % (eng, name), c['ok'] and pdf == want, (pdf, want))
+
+
+def r5_userenv2(page):
+    r"""A document's own environment draws only what its opening prints: none of a minipage's width, a
+    tcolorbox's options, adjustwidth's lengths or \hspace*'s; the optional argument's default where none
+    is given; a counter reset by its \newcounter[section] parent. As TeX's PDF prints it (pdfLaTeX,
+    XeLaTeX, LuaLaTeX)."""
+    pre = ('\\usepackage{tcolorbox}\n\\usepackage{changepage}\n\\newcounter{exa}[section]\n\\newenvironment{exa}{\\refstepcounter{exa}\\par\\noindent\\textbf{Example \\theexa.} }{\\par}\n'
+           '\\newenvironment{mybox}{\\begin{minipage}{0.5\\textwidth}}{\\end{minipage}}\n\\newenvironment{tb}{\\begin{tcolorbox}[colback=red!5]}{\\end{tcolorbox}}\n'
+           '\\newenvironment{aw}{\\begin{adjustwidth}{1cm}{1cm}}{\\end{adjustwidth}}\n\\newenvironment{myskip}{\\hspace*{2em}}{}\n\\newenvironment{memo}[1][Dflt]{\\textbf{Memo #1.} }{}\n')
+    body = ('\\section{One}\n\\begin{exa}Aaa.\\end{exa}\n\\begin{exa}Bbb.\\end{exa}\n\\section{Two}\n\\begin{exa}Ccc.\\end{exa}\n\n\\begin{memo}Hhh.\\end{memo}\n\n\\begin{memo}[Given]Iii.\\end{memo}\n\n'
+            '\\begin{mp}Ddd.\\end{mp}\n\n\\begin{tb}Eee.\\end{tb}\n\n\\begin{aw}Fff.\\end{aw}\n\n\\begin{hs}Ggg.\\end{hs}')
+    doc = D(body, pre)
+    load_doc(page, doc); settle(page, 300)
+    t = page.evaluate("() => [...document.querySelectorAll('#pages .it.p, #pages .it.h')].map((e) => e.textContent).join(' ').replace(/\\s+/g, ' ')")
+    want = ['Example 1. Aaa.', 'Example 2. Bbb.', 'Example 1. Ccc.', 'Memo Dflt. Hhh.', 'Memo Given. Iii.', 'Ddd.', 'Eee.', 'Fff.', 'Ggg.']
+    pos = [t.find(w) for w in want]
+    bad = [x for x in ('0.5', 'colback', '1cm', '2em') if x in t]
+    check('R5: own environments draw only what their openings print, the default argument, a counter reset by its section', all(p >= 0 for p in pos) and pos == sorted(pos) and not bad, (pos, bad, t[:300]))
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+        pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in c['words'] for w in pg))
+        pp = [pt.find(w) for w in want]
+        check('R5: and TeX\'s PDF (%s) prints the same and none of those' % eng, c['ok'] and all(p >= 0 for p in pp) and pp == sorted(pp) and not [x for x in ('0.5', 'colback', '1cm', '2em') if x in pt], (pp, pt[:300]))
+
+
+def r5_userenv3(page):
+    r"""Environments of the document's own (the review's cases and definitions from the corpus,
+    test/fixtures/r5_userenv.json): each drawn at least as like TeX's PDF as main drew it (difflib's ratio
+    of their words), the opening, the body and the closing read as TeX reads them: a definition named
+    like a built in theorem draws its own words, a list or a theorem it opens holds the body. With the
+    TeX tree, against TeX's PDF compiled now (pdfLaTeX), else against the words kept in the fixture."""
+    import json, difflib
+    F = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'r5_userenv.json'), encoding='utf8'))['cases']
+    W = lambda t: re.findall(r'\w+', t)
+    has_tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm'))
+    worse = {}
+    for k, c in F.items():
+        load_doc(page, c['doc']); settle(page, 300)
+        drawn = page.evaluate("() => [...document.querySelectorAll('#pages .it')].map((e) => e.innerText).join(' ')")
+        tex = c['tex']
+        if has_tex:
+            r = compile_doc(page, c['doc'])
+            # (each page's number, its last word, left out)
+            if r['ok'] and r['words']: tex = ' '.join(' '.join(w[4] for w in pg if not (w is pg[-1] and w[4].isdigit())) for pg in r['words'])
+        ratio = difflib.SequenceMatcher(None, W(tex), W(drawn), autojunk=False).ratio()
+        if ratio < c['main_ratio'] - 1e-6: worse[k] = (round(ratio, 3), c['main_ratio'], ' '.join(W(drawn))[:120], ' '.join(W(tex))[:120])
+    check('R5: no environment of the document\'s own is drawn less like TeX\'s PDF than main drew it (%d cases)' % len(F), not worse, worse)
+    # LaTeX's \newtheorem heads have no full stop and set the name in bold; amsthm's have one
+    for pre, want in (('', ['Satz 1 A statement.', 'Definition 1 (Name) A meaning.']), ('\\usepackage{amsthm}\n', ['Satz 1. A statement.', 'Definition 1 (Name). A meaning.'])):
+        load_doc(page, D('\\begin{satzX}\nA statement.\n\\end{satzX}\n\\begin{defX}[Name]\nA meaning.\n\\end{defX}', pre + '\\newtheorem{satzX}{Satz}\n\\newtheorem{defX}{Definition}\n')); settle(page, 200)
+        t = page.evaluate("() => [...document.querySelectorAll('#pages .it.p')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim())")
+        check('R5: theorem heads %s: %s' % ('with amsthm' if pre else 'of LaTeX\'s \\newtheorem', want), t == want, t)
+        if has_tex:
+            r = compile_doc(page, D('\\begin{satzX}\nA statement.\n\\end{satzX}\n\\begin{defX}[Name]\nA meaning.\n\\end{defX}', pre + '\\newtheorem{satzX}{Satz}\n\\newtheorem{defX}{Definition}\n'))
+            pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in r['words'] for w in pg))
+            check('R5: and TeX\'s PDF prints them so', r['ok'] and all(w in pt for w in want), pt[:120])
+
+def r5_userenv_para(page):
+    r"""Every paragraph command works on a paragraph inside an environment of the document's own as on
+    one outside it (they did nothing there, its paragraph read through the definition's map had no
+    places): each writes the same into the source in both, round a body the definition's opening and
+    closing stand round."""
+    pre = '\\newenvironment{note}{\\par\\noindent\\textbf{Note.}\\ }{\\par}\n'
+    plain = D('Before words.\n\nBody words here.\n\nAfter words.', pre)
+    inside = D('Before words.\n\n\\begin{note}\nBody words here.\n\\end{note}\n\nAfter words.', pre)
+    cmds = [('align-center', None), ('align-right', None), ('align-left', None), ('paragraph-indent', None), ('line-spacing', '1.5'), ('keep-with-next', None),
+            ('keep-lines-together', None), ('page-break-before', None), ('dont-hyphenate', None), ('hanging-indent', None), ('space-before', 12), ('space-after', 12)]
+    def run(doc, cmd, arg):
+        load_doc(page, doc); click_text(page, 'Body', 2)
+        page.evaluate('([id, a]) => a === null ? window.rikuy.runCommand(id) : window.rikuy.runCommand(id, a)', [cmd, arg]); settle(page, 250)
+        return src(page)
+    import difflib
+    def added(a, b):
+        return ''.join(b[j1:j2] for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op in ('insert', 'replace'))
+    bad, done = {}, []
+    # (the source written inside, the environment's own lines taken out, is the source written outside)
+    strip = lambda t: t.replace('\\begin{note}\n', '').replace('\n\\end{note}', '')
+    for cmd, arg in cmds:
+        a = run(plain, cmd, arg)
+        b = run(inside, cmd, arg)
+        if a == plain: continue  # (a command with nothing to write on this paragraph anywhere)
+        done.append(cmd)
+        if b == inside or strip(b) != a: bad[cmd] = (added(plain, a)[:80], added(inside, b)[:80])
+    check('R5: every paragraph command writes the same inside an environment of the document\'s own as outside it (%d commands)' % len(done), not bad and len(done) >= 10, (bad, done))
+    load_doc(page, inside); settle(page, 200)
+    t = page.evaluate("() => document.querySelector('#pages').innerText.replace(/\\s+/g, ' ')")
+    check('R5: and the environment is drawn as TeX prints it: Note. Body words here.', 'Note. Body words here.' in t, t[:120])
+
+
+def r5_userenv4(page):
+    r"""Theorem heads keep their full stop where TeX prints one (acmart, llncs, amsthm loaded by a project
+    .sty) and have none with LaTeX's own \newtheorem; \newenvironment{proof}{\paragraph{Proof:}} draws its
+    heading once; an environment defined twice (\renewenvironment after a use) is drawn as main draws it,
+    never the second definition at the first use. Against TeX's PDF (pdfLaTeX)."""
+    has_tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm'))
+    body = '\\begin{theorem}\nA statement.\n\\end{theorem}'
+    cases = [('acmart', {'main.tex': '\\documentclass{acmart}\n\\begin{document}\n' + body + '\n\\end{document}\n'}, True),
+             ('llncs', {'main.tex': '\\documentclass{llncs}\n\\begin{document}\n' + body + '\n\\end{document}\n'}, True),
+             ('amsthm from a project .sty', {'main.tex': '\\documentclass{article}\n\\usepackage{mythm}\n\\begin{document}\n' + body + '\n\\end{document}\n', 'mythm.sty': '\\RequirePackage{amsthm}\n\\newtheorem{theorem}{Theorem}\n'}, True),
+             ('LaTeX\'s own', {'main.tex': '\\documentclass{article}\n\\newtheorem{theorem}{Theorem}\n\\begin{document}\n' + body + '\n\\end{document}\n'}, False)]
+    for name, files, stop in cases:
+        load_doc(page, files); settle(page, 300)
+        t = page.evaluate("() => document.querySelector('#pages .it.p').textContent.replace(/\\s+/g, ' ').trim()")
+        check('R5: the theorem head %s a full stop (%s)' % ('with' if stop else 'without', name), re.match(r'Theorem [\d.]+%s A statement' % ('\\.' if stop else ''), t) is not None, t)
+        if has_tex:
+            page.evaluate('(fs) => { for (const [n, t] of Object.entries(fs)) if (n !== "main.tex") window.rikuy.files.set(n, t); }', files)
+            c = compile_doc(page, files['main.tex'])
+            pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in c['words'] for w in pg))
+            check('R5: and TeX\'s PDF (%s) prints it so' % name, c['ok'] and re.search(r'Theorem [\d.]*\d%s A statement' % ('\\.' if stop else ''), pt) is not None, pt[:120])
+    doc = D('Intro.\n\n\\begin{proof}\nUxa body.\n\\end{proof}', '\\usepackage{amssymb}\n\\newenvironment{proof}{\\paragraph{Proof:}}{\\hfill$\\square$}\n')
+    load_doc(page, doc); settle(page, 300)
+    t = page.evaluate("() => document.querySelector('#pages').innerText.replace(/\\s+/g, ' ')")
+    check('R5: \\paragraph{Proof:} in a definition drawn once: Proof: Uxa body.', t.count('Proof:') == 1 and 'Proof: Uxa body.' in t, t[:120])
+    if has_tex:
+        c = compile_doc(page, doc)
+        pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in c['words'] for w in pg))
+        check('R5: and TeX\'s PDF prints Proof: once', c['ok'] and pt.count('Proof:') == 1, pt[:120])
+    doc = D('\\begin{note}One.\\end{note}\n\n\\renewenvironment{note}{\\par\\noindent\\textbf{Second:} }{\\par}\n\\begin{note}Two.\\end{note}', '\\newenvironment{note}{\\par\\noindent\\textbf{First:} }{\\par}\n')
+    load_doc(page, doc); settle(page, 300)
+    t = page.evaluate("() => document.querySelector('#pages').innerText.replace(/\\s+/g, ' ')")
+    check('R5: an environment defined twice is never drawn with the later definition at the first use', 'Second: One.' not in t and 'One.' in t and 'Two.' in t, t[:120])
+
+
+def r5_userenv5(page):
+    r"""An environment of the document's own the page cannot run (corpus definitions round contlabelframe,
+    test/fixtures/r5_userenv_fallback.json) is drawn exactly as main drew it, its built in theorem head
+    "Definition 1." included, never the unknown environment's tag; TeX's PDF prints the heads too."""
+    import json
+    F = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'r5_userenv_fallback.json'), encoding='utf8'))['cases']
+    for k, c in F.items():
+        load_doc(page, c['doc']); settle(page, 300)
+        drawn = page.evaluate("() => [...document.querySelectorAll('#pages .it')].map((e) => e.innerText).join(' ')")
+        check('R5: %s: drawn as main drew it (%s)' % (k, re.sub(r'\s+', ' ', c['main'])[:40]), drawn == c['main'], (re.sub(r'\s+', ' ', drawn)[:160], re.sub(r'\s+', ' ', c['main'])[:160]))
+        if os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')):
+            r = compile_doc(page, c['doc'])
+            pt = re.sub(r'\s+', ' ', ' '.join(w[4] for pg in r['words'] for w in pg))
+            check('R5: %s: TeX\'s PDF has the heads the page draws (Definition 1, Definition 2 or Satz)' % k, r['ok'] and 'Definition 1:' in pt and all(w in drawn for w in ('Definition 1', 'Ein')), pt[:120])
+
+
 def hinting(p):
     """A Chromium that hints its fonts in full (CI's runner did): the page's words keep TeX's
     widths, not widths rounded to whole pixels, so the page puts them where TeX does"""
@@ -855,7 +1098,7 @@ def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, leading):
+        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, leading, r5_indent, r5_indent2, r5_blindtext, r5_userenv, r5_userenv2, r5_userenv3, r5_userenv_para, r5_userenv4, r5_userenv5):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

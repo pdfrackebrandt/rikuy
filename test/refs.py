@@ -1127,7 +1127,83 @@ def caret_kept(page):
     check('a selection made backwards stays backwards: Shift+Left grows it at its start', bool(c) and c[0] < i and c[1] == i + 10, [c, i])
 
 
-SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept}
+def r5_pageref(page):
+    """\\pageref{key} is the number of the page its \\label is on (it was the label's section number),
+    \\pageref{LastPage} the last page's; the same numbers as TeX's PDF on pdfLaTeX, XeLaTeX and LuaLaTeX."""
+    para = ' '.join(['Words of a paragraph that runs on for a while to fill the page with lines.'] * 8)
+    body = ('\\section{Start}\\label{sec:s}\nEnd is on page \\pageref{sec:e} of \\pageref{LastPage}.\n\n' + '\n\n'.join([para] * 14) +
+            '\n\n\\section{End}\\label{sec:e}\nEnd on \\pageref{sec:e}, start on \\pageref{sec:s}, figure on \\pageref{fig:f}.\n\n\\begin{figure}[h]\n\\centering\nPicture\n\\caption{One}\\label{fig:f}\n\\end{figure}\n')
+    doc = D(body, '\\usepackage{lastpage}\n')
+    load_doc(page, doc); settle(page, 400)
+    n = page.evaluate("() => document.querySelectorAll('#pages > .page').length")
+    got = page.evaluate("() => [...document.querySelectorAll('#pages .a-ref')].map((e) => e.textContent)")
+    text = page.evaluate("() => document.querySelector('#pages').textContent.replace(/\\s+/g, ' ')")
+    check('R5: \\pageref gives the page its label is on, not its number: the end section on the last page, the start on 1', n >= 2 and got == [str(n), str(n), '1', str(n)] and 'End is on page %d of %d.' % (n, n) in text, (n, got))
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+        t = re.sub(r'\s+', ' ', c['text'])
+        check('R5: TeX\'s PDF (%s) prints the same page numbers' % eng, c['ok'] and c['pages'] == n and 'End is on page %d of %d.' % (n, n) in t and 'End on %d, start on 1, figure on %d.' % (n, n) in t, (c['pages'], n, re.findall(r'(End[^.]*\.)', t)))
+
+
+def r5_footmarks(page):
+    """Two footnote marks side by side: "12" in plain LaTeX and KOMA, "1,2" with footmisc's multiple or
+    fnpct, as TeX's PDF prints them (footmisc on pdfLaTeX, XeLaTeX and LuaLaTeX)."""
+    body = 'Word\\footnote{A}\\footnote{B} and more\\footnote{C}.'
+    cases = (('article', '', '12'), ('article', '\\usepackage[multiple]{footmisc}\n', '1,2'), ('article', '\\usepackage{fnpct}\n', '1,2'), ('scrartcl', '', '12'))
+    has_tex = os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm'))
+    for cls, pre, want in cases:
+        doc = D(body, pre, '\\documentclass{%s}' % cls)
+        load_doc(page, doc); settle(page, 200)
+        t = page.evaluate("() => document.querySelector('#pages .it.p').textContent.replace(/[\\u200b\\s]+/g, '')")
+        check('R5: two footnote marks side by side drawn "%s" (%s%s)' % (want, cls, ' ' + pre.strip() if pre else ''), t.startswith('Word' + want + 'and'), t)
+        if not has_tex: continue
+        for eng in (('pdflatex', 'xelatex', 'lualatex') if 'footmisc' in pre else ('pdflatex',)):
+            c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+            flat = re.sub(r'\s+', '', c['text'])
+            check('R5: and TeX\'s PDF (%s, %s%s) prints "Word%s"' % (eng, cls, ' ' + pre.strip() if pre else '', want), c['ok'] and flat.startswith('Word' + want + 'and'), flat[:40])
+
+
+def r5_pageref2(page):
+    r"""\pageref to a label alone in its paragraph after a heading, and to one a macro of the document's own
+    writes, gives the page (it gave ??); cleveref's \cpageref and \Cpageref "page 2" and "Page 2";
+    \pageref{LastPage} without lastpage ?? as TeX prints it. The same as TeX's PDF (pdfLaTeX, XeLaTeX, LuaLaTeX)."""
+    para = ' '.join(['Words of a paragraph that runs on for a while to fill the page with lines.'] * 8)
+    body = ('\\noindent A=\\pageref{sec:a} MAC=\\pageref{s:Beta} C=\\cpageref{sec:a} D=\\Cpageref{s:Beta} L=\\pageref{LastPage}.\n\n' + '\n\n'.join([para] * 10) +
+            '\n\n\\section{Alpha}\n\n\\label{sec:a}\n\n' + para + '\n\n' + '\n\n'.join([para] * 10) + '\n\n\\mysec{Beta}\nZeta words. ' + para)
+    doc = D(body, '\\usepackage{cleveref}\n\\newcommand{\\mysec}[1]{\\section{#1}\\label{s:#1}}\n')
+    load_doc(page, doc); settle(page, 400)
+    pages = page.evaluate("() => [...document.querySelectorAll('#pages > .page')].map((p) => p.textContent)")
+    pa = next((k + 1 for k, t in enumerate(pages) if re.search(r'1\W*Alpha', t)), None)
+    pb = next((k + 1 for k, t in enumerate(pages) if 'Zeta' in t), None)
+    t = re.sub(r'\s+', ' ', pages[0])
+    want = 'A=%s MAC=%s C=page %s D=Page %s L=??.' % (pa, pb, pa, pb)
+    check('R5: \\pageref to a label alone in its paragraph and to a macro\'s label gives their pages, \\cpageref "page n", LastPage without lastpage ??: ' + want, pa and pb and want in t, t[:120])
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+        pdf = re.sub(r'\s+', ' ', c['text'])
+        m = re.search(r'A=(\S+) MAC=(\S+) C=page (\S+) D=Page (\S+) L=\?\?\.', pdf)
+        check('R5: TeX\'s PDF (%s) prints the same kinds: the pages its own headings are on, ?? for LastPage' % eng, c['ok'] and m and m.group(1) == m.group(3) and m.group(2) == m.group(4) and m.group(1) != '??' and m.group(2) != '??', pdf[:160])
+
+
+def r5_fnpct(page):
+    """fnpct: a full stop after footnote marks goes before them ("Eee.5", "Fff.6,7"), a space between two
+    marks goes ("Ccc34"), two side by side take a comma ("Aaa1,2"), as TeX's PDF prints them (pdfLaTeX,
+    XeLaTeX, LuaLaTeX)."""
+    doc = D('Aaa\\footnote{a}\\footnote{b} and Ccc\\footnote{c} \\footnote{d} and Eee\\footnote{e}. Fff\\footnote{f}\\footnote{g}.', '\\usepackage{fnpct}\n')
+    load_doc(page, doc); settle(page, 200)
+    t = page.evaluate("() => document.querySelector('#pages .it.p').textContent.replace(/[\\u200b\\s]+/g, '')")
+    want = 'Aaa1,2andCcc34andEee.5Fff.6,7'
+    check('R5: fnpct\'s marks drawn as it prints them: ' + want, t.startswith(want), t)
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    for eng in ('pdflatex', 'xelatex', 'lualatex'):
+        c = compile_doc(page, ('% !TEX program = ' + eng + '\n' if eng != 'pdflatex' else '') + doc)
+        flat = re.sub(r'\s+', '', c['text'])
+        check('R5: and TeX\'s PDF (%s) prints %s' % (eng, want), c['ok'] and flat.startswith(want), flat[:40])
+
+
+SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2, 'r5_fnpct': r5_fnpct}
 
 def main():
     want = sys.argv[1:]

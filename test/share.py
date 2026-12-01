@@ -540,6 +540,46 @@ def comments_catcodes():
         A.close(); B.close()
 
 
+def merges_compile():
+    """(round 5) Every merge of test/share.test.mjs that ends in a conflict leaves a text TeX takes:
+    each result compiled in the page, a document as it is, a passage inside one (pdfLaTeX; text in
+    a script Computer Modern lacks with LuaLaTeX, where a missing glyph is no error). The count of
+    \\begin and \\end without their names let an itemize made enumerate on one side, its first item
+    changed on the other, end \\begin{itemize} with \\end{enumerate} (review V5-A)."""
+    import subprocess, tempfile
+    if not TEX:
+        print('SKIP merges_compile: no TeX tree in %s' % DIST)
+        return
+    out = tempfile.NamedTemporaryFile(suffix='.json', delete=False).name
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    r = subprocess.run(['node', 'test/share.test.mjs'], cwd=root, env={**os.environ, 'RIKUY_MERGE_OUT': out}, capture_output=True, text=True)
+    texts = json.load(open(out)) if r.returncode == 0 else []
+    os.unlink(out)
+    check('merges_compile: the merge tests ran and kept their conflicts', r.returncode == 0 and len(texts) >= 30, (r.returncode, len(texts), r.stderr[-300:]))
+    with sync_playwright() as p:
+        A, page, errs = open_page(p)
+        page.set_default_timeout(600000)
+        bad = []
+        # (a line longer than TeX's buffer, buf_size 200000, is refused whatever the merge did: the
+        # word budget's test of a 300000 character line)
+        long = [t for t in texts if max(len(x) for x in t.split('\n')) > 190000]
+        for t in texts:
+            if t in long:
+                continue
+            latin = all(ord(ch) < 0x250 for ch in t)
+            doc = t if '\\documentclass' in t else '\\documentclass{article}\n\\begin{document}\n' + t + '\n\\end{document}\n'
+            if not latin:
+                doc = '% !TeX program = lualatex\n' + doc
+            page.evaluate('(t) => window.rikuy.loadProject(new Map([["main.tex", t]]), "main.tex", "merge", "Opened")', doc)
+            settle(page, 200)
+            res = page.evaluate('async () => { const r = await window.rikuy.api.compile(); return { ok: r.ok, errors: r.problems.filter((x) => x.severity === "error").map((x) => x.message) }; }')
+            if not res['ok'] or res['errors']:
+                bad.append((t[:120], res['errors'][:2]))
+        check('merges_compile: every conflict\'s result compiles (%d texts, %d past TeX\'s line length left out)' % (len(texts), len(long)), not bad and len(long) <= 1, bad[:4])
+        page.set_default_timeout(30000)
+        A.close()
+
+
 if __name__ == '__main__':
     try:
         if len(sys.argv) < 2 or 'run' in sys.argv[1:]:
@@ -550,6 +590,8 @@ if __name__ == '__main__':
             comments_attacks()
         if len(sys.argv) < 2 or 'catcodes' in sys.argv[1:]:
             comments_catcodes()
+        if len(sys.argv) < 2 or 'merges_compile' in sys.argv[1:]:
+            merges_compile()
         if len(sys.argv) < 2 or 'r4_merge' in sys.argv[1:]:
             r4_merge()
     except Exception:

@@ -32,6 +32,15 @@ export const SIG = own({
   labelcref: 'm', label: 'm',
   url: 'v', href: 'vm', hyperref: 'om', hypertarget: 'mm', hyperlink: 'mm', nolinkurl: 'v',
   includegraphics: 'om', rikuywidget: 'omm', caption: 'om', captionof: 'mom', subcaption: 'om',
+  // subcaption's box, subfig's \subfloat, the subfigure package's \subfigure and \subtable, \subref
+  subcaptionbox: 'omoom', subfloat: 'oom', subfigure: 'oom', subtable: 'oom', subref: 'm',
+  // the letter class's parts of a letter
+  opening: 'm', closing: 'm', signature: 'm', name: 'm', ps: 'm', encl: 'm', cc: 'm',
+  adjustwidth: 'mm', addmargin: 'om',
+  // LaTeX's picture mode: what \put places, and its lines and arrows in a line of text too
+  put: 'pm', multiput: 'ppmm', line: 'pm', vector: 'pm', qbezier: 'oppp', bezier: 'mppp', linethickness: 'm',
+  // blindtext's filler: how many times, and how many paragraphs
+  blindtext: 'o', Blindtext: 'oo',
   item: 'o', title: 'om', author: 'om', date: 'm', and: '',
   vspace: 'm', hspace: 'm', setlength: 'mm', addtolength: 'mm', setcounter: 'mm', addtocounter: 'mm',
   stepcounter: 'm', refstepcounter: 'm', newcounter: 'mo',
@@ -83,7 +92,9 @@ export const SIG = own({
   // strikethrough, a size and a family for a run of text, ruby
   dashuline: 'm', dotuline: 'm', culine: 'mm', dsout: 'm', fontsize: 'mm', fontfamily: 'm', fontspec: 'om', ruby: 'omm',
   // memoir's spacing and paragraph skip (src/parasrc.js writes them in a memoir document)
-  setSpacing: 'm', setSingleSpace: 'm', abnormalparskip: 'm'
+  setSpacing: 'm', setSingleSpace: 'm', abnormalparskip: 'm',
+  // pifont's dingbats: a glyph, a line or leaders of one
+  ding: 'm', dingfill: 'm', dingline: 'm', Pisymbol: 'mm', Pifill: 'mm', Piline: 'mm'
 });
 
 // Commands that take no arguments but print characters, keyed by name.
@@ -136,7 +147,15 @@ const ENV_SIG = own({
   // paragraph settings (src/parasrc.js): changepage's indents, memoir's spacing, babel's hyphenation
   adjustwidth: 'mm', 'adjustwidth*': 'mm', Spacing: 'm', hyphenrules: 'm',
   // CJK's encoding and font family are settings, not text: \begin{CJK*}[T1]{UTF8}{gbsn}
-  CJK: 'omm', 'CJK*': 'omm'
+  CJK: 'omm', 'CJK*': 'omm',
+  // pifont's lists: a dingbat for every item, or numbered by dingbats from the one given
+  dinglist: 'm', dingautolist: 'm', Pilist: 'mm', Piautolist: 'mm',
+  // the letter class's letter: its recipient's name and address
+  letter: 'm',
+  // KOMA's addmargin[left]{indent}; LaTeX's list{label}{settings}
+  addmargin: 'om', 'addmargin*': 'om', list: 'mm',
+  // LaTeX's picture: its size and its origin, (w,h)(x,y)
+  picture: 'pp'
 });
 // environments whose body is text and that take no optional title (any other unknown one does)
 const PLAIN_ENVS = new Set(['document', 'abstract', 'center', 'quote', 'quotation', 'verse', 'flushleft', 'flushright', 'small', 'footnotesize', 'scriptsize', 'large', 'Large', 'appendix', 'appendices', 'singlespace', 'onehalfspace', 'doublespace', 'titlepage', 'landscape', 'acknowledgments', 'acknowledgements', 'RTL', 'LTR',

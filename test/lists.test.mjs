@@ -467,4 +467,84 @@ ok('R2: Adjust List Indents as enumitem\'s leftmargin, labelwidth and labelsep; 
   assert.equal(its[1].label[0].text, '–');
 });
 
+ok('a list split by an unnumbered paragraph goes on numbering with each package, and the two halves join back byte for byte (round 5)', () => {
+  const E = '\\begin{enumerate}\n  \\item One\n  \\item Two\n  \\item Three\n\\end{enumerate}\n';
+  const L = X.readLists(E)[0];
+  // the head of the list split off after two items
+  // (TeX counts on: enumitem's resume, else LaTeX's counter saved before the list and set from it)
+  const SV = '\\xdef\\rkenumi{\\the\\value{enumi}}', SC = '\\setcounter{enumi}{\\rkenumi}';
+  assert.deepEqual(X.continueHead(E, L, 2, 'enumitem'), { open: '[resume]', setup: '', save: '', pkgs: ['enumitem'] });
+  assert.deepEqual(X.continueHead(E, L, 2, 'short'), { open: '', setup: SC, save: SV, pkgs: [] });
+  assert.deepEqual(X.continueHead(E, L, 2, 'paralist'), { open: '', setup: SC, save: SV, pkgs: [] });
+  const S = '\\begin{enumerate}[start=5]\n  \\item One\n  \\item Two\n\\end{enumerate}\n';
+  assert.deepEqual(X.continueHead(S, X.readLists(S)[0], 1, 'enumitem'), { open: '[resume]', setup: '', save: '', pkgs: ['enumitem'] });
+  const C = '\\begin{enumerate}[(a)]\n  \\renewcommand{\\labelenumii}{x}\n  \\setcounter{enumi}{4}\n  \\item One\n  \\item Two\n\\end{enumerate}\n';
+  assert.deepEqual(X.continueHead(C, X.readLists(C)[0], 1, 'short'), { open: '[(a)]', setup: SC + '\n  \\renewcommand{\\labelenumii}{x}', save: SV, pkgs: [] });
+  assert.deepEqual(X.continueHead(L3, X.readLists(L3)[0], 1, 'short'), { open: '', setup: '', save: '', pkgs: [] });
+  // the saved form read as a continuation; Restart at 1 and a value of its own take it off
+  const SVD = '\\begin{enumerate}\n  \\item One\n\\end{enumerate}' + SV + '\n\n\\begin{enumerate}\n  ' + SC + '\n  \\item Two\n\\end{enumerate}\n';
+  const B2 = X.readLists(SVD)[1];
+  assert.equal(X.formatOf(SVD, B2, cfg0).resume, 'saved');
+  assert.equal(apE(SVD, X.startEdits(SVD, B2, 1, cfg0, 'short').edits), '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}\n  \\item Two\n\\end{enumerate}\n');
+  assert.equal(apE(SVD, X.startEdits(SVD, B2, 7, cfg0, 'short').edits), '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}\n  \\setcounter{enumi}{6}\n  \\item Two\n\\end{enumerate}\n');
+  const R2 = '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\nText.\n\n\\begin{enumerate}\n  \\item Two\n\\end{enumerate}\n';
+  assert.equal(apE(R2, X.saveEdits(R2, X.readLists(R2)[1], cfg0, X.readLists(R2)[0]).edits), R2.replace('\\end{enumerate}\n\nText', '\\end{enumerate}' + SV + '\n\nText').replace('\\begin{enumerate}\n  \\item Two', '\\begin{enumerate}\n  ' + SC + '\n  \\item Two'));
+  // the save and its \setcounter kept a pair by every edit (keepSavedPairs)
+  const SP = '\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}' + SV + '\n\nMid\n\n\\begin{enumerate}\n  ' + SC + '\n  \\item Three\n\\end{enumerate}\n';
+  const ONE = '\\begin{enumerate}\n  \\item One\n  \\item Two\n  \\item Three\n\\end{enumerate}\n';
+  const kp = (t, eds, j = true) => { const r = X.keepSavedPairs(new Map([['m', t]]), eds.map((x) => ({ f: 'm', ...x })), j); return apE(t, r.edits); };
+  const mid = SP.indexOf('Mid');
+  assert.equal(kp(SP, [{ s: mid, e: mid + 5, t: '' }]), ONE, 'Mid and its line break deleted: the halves join');
+  assert.equal(kp(SP, [{ s: mid, e: mid + 3, t: '' }]), SP.replace('Mid', ''), 'Mid\'s letters only: an empty paragraph stays, as Word\'s');
+  assert.equal(kp(SP, [{ s: SP.indexOf(SV), e: SP.indexOf(SV) + SV.length, t: '' }]), SP, 'the save deleted alone: written again');
+  assert.equal(kp(SP, [{ s: SP.indexOf('  ' + SC), e: SP.indexOf('  ' + SC) + SC.length + 3, t: '' }]), SP.replace(SV, '').replace('  ' + SC + '\n', ''), 'the \\setcounter deleted: its save goes');
+  const NEST = SP.replace('Mid', '\\begin{itemize}\n  \\item x\n  \\begin{enumerate}\n    \\item a\n    \\item b\n  \\end{enumerate}\n\\end{itemize}');
+  assert.equal(X.formatOf(NEST, X.allLists(X.readLists(NEST)).filter((L) => L.kind === 'enum').pop(), cfg0).resume, 'saved', 'a nested list between: the save is the first half\'s');
+  assert.deepEqual(X.keepSavedPairs(new Map([['m', 'plain text']]), [{ f: 'm', s: 0, e: 1, t: 'P' }]).moved, null);
+  // a paste's deletion and its insertion at one start, read as src/app.js commit applies them
+  // (review W1): the text after them is not written twice, the pair is untouched
+  const W1 = SP.replace('Mid', 'Mid more');
+  const wa = W1.indexOf('Mid'), wb = wa + 'Mid more'.length;
+  assert.equal(kp(W1, [{ s: wa, e: wb, t: '' }, { s: wa, e: wa, t: 'A' }]), W1.replace('Mid more', 'A'));
+  // (fuzz, seed 3) two fixes of one step that meets them, a save dropped before two lists joined:
+  // applied from the end, the join not cut early ("\begin{enumera")
+  const F3 = '\\begin{enumerate}\n  \\item Qq\n  \\item lima\n  \\item rlie\n\\end{enumerate}' + SV + '\n\nkilo\n\n\\begin{enumerate}\n  ' + SC + '\n  \\item Delta\n\\end{enumerate}\n';
+  const f3a = F3.indexOf('\n  \\item lima'), f3b = F3.indexOf('lima'), f3c = F3.indexOf('kilo') + 4, PL = '\\begin{enumerate}\n  \\item Pp\n\\end{enumerate}';
+  assert.equal(kp(F3, [{ s: f3a, e: f3b, t: '\n\\end{enumerate}' + SV + '\n\n' }, { s: f3b, e: f3c, t: '' }, { s: f3b, e: f3b, t: PL }]),
+    '\\begin{enumerate}\n  \\item Qq\n\\end{enumerate}\n\n\\begin{enumerate}\n  \\item Pp\n  \\item Delta\n\\end{enumerate}\n');
+  // a Reject that takes the save alone takes the \setcounter too; one that takes the \setcounter, the save
+  const kd = (t, eds) => { const r = X.keepSavedPairs(new Map([['m', t]]), eds.map((x) => ({ f: 'm', ...x })), false, true); return apE(t, r.edits); };
+  const base0 = SP.replace(SV, '').replace('  ' + SC + '\n', '');
+  assert.equal(kd(SP, [{ s: SP.indexOf(SV), e: SP.indexOf(SV) + SV.length, t: '' }]), base0, 'Reject of the save');
+  assert.equal(kd(SP, [{ s: SP.indexOf('  ' + SC), e: SP.indexOf('  ' + SC) + SC.length + 3, t: '' }]), base0, 'Reject of the \\setcounter');
+  // an item with a label of its own steps no counter: the split's start counts the numbered ones
+  const ST = '\\begin{enumerate}[start=5]\n  \\item One\n  \\item[*] Star\n  \\item Two\n  \\item Three\n\\end{enumerate}\n';
+  assert.equal(X.splitHead(ST, X.readLists(ST)[0], 3).open, '[start=7]');
+  // the halves join: Enter's split, and lists written so by hand
+  const join = (t) => { const [A, B] = X.readLists(t); const e = X.joinEdit(t, A, B, cfg0); return e && ap(t, e); };
+  const back = '\\begin{enumerate}\n  \\item One\n  \\item Two\n  \\item Three\n\\end{enumerate}\n';
+  for (const t of ['\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\n\\begin{enumerate}[resume]\n  \\item Three\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\n\n\n\\begin{enumerate}\n  \\setcounter{enumi}{2}\n  \\item Three\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\n\\begin{enumerate}[start=3]\n  \\item Three\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One\n  \\item Two\n\\end{enumerate}\\xdef\\rkenumi{\\the\\value{enumi}}\n\n\\begin{enumerate}\n  \\setcounter{enumi}{\\rkenumi}\n  \\item Three\n\\end{enumerate}\n']) assert.equal(join(t), back, t);
+  assert.equal(join('\\begin{itemize}\n  \\item One\n\\end{itemize}\n\n\\begin{itemize}\n  \\item Two\n\\end{itemize}\n'), '\\begin{itemize}\n  \\item One\n  \\item Two\n\\end{itemize}\n');
+  assert.equal(join('\\begin{enumerate}[start=5]\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}[start=6]\n  \\item Two\n\\end{enumerate}\n'), '\\begin{enumerate}[start=5]\n  \\item One\n  \\item Two\n\\end{enumerate}\n');
+  assert.equal(join(('\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}[resume]\n  \\item Two\n\\end{enumerate}\n').replace(/\n/g, '\r\n')), '\\begin{enumerate}\r\n  \\item One\r\n  \\item Two\r\n\\end{enumerate}\r\n');
+  // two lists that do not go on from each other stay two: a restart, another kind, other labels,
+  // words between, a number that is not the next, a comment ending the first
+  for (const t of ['\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}\n  \\item Two\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{itemize}\n  \\item Two\n\\end{itemize}\n',
+    '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}[label=(\\alph*), resume]\n  \\item Two\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\nWords.\n\\begin{enumerate}[resume]\n  \\item Two\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One\n\\end{enumerate}\n\n\\begin{enumerate}\n  \\setcounter{enumi}{4}\n  \\item Two\n\\end{enumerate}\n',
+    '\\begin{enumerate}\n  \\item One % note\n\\end{enumerate}\n\n\\begin{enumerate}[resume]\n  \\item Two\n\\end{enumerate}\n',
+    '\\begin{itemize}\n  \\item One\n\\end{itemize}\n\n\\begin{itemize}[label=-]\n  \\item Two\n\\end{itemize}\n']) assert.equal(join(t), null, t);
+  // what LaTeX's counter has after a list, and enumitem's use read in a document
+  assert.equal(X.lastNumber(E, L, cfg0), 3);
+  assert.equal(X.lastNumber(S, X.readLists(S)[0], cfg0), 6);
+  assert.equal(X.lastNumber('\\begin{enumerate}[resume]\n\\item A\n\\end{enumerate}', X.readLists('\\begin{enumerate}[resume]\n\\item A\n\\end{enumerate}')[0], cfg0), null);
+  assert.equal(X.usesEnumitem(['\\begin{enumerate}\n\\item A\n\\end{enumerate}\n% \\setlist{nosep}\n']), false);
+  for (const t of ['\\setlist{nosep}', '\\begin{itemize}[nosep]', '\\begin{enumerate*}', '\\newlist{steps}{enumerate}{1}']) assert.equal(X.usesEnumitem(['x', t]), true, t);
+});
+
 console.log('lists: ' + n + ' groups of checks passed');

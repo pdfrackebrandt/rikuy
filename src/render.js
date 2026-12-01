@@ -8,6 +8,15 @@ import { drawRaw, drawSmart, drawIcon, smartItems } from './drawing.js';
 import { parseKV } from './preamble.js';
 // (what each part says to a screen reader and to an agent reading the accessibility tree)
 import * as A11Y from './a11y.js';
+// TeX's \leftmargin by list depth (article, report, book: \leftmargini to vi), in em; the text's
+// indent is their sum to the depth, the label's box the last one, standing at the sum before it
+export const LEFTMARGINS = [2.5, 2.2, 1.87, 1.7, 1, 1];
+// (chain: the margins of the lists the paragraph stands in, outermost first, where the model gives
+// them: paralist widens one)
+function setListIndent(el, depth, chain) {
+  const d = Math.max(1, Math.min(6, depth)), M = chain && chain.length === depth ? chain : LEFTMARGINS, sum = (n) => M.slice(0, n).reduce((a, b) => a + b, 0);
+  el.style.setProperty('--ind', sum(d) + 'em'); el.style.setProperty('--lab-in', sum(d - 1) + 'em'); el.style.setProperty('--lab-w', M[d - 1] + 'em');
+}
 
 export const BLOCKS = new Map();
 let blockSeq = 1;
@@ -244,8 +253,49 @@ export class Renderer {
         el.dataset.ctx = it.ctx || 'p';
         if (it.depth) el.style.setProperty('--depth', it.depth);
         if (it.depth) el.classList.add('deep');
+        // (a list's text and label where TeX's \leftmargini to vi put them, by depth: 2.5em then
+        // 2.2, 1.87, 1.7, 1; at 2.5em each, a nested list's labels stood 3.6pt right of TeX's)
+        if (it.depth) setListIndent(el, it.depth, it.lmChain);
         // (a list's own indents, enumitem's: the text's margin and the label's box, in em; R2)
         if (it.lmPad != null) el.style.paddingInlineStart = it.lmPad + 'em';
+        // (the labels of items whose words start with this nested list, on its first line in their
+        // own columns, read before its own, as TeX sets "2. (a) Sub": src/model.js listBlock)
+        // (after a description's term TeX sets the nested list's first label in the term's line:
+        // from the outer margin, the term, then the label in a box as wide as the inner list's
+        // \leftmargin, flush right, then \labelsep and the words (LaTeX's \@donoparitem). The label
+        // stood in its own column, 2em right of TeX's with an empty term)
+        const dOuter = it.outer && it.label && it.labelKind !== 'desc' ? it.outer.find((o) => o.labelKind === 'desc') : null;
+        if (dOuter) {
+          const t = document.createElement('span');
+          t.className = 'dlbl dlbl-outer';
+          this.inl(dOuter.label, t);
+          el.appendChild(t);
+          el.style.textIndent = -(LEFTMARGINS[Math.max(0, Math.min(5, dOuter.depth - 1))] + LEFTMARGINS[Math.max(0, Math.min(5, it.depth - 1))]) + 'em';
+        }
+        // (a theorem whose words start with a list: TeX sets its head first, from the theorem's
+        // margin, then the list's first label in its box and \labelsep, then the words, all on one
+        // line (\@donoparitem, as after a description's term). The label stood in its column,
+        // left of "Theorem 1.", found by test/lists.py r5_fuzz)
+        const leadIn = !!(it.lead && it.thmFirst && it.label && it.ctx === 'li' && it.labelKind !== 'desc' && !it.outer && !dOuter);
+        if (leadIn) {
+          const t = document.createElement('span');
+          t.className = 'thm-lead';
+          // (the space after the head is the label's box's own: TeX's \labelsep after the head)
+          this.inl(it.lead.filter((x, i, a) => !(i === a.length - 1 && x.cls === 'sp')), t);
+          el.appendChild(t);
+          el.style.textIndent = it.lmPad != null ? -it.lmPad + 'em' : 'calc(-1 * var(--ind))';
+        }
+        if (it.outer) for (const o of it.outer) {
+          if (o === dOuter) continue;
+          const lab = document.createElement('span');
+          // (a description's term from the outer margin, bold, its words to edit as on its own line)
+          lab.className = o.labelKind === 'desc' ? 'lbl lbl-outer dlbl-outer' : 'lbl lbl-' + (o.labelKind || 'item') + ' lbl-outer';
+          lab.style.setProperty('--depth', o.depth);
+          setListIndent(lab, o.depth, o.lmChain);
+          if (o.lm) { lab.style.insetInlineStart = o.lm.lab + 'em'; lab.style.width = (o.lm.w + o.lm.sep) + 'em'; lab.style.paddingInlineEnd = o.lm.sep + 'em'; }
+          this.inl(o.label, lab);
+          el.appendChild(lab);
+        }
         if (it.label) {
           const lab = document.createElement('span');
           lab.className = 'lbl lbl-' + (it.labelKind || 'item');
@@ -253,6 +303,7 @@ export class Renderer {
           this.inl(it.label, lab);
           // description labels are editable inline text
           if (it.labelKind === 'desc') { lab.removeAttribute('contenteditable'); lab.className = 'dlbl'; }
+          if (dOuter || leadIn) lab.classList.add('lbl-inline');
           el.appendChild(lab);
           if (it.labelKind === 'desc') el.appendChild(chr(' ', 'sp'));
         }
@@ -274,7 +325,7 @@ export class Renderer {
           el.appendChild(g);
           el.classList.add('ri' + it.runIn.level);
         }
-        if (it.lead) this.inl(it.lead, el);
+        if (it.lead && !leadIn) this.inl(it.lead, el);
         this.inl(it.inl, el);
         // a paragraph style of the document's own (\newenvironment of formatting alone)
         if (it.look) headLook(el, { ...it.look, bf: !!it.look.bf }, false);
@@ -546,6 +597,8 @@ export class Renderer {
         item.sbEm = 0;
         // \vspace*{\fill}: what the page has left (src/layout.js)
         if (it.fill) item.fill = true;
+        // (a share of what the page has left, not all of it: letter.cls's top of a letter's first page)
+        if (it.fill && it.share) item.fillShare = Math.max(0, Math.min(1, +it.share || 0));
         break;
       }
       case 'pagebreak': {
@@ -609,6 +662,20 @@ export class Renderer {
       this.inl(p.inl, d);
       return d;
     }
+    if (p.type === 'row') {
+      // (subfigures and minipages side by side: each its share of the line, its gap before it, the
+      // row spread to the margins by \hfill; t, c, b: their tops, middles or bottoms in line)
+      const d = div('fp fp-row al-' + (p.align || 'center'));
+      if (p.fill) d.classList.add('fill');
+      for (const c of p.cells) {
+        const e = div('fp-cell v-' + (c.pos || 'c') + (c.tight ? ' tight' : ''));
+        if (c.w && /^[\d.]+(%|em)$/.test(c.w)) e.style.width = c.w;
+        if (c.gap && !p.fill) e.style.marginLeft = Math.min(20, c.gap) + 'em';
+        for (const q of c.parts) e.appendChild(this.floatPart(q));
+        d.appendChild(e);
+      }
+      return d;
+    }
     if (p.type === 'tabular') {
       const wrap = div('tabw');
       // (B2: a float with no \centering sets its table at the left margin, as TeX does)
@@ -640,8 +707,11 @@ export class Renderer {
       if (p.size && /^(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)$/.test(p.size)) t.classList.add('z-' + p.size);
       const covered = new Map();
       let rowNo = 0;
-      p.rows.forEach((r, ri) => {
+      const drawRow = (r, ri) => {
         const tr = document.createElement('tr');
+        // (a longtable's head and foot for the pages it runs on to: drawn hidden, put on those pages
+        // by the layout, src/layout.js pieces; seen there, never edited there)
+        if (r.rep) { tr.classList.add(r.rep); tr.inert = true; }
         // (two whole rules in one gap, \hline\hline: a double rule)
         if (r.rules.filter((x) => !x.range && x.kind !== 'space').length > 1) tr.classList.add('r-dbl');
         for (const rule of r.rules) {
@@ -670,13 +740,17 @@ export class Renderer {
           const td = document.createElement('td');
           const colInfo = p.cols[col] || {};
           td.className = 'al-' + (c.align === 'p' ? 'l' : c.align);
-          if (colInfo.vl) td.classList.add('vl');
-          if (colInfo.vl > 1) td.classList.add('vl2');
           const lastCol = p.cols[col + c.span - 1] || {};
-          if (lastCol.vr) td.classList.add('vr');
-          if (lastCol.vr > 1) td.classList.add('vr2');
+          // (a longtable's caption: across the table, no column's rules)
+          if (c.cap) { td.classList.add('lt-cap'); if (c.capKey && !r.rep) td.dataset.cap = c.capKey; }
+          else {
+            if (colInfo.vl) td.classList.add('vl');
+            if (colInfo.vl > 1) td.classList.add('vl2');
+            if (lastCol.vr) td.classList.add('vr');
+            if (lastCol.vr > 1) td.classList.add('vr2');
+          }
           if (c.span > 1) td.colSpan = c.span;
-          if (colInfo.align === 'p' && colInfo.w) td.classList.add('pcol');
+          if (colInfo.align === 'p' && colInfo.w && !c.cap) td.classList.add('pcol');
           for (const pr of partial) if (col + 1 >= pr.range[0] && col + 1 <= pr.range[1]) td.classList.add(pr.kind === 'heavy' ? 'cr-heavy' : 'cr-top');
           td.dataset.ctx = 'cell';
           // a cell's words run right to left
@@ -694,7 +768,13 @@ export class Renderer {
         });
         while (col < ncol) { tr.appendChild(document.createElement('td')); col++; }
         tb.appendChild(tr);
-      });
+      };
+      if (p.repHead || p.repFoot) {
+        (p.repHead || []).forEach((r, ri) => drawRow({ ...r, rep: 'lt-rh' }, ri));
+        (p.repFoot || []).forEach((r, ri) => drawRow({ ...r, rep: 'lt-rf' }, ri + 1));
+        covered.clear(); rowNo = 0;
+      }
+      p.rows.forEach(drawRow);
       // partial rules (cmidrule) apply to the row below
       t.appendChild(tb);
       wrap.appendChild(t);
@@ -873,7 +953,11 @@ export class Renderer {
         break;
       }
       case 'cite': s.textContent = x.text; rec.keys = x.keys; rec.cmd = x.cmd; if (x.missing) s.classList.add('miss'); break;
-      case 'ref': s.textContent = x.text; rec.key = x.key; rec.cmd = x.cmd; if (x.missing) s.classList.add('miss'); break;
+      case 'ref':
+        s.textContent = x.text; rec.key = x.key; rec.cmd = x.cmd; if (x.missing) s.classList.add('miss');
+        // (\pageref: its page is written in after the layout, as an index's are: App.refPages)
+        if (x.pg) { s.dataset.pg = x.key; if (x.pre) s.dataset.pre = x.pre; B.pageNums = 'idx'; }
+        break;
       case 'fn': s.classList.add('fnm'); if (x.th) s.classList.add('fn-th'); s.textContent = x.num; rec.num = x.num; rec.fnIndex = B.fns.findIndex((f) => f.num === x.num && !f.claimed); if (rec.fnIndex >= 0) B.fns[rec.fnIndex].claimed = true; break;
       case 'en': s.classList.add('fnm', 'enm'); s.textContent = x.num; rec.num = x.num; break;
       case 'br': s.innerHTML = '<br>'; break;
@@ -914,10 +998,89 @@ export class Renderer {
       case 'sp': {
         if (x.w === 'fill') s.classList.add('fill'); else s.style.width = x.w;
         if (x.dots) s.classList.add('dots'); else if (x.rule) s.classList.add('rulefill');
+        // (pifont's \dingfill: the dingbat centred in a box every 0.2in, as many whole ones as fit)
+        else if (x.glyph) {
+          const w = Math.max(0.2, Math.min(20, +x.tile || 1.4454)) * 10;
+          s.classList.add('ding');
+          s.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 " + w.toFixed(2) + " 10'><text x='" + (w / 2).toFixed(2) + "' y='8.6' font-size='10' text-anchor='middle'>" + esc(x.glyph) + '</text></svg>') + '")';
+          s.style.backgroundSize = (w / 10).toFixed(3) + 'em 1em';
+        }
         s.innerHTML = '&#8203;';
         break;
       }
-      case 'rule': s.innerHTML = ''; break;
+      case 'pic': {
+        // (a picture environment, or picture mode's \line in a line of text: drawn as TeX draws it,
+        // in points from its bottom left, its bottom oy under the baseline; thin lines 0.4pt)
+        const NS = 'http://www.w3.org/2000/svg', W = Math.max(0.01, Math.min(5000, +x.w || 0)), H = Math.max(0.01, Math.min(5000, +x.h || 0)), Y = (v) => (H - v).toFixed(2);
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 ' + W.toFixed(2) + ' ' + H.toFixed(2));
+        svg.setAttribute('class', 'pic-svg');
+        svg.style.width = ptCss(W); svg.style.height = ptCss(H);
+        if (x.oy) svg.style.verticalAlign = ptCss(-Math.min(5000, +x.oy || 0));
+        const el = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); svg.appendChild(e); return e; };
+        const text = (t, tx, ty, anchor, base) => { const e = el('text', { x: tx.toFixed(2), y: ty, 'text-anchor': anchor, 'dominant-baseline': base, 'font-size': String(this.model.opts.pt || 10) }); e.textContent = t; };
+        let clips = 0;
+        for (const g of (x.items || []).slice(0, 2000)) {
+          const sw = String(Math.max(0, Math.min(100, g.lw != null ? +g.lw : 0.4)));
+          if (g.t === 'qbez') {
+            const [a, b, c] = g.pts;
+            el('path', { d: 'M' + a[0].toFixed(2) + ' ' + Y(a[1]) + ' Q' + b[0].toFixed(2) + ' ' + Y(b[1]) + ' ' + c[0].toFixed(2) + ' ' + Y(c[1]), fill: 'none', stroke: 'currentColor', 'stroke-width': sw });
+            continue;
+          }
+          if (g.t === 'line') {
+            el('line', { x1: g.x1.toFixed(2), y1: Y(g.y1), x2: g.x2.toFixed(2), y2: Y(g.y2), stroke: 'currentColor', 'stroke-width': g.lw != null ? sw : '0.4' });
+            if (g.arrow) {
+              const a = Math.atan2(g.y2 - g.y1, g.x2 - g.x1), L = 3.5, Wd = 1.3, bx = g.x2 - L * Math.cos(a), by = g.y2 - L * Math.sin(a);
+              const pts = [[g.x2, g.y2], [bx + Wd * Math.sin(a), by - Wd * Math.cos(a)], [bx - Wd * Math.sin(a), by + Wd * Math.cos(a)]];
+              el('polygon', { points: pts.map(([u, v]) => u.toFixed(2) + ',' + Y(v)).join(' '), fill: 'currentColor' });
+            }
+          } else if (g.t === 'circle') el('circle', { cx: g.cx.toFixed(2), cy: Y(g.cy), r: Math.max(0, g.r).toFixed(2), fill: g.fill ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': g.fill ? '0' : sw });
+          else if (g.t === 'oval') {
+            const o = el('rect', { x: g.x.toFixed(2), y: Y(g.y + g.h), width: Math.max(0, g.w).toFixed(2), height: Math.max(0, g.h).toFixed(2), rx: g.r.toFixed(2), fill: 'none', stroke: 'currentColor', 'stroke-width': sw });
+            // (\oval[t]: the half its letters name, cut by a clip of that half; two letters, a quarter)
+            if (g.part) {
+              const p = g.part, m = 2 * (+sw + 1), cx = g.x + g.w / 2, cy = g.y + g.h / 2;
+              let x0 = g.x - m, x1 = g.x + g.w + m, y0 = g.y - m, y1 = g.y + g.h + m;
+              if (p.includes('l')) x1 = cx; if (p.includes('r')) x0 = cx; if (p.includes('t')) y0 = cy; if (p.includes('b')) y1 = cy;
+              const cp = el('clipPath', { id: 'pc' + B.id + '-' + (++clips) + '-' + Math.random().toString(36).slice(2, 8) });
+              const r = document.createElementNS(NS, 'rect');
+              r.setAttribute('x', x0.toFixed(2)); r.setAttribute('y', Y(y1)); r.setAttribute('width', Math.max(0, x1 - x0).toFixed(2)); r.setAttribute('height', Math.max(0, y1 - y0).toFixed(2));
+              cp.appendChild(r);
+              svg.insertBefore(cp, o);
+              o.setAttribute('clip-path', 'url(#' + cp.id + ')');
+            }
+          }
+          else if (g.t === 'box') {
+            if (g.frame) el('rect', { x: g.x.toFixed(2), y: Y(g.y + g.h), width: Math.max(0, g.w).toFixed(2), height: Math.max(0, g.h).toFixed(2), fill: 'none', stroke: 'currentColor', 'stroke-width': '0.4', ...(g.frame === 'dash' ? { 'stroke-dasharray': '2 2' } : {}) });
+            if (g.text) {
+              const p = g.pos || '', tx = /l/.test(p) ? g.x + 3 : /r/.test(p) ? g.x + g.w - 3 : g.x + g.w / 2;
+              const ty = /t/.test(p) ? Y(g.y + g.h - 3) : /b/.test(p) ? Y(g.y + 3) : Y(g.y + g.h / 2);
+              text(g.text, tx, ty, /l/.test(p) ? 'start' : /r/.test(p) ? 'end' : 'middle', /t/.test(p) ? 'hanging' : /b/.test(p) ? 'auto' : 'central');
+            }
+          } else if (g.t === 'text' && g.inl) {
+            // (words with a formula in them: set as the text sets them, their baseline at the point)
+            const fo = el('foreignObject', { x: g.x.toFixed(2), y: (H - g.y - 20).toFixed(2), width: '1', height: '20', overflow: 'visible' });
+            const d = document.createElement('div');
+            d.className = 'pic-words';
+            d.style.fontSize = (this.model.opts.pt || 10) + 'px';
+            const sp = document.createElement('span');
+            this.inl(g.inl, sp);
+            d.appendChild(sp);
+            fo.appendChild(d);
+          } else if (g.t === 'text') text(g.text, g.x, Y(g.y), 'start', 'auto');
+        }
+        s.appendChild(svg);
+        break;
+      }
+      case 'rule': {
+        // \rule[raise]{width}{height}: a box of ink standing on the baseline, as TeX draws it (a
+        // width of the line's a share of it; nothing where a length is not read)
+        s.innerHTML = '';
+        const fs = this.model.opts.pt || 10, wpt = /\\/.test(x.w || '') ? null : lengthPtOf(x.w || '', 0, fs);
+        const w = wpt != null ? (wpt > 0 ? ptCss(Math.min(wpt, 2000)) : null) : cssLength(x.w || ''), h = lengthPtOf(x.h || '', 0, fs), r = x.raise ? lengthPtOf(x.raise, 0, fs) : 0;
+        if (w && h > 0) { s.classList.add('inked'); s.style.width = w; s.style.height = ptCss(Math.min(h, 2000)); if (r) s.style.verticalAlign = ptCss(Math.max(-2000, Math.min(r, 2000))); }
+        break;
+      }
       case 'img': {
         const url = this.app.assetURL(x.file);
         const w = inBox(imgWidth(x.opts), x.box);
@@ -1060,12 +1223,14 @@ Renderer.prototype.picDraw = function (s, img, B) {
 };
 const ptCss = (pt) => 'calc(var(--pt) * ' + (Math.round(pt * 100) / 100) + ' * 1px)';
 const clampN = (v, m = 50) => (Number.isFinite(v) ? Math.max(-m, Math.min(m, v)) : 1);
-function lengthPtOf(t, lw) {
-  const m = /^([\d.]*)\s*(\\(?:linewidth|textwidth|columnwidth|hsize)|cm|mm|in|pt|bp|em)$/.exec(String(t).trim());
+// (fs: the type's size, for em and ex, as Computer Modern has them: 1em the size, 1ex 0.43 of it;
+// a sign as TeX reads one, \rule[-3pt] lowered)
+function lengthPtOf(t, lw, fs = 10) {
+  const m = /^([-+]?)\s*([\d.]*)\s*(\\(?:linewidth|textwidth|columnwidth|hsize)|cm|mm|in|pt|bp|em|ex)$/.exec(String(t).trim());
   if (!m) return null;
-  const f = m[1] === '' ? 1 : parseFloat(m[1]);
+  const f = (m[1] === '-' ? -1 : 1) * (m[2] === '' ? 1 : parseFloat(m[2]));
   if (!Number.isFinite(f)) return null;
-  return m[2][0] === '\\' ? f * lw : f * { cm: 28.4528, mm: 2.84528, in: 72.27, pt: 1, bp: 72.27 / 72, em: 10 }[m[2]];
+  return m[3][0] === '\\' ? f * lw : f * { cm: 28.4528, mm: 2.84528, in: 72.27, pt: 1, bp: 72.27 / 72, em: fs, ex: 0.43 * fs }[m[3]];
 }
 // a wrapfigure's width as CSS: a share of the line, or a length that follows the zoom
 function cssLength(t) {

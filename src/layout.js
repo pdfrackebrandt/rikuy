@@ -130,9 +130,12 @@ export function geometry(opts) {
     tw = Math.min(P.w - 2 * IN, tw0 * cols);
     tw = trunc(tw);
     th = Math.floor((P.h - 3.5 * IN) / bs) * bs + pt;
+    // (letter.cls: its own height of text, \topmargin 27pt, \headsep 45pt, \footskip 25pt)
+    const L = opts.cls === 'letter' && !X ? { 10: 550, 11: 541.4, 12: 548.5 }[pt] : null;
+    if (L) { th = L; hs = 45; fs = 25; }
     if (two) { ml = IN + trunc(0.4 * (P.w - tw) - IN); mlE = IN + trunc(0.6 * (P.w - tw) - IN); }
     else ml = mlE = IN + trunc((P.w - tw) / 2 - IN);
-    const topmargin = trunc((P.h - 2 * IN - hh - hs - th - fs) / 2);
+    const topmargin = L ? 27 : trunc((P.h - 2 * IN - hh - hs - th - fs) / 2);
     mt = IN + topmargin + hh + hs;
   }
   const pg = opts.page || {};
@@ -362,6 +365,17 @@ export class Layout {
       const r = it.el.getBoundingClientRect();
       it.h = r.height;
       it.lines = it.rowSplit ? rowBoxes(it.el, r.top, r.height) : it.splittable ? lineBoxes(it.el, r.top, r.height) : null;
+      // (a longtable's head and foot for the pages it runs on to: how tall they are, shown for the
+      // measure and hidden again; a piece after the first holds the head, one before the last the foot)
+      if (it.rowSplit) {
+        const rep = [...it.el.querySelectorAll('tr.lt-rh, tr.lt-rf')];
+        it.repH = it.repF = 0;
+        if (rep.length) {
+          for (const x of rep) x.classList.add('lt-show');
+          for (const x of rep) { const h = x.getBoundingClientRect().height; if (x.classList.contains('lt-rh')) it.repH += h; else it.repF += h; }
+          for (const x of rep) x.classList.remove('lt-show');
+        }
+      }
       // (a paragraph with a wrapped figure in it: cut below the figure only)
       if (it.wrapFloat) this.wrapMeasure(it, r);
       if (it.lines && it.lines.length < 2) it.lines = null;
@@ -376,7 +390,10 @@ export class Layout {
           it.fnLine.push(li);
         }
       }
-      it.sb = (it.sbEm || 0) * this.g.pt * this.px;
+      it.sb = it.sb0 = (it.sbEm || 0) * this.g.pt * this.px;
+      // (the space a list or a theorem leaves after it, its padding, which plan() lets the next
+      // block's space before it take in)
+      it.padAfter = it.el.classList.contains('pad-after') ? parseFloat(getComputedStyle(it.el).paddingBottom) || 0 : 0;
       it.measured = true;
       it.mv = (it.mv || 0) + 1;
       it.pieces = null;
@@ -402,6 +419,11 @@ export class Layout {
   // multicols) are set in bands of columns: filled one after another and, in multicols, balanced
   // where the environment ends on the page.
   plan(items) {
+    // TeX's \addvspace: the space a list or a theorem leaves after it and the space the next
+    // block asks before it are one, the larger of the two, not both. Two lists apart stood 1.6em
+    // apart and TeX's 0.8em; after nested lists' ends, a list 19 pt below TeX's (test/lists.py
+    // r5_fuzz). Worked out each plan, as a block's neighbour may change without it
+    for (let k = 0; k < items.length; k++) { const it = items[k]; if (it.sb0 == null) continue; const P = items[k - 1]; it.sb = Math.max(0, it.sb0 - ((P && P.padAfter) || 0)); }
     // (R1: a landscape page's text is as tall as the portrait page's is wide)
     // (R1) TeX's first line on a page stands \topskip (the font's size) below the text's top, not a
     // whole line: a page holds (height - topskip) / baselineskip + 1 lines, a line more than a
@@ -422,7 +444,7 @@ export class Layout {
     const pieceH = (it, a, b) => {
       const top = a === 0 || !it.lines ? 0 : it.lines[a].t;
       const bot = b == null || !it.lines ? it.h : it.lines[b].t;
-      return bot - top;
+      return bot - top + (a > 0 && it.repH ? it.repH : 0) + (b != null && it.repF ? it.repF : 0);
     };
     const fnsOf = (it, a, b) => {
       if (!it.fnIdx || !it.fnIdx.length) return [];
@@ -700,7 +722,7 @@ export class Layout {
     clone.style.marginTop = '';
     this.hostFor(this.colsOf(it)).appendChild(clone);
     const top = clone.getBoundingClientRect().top;
-    const units = it.rowSplit ? [...clone.querySelectorAll('tr')].map((el) => ({ el })) : collectUnits(clone);
+    const units = it.rowSplit ? [...clone.querySelectorAll('tr:not(.lt-rh):not(.lt-rf)')].map((el) => ({ el })) : collectUnits(clone);
     // A cut falls where a line starts, so between two characters as a reader sees them; a unit
     // is a code unit, and the first one of a line whose box can be measured may be the second of
     // its cluster (a vowel sign, a virama, half a pair). The cut goes to the cluster's start.
@@ -736,6 +758,18 @@ export class Layout {
       clone.classList.add('split-a');
     }
     clone.remove();
+    // (a longtable: its head at the top of every piece after the first, its foot at the foot of
+    // every piece before the last, as TeX repeats them)
+    if (it.rowSplit && (it.repH || it.repF)) {
+      const rows = (k) => [...it.el.querySelectorAll('tr.' + k)].map((x) => { const c = x.cloneNode(true); c.classList.remove(k); c.classList.add('lt-show', 'lt-again'); return c; });
+      const all = [clone, ...parts.map((p) => p.el)];
+      all.forEach((el, k) => {
+        const tb = el.querySelector('tbody');
+        if (!tb) return;
+        if (k > 0) tb.prepend(...rows('lt-rh'));
+        if (k < all.length - 1) tb.append(...rows('lt-rf'));
+      });
+    }
     map.set(0, clone);
     for (const p of parts) map.set(p.k, p.el);
     // the head keeps split-a; intermediates have both classes already
@@ -782,7 +816,8 @@ export class Layout {
       for (const e of pg.entries) {
         const el = pieceEl(e);
         el.style.marginTop = e.sb ? e.sb.toFixed(2) + 'px' : '';
-        el.style.height = e.it.fill && fill ? fill.toFixed(2) + 'px' : e.it.fill ? '' : el.style.height;
+        const fh = e.it.fillShare != null ? fill * pg.entries.filter((x) => x.it.fill).length * e.it.fillShare : fill;
+        el.style.height = e.it.fill && fh ? fh.toFixed(2) + 'px' : e.it.fill ? '' : el.style.height;
         if (!e.band) { els.push(el); band = null; continue; }
         if (band !== e.band) {
           band = e.band;
@@ -1411,7 +1446,7 @@ export function cssColor(c) {
 
 // Table rows as split units.
 function rowBoxes(el, top, height) {
-  const rows = [...el.querySelectorAll('tr')];
+  const rows = [...el.querySelectorAll('tr:not(.lt-rh):not(.lt-rf)')];
   if (rows.length < 2) return null;
   const tops = rows.map((r) => r.getBoundingClientRect().top - top);
   return tops.map((t, k) => ({ t: k === 0 ? 0 : t, b: k === tops.length - 1 ? height : tops[k + 1] }));

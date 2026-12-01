@@ -606,6 +606,9 @@ export function formatOf(src, L, cfg, lv) {
     f.series = name(o.kv.series);
     f.resumeName = typeof f.resume === 'string' && f.resume !== 'resume*' ? f.resume.replace(/^\{([\s\S]*)\}$/, '$1').trim().slice(0, 60) : name(o.kv['resume*']);
     if (f.resumeName) { f.resume = o.kv['resume*'] ? 'resume*' : true; f.series = f.series || f.resumeName; }
+    // (the continuation a split writes where enumitem cannot be added: \setcounter{enumi}{\rkenumi}
+    // with \rkenumi saved from LaTeX's counter just before the list, TeX's own count, read as resume)
+    if (!f.resume && c && c.value === '\\rkenum' + ROMAN[level] && savedFor(src, L, level)) { f.resume = 'saved'; f.savedAt = { s: c.s, e: c.e, vs: c.vs, ve: c.ve }; }
     // what \ref gives: enumitem's ref= (else its label, as written); LaTeX's own lists \theenumi
     // with the levels above it (\theenumi in this level's terms: a \renewcommand, the enumerate
     // package's style, LaTeX's arabic, alph, roman, Alph)
@@ -742,6 +745,13 @@ function startEdits0(src, L, n, cfg, mech) {
   if (L.kind !== 'enum') return null;
   n = Math.round(n);
   if (!(n >= 0 && n <= maxStart(f))) return null;
+  // (a saved continuation, continueHead's: its line before the list goes, its \setcounter takes
+  // the number or goes)
+  if (f.resume === 'saved') {
+    const cut = savedFor(src, L, f.level), edits = cut ? [cut] : [];
+    edits.push(n === 1 ? lineCut(src, f.savedAt.s, f.savedAt.e) : { s: f.savedAt.vs, e: f.savedAt.ve, t: String(n - 1) });
+    return { edits, pkgs: [] };
+  }
   const edits = [], pkgs = [];
   const drop = { resume: null, 'resume*': null };
   if (f.startFrom === 'counter') {
@@ -967,11 +977,229 @@ export function splitHead(src, L, k) {
   const f = L.kind === 'enum' ? formatOf(src, L, null) : null;
   let setup = L.setupE > L.be ? src.slice(L.be, L.setupE).trim() : '';
   if (!f) return { open: keepOpts(src, L), setup };
-  const n = f.start + k, level = f.level;
+  // (an item with a label of its own, \item[*], steps no counter)
+  const n = f.start + L.items.slice(0, k).filter((x) => !x.lab).length, level = f.level;
   setup = setup.replace(/\\setcounter\s*\{\s*enum(?:iv|i{1,3})\s*\}\s*\{[^{}\n]{0,20}\}[ \t]*(?:\r?\n[ \t]*)?/, f.startFrom === 'counter' && n !== 1 ? '\\setcounter{enum' + ROMAN[level] + '}{' + (n - 1) + '}\n' : '').trim();
   const open = f.startFrom === 'opt' ? optWith(src, L, { start: n === 1 ? null : String(n), resume: null, 'resume*': null }) : keepOpts(src, L);
   return { open, setup };
 }
+// The options and set up of a list split off list L after its first k items that goes on numbering
+// from them, as Word's list split by a paragraph without a number does, counted by TeX so that
+// items added to the first half later number the second on: where enumitem is the document's way
+// (mech), its resume (a start of L's own goes: resume counts on from it); else (the enumerate
+// package, paralist, beamer: enumitem would break their lists) LaTeX's counter saved right after
+// the first half's \end, on its line (save: \xdef\rkenumi{\the\value{enumi}}: that list's own
+// count, whatever lists stand between), and set from it as the second list's first line
+// (\begin zeroes enumi). With the enumerate package the list after the paragraph started at 1
+// again; a fixed \setcounter{enumi}{2} went wrong as soon as the first half grew, and its
+// \item[*] counted. The save and the \setcounter are one pair: keepSavedPairs. { open, setup,
+// save, pkgs }
+export const SAVED = (level) => '\\xdef\\rkenum' + ROMAN[level] + '{\\the\\value{enum' + ROMAN[level] + '}}';
+const SETUP = (level) => '\\setcounter{enum' + ROMAN[level] + '}{\\rkenum' + ROMAN[level] + '}';
+export function continueHead(src, L, k, mech) {
+  if (L.kind !== 'enum') return { ...splitHead(src, L, k), save: '', pkgs: [] };
+  const f = formatOf(src, L, null);
+  const open = keepOpts(src, L);
+  const setup = (L.setupE > L.be ? src.slice(L.be, L.setupE).trim() : '').replace(/\\setcounter\s*\{\s*enum(?:iv|i{1,3})\s*\}\s*\{[^{}\n]{0,20}\}[ \t]*(?:\r?\n[ \t]*)?/, '').trim();
+  if (mech === 'enumitem') return { open: open ? open.replace(/\]$/, ', resume]') : '[resume]', setup, save: '', pkgs: ['enumitem'] };
+  const it = L.items[Math.min(k, L.items.length - 1)], line = SETUP(f.level);
+  return { open, setup: setup ? line + crlf(src, '\n') + (it ? indentAt(src, it.s) ?? '' : '') + setup : line, save: SAVED(f.level), pkgs: [] };
+}
+// The save list L's \setcounter{enumi}{\rkenumi} reads: the nearest \xdef\rkenumi{...} before it
+// with no other list set from it between, as an edit taking it out ({ s, e, t: '' }), or null
+const SAVE_RE = /\\xdef\\rkenum(iv|i{1,3})\{\\the\\value\{enum\1\}\}/g;
+export function savedFor(src, L, level) {
+  const R = ROMAN[level ?? levelOf(L).level], from = Math.max(0, L.s - 100000), t = src.slice(from, L.s);
+  const k = t.lastIndexOf(SAVED_TEXT(R));
+  if (k < 0 || t.indexOf('{\\rkenum' + R + '}', k) >= 0) return null;
+  return { s: from + k, e: from + k + SAVED_TEXT(R).length, t: '' };
+}
+const SAVED_TEXT = (R) => '\\xdef\\rkenum' + R + '{\\the\\value{enum' + R + '}}';
+// the text between two places with the saves taken out (a gap of spaces only?)
+export const unsaved = (t) => t.replace(/\\xdef\\rkenum(?:iv|i{1,3})\{\\the\\value\{enum(?:iv|i{1,3})\}\}/g, '');
+// Continue Numbering where enumitem is not the document's way: the count saved after list P (the
+// numbered list before) and L set from it (continueHead's form), in place of a start of its own
+export function saveEdits(src, L, cfg, P) {
+  if (L.kind !== 'enum' || !P || P.e > L.s) return null;
+  const f = formatOf(src, L, cfg);
+  if (f.resume || f.startFrom === 'opt') return null;
+  const NL = crlf(src, '\n'), line = SETUP(f.level);
+  const edits = [{ s: P.e, e: P.e, t: SAVED(f.level) }];
+  if (f.startFrom === 'counter') edits.push({ s: f.startAt.line[0], e: f.startAt.line[1], t: line });
+  else edits.push({ s: L.be, e: L.be, t: NL + itemInd(src, L) + line });
+  return { edits, pkgs: [] };
+}
+// Words typed or pasted between a list's \begin (its options and set up) and its first \item went
+// there, where LaTeX stops ("perhaps a missing \item"): a caret at an item's very start, put back
+// by Redo or a relayout before the \item, wrote "\begin{description} oscar\item[kilo]". Every
+// edit made on the page writes them at the first item's start instead: in its label of its own
+// (a description's term) where it has one, else after "\item ". { edits, moved }
+const LIST_HEAD = /\\begin\s*\{(?:itemize|enumerate|description)\*?\}(?:\s*\[[^\]\n]{0,400}\])?(?:\s|%[^\n]*\n|\\(?:setcounter|setlength|addtocounter|renewcommand|def|tightlist)\b[^\n]*\n)*$/;
+export function keepItemsFirst(files, edits) {
+  let out = null;
+  const shifts = [];
+  for (const ed of edits) {
+    const src = files.get(ed.f);
+    let x = ed;
+    if (typeof src === 'string' && ed.t && /^[^\s\\%[]/.test(ed.t) && LIST_HEAD.test(src.slice(Math.max(0, ed.s - 600), ed.s))) {
+      // (after "\item " and its one space; inside its [label]'s bracket)
+      const m = /^(\s*)\\item(?![A-Za-z@])(?:[ \t]*(\[)| ?)/.exec(src.slice(ed.e, ed.e + 200));
+      if (m) {
+        // (what the edit took stays taken; the words go to the item's start)
+        const at = ed.e + m[0].length;
+        x = null;
+        if (ed.e > ed.s) (out = out || edits.slice(0, edits.indexOf(ed))).push({ ...ed, t: '' });
+        // (\item with no space after it: one, or the words would make its name longer, \itemX)
+        const pad = !m[2] && !/ $/.test(m[0]) ? ' ' : '';
+        (out = out || edits.slice(0, edits.indexOf(ed))).push({ ...ed, s: at, e: at, t: pad + ed.t });
+        shifts.push({ f: ed.f, from: ed.s, to: at - (ed.e - ed.s), len: ed.t.length, pad: pad.length });
+      }
+    }
+    if (x && out) out.push(x);
+  }
+  if (!out) return { edits, moved: null };
+  // (a place right after what was typed goes with it)
+  const moved = (f, q) => { const S = shifts.find((z) => z.f === f && q === z.from + z.len); return S ? S.to + S.pad + S.len : null; };
+  return { edits: out, moved };
+}
+// Every edit made on the page keeps each save and its \setcounter a pair (src/app.js commit, as
+// src/codeguard.js keeps inline code whole): where the edits leave a list set from a save that is
+// gone, the count is saved again right after the numbered list before it at its level; a save no
+// list is set from goes; and where they took a line break from between the two halves of a split
+// list with nothing left there (the paragraph between deleted whole), the halves join back, the
+// source as before the split. Deleting "Mid" with its line break left \setcounter{enumi}{\rkenumi}
+// with no \xdef ("Undefined control sequence", the page showing 3). { edits, moved }: the edits of
+// each file it changed made one, moved(f, p) a place after the edits carried over its own.
+export function keepSavedPairs(files, edits, joins = true, drop = false) {
+  const byF = new Map();
+  for (const ed of edits) { if (!byF.has(ed.f)) byF.set(ed.f, []); byF.get(ed.f).push(ed); }
+  let out = null;
+  const shifts = new Map();
+  for (const [f, E] of byF) {
+    const src = files.get(f);
+    // (a split continued by a save, or by enumitem's resume, whose halves join the same way)
+    if (typeof src !== 'string' || (!src.includes('\\rkenum') && !/\bresume\b/.test(src) && !E.some((ed) => (ed.t || '').includes('\\rkenum')))) continue;
+    // (the edits applied as src/app.js commit applies them: from the text's end, of two at one
+    // place the longer first, so a paste's deletion and its insertion at one start. Read in the
+    // order of their starts, a paste over a selection wrote the text after it twice: W1)
+    const es = [...E].sort((x, y) => y.s - x.s || y.e - x.e);
+    let mid = src;
+    for (const ed of es) mid = mid.slice(0, ed.s) + (ed.t || '') + mid.slice(ed.e);
+    // (w: the edit took a line break and words with it, a paragraph's: Enter's split takes only
+    // spaces and an empty \item, a letter deleted no line break)
+    const words = (t) => /\n/.test(t) && /[^\s{}[\]]/.test(unsaved(t).replace(/\\[A-Za-z@]+\*?/g, ''));
+    // (where each edit's text stands in mid: the edits applied after it, nearer the start, move it)
+    const spans = es.map((ed, i) => ({ s: ed.s, e: ed.e, at: ed.s + es.slice(i + 1).reduce((d, x) => d + (x.t || '').length - (x.e - x.s), 0), len: (ed.t || '').length, w: words(src.slice(ed.s, ed.e)) }));
+    const count = (t) => (t.match(/\\rkenum(?:iv|i{1,3})(?![A-Za-z])/g) || []).length;
+    // (only where the edits touched a save, a \setcounter from one, or took a line break near one)
+    if (count(src) === count(mid) && !spans.some((x) => x.w && /\\end\s*\{enumerate\}/.test(mid.slice(Math.max(0, x.at - 600), x.at + x.len + 600)))) continue;
+    const fixes = savedFixes(mid, spans, joins && !drop, drop);
+    if (!fixes.length) continue;
+    // The fixes as edits of their own beside the step's, where none meets text the step wrote: a
+    // place of mid outside the step's texts is one of src. Else the step and the fixes as one edit
+    // of the text from the first change to the last.
+    const asc = [...spans].sort((x, y) => x.at - y.at);
+    const toSrc = (q) => { let d = 0; for (const x of asc) { if (q <= x.at) break; if (q < x.at + x.len) return -1; d += x.len - (x.e - x.s); } return q - d; };
+    const own = fixes.map((x) => ({ s: toSrc(x.s), e: toSrc(x.e), t: x.t }));
+    // (apart: each fix maps to src and touches no edit of the step, nor another fix)
+    const apart = own.every((x, i) => x.s >= 0 && x.e >= x.s && spans.every((y) => x.e < y.s || y.e < x.s) && own.every((z, j) => j === i || z.e < x.s || x.e < z.s));
+    out = (out || edits).filter((ed) => ed.f !== f);
+    if (apart) out.push(...E, ...own.map((x) => ({ ...es[0], ...x })));
+    else {
+      // (from the end: fixes are places of mid, and one applied first moved those after it. Read
+      // from the start, a save dropped before a join cut the join 33 letters early, "\begin{enumera")
+      const fin = fixes.reduceRight((t, x) => t.slice(0, x.s) + x.t + t.slice(x.e), mid);
+      let a0 = 0;
+      while (a0 < src.length && a0 < fin.length && src[a0] === fin[a0]) a0++;
+      let z = 0;
+      while (z < src.length - a0 && z < fin.length - a0 && src[src.length - 1 - z] === fin[fin.length - 1 - z]) z++;
+      out.push({ ...es[0], s: a0, e: src.length - z, t: fin.slice(a0, fin.length - z) });
+    }
+    shifts.set(f, [...fixes].sort((x, y) => x.s - y.s));
+  }
+  if (!out) return { edits, moved: null };
+  const moved = (f, q) => { const F = shifts.get(f); if (!F) return null; let d = 0; for (const x of F) if (x.e <= q) d += x.t.length - (x.e - x.s); else if (x.s < q) return x.s + d; return q + d; };
+  return { edits: out, moved };
+}
+// the fixes keepSavedPairs makes on text t (edits of t, sorted, apart), spans: where the step's
+// edits stand in t and whether each took a line break
+// (drop: a Reject's, where the step took one part of a pair out on purpose: the other goes too,
+// the save is never written again)
+function savedFixes(t, spans, joins, drop) {
+  const all = allLists(readLists(t)).filter((L) => L.kind === 'enum' && L.editable && L.closed);
+  const same = (A, B) => (A.parent ? A.parent.L.s + ':' + A.parent.k : '') === (B.parent ? B.parent.L.s + ':' + B.parent.k : '') && levelOf(A).level === levelOf(B).level;
+  const fixes = [], used = new Set();
+  // (the paragraph between deleted whole: an edit that took words and a line break there)
+  const emptied = (A, B) => { const ts = B.items[0] ? B.items[0].cmdE : B.s; return spans.some((x) => x.w && x.at >= A.es && x.at <= ts + 1) && !/\S/.test(unsaved(t.slice(A.e, B.s))); };
+  for (const B of all) {
+    const R = ROMAN[levelOf(B).level], su = setupOf(t, B).find((x) => x.what === 'counter' && x.value === '\\rkenum' + R);
+    const A = all.filter((x) => x.e <= B.s && same(x, B)).sort((x, y) => y.e - x.e)[0];
+    if (!su) {
+      // enumitem's resume: TeX keeps the count; the halves join where the paragraph went whole
+      if (joins && A && /\bresume\b/.test(B.opt ? t.slice(B.opt.s, B.opt.e) : '') && emptied(A, B)) { const j = joinEdit(t, A, B, null); if (j) fixes.push(j); }
+      continue;
+    }
+    const sv = savedFor(t, B, levelOf(B).level);
+    if (!A) { fixes.push(lineCut(t, su.s, su.e)); if (sv) { used.add(sv.s); } continue; }
+    const at = sv && sv.s >= A.e ? sv : null;
+    if (at) used.add(at.s);
+    // the paragraph between deleted whole: the halves join
+    if (joins && emptied(A, B)) {
+      const j = joinEdit(t, A, B, null, true);
+      if (j) { fixes.push(j); continue; }
+    }
+    // the save gone (or not after A): written again right after A's \end, or with a Reject the
+    // \setcounter goes with it
+    if (!at) fixes.push(drop ? lineCut(t, su.s, su.e) : { s: A.e, e: A.e, t: SAVED(levelOf(B).level) });
+  }
+  // a save no list is set from goes
+  for (const m of t.matchAll(SAVE_RE)) if (!used.has(m.index) && !fixes.some((x) => x.s <= m.index && m.index < x.e)) fixes.push({ s: m.index, e: m.index + m[0].length, t: '' });
+  return fixes.sort((x, y) => x.s - y.s).filter((x, i, arr) => !i || arr[i - 1].e <= x.s);
+}
+// The number a numbered list's last item has (LaTeX's counter after it), where the list says it
+// itself: its start, its own \setcounter or LaTeX's 1, and its items (one with a label of its own
+// counts none); null where it goes on from another list (resume)
+export function lastNumber(src, L, cfg) {
+  if (L.kind !== 'enum') return null;
+  const f = formatOf(src, L, cfg);
+  if (f.resume) return null;
+  return f.start - 1 + L.items.filter((x) => !x.lab).length;
+}
+// Two lists one after the other with only spaces and blank lines between, the second going on from
+// the first as one split off it does (continueHead, splitHead; Continue Numbering's resume): the
+// edit that makes them one list again, the second's items under the first's, its \end{} and its
+// \begin{} with their options and set up gone; null where they are not such a pair. As Word joins
+// a list split by an empty paragraph when Backspace takes that paragraph: the split and its
+// [resume] stayed, the paragraph's place gone but the list still two.
+export function joinEdit(src, A, B, cfg, paired = false) {
+  if (!A || !B || A.name !== B.name || !A.editable || !B.editable || !A.closed || !B.closed || !A.items.length || !B.items.length) return null;
+  if ((A.parent ? A.parent.L.s + ':' + A.parent.k : '') !== (B.parent ? B.parent.L.s + ':' + B.parent.k : '')) return null;
+  const last = A.items[A.items.length - 1];
+  if (/\S/.test(src.slice(last.e, A.es)) || /\S/.test(unsaved(src.slice(A.e, B.s)))) return null;
+  // (a comment ending the first list's last item runs to its line's end: the next \item after it)
+  if (/%/.test(src.slice(last.s, last.e).replace(/\\./g, ''))) return null;
+  const k = A.items.length, h = splitHead(src, A, k);
+  const own = B.opt ? src.slice(B.opt.s, B.opt.e) : '', setup = B.setupE > B.be ? src.slice(B.be, B.setupE).trim() : '';
+  const bare = (t) => t.replace(/\\setcounter\s*\{\s*enum(?:iv|i{1,3})\s*\}\s*\{[^{}\n]{0,20}\}/g, '').replace(/\s+/g, ' ').trim();
+  let goesOn = false;
+  if (A.kind !== 'enum') goesOn = own === h.open && setup === h.setup;
+  else {
+    const fB = formatOf(src, B, cfg);
+    const opts = B.opt ? optWith(src, B, { start: null, resume: null, 'resume*': null }) : '';
+    if (opts !== optWith(src, A, { start: null, resume: null, 'resume*': null }) || bare(setup) !== bare(h.setup)) return null;
+    const n = lastNumber(src, A, cfg);
+    // (resume goes on from the list before wherever its count stood; a number of its own must be
+    // the one after the first list's last)
+    goesOn = paired || ((fB.resume === true || fB.resume === 'saved') && !fB.resumeName) || (!fB.resume && n != null && fB.start === n + 1 && (fB.startFrom != null || n === 0));
+  }
+  if (!goesOn) return null;
+  return { s: last.e, e: B.items[0].s, t: crlf(src, '\n') + (indentAt(src, B.items[0].s) ?? '') };
+}
+// Whether any of these texts asks enumitem for anything: its commands, a list's options (a short
+// label too: with enumitem loaded it is an option), its inline lists. Where none does after a join
+// took the [resume] a split wrote, the \usepackage{enumitem} line that split added goes too.
+const ENUMITEM_USE = /\\(?:setlist|newlist|renewlist|setenumerate|setitemize|setdescription|SetLabelAlign|SetEnumitemKey|SetEnumitemValue|SetEnumerateShortLabel|AddEnumerateCounter|AddEnumerateCounter\*|restartlist|setlistdepth|EnumitemId)(?![A-Za-z@])|\\begin\s*\{\s*(?:itemize|enumerate|description)\s*\*?\s*\}\s*\[|\\begin\s*\{\s*(?:itemize|enumerate|description)\s*\*\s*\}/;
+export const usesEnumitem = (texts) => texts.some((t) => typeof t === 'string' && ENUMITEM_USE.test(stripComments(t.slice(0, MAX * 4))));
 // a list's options without its start and continuation, as a list split off it takes them
 function keepOpts(src, L) { return optWith(src, L, { start: null, resume: null, 'resume*': null }); }
 // a list's options in brackets with keys changed (none left: no brackets)

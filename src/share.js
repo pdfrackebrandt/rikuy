@@ -434,11 +434,16 @@ export function merge3(base, mine, theirs, { words: byWords = true, budget = nul
   if (report) report.wide = 'file';
   return { text: theirs, clean: false };
 }
-// how unbalanced a text's pairs are: braces, \begin and \end, \( \), \[ \], and whether its
-// unescaped $ are odd
+// how unbalanced a text's pairs are: braces, \begin and \end of each environment by its name,
+// \( \), \[ \], and whether its unescaped $ are odd. (By name: a list renamed itemize to
+// enumerate on one side, its first item changed on the other, kept theirs' \begin{itemize} and
+// mine's \end{enumerate}, as many of each, and pdfLaTeX stopped: review V5-A.)
 function balance(t) {
   const n = (re) => (t.match(re) || []).length;
-  return [n(/(?<!\\)\{/g) - n(/(?<!\\)\}/g), n(/\\begin\b/g) - n(/\\end\b/g), n(/\\\(/g) - n(/\\\)/g), n(/\\\[/g) - n(/\\\]/g), n(/(?<!\\)\$/g) % 2].join(',');
+  const env = {};
+  for (const [, k, x] of t.matchAll(/\\(begin|end)\s*\{([^{}\n]*)\}/g)) env[x.trim()] = (env[x.trim()] || 0) + (k === 'begin' ? 1 : -1);
+  const envs = Object.entries(env).filter(([, v]) => v).map(([k, v]) => k + ':' + v).sort().join(';');
+  return [n(/(?<!\\)\{/g) - n(/(?<!\\)\}/g), n(/\\begin\b/g) - n(/\\end\b/g), envs, n(/\\\(/g) - n(/\\\)/g), n(/\\\[/g) - n(/\\\]/g), n(/(?<!\\)\$/g) % 2].join(',');
 }
 // the paragraph of base holding s to e: from the blank line before it to the one after it
 function paragraphOf(base, s, e) {

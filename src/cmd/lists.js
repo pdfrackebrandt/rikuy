@@ -13,14 +13,14 @@
 import { register, onInsertText, onInstall, command, enabled, run as runCmd } from '../commands.js';
 import { BLOCKS } from '../render.js';
 import { diffEdit } from '../wrap.js';
-import { docClass, hasPackage, preambleEnd } from '../preamble.js';
+import { docClass, hasPackage, preambleEnd, packageLine } from '../preamble.js';
 import { NOT_PLAIN, isHeading, isEnvStyle } from '../styles.js';
 import { isBalanced } from '../parser.js';
 import { escapeTeX, posFromDom } from '../editor.js';
 import { openMenu } from '../ui/kit.js';
 import { $ } from '../ui/dom.js';
 import { indentEdits, indentLen, INDENT_KEYS, bulletCode, textEngine, readLists, allLists, selectedItems, restartEdit, crlf, noindentBefore, maxStart, SYMBOLS, formatOf, labelEdits, startEdits, resumeEdits, sepEdits, kindEdits, demote, promote, unlist, listFrom, autoMarker, sortEdit,
-  multilevelEdits, multilevelOf, listSetup, mechOf, levelOf, BULLETS, NUMBERS, MULTI, OWN_SYMBOLS, bulletGlyph, numText, sameBullet, sameNumber, DEFAULT, indentAt, MAX_LEVEL, splitHead, chainAt } from '../lists.js';
+  multilevelEdits, multilevelOf, listSetup, mechOf, levelOf, BULLETS, NUMBERS, MULTI, OWN_SYMBOLS, bulletGlyph, numText, sameBullet, sameNumber, DEFAULT, indentAt, MAX_LEVEL, splitHead, chainAt, continueHead, joinEdit, lastNumber, usesEnumitem, saveEdits, unsaved } from '../lists.js';
 import { openBulletDialog, openNumberDialog, openValueDialog, openMultilevelDialog, openSortDialog, openSpacingDialog, openPictureBulletDialog, openIndentsDialog } from '../ui/listdialog.js';
 
 const ENVS = { item: 'itemize', enum: 'enumerate', desc: 'description' };
@@ -74,7 +74,7 @@ register(
   { id: 'list-restart', name: 'Restart at 1', title: 'Restart at 1: the numbering starts again at this item', synonyms: ['Restart numbering', 'New list'], menu: { list: 40 },
     when: (app, at) => { const I = numbered(app, at); return !!I && (I.k > 0 || !!I.fmt.resume || I.fmt.start !== 1); }, whyNot: () => 'The item is the first of a list that starts at 1.', run: (app) => app.listRestart() },
   { id: 'list-continue', name: 'Continue Numbering', title: 'Continue Numbering: the list goes on from the numbered list before it (enumitem\'s resume)', synonyms: ['Resume numbering', 'Continue list'], menu: { list: 41 },
-    when: (app, at) => { const I = numbered(app, at); return !!I && !I.fmt.resume && app.listBefore(I) && !['short', 'beamer', 'paralist'].includes(app.listMech()); }, whyNot: () => 'Put the caret in a numbered list that has one before it.', on: (app, at) => { const I = numbered(app, at); return I ? !!I.fmt.resume : null; }, run: (app) => app.listResume(true) },
+    when: (app, at) => { const I = numbered(app, at); return !!I && app.listBefore(I) && !app.listContinued(I); }, whyNot: () => 'Put the caret in a numbered list that has one before it.', on: (app, at) => { const I = numbered(app, at); return I ? app.listContinued(I) : null; }, run: (app) => app.listResume(true) },
   { id: 'list-value', name: 'Set Numbering Value', dialog: true, title: 'Set Numbering Value: the number this list starts at, or continue the one before', synonyms: ['Start at', 'Starting number', 'Numbering value'], menu: { list: 42 },
     when: (app, at) => !!numbered(app, at), whyNot: () => 'Put the caret in a numbered list.', run: (app, args) => (args && args.value != null ? app.listStart(+args.value) : openValueDialog(app)) },
   { id: 'list-spacing', name: 'List spacing', submenu: true, title: 'The space between the list\'s items: LaTeX\'s own, none between them, none at all, or your own', synonyms: ['Space between items', 'Compact list', 'nosep', 'itemsep'], menu: { list: 50 },
@@ -171,7 +171,8 @@ onInstall((app) => {
     if (!I || !I.L) return;
     if (e.key === 'Enter') {
       const it = I.L.items[I.k];
-      if (!at.c.collapsed || I.chain.length < 2 || !I.L.editable || /\S/.test(I.src.slice(it.cmdE, it.e)) || it.lab || it.lists.length || !app.levelCan(at, -1)) return;
+      // (an empty label, a description's new \item[], is no label: its item goes up as an empty one)
+      if (!at.c.collapsed || I.chain.length < 2 || !I.L.editable || /\S/.test(I.src.slice(it.cmdE, it.e)) || (it.lab && /\S/.test(I.src.slice(it.lab.is, it.lab.ie))) || it.lists.length || !app.levelCan(at, -1)) return;
       e.preventDefault(); e.stopImmediatePropagation();
       app.listLevel(-1);
       return;
@@ -329,33 +330,46 @@ export const methods = {
     const at = this.ribbonAt();
     if (!at || !at.c || !at.c.collapsed || at.c.ghost || at.cell || !at.it || !at.B || at.c.f !== at.B.f) return false;
     const f = at.B.f, src = this.src(f), p = at.c.a, NL = /\r\n/.test(src) ? '\r\n' : '\n';
+    // (in the empty paragraph left between the two halves of a split list, its words deleted: they
+    // join, listJoinPlan; the caret stood in the blank lines, drawn at the second half's start)
+    if (this.listJoinAt(f, p, back)) return true;
     if (!at.it.dataset.li) return back ? this.listJoinAfter(at, f, src, p) : false;
     const I = this.listAt(at);
-    if (!I || !I.L || I.L.kind === 'desc' || !I.L.editable || !I.L.closed) return false;
-    const { L, k } = I, it = L.items[k], words = itemWords(src, it), empty = !words && !it.lists.length;
+    if (!I || !I.L || !I.L.editable || !I.L.closed) return false;
+    // (a label of the item's own, a description's term, is words of it: an item with a term and no
+    // other words is not empty, and Backspace at the term's start acts at the item's start; in a
+    // description both keys did nothing)
+    const { L, k } = I, it = L.items[k], words = itemWords(src, it), lw = it.lab ? src.slice(it.lab.is, it.lab.ie).trim() : '', empty = !words && !it.lists.length && !lw;
+    if (L.kind === 'desc' && !it.lab) return false;
     const gapOk = (s, e) => !/\S/.test(src.slice(s, e));
     // (after \item and its label: cmdE is past the spaces after them, past the line's end in an
     // empty item, whose caret stands before it)
     const head = it.lab ? it.lab.e : it.s + 5;
     if (back) {
-      if (p < head || /\S/.test(src.slice(head, p))) return false;
+      if (!(lw && p === it.lab.is) && (p < head || /\S/.test(src.slice(head, p)))) return false;
       if (k > 0) {
         const prev = L.items[k - 1];
         if (!gapOk(prev.e, it.s)) return false;
         if (empty) return this.listCommit(f, [{ s: prev.e, e: lineRest(src, Math.max(it.e, p)), t: '' }], [], { f, p: prev.e, bias: -1 });
-        const ind = indentAt(src, it.s) || '', t = NL + NL + ind + labelWords(src, it);
+        // (a description's term stays bold, as Bulleted list's off writes it: \textbf{Term})
+        const ind = indentAt(src, it.s) || '', t = NL + NL + ind + (L.kind === 'desc' && lw ? '\\textbf{' + lw.replace(/^\{([\s\S]*)\}$/, '$1') + '} ' : labelWords(src, it));
         return this.listCommit(f, [{ s: prev.e, e: textStart(src, it), t }], [], { f, p: prev.e + NL.length * 2 + ind.length, bias: 1 });
       }
       if (empty) return this.listEmptyFirst(I, f, src, NL);
       const r = unlist(src, I.B.s, I.B.e, p, p, this.model && this.model.userSigs);
       if (!r) return false;
-      return this.listCommit(f, [{ s: r.s, e: r.e, t: r.t }], [], { f, p: r.a ?? r.s, bias: 1 });
+      // (from a term's start, the caret at the term's words, now \textbf{Term}: it stood inside the
+      // command's name, and what was typed went there, "\q{}uebectextbf{Alpha}")
+      const tw = lw && p === it.lab.is ? r.t.indexOf(lw.replace(/^\{([\s\S]*)\}$/, '$1')) : -1;
+      return this.listCommit(f, [{ s: r.s, e: r.e, t: r.t }], [], { f, p: tw >= 0 ? r.s + tw : r.a ?? r.s, bias: 1 });
     }
     // Delete at the end of the item's words (a comment after them on their line: the next words go
     // on a line of their own after it, or the comment would take them)
     // (before a list nested in the item, right after its words: that list's first item's words
     // come up, as Word's Delete brings the next paragraph up whatever its level; it did nothing)
-    if (it.lists.length && p >= head) {
+    // (only before it: after the nested list, at the item's end, its first item's words were taken
+    // there, "\end{enumerate} Pp", found by test/lists.py r5_fuzz)
+    if (it.lists.length && p >= head && p <= it.lists[0].s) {
       const C = it.lists[0], first = C.items[0];
       if (!first || !C.editable || /\S/.test(src.slice(p, C.s)) || hasComment(src.slice(head, p)) || first.lists.length) return false;
       const fw = src.slice(textStart(src, first), first.e), t = fw ? (words ? ' ' : '') + labelWords(src, first) + fw : '';
@@ -398,9 +412,10 @@ export const methods = {
   listJoinAfter(at, f, src, p) {
     const X = this.listJoinable(at.B, at.it);
     if (!X || p > X.ws || p < X.s || /\S/.test(src.slice(p, X.ws))) return false;
-    const m = /\\end\s*\{(itemize|enumerate)\}\s*$/.exec(src.slice(Math.max(0, X.s - 300), X.s));
+    // (a split's save after \end, \xdef\rkenumi{...}, stands between: src/lists.js keepSavedPairs)
+    const m = /\\end\s*\{(itemize|enumerate)\}(?:\\xdef\\rkenum(?:iv|i{1,3})\{\\the\\value\{enum(?:iv|i{1,3})\}\})?\s*$/.exec(src.slice(Math.max(0, X.s - 300), X.s));
     if (!m) return false;
-    const end = X.s - (m[0].length - m[0].trimEnd().length);
+    const end = Math.max(0, X.s - 300) + m.index + /^\\end\s*\{(?:itemize|enumerate)\}/.exec(m[0])[0].length;
     let Y = null;
     for (const B of this.renderer.blocks) if (B.f === f && B.s < end && B.e >= end && (!Y || B.s > Y.s)) Y = B;
     const L = Y && allLists(readLists(src, Y.s, Y.e, this.model && this.model.userSigs)).find((x) => x.e === end);
@@ -444,7 +459,57 @@ export const methods = {
   // items of its list after it, as Word gives pasted paragraphs the list's bullets. They went in
   // as paragraphs of the one item, under its words with no bullet. t as it will be written, at
   // at: t again, or with its blank lines made \item.
-  listPaste(f, at, t) {
+  // sel: the selection pasted over ([a, b] in the text before its deletion), or null: the items
+  // are made only where it lies in one item's words. Pasted over a selection from an item out past
+  // its list's end, they were written where the deletion had taken the list's \begin and \end,
+  // TeX's "Lonely \item" (review W3): there the list goes in as it was copied
+  listPaste(f, at, t, sel) {
+    // A list pasted into an item (from a web page, Word's numbered paragraphs, "1. " lines): its
+    // items join the item's list, the first one's words at the caret, numbered on, as Word gives
+    // pasted list paragraphs the list's numbers. It went in as a list nested in the item, glued
+    // to its words ("\item Two\begin{enumerate}"), numbered (a), (b).
+    const LM = /^\s*\\begin\s*\{(itemize|enumerate)\}(?:\[[^\]\n]*\])?\s*(\\item(?![A-Za-z@])[\s\S]*?)\s*\\end\s*\{\1\}\s*$/.exec(t);
+    const parts = LM && !/\\(?:begin|end)\b|(^|[^\\])%/.test(LM[2]) ? LM[2].split(/\\item(?![A-Za-z@])[ \t]*/).slice(1).map((x) => x.trim()) : null;
+    // (in an item's label of its own, a description's term, only words on one line: a pasted
+    // list's items, or paragraphs, run on in it, also over a selection that starts there (they go
+    // where it starts). A list went inside the brackets, "\item[Bra\begin{enumerate}...o]", and TeX
+    // stopped, and before the selection was asked about, a blank line: found by test/lists.py r5_fuzz)
+    if (parts || /\n/.test(t)) {
+      const src = this.src(f);
+      const labelAt = (q) => {
+        let X = null;
+        for (const B of this.renderer.blocks) if (B.f === f && B.s <= q && q <= B.e && (!X || B.s > X.s)) X = B;
+        const ch = X ? chainAt(readLists(src, X.s, X.e, this.model && this.model.userSigs), q) : [], I = ch[ch.length - 1], it = I && I.L.items[I.k];
+        return !!(it && it.lab && q >= it.lab.is && q <= it.lab.ie);
+      };
+      if (labelAt(at) || (sel && labelAt(sel[0]))) {
+        const w = (parts && parts.every((x) => x && !/[[\]{}%\\]/.test(x)) ? parts.join(' ') : t).replace(/\s*\n\s*/g, ' ').trim();
+        return /\\(?:begin|end|item|par)\b|[[\]]/.test(w) ? '' : w;
+      }
+    }
+    // (sel: the selection pasted over; items are made only where it lies in one item's words)
+    if (sel) {
+      const src = this.src(f);
+      let X = null;
+      for (const B of this.renderer.blocks) if (B.f === f && B.s <= sel[0] && sel[0] <= B.e && (!X || B.s > X.s)) X = B;
+      const ch = X ? chainAt(readLists(src, X.s, X.e, this.model && this.model.userSigs), sel[0]) : [], I = ch[ch.length - 1], it = I && I.L.items[I.k];
+      if (!it || sel[0] < (it.lab ? it.lab.e : it.s + 5) || sel[1] > it.e || it.lists.some((L) => L.s < sel[1] && sel[0] < L.e)) return t;
+    }
+    if (parts && parts.length && parts.every((x) => x && !x.startsWith('[') && !/\n[ \t]*\n/.test(x))) {
+      const src = this.src(f);
+      let X = null;
+      for (const B of this.renderer.blocks) if (B.f === f && B.s <= at && at <= B.e && (!X || B.s > X.s)) X = B;
+      const ch = X ? chainAt(readLists(src, X.s, X.e, this.model && this.model.userSigs), at) : [], I = ch[ch.length - 1], it = I && I.L.items[I.k];
+      if (it && I.L.editable && I.L.kind !== 'desc' && at >= (it.lab ? it.lab.e : it.s + 5) && at <= it.e && isBalanced(src, it.cmdE, at)) {
+        const NL = /\r\n/.test(src) ? '\r\n' : '\n', ind = indentAt(src, it.s) ?? '  ';
+        // (the item's words after the caret go on in an item of their own; a comment, a \label or a
+        // list nested there is no words: they stay after the last pasted item, a nested list under
+        // it as Word's, and no empty item is made for them: review B4)
+        const upto = it.lists.length && it.lists[0].s >= at ? it.lists[0].s : it.e;
+        const rest = src.slice(at, upto).replace(/(^|[^\\])%[^\n]*/g, '$1').replace(/\\label\s*\{[^{}]*\}/g, '').trim();
+        return parts[0] + parts.slice(1).map((x) => NL + ind + '\\item ' + x).join('') + (rest ? NL + ind + '\\item ' : '');
+      }
+    }
     if (!/\n[ \t]*\n/.test(t) || /\\(?:begin|end|item|part|chapter|(?:sub)*section|(?:sub)?paragraph|par)\b|(^|[^\\])%/.test(t)) return t;
     const src = this.src(f);
     let X = null;
@@ -578,7 +643,7 @@ export const methods = {
     }
     this.ghostAt(f, pos);
     // (a place for the caret, not a step of its own: Undo gives the item back)
-    if (this.ghost) this.ghost.place = true;
+    this.ghostPlaced();
     return true;
   },
   // Enter on an empty item that is not the list's last (enter asks here first): Word takes its
@@ -588,26 +653,106 @@ export const methods = {
   // so what was typed next landed below its last item.
   listEnterEmpty() {
     const at = this.ribbonAt(), I = at && this.listAt(at);
-    if (!I || !I.L || !I.L.editable || !I.L.closed || I.chain.length > 1 || I.L.kind === 'desc') return false;
+    if (!I || !I.L || !I.L.editable || !I.L.closed || I.chain.length > 1) return false;
     const { L, k, f, src } = I, it = L.items[k];
-    if (itemWords(src, it) || it.lists.length || it.lab || k + 1 >= L.items.length || !this.listAlone(f, L.s, L.e)) return false;
+    // (a description's too, its new item's \item[] no label: Enter there took the item out and put
+    // the caret after the whole list, and the next Enter wrote \item[] outside it)
+    // (inside a theorem, a quote or a minipage too, where the list stands on lines of its own: the
+    // halves and the empty paragraph between them are that environment's; the words typed there
+    // went after the whole list, review B5)
+    const own = (p, q) => /(^|\n)[ \t]*$/.test(src.slice(Math.max(0, p - 200), p)) && /^[ \t]*(%[^\n]*)?(\r?\n|$)/.test(src.slice(q, q + 200));
+    if (itemWords(src, it) || it.lists.length || (it.lab && /\S/.test(src.slice(it.lab.is, it.lab.ie))) || k + 1 >= L.items.length || !(this.listAlone(f, L.s, L.e) || own(L.s, L.e))) return false;
     const NL = /\r\n/.test(src) ? '\r\n' : '\n';
     if (k === 0) return this.listEmptyFirst(I, f, src, NL);
     const prev = L.items[k - 1], next = L.items[k + 1];
     if (/\S/.test(src.slice(prev.e, it.s)) || /\S/.test(src.slice(lineRest(src, it.e), next.s))) return false;
-    const h = splitHead(src, L, k), ind = indentAt(src, L.s) || '', iind = indentAt(src, next.s) || '';
-    // (a numbered list goes on numbering after it, as Word's: where its start is not written,
-    // enumitem's resume, as Continue Numbering writes it)
-    const f0 = L.kind === 'enum' ? formatOf(src, L, this.listCfg()) : null;
-    const resume = !!f0 && !f0.startFrom && this.listMech() === 'enumitem';
-    const open = resume ? (h.open ? h.open.replace(/\]$/, ', resume]') : '[resume]') : h.open;
-    const end = NL + ind + '\\end{' + L.name + '}' + NL;
-    const t = end + NL + ind + '\\begin{' + L.name + '}' + open + NL + (h.setup ? iind + h.setup + NL : '') + iind;
+    const ind = indentAt(src, L.s) || '', iind = indentAt(src, next.s) || '';
+    // (a numbered list goes on numbering after it, as Word's: its own start carried on, else
+    // enumitem's resume as Continue Numbering writes it, else beside the enumerate package or
+    // paralist LaTeX's \setcounter: there it started at 1 again)
+    const h = continueHead(src, L, k, this.listMech());
+    const end = NL + ind + '\\end{' + L.name + '}' + (h.save || '') + NL;
+    const t = end + NL + ind + '\\begin{' + L.name + '}' + h.open + NL + (h.setup ? iind + h.setup + NL : '') + iind;
     const n0 = this.src(f).length;
-    this.listCommit(f, [{ s: prev.e, e: next.s, t }], resume ? ['enumitem'] : [], { f, p: prev.e, bias: -1 });
+    // (enumitem added for the split, in this project: a join that takes its last use takes it too)
+    // (a second split keeps the first's mark: review nit 7)
+    if (h.pkgs.includes('enumitem') && this.splitEnumitem !== this.name) this.splitEnumitem = this.listPkgs(['enumitem']).length && !hasPackage(this.src(this.main), 'enumitem', undefined, this.preambleOthers()) ? this.name : null;
+    this.listCommit(f, [{ s: prev.e, e: next.s, t }], h.pkgs, { f, p: prev.e, bias: -1 });
     // (the package's line, written above it, moves the place)
-    this.ghostAt(f, prev.e + end.length + this.src(f).length - n0 - (t.length - (next.s - prev.e)));
-    if (this.ghost) this.ghost.place = true;
+    const gp = prev.e + end.length + this.src(f).length - n0 - (t.length - (next.s - prev.e));
+    this.ghostAt(f, gp);
+    // (inside a theorem or a quote, the place is shown after the first half's last item, inside
+    // that environment's block: ghostAt finds none there)
+    if (!this.ghost) {
+      if (this.index.dirty) this.index.build();
+      const x = this.index.find(f, prev.e, -1), el = x && x.node && x.node.parentElement ? x.node.parentElement.closest('.it') : null;
+      if (el && this.root.contains(el)) this.showGhost(el, f, gp);
+    }
+    this.ghostPlaced();
+    return true;
+  },
+
+  // The empty paragraph a step showed (Enter's split, a list's only item taken): a place for the
+  // caret, not a step of its own, kept with the step so that Redo shows it again where the step
+  // left it. Redo of a split gave the source back with no place between the halves, the caret at
+  // the item above's end or before an \item, and what was typed next went there.
+  ghostPlaced() {
+    if (!this.ghost) return;
+    this.ghost.place = true;
+    const h = this.hist[this.hist.length - 1];
+    if (h) h.place = { f: this.ghost.f, pos: this.ghost.pos };
+  },
+  // Backspace or Delete in the empty paragraph between the two halves of a list split by Enter on an
+  // empty item (the place Enter shows, or blank lines left where its words were deleted): the
+  // halves are one list again, as Word's Backspace takes that paragraph and its list runs on. The
+  // split, its [resume] and the \usepackage{enumitem} line a split added in this project (where
+  // nothing else asks for enumitem then) go, so the source is as before the split; the caret at
+  // the end of the first half's last item (Backspace) or at the start of the second's first
+  // (Delete). The split stayed: Backspace only took the place away. f, pos: the place between
+  // them; { edits, caret } or null.
+  listJoinPlan(f, pos, back) {
+    const src = this.src(f);
+    // (only between a list's \end and a list's \begin: a keystroke anywhere else reads no blocks)
+    if (!/\\end\s*\{[A-Za-z]+\}\s*$/.test(unsaved(src.slice(Math.max(0, pos - 160), pos))) || !/^\s*\\begin\s*\{/.test(unsaved(src.slice(pos, pos + 160)))) return null;
+    let X = null, Y = null, W = null;
+    for (const B of this.renderer.blocks) {
+      // (the empty paragraph itself, where its words were deleted, is no list)
+      if (B.f !== f || !/\S/.test(src.slice(B.s, B.e))) continue;
+      if (B.e <= pos && !/\S/.test(unsaved(src.slice(B.e, pos))) && (!X || B.s > X.s)) X = B;
+      if (B.s >= pos && !/\S/.test(unsaved(src.slice(pos, B.s))) && (!Y || B.s < Y.s)) Y = B;
+      // (or both halves in one block: a list split inside a theorem or a quote)
+      if (B.s < pos && pos < B.e && (!W || B.s > W.s)) W = B;
+    }
+    const [from, to] = X && Y && X !== Y ? [X.s, Y.e] : W ? [W.s, W.e] : [-1, -1];
+    if (from < 0) return null;
+    const sigs = this.model && this.model.userSigs, all = allLists(readLists(src, from, to, sigs));
+    const A = all.filter((L) => L.e <= pos && !/\S/.test(unsaved(src.slice(L.e, pos)))).pop();
+    const B = all.find((L) => L.s >= pos && !/\S/.test(unsaved(src.slice(pos, L.s))));
+    const e = A && B && A.e <= pos && B.s >= pos ? joinEdit(src, A, B, this.listCfg()) : null;
+    if (!e) return null;
+    const it = B.items[0], at = back ? e.s : e.s + e.t.length + (textStart(src, it) - it.s);
+    const edits = [{ f, ...e }];
+    // (the package line, above in the same file or in the main file's preamble)
+    const fB = B.kind === 'enum' ? formatOf(src, B, this.listCfg()) : null;
+    const main = this.src(this.main), pkg = fB && fB.resume && this.splitEnumitem === this.name ? packageLine(main, 'enumitem') : null;
+    let shift = 0;
+    if (pkg && pkg.cmd === 'usepackage' && !pkg.opts && pkg.names.length === 1 && main.slice(pkg.line[0], pkg.line[1]).trim() === main.slice(pkg.s, pkg.e)) {
+      const after = new Map(this.files);
+      after.set(f, src.slice(0, e.s) + e.t + src.slice(e.e));
+      if (!usesEnumitem([...after.values()])) {
+        this.splitEnumitem = null;
+        edits.push({ f: this.main, s: pkg.line[0], e: pkg.line[1], t: '' });
+        if (this.main === f && pkg.line[1] <= e.s) shift = pkg.line[0] - pkg.line[1];
+      }
+    }
+    return { edits, caret: { f, p: at + shift, bias: back ? -1 : 1 } };
+  },
+  listJoinAt(f, pos, back) {
+    const P = this.listJoinPlan(f, pos, back);
+    if (!P) return false;
+    this.closeGroup();
+    this.commit(P.edits, P.caret, 'list');
+    this.closeGroup();
     return true;
   },
 
@@ -812,9 +957,39 @@ export const methods = {
   listResume(on) {
     const at = this.ribbonAt(), I = at && numbered(this, at);
     if (!I) return false;
+    // (beside the enumerate package, paralist or in beamer, where enumitem would break their lists:
+    // LaTeX's own \setcounter at the number the list before ends at; Continue Numbering was off)
+    // (TeX's counter saved before the list and set from it, so it numbers on whatever the list
+    // before becomes: lists.js saveEdits)
+    if (this.listMech() !== 'enumitem' && !I.fmt.resume) {
+      const r = on ? saveEdits(I.src, I.L, this.listCfg(), this.listPrev(I)) : null;
+      if (!r || !r.edits.length) return false;
+      return this.listCommit(I.f, r.edits, r.pkgs, this.listCaret(I.f, r.edits, at.c.a, at.c.b));
+    }
     const r = resumeEdits(I.src, I.L, on, this.listCfg());
     if (!r || !r.edits.length) return false;
     return this.listCommit(I.f, r.edits, r.pkgs, this.listCaret(I.f, r.edits, at.c.a, at.c.b));
+  },
+  // the numbered list before list I at its level in its file, the one Continue Numbering goes on
+  // from (the nearest blocks first, 300 at most: asked at every move of the caret), or null
+  listPrev(I) {
+    const lv = levelOf(I.L).level, sigs = this.model && this.model.userSigs;
+    const bs = this.renderer.blocks.filter((B) => B.f === I.f && B.s <= I.L.s).sort((x, y) => y.s - x.s).slice(0, 300);
+    for (const B of bs) {
+      const e = Math.min(B.e, I.L.s);
+      if (!/\\begin\s*\{enumerate\}/.test(I.src.slice(B.s, e))) continue;
+      const P = allLists(readLists(I.src, B.s, B.e, sigs)).filter((L) => L.kind === 'enum' && L.editable && L.closed && L.e <= I.L.s && levelOf(L).level === lv).sort((x, y) => y.e - x.e)[0];
+      if (P) return P;
+    }
+    return null;
+  },
+  // whether numbered list I goes on from the list before: enumitem's resume, or where enumitem is
+  // not the document's way its own \setcounter at the number that list's last item has
+  listContinued(I) {
+    if (I.fmt.resume) return true;
+    if (this.listMech() === 'enumitem' || I.fmt.startFrom !== 'counter') return false;
+    const P = this.listPrev(I), n = P ? lastNumber(I.src, P, this.listCfg()) : null;
+    return n != null && I.fmt.start === n + 1;
   },
   // whether a numbered list stands before this one in its file (Continue Numbering has one to go on from)
   listBefore(I) { const t = I.src.slice(Math.max(0, I.L.s - 200000), I.L.s); return /\\begin\s*\{enumerate\}/.test(t); },

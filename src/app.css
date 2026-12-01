@@ -713,10 +713,18 @@ body.pdf-on #pdfpane { display: flex; }
 .al-right { text-align: right; }
 /* (sides are named by the way the text runs, inline-start and inline-end: left and right in a
    left to right paragraph, mirrored in one that carries dir="rtl") */
-.it.deep { padding-inline-start: calc(var(--depth) * 2.5em); }
+.it.deep { padding-inline-start: var(--ind, calc(var(--depth) * 2.5em)); }
 .it.split-b .lbl, .it.split-b .envtag { display: none; }
-.lbl { text-align-last: end; position: absolute; top: 0; inset-inline-start: calc((var(--depth, 1) - 1) * 2.5em); width: 2.5em; padding-inline-end: .5em; text-align: end; text-indent: 0; box-sizing: border-box; user-select: none; }
+.lbl { text-align-last: end; position: absolute; top: 0; inset-inline-start: var(--lab-in, calc((var(--depth, 1) - 1) * 2.5em)); width: var(--lab-w, 2.5em); padding-inline-end: .5em; text-align: end; text-indent: 0; box-sizing: border-box; user-select: none; }
 .lbl-bib { width: 2.2em; }
+/* (a label wider than its box, "iii." in a fifth level's 0.5em, runs out to the left as TeX's
+   \llap sets it, on one line: it ran out to the right, in two lines) */
+.lbl:not(.lbl-inline):not(.dlbl-outer):not(.lbl-bib) { display: flex; justify-content: flex-end; white-space: nowrap; }
+.lbl.dlbl-outer { width: auto; text-align: start; text-align-last: auto; padding-inline-end: 0; font-weight: bold; user-select: text; }
+.lbl.lbl-inline { position: static; display: inline-block; padding: 0; margin-inline-end: .5em; text-indent: 0; }
+.it.p[data-ctx="li"] .dlbl.dlbl-outer { margin-inline-start: 0; }
+/* (an empty term takes no room, as TeX's: the label after it stands where TeX sets it) */
+.dlbl-outer .ph { min-width: 0; }
 .dlbl { font-weight: bold; }
 .it.p[data-ctx="li"] .dlbl { margin-inline-start: -1.6em; }
 .pad-after { padding-bottom: .8em; }
@@ -815,6 +823,27 @@ body.pdf-on #pdfpane { display: flex; }
 .dm .intertext { text-align: left; text-indent: 0; margin: .4em 0; }
 .flt { text-indent: 0; }
 .fp { margin: .2em 0; text-indent: 0; }
+/* the letter class's letter (src/model.js letterBlock): the sender's block at the right, its lines at
+   its left; the recipient, the greeting and the closing two \parskip apart; the signature six
+   \medskip under the closing, from the middle of the line where the sender has an address */
+.it.p.ltr-from { display: table; margin-left: auto; text-align: left; }
+.it.p.ltr-date { text-align: right; }
+.it.p.ltr-to, .it.p.ltr-open { margin-top: 1.4em; }
+.it.p.ltr-close { margin-top: .7em; }
+.it.p.ltr-close .a-br + * { display: inline-block; margin-top: 3.6em; }
+.it.p.ltr-half { padding-left: 50%; }
+.it.p.ltr-encl, .it.p.ltr-cc { padding-left: 2.5em; text-indent: -2.5em; }
+/* subfigures and minipages side by side in a float (src/render.js floatPart 'row') */
+.fp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
+.fp-row.al-left { justify-content: flex-start; } .fp-row.al-right { justify-content: flex-end; }
+.fp-row.fill { justify-content: space-between; }
+/* ([t] lines up the boxes' first baselines, [b] their last, as TeX's \vtop and \vbox) */
+.fp-cell { min-width: 0; box-sizing: border-box; } .fp-cell.v-t { align-self: first baseline; } .fp-cell.v-b { align-self: last baseline; }
+/* (\subcaptionbox with no width, \subfloat, \subfigure: as wide as what it holds, its caption wrapped to that) */
+/* (a caption in a box is a block as wide as its words: its last line is the box's last baseline, which
+   [b] lines up, where a table's would be its first) */
+.fp-cell > .cap { display: block; width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; }
+.fp-cell.tight > .cap { display: block; width: 0; min-width: 100%; text-align: center; }
 .cap { display: table; margin: .7em auto 0; text-align: justify; text-indent: 0; hyphens: auto; }
 .caplab-b { font-weight: bold; }
 /* float's ruled style (algorithm's): a heavy rule above the caption, a light one under it, a heavy
@@ -927,6 +956,9 @@ body.pdf-on #pdfpane { display: flex; }
 .atom.sel, .atom.sel:hover { background: rgba(43, 116, 176, .16); box-shadow: 0 0 0 1.5px #2B74B0; }
 .it.dm.atom:hover, .it.raw.atom:hover { box-shadow: 0 0 0 1px rgba(43, 116, 176, .28); }
 .a-fn { font-size: .72em; vertical-align: .55em; line-height: 0; padding: 0 .05em; }
+.chr.fnsep { font-size: .72em; vertical-align: .55em; line-height: 0; }
+/* a longtable's head and foot for the pages it runs on to (src/layout.js pieces) */
+tr.lt-rh, tr.lt-rf { display: none; } tr.lt-show { display: table-row; }
 .a-chip { font-family: var(--font-mono); font-size: .74em; color: #4A5562; background: #EEF1F4; padding: .05em .3em; border-radius: 3px; white-space: nowrap; }
 .a-chip.plain { font: inherit; background: none; padding: 0; color: inherit; }
 .a-chip.note { background: #FFF4C2; color: #6A5500; }
@@ -935,6 +967,11 @@ body.pdf-on #pdfpane { display: flex; }
 .miss { color: #A33A26; }
 .a-url, .a-verb { font-family: var(--font-doc-tt); overflow-wrap: anywhere; }
 .a-sp { display: inline-block; }
+.a-rule.inked { display: inline-block; background: currentColor; max-width: 100%; }
+.a-pic { display: inline-block; line-height: 0; } .a-pic .pic-svg { overflow: visible; font-family: inherit; }
+/* (a \put's words with a formula: in a foreignObject 20pt tall whose bottom is the point, the line's
+   descent under the baseline taken back; its type the document's size in the picture's points) */
+.a-pic foreignObject { overflow: visible; } .a-pic .pic-words { display: flex; align-items: flex-end; height: 100%; white-space: nowrap; line-height: 1; transform: translateY(.22em); }
 .a-sp.fill { width: 2em; }
 .a-br { cursor: default; }
 .a-br:hover { box-shadow: none; background: none; }
@@ -2120,6 +2157,7 @@ body.marks-on #pages .it.vs { outline: 1px dashed rgba(62, 123, 196, .55); outli
 /* \dotfill and \hrulefill: their leader in the gap they fill */
 .a-sp.fill.dots { background: radial-gradient(circle, currentColor .06em, transparent .07em) 0 85% / .44em .44em repeat-x; }
 .a-sp.fill.rulefill { box-shadow: inset 0 -.08em 0 currentColor; }
+.a-sp.fill.ding { background-repeat: space no-repeat; background-position: 0 60%; }
 /* Layout › Paragraph: a label, the number, its unit */
 .pf { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px; font: 12.5px var(--font-ui); color: var(--ink-ui); }
 .pf-l { color: var(--mute); min-width: 38px; }

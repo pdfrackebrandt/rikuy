@@ -1,0 +1,107 @@
+{
+ "about": "Round 5's environments of a document's own: each case's document, TeX's words (pdfLaTeX's PDF, pdftotext, page numbers left out), the words the page drew on main at 1b8c82cd and how like TeX's they were (difflib's ratio): test/para.py r5_userenv3 fails where the branch's page is less like TeX than main's was. The first eight are the review's cases (Verification 2, E1 to E3), the rest definitions from the LaTeX-examples corpus.",
+ "cases": {
+  "claim": {
+   "doc": "\\documentclass{article}\n\\usepackage{changepage}\n\\newenvironment{claim}\n  {\\par\\medskip\\adjustwidth{1em}{}\\normalfont\\textbf{Behauptung:}}\n  {\\endadjustwidth}\n\\begin{document}\nIntro words.\n\n\\begin{claim}\nEvery cat sleeps.\n\\end{claim}\n\nAfter words.\n\\end{document}\n",
+   "tex": "Intro words Behauptung Every cat sleeps After words",
+   "main": "Intro words Claim 1 Every cat sleeps After words",
+   "main_ratio": 0.8235
+  },
+  "proof": {
+   "doc": "\\documentclass{article}\n\\usepackage{amssymb}\n\\newenvironment{proof}{\\paragraph{Proof:}}{\\hfill$\\square$}\n\\begin{document}\nIntro words.\n\n\\begin{proof}\nBy induction it holds.\n\\end{proof}\n\nAfter words.\n\\end{document}\n",
+   "tex": "Intro words Proof By induction it holds After words",
+   "main": "Intro words Proof By induction it holds Proof After words",
+   "main_ratio": 0.9474
+  },
+  "ex": {
+   "doc": "\\documentclass{article}\n\\newcounter{ex}\n\\newenvironment{ex}{\\refstepcounter{ex}\\par\\noindent\\textbf{Example~\\theex}\\quad}{\\par}\n\\begin{document}\n\\begin{ex}First one.\\end{ex}\n\\begin{ex}Second one.\\end{ex}\n\\end{document}\n",
+   "tex": "Example 1 Example 2 First one Second one",
+   "main": "Example 1 First one Example 2 Second one",
+   "main_ratio": 0.75
+  },
+  "aufgabe": {
+   "doc": "\\documentclass{article}\n\\usepackage{ifthen}\n\\newcounter{aufgabe}\n\\newenvironment{aufgabe}[1][]{\\refstepcounter{aufgabe}\\ifthenelse{\\isempty{#1}}{\\subsection*{Aufgabe~\\theaufgabe}}{\\subsection*{Aufgabe~\\theaufgabe: #1}}}{}\n\\begin{document}\n\\begin{aufgabe}\nDo this.\n\\end{aufgabe}\n\\begin{aufgabe}[Named]\nDo that.\n\\end{aufgabe}\n\\end{document}\n",
+   "tex": "Aufgabe 1 Do this Named Aufgabe 2 Do that",
+   "main": "aufgabe Do this aufgabe Do that",
+   "main_ratio": 0.5333
+  },
+  "hint": {
+   "doc": "\\documentclass{article}\n\\usepackage{xcolor}\n\\newenvironment{hint}{\\par\\textcolor{blue}{Hint:} }{\\par}\n\\newenvironment{note}{\\par\\fbox{Note} }{\\par}\n\\newenvironment{upper}{\\par\\MakeUppercase{note}: }{\\par}\n\\newenvironment{dated}{\\par\\today: }{ End.\\par}\n\\begin{document}\n\\begin{hint}Look up.\\end{hint}\n\\begin{note}Mind it.\\end{note}\n\\begin{upper}Loud.\\end{upper}\n\\begin{dated}Written.\\end{dated}\n\\end{document}\n",
+   "tex": "Hint Look up Note Mind it NOTE Loud December 1 2026 Written End",
+   "main": "hint Look up note Mind it upper Loud dated Written",
+   "main_ratio": 0.5217
+  },
+  "liste": {
+   "doc": "\\documentclass{article}\n\\newenvironment{liste}{\\begin{enumerate}}{\\end{enumerate}}\n\\begin{document}\nIntro words.\n\\begin{liste}\n\\item Uxl body.\n\\item Second item.\n\\end{liste}\n\\end{document}\n",
+   "tex": "Intro words 1 Uxl body 2 Second item",
+   "main": "Intro words liste itemUxl body itemSecond item",
+   "main_ratio": 0.5333
+  },
+  "beispiele": {
+   "doc": "\\documentclass{article}\n\\newtheorem{beispieleX}{Beispiele}\n\\newenvironment{beispiele}{\\begin{beispieleX}\\begin{enumerate}}{\\end{enumerate}\\end{beispieleX}}\n\\begin{document}\n\\begin{beispiele}\n\\item One case.\n\\item Two case.\n\\end{beispiele}\n\\end{document}\n",
+   "tex": "Beispiele 1 1 One case 2 Two case",
+   "main": "beispiele itemOne case itemTwo case",
+   "main_ratio": 0.3077
+  },
+  "answers": {
+   "doc": "\\documentclass{article}\n\\usepackage{scrextend}\n\\usepackage{paralist}\n\\newenvironment{answersB}{\\vspace{0.25cm}\\begin{addmargin}[2cm]{6cm}\\begin{compactitem}[$\\Box$\\quad]}{\\end{compactitem}\\end{addmargin}}\n\\begin{document}\nQuestion?\n\\begin{answersB}\n\\item Uxe body.\n\\item Other answer.\n\\end{answersB}\n\\end{document}\n",
+   "tex": "Question Uxe body Other answer",
+   "main": "Question answersB itemUxe body itemOther answer",
+   "main_ratio": 0.5455
+  },
+  "indentpar": {
+   "doc": "\\documentclass{article}\n\\newenvironment{myindentpar}[1]{\\begin{list}{}{\\setlength{\\leftmargin}{#1}}\\item[]}{\\end{list}}\n\\begin{document}\nIntro words.\n\\begin{myindentpar}{1cm}\nIndented text here.\n\\end{myindentpar}\n\\end{document}\n",
+   "tex": "Intro words Indented text here",
+   "main": "Intro words myindentpar 1cm Indented text here",
+   "main_ratio": 0.8333
+  },
+  "definition-wrap": {
+   "doc": "\\documentclass{article}\n\\newtheorem{plaindefinition}{Definition}\n\\newenvironment{definition}{\\begin{plaindefinition}}{\\end{plaindefinition}}\n\\begin{document}\n\\begin{definition}\nA set is a collection.\n\\end{definition}\n\\begin{definition}\nA map sends.\n\\end{definition}\n\\end{document}\n",
+   "tex": "Definition 1 A set is a collection Definition 2 A map sends",
+   "main": "Definition 1 A set is a collection Definition 2 A map sends",
+   "main_ratio": 1.0
+  },
+  "beweise": {
+   "doc": "\\documentclass{article}\n\\newtheorem{beweis}{Beweis}\n\\newenvironment{liste}{\\begin{enumerate}}{\\end{enumerate}}\n\\newenvironment{beweise}{\\begin{beweis}\\begin{liste}}{\\end{liste}\\end{beweis}}\n\\begin{document}\n\\begin{beweise}\n\\item Erstens.\n\\item Zweitens.\n\\end{beweise}\n\\end{document}\n",
+   "tex": "Beweis 1 1 Erstens 2 Zweitens",
+   "main": "beweise itemErstens itemZweitens",
+   "main_ratio": 0.0
+  },
+  "ranking": {
+   "doc": "\\documentclass{article}\n\\newenvironment{ranking}{\\begin{center}\\begin{tabular}{lp{0.1cm}l}}{\\end{tabular}\\end{center}}\n\\begin{document}\n\\begin{ranking}\nGold & & Ann \\\\\nSilver & & Bob \\\\\n\\end{ranking}\n\\end{document}\n",
+   "tex": "Gold Silver Ann Bob",
+   "main": "ranking Gold Ann Silver Bob",
+   "main_ratio": 0.6667
+  },
+  "solution": {
+   "doc": "\\documentclass{article}\n\\usepackage{changepage}\n\\newenvironment{solution}[1][]{\\subsection*{L\\\"osung zu Aufgabe~#1}\\begin{adjustwidth}{1cm}{}}{\\end{adjustwidth}}\n\\begin{document}\n\\begin{solution}[3]\nThe answer is four.\n\\end{solution}\n\\end{document}\n",
+   "tex": "Lo sung zu Aufgabe 3 The answer is four",
+   "main": "solution The answer is four",
+   "main_ratio": 0.5714
+  },
+  "satz": {
+   "doc": "\\documentclass{article}\n\\newcounter{satz}\n\\newenvironment{satz}[1]{\\par\\refstepcounter{satz}\\noindent\\textbf{Satz \\thesatz:\\quad #1}\\par\\noindent\\ignorespaces}{\\par}\n\\begin{document}\n\\begin{satz}{Pythagoras}\nIn a right triangle the squares add.\n\\end{satz}\n\\end{document}\n",
+   "tex": "Satz 1 Pythagoras In a right triangle the squares add",
+   "main": "satz Pythagoras In a right triangle the squares add",
+   "main_ratio": 0.8421
+  },
+  "longanswers": {
+   "doc": "\\documentclass{article}\n\\usepackage{scrextend}\n\\usepackage{paralist}\n\\usepackage{amssymb}\n\\newenvironment{longanswersC}{\\vspace{0.25cm}\\begin{addmargin}[0.5cm]{0cm}\\begin{compactitem}[$\\square$\\quad]}{\\end{compactitem}\\end{addmargin}}\n\\begin{document}\nPick one:\n\\begin{longanswersC}\n\\item Red.\n\\item Blue.\n\\end{longanswersC}\n\\end{document}\n",
+   "tex": "Pick one Red Blue",
+   "main": "Pick one longanswersC itemRed itemBlue",
+   "main_ratio": 0.4444
+  },
+  "semantic": {
+   "doc": "\\documentclass{article}\n\\newenvironment{semanticthree}{\\begin{center}\\vspace{0.5cm}\n\\begin{tabular}{p{3.5cm}|p{0.4cm}|p{0.4cm}|p{3.5cm}}\n\\cline{2-3}\n & \\centering1 & \\centering2 & \\\\\\hline}{\\end{tabular}\n\\end{center}\\vspace{0.5cm}}\n\\begin{document}\n\\begin{semanticthree}\nHot & & & Cold \\\\\\hline\n\\end{semanticthree}\n\\end{document}\n",
+   "tex": "1 2 Hot Cold",
+   "main": "semanticthree Hot Cold",
+   "main_ratio": 0.5714
+  },
+  "theorems": {
+   "doc": "\\documentclass{article}\n\\newtheorem{satzX}{Satz}\n\\newtheorem{defX}{Definition}\n\\begin{document}\n\\begin{satzX}\nA statement.\n\\end{satzX}\n\\begin{defX}[Name]\nA meaning.\n\\end{defX}\n\\end{document}\n",
+   "tex": "Satz 1 A statement Definition 1 Name A meaning",
+   "main": "Satz 1 A statement Definition 1 Name A meaning",
+   "main_ratio": 1.0
+  }
+ }
+}
