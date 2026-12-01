@@ -837,7 +837,7 @@ def r1_shots(p):
 # the line), 2 to 4 px each in the opening document.
 LEADING = D(' '.join(['Plain words run on here with %s inside them and then go on for a while longer so that the line breaks.' % x for x in (
     '\\textbf{bold words}', '\\texttt{typed code}', '\\textit{italic words}', '\\textsf{sans words}', '\\TeX{} and \\LaTeX{}', '\\textbf{\\texttt{bold code}}',
-    '\\texttt{Ctrl+B}', '\\emph{a stress}', '\\textsc{Small Caps}', '\\LaTeXe{} and Xe\\LaTeX{}', '$\\alpha + \\beta = \\gamma$', '$f(x) = x^2 + y_i$')] * 2))
+    '\\texttt{Ctrl+B}', '\\emph{a stress}', '\\textsc{Small Caps}', '\\LaTeXe{} and Xe\\LaTeX{}', '$\\alpha + \\beta = \\gamma$', '$f(x) = x^2 + y_i$', '$\\hat{X}$ and $\\tilde{A}$', '$e^{x^{2}}$')] * 2))
 
 
 def leading(page):

@@ -801,6 +801,11 @@ body.pdf-on #pdfpane { display: flex; }
    made the line with α + β = γ in it 1.3 px taller than the others, where TeX keeps every baseline
    the same distance apart; a fraction's struts still open the lines round it, as TeX's lineskip) */
 .sheet .atom.m > .katex { line-height: 1; }
+/* (and an accent or a raised script over a capital, \hat{X}, e^{x^{2}}, a little above the line's own
+   room, 0.14 em, as TeX lets it stand in the space between the lines: they made their lines 1.0 and
+   1.4 pt taller where TeX's PDF keeps them even; an integral's limits or a root over a fraction
+   still open the lines round them, as in TeX) */
+.sheet .atom.m > .katex .katex-base { margin-top: -.14em; }
 .sheet .katex-display { margin: 0; }
 .it.dm .katex-display > .katex { max-width: 100%; }
 .merr, .mloading { font-family: var(--font-doc-tt); font-size: .85em; color: #A33A26; background: #FBEEEA; padding: 0 .2em; border-radius: 2px; white-space: pre-wrap; }
