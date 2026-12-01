@@ -428,6 +428,28 @@ export function oneLineLatex(t, cell) {
   s = s.replace(/\\begin\s*\{(equation|displaymath)(\*?)\}([\s\S]*?)\\end\s*\{\1\2\}/g, (m, e, st, x) => '$' + x.trim() + '$');
   s = s.replace(/\\(?:begin|end)\s*\{(?:itemize|enumerate|description)\}(?:\[[^\]\n]*\])?/g, ' ');
   s = s.replace(/\\item(?![A-Za-z])\s*(?:\[([^\]\n]*)\])?/g, (m, lab) => ' ' + (lab ? lab + ' ' : ''));
+  // (into a table's cell, copied LaTeX of tables, floats and pictures (cells of two tables copied
+  // on the page, round 5: the corpus's musterloesung) goes in as its words and formulas: a
+  // drawing, a picture's file and code go, an align is a formula in the line, an environment's
+  // \begin and \end, a table's rules and & go. It went in through the page's HTML, each formula
+  // as the characters KaTeX draws, \u203e and \u219b, which pdfLaTeX refuses)
+  if (cell) {
+    s = s.replace(/\\begin\s*\{(tikzpicture|picture|verbatim|Verbatim|lstlisting|minted|comment|pspicture)\}[\s\S]*?\\end\s*\{\1\}/g, ' ');
+    s = s.replace(/\\begin\s*\{(align|gather|multline|eqnarray|flalign)(\*?)\}([\s\S]*?)\\end\s*\{\1\2\}/g, (m, e, st, x) => '$' + x.replace(/(^|[^\\])&/g, '$1').replace(/\\\\(?:\[[^\]\n]*\])?/g, '\\quad ').trim() + '$');
+    s = s.replace(/\\includegraphics\*?\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}/g, ' ').replace(/\\caption\*?\s*(?:\[[^\]]*\])?\s*\{/g, '{');
+    // (an argument after \begin alone, \begin{tabular}{lcp{2cm}}: \end takes none, and a caption's
+    // words after \end{tabular} were taken for one; review of bfeca218)
+    s = s.replace(/\\begin\s*\{[^{}]*\}(?:\s*\[[^\]\n]*\])?(?:\s*\{(?:[^{}\n]|\{[^{}\n]*\})*\}){0,2}|\\end\s*\{[^{}]*\}/g, ' ');
+    // (a merged cell's words; what belongs to rows, never to a cell, goes: the rules with their
+    // widths and trims, booktabs' spaces, colortbl's row colours, hhline's lines; left in the cell,
+    // "Misplaced \omit", "Misplaced \noalign")
+    const G = String.raw`\{(?:[^{}]|\{[^{}]*\})*\}`;
+    s = s.replace(new RegExp(String.raw`\\multi(?:column|row)\s*\{[^{}]*\}\s*(?:\[[^\]\n]*\]\s*)?` + G + String.raw`\s*\{((?:[^{}]|\{[^{}]*\})*)\}`, 'g'), '$1');
+    s = s.replace(/\\(?:hline|toprule|midrule|bottomrule|addlinespace|morecmidrules|centering|clearpage|newpage)(?![A-Za-z])(?:\s*\[[^\]\n]*\])?/g, ' ');
+    s = s.replace(/\\(?:cline|cmidrule|hhline)\s*(?:\[[^\]\n]*\])?\s*(?:\([^)]*\))?\s*\{[^{}]*\}/g, ' ');
+    s = s.replace(/\\specialrule\s*\{[^{}]*\}\s*\{[^{}]*\}\s*\{[^{}]*\}|\\(?:rowcolor|arrayrulecolor|cellcolor)\s*(?:\[[^\]\n]*\])?\s*\{[^{}]*\}/g, ' ');
+    s = cellAmpsOut(s);
+  }
   if (cell) s = rowBreaksOut(s);
   s = s.replace(/\s*\n\s*/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
   if (/\\(?:begin|end|par|maketitle|caption)(?![A-Za-z])/.test(s)) return '';
@@ -442,6 +464,18 @@ export function oneLineLatex(t, cell) {
 // and formula, made a space. Inside braces (\makecell{a\\b}, \parbox, \shortstack) or a formula
 // (\substack{i\\j}) it is the argument's own and stays. (Pairs read from the left: \\\% is a line
 // break and a percent sign.)
+// an unescaped & outside a formula a space: a column's end of the table copied, which in the cell
+// it goes into would start another
+function cellAmpsOut(s) {
+  let out = '', math = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '\\') { out += c + (s[i + 1] || ''); i++; continue; }
+    if (c === '$') math = !math;
+    out += c === '&' && !math ? ' ' : c;
+  }
+  return out;
+}
 function rowBreaksOut(s) {
   let out = '', depth = 0, math = '';
   for (let i = 0; i < s.length; i++) {
