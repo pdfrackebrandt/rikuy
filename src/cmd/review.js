@@ -698,6 +698,16 @@ export const methods = {
   // TeX pairs it with, in the old text or the new) is one another change takes out or puts in.
   // Never the nearest change: two joins, or a word typed in between, are each their own.
   changeGroup(x) {
+    // (a split list's saved count and the \setcounter set from it, \xdef\rkenumi{...} after one
+    // \end and \setcounter{enumi}{\rkenumi} in the next list: two changes of one edit, accepted
+    // and rejected as one; Reject of the save alone left \rkenumi undefined, review W2)
+    const rk = /\\rkenum(iv|i{1,3})(?![A-Za-z])/.exec((x.b || '') + ' ' + (x.a || ''));
+    if (rk) {
+      const all = this.currentChanges().filter((y) => y.f === x.f && !(y.bs === x.bs && y.be === x.be && y.as === x.as)), txt = (y) => (y.b || '') + ' ' + (y.a || '');
+      const save = new RegExp('\\\\xdef\\\\rkenum' + rk[1] + '\\{'), use = new RegExp('\\{\\\\rkenum' + rk[1] + '\\}');
+      const mate = save.test(txt(x)) ? all.filter((y) => y.bs >= x.be && use.test(txt(y))).sort((p, q) => p.bs - q.bs)[0] : all.filter((y) => y.be <= x.bs && save.test(txt(y))).sort((p, q) => q.bs - p.bs)[0];
+      return mate ? [x, mate].sort((p, q) => p.bs - q.bs) : [x];
+    }
     if (!braceNet(x)) return [x];
     // (every change of the file, spacing ones too: each moves the places after it)
     const all = this.currentChanges().filter((y) => y.f === x.f).sort((p, q) => p.bs - q.bs || p.as - q.as);

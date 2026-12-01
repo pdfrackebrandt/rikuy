@@ -1539,6 +1539,9 @@ class App {
       const P = keepSavedPairs(this.files, edits, /^(type|del|replace|paste|cut|delete|list)$/.test(kind || ''));
       if (P.moved) { edits = P.edits; if (caret && caret.f != null) { caret = { ...caret }; for (const k of ['p', 'selA', 'selB']) if (caret[k] != null) { const q = P.moved(caret.f, caret[k]); if (q != null) caret[k] = q; } } }
     }
+    // (a Reject that takes one part of a split list's save and \setcounter out takes the other
+    // too, never leaving \rkenumi undefined: src/lists.js keepSavedPairs, review W2)
+    if (kind === 'reject') { const P = keepSavedPairs(this.files, edits, false, true); if (P.moved) edits = P.edits; }
     if (!/^(restore|reject|merge|other-tab|api)$/.test(kind || '')) ({ edits, caret } = crlfKept(this.files, edits, caret));
     const swaps = (blobs || []).map(({ name, blob }) => ({ name, before: this.assetBlobs.get(name) || null, after: blob }));
     if (!edits.length && !swaps.length) { if (caret) this.restoreCaret(caret); return; }
