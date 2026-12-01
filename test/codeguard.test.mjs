@@ -45,4 +45,38 @@ ok('where words over a range from inside code land: in the code, or the prose be
   // goes whole; from its end: after the run)
   assert.deepEqual([[at('bc'), at('d|')], [at('bc'), at('here')], [at('abcd'), at('here')], [at('| here'), at('here')], [0, 2]].map(([a, b]) => proseAt(S, a, b)), [-1, -1, at('\\lst'), at(' here'), -1]);
 });
+ok('an insertion in the code of a run the step takes whole goes with it, never apart', () => {
+  // (seed 432233 of insert.py code_fuzz: p_q pasted over a selection from a run's start into the
+  // next paragraph; the deletion kept to the code's letters grew to the whole run and the
+  // insertion at the code's start, made first, was taken with it, the code's % left in the prose)
+  const T = 'end \\lstinline[language=R]{df %>% q}\n\nAlso', is = T.indexOf('df'), al = T.indexOf('Al');
+  const files = new Map([['m', T]]);
+  const r = keepCodeSyntax(files, [{ f: 'm', s: is, e: T.indexOf('}'), t: '' }, { f: 'm', s: al, e: al + 2, t: '' }, { f: 'm', s: is, e: is, t: 'p\\_q' }], { typing: true });
+  // (as App.commit applies them: from the end, a range before an insertion at its start)
+  let out = T;
+  for (const ed of [...r.edits].sort((x, y) => y.s - x.s || y.e - x.e)) out = out.slice(0, ed.s) + ed.t + out.slice(ed.e);
+  assert.equal(out, 'end p\\_q\n\nso');
+  assert.equal(r.moved('m', is + 4), 4 + 4);
+});
+ok('the caret after words pasted where a range of the same step starts', () => {
+  // (seed 17: the paste's insertion at the start of the selection's first range, the step changed
+  // by the guard further on; the caret was put before the range's letters were counted, 2 short,
+  // inside the pasted \_, and an X typed there wrote p\X_q)
+  const T = 'a \\texttt{tt w} end \\lstinline|df %q|\n\nAlso', s0 = T.indexOf(' w'), is = T.indexOf('df');
+  const files = new Map([['m', T]]);
+  const r = keepCodeSyntax(files, [{ f: 'm', s: s0, e: s0 + 2, t: '' }, { f: 'm', s: is, e: is + 5, t: '' }, { f: 'm', s: s0, e: s0, t: 'p\\_q' }], { typing: true });
+  assert.equal(r.moved('m', s0 + 4), s0 + 4);
+});
+ok('an insertion at a range\'s start hides no overlap after it', () => {
+  // (review of a6e554a5: the insertion at the run's start, kept apart from the grown range, was
+  // the only edit an edit inside that range was compared with; left overlapping, it ate one
+  // newline of the paragraph break, 'end A\nso')
+  const T = 'end \\lstinline[language=R]{df %>% q}\n\nAlso', is = T.indexOf('df'), ie = T.indexOf('}'), al = T.indexOf('Al');
+  const r = keepCodeSyntax(new Map([['m', T]]), [{ f: 'm', s: is, e: ie, t: '' }, { f: 'm', s: ie, e: ie + 1, t: '' }, { f: 'm', s: al, e: al + 2, t: '' }, { f: 'm', s: 4, e: 4, t: 'A' }], { typing: true });
+  const E = [...r.edits].sort((x, y) => x.s - y.s || x.e - y.e);
+  for (let i = 1; i < E.length; i++) assert.ok(E[i].s >= E[i - 1].e, 'edits overlap: ' + JSON.stringify(E));
+  let out = T;
+  for (const ed of [...r.edits].sort((x, y) => y.s - x.s || y.e - x.e)) out = out.slice(0, ed.s) + ed.t + out.slice(ed.e);
+  assert.equal(out, 'end A\n\nso');
+});
 console.log('codeguard: ' + n + ' passed');
