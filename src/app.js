@@ -1274,14 +1274,17 @@ class App {
     this.ribbonSoon();
   }
 
-  // the words beside the document's name: Saved once this browser has the edit, Not saved while it waits
+  // the words beside the document's name: Saved once this browser has the edit, Saving… while it
+  // waits, Not saved where it could not keep it
   noteSaveState(kept) {
     const el = $('#savestate');
     if (!el) return;
     el.hidden = false;
     // (each written where it changed: the same words written at every keystroke were the title
     // bar's text laid out and painted again)
-    const t = kept === false || this.unsaved ? 'Not saved' : 'Saved';
+    // (Saving… while an edit waits its turn, as Word's AutoSave says: "Not saved" at every keystroke
+    // read as a failure; it is said only where this browser could not keep the text)
+    const t = kept === false ? 'Not saved' : this.unsaved ? 'Saving…' : 'Saved';
     const ti = kept === false ? 'This browser could not keep it: File, Save a copy, or a Download, keeps a copy' : this.unsaved ? 'Being kept in this browser' : 'Saved in this browser: it is here at your next visit';
     if (el.textContent !== t) el.textContent = t;
     if (el.title !== ti) el.title = ti;
@@ -1668,6 +1671,10 @@ class App {
     if (top) { top.open = false; top.before = null; top.win = null; top.after = null; }
     const s0 = stepStart(before, (f) => this.files.get(f), win);
     this.hist.push(this.rvStep = { kind, files, caretBefore: cb, caretAfter: ca, time: now, open: true, before, win: s0.win, after: s0.after, abs: this.rvAbsorbs(kind) });
+    // (a step that took the empty paragraph Enter showed, its first letter or a heading, a list, a
+    // formula put there: Undo shows that paragraph again, as Word's Undo of the words typed on a new
+    // line leaves the line. It took the paragraph too, and a word typed again joined the one above)
+    if (this.ghostGone) { this.rvStep.placeBefore = this.ghostGone; this.ghostGone = null; }
     if (this.hist.length > 400 && !this.histHold) this.hist.shift();
     this.redoStack = [];
     this.updateUndoUI();
@@ -1735,6 +1742,10 @@ class App {
     this.rvStep = h;
     const c = h.caretBefore || (h.files[0] ? { f: h.files[0].f, p: h.files[0].s + h.files[0].del.length } : null);
     this.rebuild(c);
+    // (the empty paragraph the step took, shown again: record)
+    const P = h.placeBefore;
+    // (one a step showed, a list split by Enter, is that step's again: the next Ctrl+Z undoes it)
+    if (P && this.files.has(P.f) && !inPane) { this.ghostAt(P.f, P.pos, P.style, P.line, P.before); if (this.ghost && P.place) this.ghost.place = true; }
     this.pushToSource();
     if (inPane) this.srcStepShown(h, true);
     this.saveSoon();
@@ -2088,6 +2099,9 @@ class App {
       // collapses to the top of the page: Ctrl+A then Ctrl+C copied nothing and Delete did nothing
       if (k === 'a' && !e.shiftKey) { e.preventDefault(); this.selectAllText(); return; }
       if (e.key === 'End' && this.textEnd(e.shiftKey)) { e.preventDefault(); return; }
+      // (Ctrl+Home shows the first page from its top, as Word's: the browser scrolled only as far
+      // as the caret, the title's first line against the ribbon, the page's top out of sight)
+      if (e.key === 'Home') setTimeout(() => { const pg = this.root.querySelector('.page'), s = getSelection(); if (pg && s.rangeCount && pg.contains(s.focusNode)) this.desk.scrollTop = 0; }, 0);
     }
     // (Home and End in the mark of an empty format, Ctrl+B's \textbf{} waiting for words: the mark
     // is a box of its own, and the browser's Home and End stayed in it or stopped beside it; from
@@ -2271,7 +2285,11 @@ class App {
     const t = e.inputType;
     if (this.armed && this.armed.kind === 'code' && /^insert/.test(t)) { e.preventDefault(); this.codeOpen(); return; }
     // (a composition's first change says what it replaces: onCompEnd)
-    if (t === 'insertCompositionText' && this.composing && this.compFrom === undefined) this.compFrom = this.compRange(e);
+    if (t === 'insertCompositionText' && this.composing && this.compFrom === undefined) {
+      // (in TeX's own date, the word the first change replaces, as offsets of the date's words)
+      if (this.compDate && e.getTargetRanges) { const tr = e.getTargetRanges()[0], o = tr && !tr.collapsed ? this.autoDateOffsets(tr) : null; if (o) this.compDate = o; }
+      this.compFrom = this.compRange(e);
+    }
     if (e.isComposing || t === 'insertCompositionText' || t === 'deleteCompositionText' || t === 'insertFromComposition') return;
     e.preventDefault();
     // (a composition whose text the page drew again, a command run in the middle of it: the
@@ -2287,6 +2305,8 @@ class App {
     // (every input but a letter that may wait writes the letters waiting first, before its target
     // ranges are read: Undo from a menu, a system's autocorrect, a gesture come with no key)
     if (!(t === 'insertText' && this.typeQ != null && this.typeQueueable(e.data))) this.typeFlush();
+    // (the date \maketitle prints where the document sets none: src/cmd/styles.js autoDateInput)
+    if (this.autoDateInput && this.autoDateInput(t, e.data)) return;
     switch (t) {
       case 'insertText': case 'insertReplacementText': {
         let data = e.data;
@@ -2488,7 +2508,7 @@ class App {
     const across = sel && this.listSelEdits ? this.listSelEdits(f, a, b) : null;
     if (across) return across;
     const vr = visibleRanges(this.renderer.blocks, f, a, b);
-    if (!sel) return vr.map(([s, e]) => ({ f, s, e, t: '' }));
+    if (!sel) return this.dropEmptied(f, src, a, vr.map(([s, e]) => ({ f, s, e, t: '' })));
     // A selection whose ends cannot go as LaTeX (it starts in a heading's words, or ends in a
     // list's item: Ctrl+Shift+Home, Shift+Page Down, a drag) still takes whole the paragraphs,
     // headings, lists and displays it holds from end to end; of the two at its ends, the words
@@ -2571,7 +2591,34 @@ class App {
       for (const [x, y] of gone) { if (y <= s || x >= e) continue; if (x > s) out.push({ f, s, e: x, t: '' }); s = Math.max(s, y); }
       if (s < e) out.push({ f, s, e, t: '' });
     }
-    return out.sort((u, v) => u.s - v.s);
+    return this.dropEmptied(f, src, a, out.sort((u, v) => u.s - v.s));
+  }
+  // An edit never leaves an empty format where the caret will not stand: a wrapper (\textbf{},
+  // \emph{}, \textcolor{red}{}, {\bf }, every character format) whose words the deletion took, every
+  // one, its command left (a selection from plain words to a bold word's end, Delete before a one
+  // letter bold word), goes whole, outermost first. It stayed for good, \textbf{} in the source and
+  // an empty box in TeX's PDF. One the deletion starts in (a, where the caret stays) waits for what
+  // is typed next, as Word's format does, and goes once the caret leaves it (src/cmd/font.js
+  // watchDeleted). edits: deletions of src, sorted; the same with the wrappers' own.
+  dropEmptied(f, src, a, edits) {
+    const del = edits.filter((x) => x.t === '');
+    if (!del.length || del.length !== edits.length) return edits;
+    // (every character of [s, e) deleted, or spaces only left)
+    const gone = (s, e) => { let p = s; for (const x of del) { if (x.e <= p || x.s >= e) continue; if (src.slice(p, Math.max(p, x.s)).trim()) return false; p = Math.max(p, x.e); } return !src.slice(p, e).trim(); };
+    const take = [];
+    for (const x of del) {
+      for (const { W } of chainAt(src, x.s, x.e)) {
+        if (take.some(([s, e]) => s <= W.s && W.e <= e)) break;
+        if (W.is === a || W.is >= W.ie || (x.s <= W.s && W.e <= x.e) || !gone(W.is, W.ie)) continue;
+        take.push([W.s, W.e]);
+        break;
+      }
+    }
+    if (!take.length) return edits;
+    const R = [...del.map((x) => [x.s, x.e]), ...take].sort((u, v) => u[0] - v[0]);
+    const out = [];
+    for (const r of R) { const L = out[out.length - 1]; if (L && r[0] <= L[1]) L[1] = Math.max(L[1], r[1]); else out.push([...r]); }
+    return out.map(([s, e]) => ({ f, s, e, t: '' }));
   }
 
   // Everything on the page is selected: what is typed, pasted or deleted then replaces the
@@ -3411,7 +3458,10 @@ class App {
         // a caret put before it joined it ("Para After."). The empty paragraph is shown there
         // instead, and what is typed in it is written as a paragraph of its own.
         // (a list of its own on the page: inside a theorem or a quote no empty paragraph can stand by it)
-        if (this.listAlone(f, +ls + base, listEnd) && /^[ \t]*(?:\r?\n)?[ \t]*(?!\\end\b|%)\S/.test(src.slice(at, at + 200))) {
+        // (and a list that is the document's last block, \end{document} after it: the caret stood in
+        // the blank lines written there, drawn at the end of the list's last item, as if Enter had
+        // done nothing, until a letter was typed; Word shows the empty paragraph below the list)
+        if (this.listAlone(f, +ls + base, listEnd) && /^[ \t]*(?:\r?\n)?[ \t]*(?!\\end\b|%)\S|^\s*(?:\\end\s*\{document\}|$)/.test(src.slice(at, at + 200))) {
           this.commit([{ f, s: s2, e, t: '' }], { f, p: s2, bias: -1 }, 'enter');
           this.ghostAt(f, at - removed);
           this.ghostPlaced();
@@ -3740,7 +3790,15 @@ class App {
     this.showGhost(after, g.f, g.pos + m[0].length);
     return true;
   }
-  removeGhost() { if (this.ghost) { const g = this.ghost; this.ghost = null; g.el.remove(); if (g.restore) g.restore(); } }
+  removeGhost() {
+    if (this.ghost) {
+      const g = this.ghost; this.ghost = null; g.el.remove(); if (g.restore) g.restore();
+      // (the place it stood, for the step that takes it in this same task, record: Undo of the words
+      // typed on it shows it again)
+      this.ghostGone = { f: g.f, pos: g.pos, style: g.style || null, line: !!g.line, before: !!g.before, place: !!g.place };
+      queueMicrotask(() => { this.ghostGone = null; });
+    }
+  }
   // Where Right and Delete (fwd) or Left go from the empty paragraph Enter showed: the start of the
   // paragraph after it in the text's flow, or the end of the one before, across pages; never a
   // footnote, a header or a footer, which stand outside the flow (the page's last paragraph went
@@ -3865,6 +3923,9 @@ class App {
         if (W.needs && this.fmtNeedsEdits) extra = [...extra, ...this.fmtNeedsEdits(W.needs)];
       }
     }
+    // (an empty paragraph given paragraph settings, Center and the rest: src/cmd/para.js ghostPara)
+    // (its Quote environment is in those settings' text already)
+    if (g.shell && this.ghostShellInsert && this.ghostShellInsert(g, tex, extra, back)) return;
     const src = this.src(g.f);
     // comment lines right under the paragraph belong to it (a review comment is about the line
     // above it): the new paragraph goes after them (not for one before a block: those are its own)
@@ -4142,6 +4203,8 @@ class App {
     this.compWhole = this.compCaret && !this.compCaret.ghost && !this.compCaret.collapsed ? this.wholeDoc() : null;
     const s = getSelection(), n = s.rangeCount ? s.focusNode : null;
     this.compNode = n ? { n, data: n.nodeType === 3 ? n.data : null } : null;
+    // (in TeX's own date: src/cmd/styles.js autoDateCompose)
+    this.compDate = this.autoDateOffsets && s.rangeCount ? this.autoDateOffsets(s.getRangeAt(0)) : null;
   }
   // The text a composition's first change replaces (its beforeinput's target range): the
   // selection, or the word an Android keyboard marked; in the source, with the page's text of it
@@ -4178,7 +4241,12 @@ class App {
     // A composition that never changed the text: Android's keyboard marks the word the caret was
     // put in as composing and ends that when the caret moves on, with the word as data. It went in
     // a second time at the caret ("here" became "heherere"); the page is as it was
-    if (F === undefined && c && !c.ghost && !(N && N.n.isConnected && N.data != null && N.n.data !== N.data)) { this.compTex = null; return; }
+    if (F === undefined && c && !c.ghost && !(N && N.n.isConnected && N.data != null && N.n.data !== N.data)) { this.compTex = null; this.compDate = null; return; }
+    // (composed in TeX's own date: written there, as typed keys are; it went into the body's first
+    // paragraph, where the caret's place in the source stood)
+    const AD = this.compDate;
+    this.compDate = null;
+    if (AD && this.autoDateCompose) { this.compTex = null; this.compWhole = null; this.autoDateCompose(AD, data); return; }
     if (!c) { this.forceRender = true; this.rebuild(); return; }
     const W = this.compWhole;
     this.compWhole = null;
@@ -4362,6 +4430,8 @@ class App {
     const html = dt.getData('text/html') || '';
     const plainOnly = this.plainPaste;
     this.plainPaste = false;
+    // (into the date \maketitle prints where the document sets none: its words, src/cmd/styles.js)
+    if (this.autoDateInput && plain && this.autoDateInput('insertText', plain)) return;
     // a screenshot or an image copied from a page joins the project, as a dropped file does (the
     // paste did nothing at all), under a name of its own: browsers call every pasted image image.png
     // a .docx copied in the file manager and pasted here opens as Open would open it
@@ -4562,6 +4632,8 @@ class App {
       // formula, citation or footnote mark (they are not editable text), and typing over it left
       // the rest of the paragraph standing after the new words.
       if (e.detail === 3 && !e.shiftKey && this.paraClick(e.target)) e.preventDefault();
+      // (beside the date \maketitle prints where the document sets none: src/cmd/styles.js autoDateClick)
+      else if (e.detail === 1 && !e.shiftKey && this.autoDateClick && this.autoDateClick(e)) e.preventDefault();
       return;
     }
     const info = atomOfEl(atomEl);
@@ -4577,8 +4649,11 @@ class App {
   // The paragraph el is in selected whole, from its first word to its last (a formula or a
   // citation at either end with it): a table's cell, a caption or a footnote alone, a paragraph a
   // page cuts with its other part. Not a LaTeX paragraph, whose box is source: the browser's own.
+  // (a line of the title block alone, the title, the subtitle, an author or the date, as each is a
+  // paragraph of Word's title page: the whole block was selected, and the words typed over it
+  // replaced the title and left \author{} empty)
   paraClick(el) {
-    const box = el.closest && el.closest('td, th, .cap, .fn');
+    const box = el.closest && el.closest('td, th, .cap, .fn, .ttl-t, .ttl-s, .ttl-au, .ttl-d');
     const it = el.closest && el.closest('.it');
     let parts;
     if (box && this.root.contains(box)) parts = [box];
@@ -4590,7 +4665,7 @@ class App {
       while (j < all.length - 1 && all[j].classList.contains('split-a')) j++;
       parts = all.slice(i, j + 1);
     }
-    const nodes = parts.flatMap((P) => [...P.querySelectorAll('span.t, .atom')].filter((n) => !n.classList.contains('gh') && !n.parentElement.closest('.atom')));
+    const nodes = parts.flatMap((P) => [...P.querySelectorAll('span.t, .atom, .ttl-auto')].filter((n) => !n.classList.contains('gh') && !n.parentElement.closest('.atom')));
     if (!nodes.length) return false;
     const A = nodes[0], Z = nodes[nodes.length - 1], r = document.createRange();
     if (A.classList.contains('t') && A.firstChild && A.firstChild.nodeType === 3) r.setStart(A.firstChild, 0); else r.setStartBefore(A);
@@ -8468,7 +8543,8 @@ class App {
     let name = 'Untitled';
     for (let k = 2; taken.has(name) || name === this.name; k++) name = 'Untitled ' + k;
     this.clearLink(name, 'main.tex');
-    this.loadProject(new Map([['main.tex', '\\documentclass{article}\n\\usepackage{amsmath}\n\n\\begin{document}\n\n\\end{document}\n']]), 'main.tex', name, 'New document');
+    // (its paper said, src/cmd/file.js withPaper)
+    this.loadProject(new Map([['main.tex', this.blankDoc ? this.blankDoc() : '\\documentclass{article}\n\\usepackage{amsmath}\n\n\\begin{document}\n\n\\end{document}\n']]), 'main.tex', name, 'New document');
     // ready to type: the button kept the focus, so the first words went nowhere and a space
     // pressed it again
     if (this.ghost && this.ghost.sticky) this.caretToGhost();

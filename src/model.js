@@ -4,7 +4,7 @@
 import { parse, scanUserSigs, CHARS, ACCENTS, splitRows, MATH_BUDGET } from './parser.js';
 import { filesRead, resolveIn } from './scan.js';
 import { refsSetup, readIndexArg, indexKey, istRight } from './refsrc.js';
-import { parseBib, texToPlain, shortAuthors, entryYear, formatEntry } from './bib.js';
+import { parseBib, texToPlain, shortAuthors, entryYear, formatEntry, formatPlain, PLAIN_BST } from './bib.js';
 import { siTex, siOptions, siUnitSymbol } from './siunitx.js';
 import { widgetPath, hashText } from './widget.js';
 import { rtlDocument, languageDir, documentLang } from './scripts.js';
@@ -487,6 +487,55 @@ const PURE_CMDS = new Set(['textbf', 'textit', 'emph', 'texttt', 'textsc', 'text
 export const OFFSET_KEYS = new Set(['s', 'e', 'is', 'ie', 'itemS', 'itemE', 'listS', 'listE', 'cmdE', 'ps', 'pe', 'vs', 've']);
 // .bst files that number references in the order they are cited (review E6: IEEEtran and the
 // others numbered by author on the page and in Word, by citation order in the PDF)
+// The punctuation natbib's \bibstyle@<style> sets for its own styles (\bibpunct): open, close, the
+// mark between citations, the one between an author and a year, and the mode, a(uthor-year),
+// n(umbers) or s(uperscript numbers) (natbib.sty)
+const NAT_BST = {
+  plainnat: ['[', ']', ',', ',', 'a'], abbrvnat: ['[', ']', ',', ',', 'a'], unsrtnat: ['[', ']', ',', ',', 'a'], named: ['[', ']', ';', ',', 'a'], agu: ['[', ']', ';', ',', 'a'],
+  chicago: ['(', ')', ';', ',', 'a'], copernicus: ['(', ')', ';', ',', 'a'], egu: ['(', ')', ';', ',', 'a'], egs: ['(', ')', ';', ',', 'a'], pass: ['(', ')', ';', ',', 'a'], anngeo: ['(', ')', ';', ',', 'a'], nlinproc: ['(', ')', ';', ',', 'a'],
+  agsm: ['(', ')', ',', '', 'a'], kluwer: ['(', ')', ',', '', 'a'], dcu: ['(', ')', ';', ';', 'a'], aa: ['(', ')', ';', '', 'a'],
+  plain: ['[', ']', ',', '', 'n'], alpha: ['[', ']', ',', '', 'n'], abbrv: ['[', ']', ',', '', 'n'], unsrt: ['[', ']', ',', '', 'n']
+};
+// The styles whose .bbl gives natbib no author and year: it numbers their citations whatever its mode
+const NAT_NUMBERED_BST = new Set(['plain', 'unsrt', 'abbrv', 'alpha', 'ieeetr', 'siam', 'acm', 'amsplain', 'unsrtnat_num']);
+// natbib's options as \ProcessOptions runs them: in the order natbib.sty declares them, not the
+// document's (with [round,authoryear], authoryear's round and semicolon first, then round's
+// nobibstyle); each \ExecuteOptions as it says. set: \setcitestyle's keywords instead, in the
+// document's order, which only switch the mode with authoryear and numbers, take key=value words,
+// and leave \bibliographystyle no say.
+const NAT_ORDER = ['numbers', 'super', 'authoryear', 'round', 'square', 'angle', 'curly', 'comma', 'semicolon', 'colon', 'nobibstyle', 'bibstyle', 'sort', 'compress', 'sort&compress'];
+// natbib's compress: a run of three or more consecutive numbers as a range, 3–5
+function compressNums(list) {
+  const out = [];
+  for (let i = 0; i < list.length;) {
+    let j = i;
+    while (j + 1 < list.length && +list[j + 1] === +list[j] + 1 && /^\d+$/.test(list[j])) j++;
+    if (j - i >= 2) { out.push(list[i] + '–' + list[j]); i = j + 1; } else { out.push(list[i]); i++; }
+  }
+  return out;
+}
+function natOptions(O, words, set) {
+  const ws = words.map((w) => w.trim()).filter(Boolean);
+  for (const x of set ? ws : NAT_ORDER.filter((w) => ws.includes(w))) {
+    const kv = /^(open|close|citesep|aysep|yysep)\s*=\s*\{?([^{}]*)\}?$/.exec(x);
+    if (kv) { if (set) O[{ open: 'natOpen', close: 'natClose', citesep: 'natSep', aysep: 'aysep', yysep: 'natYysep' }[kv[1]]] = kv[2].trim(); continue; }
+    if (x === 'numbers') { O.natNum = true; O.natSup = false; if (!set) { O.natOpen = '['; O.natClose = ']'; O.natSep = ','; O.natBst = false; } }
+    else if (x === 'super') { O.natNum = true; O.natSup = true; if (!set) { O.natOpen = ''; O.natClose = ''; O.natBst = false; } }
+    else if (x === 'authoryear') { O.natNum = false; O.natSup = false; if (!set) { O.natOpen = '('; O.natClose = ')'; O.natSep = ';'; O.natBst = true; } }
+    else if (x === 'round') { O.natOpen = '('; O.natClose = ')'; }
+    else if (x === 'square') { O.natOpen = '['; O.natClose = ']'; }
+    else if (x === 'curly') { O.natOpen = '{'; O.natClose = '}'; }
+    else if (x === 'angle') { O.natOpen = '<'; O.natClose = '>'; }
+    else if (x === 'comma') O.natSep = ',';
+    else if (x === 'semicolon' || x === 'colon') O.natSep = ';';
+    else if (x === 'bibstyle') O.natBst = true;
+    else if (x === 'sort') O.natSort = true;
+    else if (x === 'compress') O.natCmprs = true;
+    else if (x === 'sort&compress') { O.natSort = true; O.natCmprs = true; }
+    if (/^(?:round|square|angle|curly|comma|semicolon|colon|nobibstyle)$/.test(x) && !set) O.natBst = false;
+  }
+  if (set) O.natBst = false;
+}
 const UNSORTED_BST = new Set(['unsrt', 'unsrtnat', 'ieeetr', 'unsrt_abbrv', 'IEEEtran', 'IEEEtranN', 'IEEEtranSN', 'elsarticle-num', 'vancouver', 'naturemag', 'nature', 'achemso', 'JHEP', 'utphys', 'apsrev4-2', 'apsrev4-1', 'aipnum4-2', 'unsrturl', 'ieeetr_url', 'plainnat_unsrt', 'abbrvnat_unsrt']);
 // The first \bibliographystyle of a text that is not in a comment, a verbatim block or \iffalse
 function bibStyleIn(t) {
@@ -981,7 +1030,10 @@ class Builder {
     this.opts = {
       cls: 'article', paper: 'letter', pt: 10, margins: null, spread: 1, parskip: 0, parindent: null,
       lastpage: false, lang: 'en', citeStyle: 'numeric', natbib: false, biblatex: false, bibstyle: 'plain', numberSecs: true,
-      secnumdepth: 3, cleveref: false, twocolumn: false, titlepage: false, sort: true, aysep: ','
+      secnumdepth: 3, cleveref: false, twocolumn: false, titlepage: false, sort: true, aysep: ',',
+      // natbib's brackets and the mark between citations (NAT@open, NAT@close, NAT@sep); natBst:
+      // whether \bibliographystyle may still set them (natOptions)
+      natOpen: '(', natClose: ')', natSep: ';', natBst: true
     };
     this.included = new Set();
     // the way text runs where the builder is: 'rtl' or 'ltr'. The main language sets it (run),
@@ -1118,7 +1170,7 @@ class Builder {
     }
     O.ext = extSize(O.pt);
     if (O.parindent == null) O.parindent = O.parskip ? 0 : ({ 10: 15, 11: 17, 12: 18 }[O.pt] || (O.ext ? O.ext.pi : 15));
-    if (O.natbib && !O.forceNumeric) O.citeStyle = 'authoryear';
+    if (O.natbib) O.citeStyle = 'authoryear';
     if (O.biblatex) O.citeStyle = O.biblatexStyle === 'authoryear' ? 'authoryear' : 'numeric';
     // (\bibliographystyle stands at the body's end, where it is read after the citations are
     // numbered: it is looked for here, in the main file and then the .tex files it reads (filesRead:
@@ -1127,8 +1179,14 @@ class Builder {
     // page numbered by author and the PDF by citation order.)
     const bst = bibStyleIn(ctx.src) || filesRead(this.files, ctx.f).filter((n) => n !== ctx.f).map((n) => this.files.get(n)).filter((t) => typeof t === 'string').map((t) => bibStyleIn(t)).find(Boolean);
     if (bst) O.bibstyle = bst;
+    // (natbib's own styles set its brackets through \bibliographystyle unless an option, \setcitestyle
+    // or \bibpunct set them first: plainnat prints [2020], not (2020))
+    const NB = O.natbib && O.natBst && NAT_BST[O.bibstyle];
+    if (NB) { O.natOpen = NB[0]; O.natClose = NB[1]; O.natSep = NB[2]; O.aysep = NB[3]; O.natNum = NB[4] !== 'a'; O.natSup = NB[4] === 's'; }
+    // (natbib numbers the citations in its numbers modes, and wherever the .bbl gives no author and
+    // year: plain's and the other standard styles', whatever its options)
+    if (O.natbib && !O.biblatex && !O.forceAY) O.citeStyle = O.natNum || NAT_NUMBERED_BST.has(O.bibstyle) ? 'numeric' : 'authoryear';
     if (UNSORTED_BST.has(O.bibstyle) || (O.biblatex && O.bibUnsorted)) O.sort = false;
-    if (O.natbib && ['plain', 'unsrt', 'abbrv', 'alpha', 'ieeetr', 'siam', 'acm', 'amsplain', 'unsrtnat_num'].includes(O.bibstyle) && !O.forceAY) O.citeStyle = O.forceNumeric ? 'numeric' : O.citeStyle;
   }
 
   // The preamble's commands, here or in a file it reads: \input{preamble}, or a class or package
@@ -1246,8 +1304,7 @@ class Builder {
           if (p === 'fnpct') O.fnpct = true;
           if (p === 'natbib') {
             O.natbib = true;
-            if (/numbers/.test(op)) O.forceNumeric = true;
-            if (/authoryear/.test(op)) O.forceAY = true;
+            natOptions(O, op.split(','));
           }
           if (p === 'biblatex') {
             O.biblatex = true;
@@ -1319,7 +1376,17 @@ class Builder {
         break;
       }
       case 'bibliographystyle': O.bibstyle = A(0).trim(); break;
-      case 'setcitestyle': if (/numbers/.test(A(0))) O.forceNumeric = true; if (/authoryear/.test(A(0))) O.forceAY = true; if (/aysep=\{\}/.test(A(0))) O.aysep = ''; break;
+      case 'setcitestyle': natOptions(O, A(0).split(','), true); break;
+      // (natbib's \bibpunct[note]{open}{close}{sep}{mode}{aysep}{yysep}: the parser reads its first
+      // two arguments, the rest follow it in the text)
+      case 'bibpunct': {
+        const m = /^\s*\{([^{}]*)\}\s*\{([^{}]*)\}\s*\{[^{}]*\}\s*\{([^{}]*)\}/.exec(ctx.src.slice(nd.e, nd.e + 300));
+        if (m) { O.natOpen = A(1).trim(); O.natClose = m[1].trim(); O.natSep = m[2].trim() || ';'; O.aysep = m[3].trim(); }
+        const md = /^\s*\{[^{}]*\}\s*\{[^{}]*\}\s*\{([^{}]*)\}/.exec(ctx.src.slice(nd.e, nd.e + 300));
+        if (md) { O.natNum = /^[ns]$/.test(md[1].trim()); O.natSup = md[1].trim() === 's'; }
+        O.natBst = false;
+        break;
+      }
       case 'addbibresource': this.bibFiles.push(A(1).trim()); break;
       // (R1: their TeX, as a running head's \thetitle, \theauthor and \thedate print it)
       case 'title': this.meta.title = { nd, ctx, a: nd.args[1] }; O.docInfo = { ...O.docInfo, title: A(1).slice(0, 300) }; break;
@@ -2481,7 +2548,9 @@ class Builder {
     }
     if (m.date) {
       if (m.date.a) { date = this.inl(m.date.a.nodes, m.date.ctx, fns); trimInl(date); at(m.date); }
-    } else date = [{ k: 'chr', text: today(this.opts.lang) }];
+    // (TeX's own date where the document sets none: words to edit on the page, src/cmd/styles.js
+    // autoDateInput writes them as \date{...} at the first key)
+    } else date = [{ k: 'chr', text: today(this.opts.lang), cls: 'ttl-auto' }];
     this.thanksMode = false;
     // (what it draws is part of its signature: a \title away from \maketitle is outside the
     // block's range, and the page kept the drawing of the title as it was before a keystroke)
@@ -2571,7 +2640,8 @@ class Builder {
     out.forEach((r, k) => {
       r.num = k + 1;
       r.label = O.citeStyle === 'numeric' ? '[' + (k + 1) + ']' : '';
-      r.runs = formatEntry(r.e, r.suffix || '');
+      // (plain.bst's family as TeX prints it, plainnat among them, which Add New Source writes)
+      r.runs = !O.biblatex && Object.prototype.hasOwnProperty.call(PLAIN_BST, O.bibstyle) ? formatPlain(r.e, r.suffix || '', PLAIN_BST[O.bibstyle]) : formatEntry(r.e, r.suffix || '');
     });
     return out;
   }
@@ -4498,8 +4568,8 @@ class Builder {
       const pre = nd.args[0] && nd.args[1] ? texToPlain(A(0)) : '';
       const post = nd.args[1] ? texToPlain(A(1)) : (nd.args[0] ? texToPlain(A(0)) : '');
       const r = this.citeText(name, keys, pre, post);
-      this.use('c' + r.text);
-      out.push(this.atom(ctx, { k: 'cite', s: nd.s, e: nd.e, text: r.text, keys, cmd: name + (nd.star ? '*' : ''), missing: r.missing }));
+      this.use('c' + r.text + (r.sup ? '^' + r.sup : ''));
+      out.push(this.atom(ctx, { k: 'cite', s: nd.s, e: nd.e, text: r.text, keys, cmd: name + (nd.star ? '*' : ''), missing: r.missing, ...(r.sup ? { sup: r.sup, unskip: !!r.unskip } : {}) }));
       return false;
     }
     if (name === 'nocite') {
@@ -4845,13 +4915,37 @@ class Builder {
     const missing = infos.some((x) => !x.ok);
     const cap = /^[A-Z]/.test(cmd);
     const c = cmd.toLowerCase();
-    const sep = O.aysep === '' ? ' ' : ', ';
+    const sep = O.aysep === '' ? ' ' : O.aysep + ' ';
+    // (natbib's brackets and the mark between citations, as its options or style set them)
+    const [op, cl, cs] = O.natbib && !O.biblatex ? [O.natOpen, O.natClose, O.natSep + ' '] : ['(', ')', '; '];
     const A = (x) => (x.ok ? x.author : x.k + '?');
     const Y = (x) => (x.ok ? x.year : '?');
     let text;
     const P = (s) => (s ? s + ' ' : '');
     const Q = (s) => (s ? ', ' + s : '');
-    if (O.citeStyle === 'numeric' && !['citeauthor', 'citeyear', 'citeyearpar', 'citet', 'textcite'].includes(c)) {
+    const nat = O.natbib && !O.biblatex;
+    if (nat && O.citeStyle === 'numeric' && !['citeauthor', 'citeyear', 'citeyearpar'].includes(c)) {
+      // natbib's numbers as it prints them: its brackets and mark, sorted and runs of three or more
+      // made a range where its options say so; superscript in its super mode, the brackets and the
+      // mark there with no space, the space before it taken (natCite)
+      const N = (x) => (x.ok ? x.num : '?');
+      let list = infos.map(N);
+      if (O.natSort) list = [...list].sort((u, v) => (+u || 1e9) - (+v || 1e9));
+      if (O.natCmprs) list = compressNums(list);
+      const sp = O.natSup ? '' : ' ';
+      if (c === 'citet' || c === 'textcite') {
+        // (the author natbib reads from the .bbl: none from plain's and the other standard styles)
+        const who = (x) => (NAT_NUMBERED_BST.has(O.bibstyle) ? '(author?)' : A(x));
+        const parts = infos.map((x) => [who(x), op + N(x) + cl]);
+        if (O.natSup) return { text: parts.map((x) => x[0]).join(cs), sup: parts.map((x) => x[1]).join(cs), missing };
+        text = parts.map(([w, n]) => w + ' ' + n).join(cs);
+      } else if (c === 'citenum') text = list.join(O.natSep + sp);
+      else {
+        const t = op + P(pre) + list.join(O.natSep + sp) + Q(post) + cl;
+        if (O.natSup && !pre && !post && /^(?:citep|cite|parencite|autocite|smartcite)$/.test(c)) return { text: '', sup: t, unskip: true, missing };
+        text = t;
+      }
+    } else if (O.citeStyle === 'numeric' && !['citeauthor', 'citeyear', 'citeyearpar', 'citet', 'textcite'].includes(c)) {
       const nums = infos.map((x) => (x.ok ? x.num : '?'));
       text = '[' + P(pre) + nums.join(', ') + Q(post) + ']';
       if (c === 'citenum') text = nums.join(', ');
@@ -4860,17 +4954,17 @@ class Builder {
     } else {
       switch (c) {
         case 'citet': case 'cite': case 'textcite':
-          text = infos.map((x, i) => A(x) + ' (' + Y(x) + (i === infos.length - 1 ? Q(post) : '') + ')').join('; ');
+          text = infos.map((x, i) => A(x) + ' ' + op + Y(x) + (i === infos.length - 1 ? Q(post) : '') + cl).join(cs);
           break;
         case 'citep': case 'parencite': case 'autocite': case 'footcite': case 'smartcite':
-          text = '(' + P(pre) + infos.map((x) => A(x) + sep + Y(x)).join('; ') + Q(post) + ')';
+          text = op + P(pre) + infos.map((x) => A(x) + sep + Y(x)).join(cs) + Q(post) + cl;
           break;
-        case 'citealt': text = P(pre) + infos.map((x) => A(x) + ' ' + Y(x)).join('; ') + Q(post); break;
-        case 'citealp': text = P(pre) + infos.map((x) => A(x) + sep + Y(x)).join('; ') + Q(post); break;
-        case 'citeauthor': text = infos.map(A).join('; '); break;
-        case 'citeyear': text = infos.map(Y).join('; '); break;
-        case 'citeyearpar': text = '(' + infos.map(Y).join('; ') + ')'; break;
-        default: text = '(' + infos.map((x) => A(x) + sep + Y(x)).join('; ') + ')';
+        case 'citealt': text = P(pre) + infos.map((x) => A(x) + ' ' + Y(x)).join(cs) + Q(post); break;
+        case 'citealp': text = P(pre) + infos.map((x) => A(x) + sep + Y(x)).join(cs) + Q(post); break;
+        case 'citeauthor': text = infos.map(A).join(cs); break;
+        case 'citeyear': text = infos.map(Y).join(cs); break;
+        case 'citeyearpar': text = op + infos.map(Y).join(cs) + cl; break;
+        default: text = op + infos.map((x) => A(x) + sep + Y(x)).join(cs) + cl;
       }
     }
     if (cap) text = text.charAt(0).toUpperCase() + text.slice(1);

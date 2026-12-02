@@ -156,9 +156,9 @@ ok('figures and tables: kind, number, caption, label, place', () => {
 
 ok('citations with keys and command, the bibliography, labels, cross references, footnotes', () => {
   const c = D.citations.find((x) => x.keys.includes('knuth1984'));
-  assert.equal(c.command, 'citet'); assert.equal(c.text, 'Knuth (1984)'); assert.equal(c.missing, false); assert.match(at(c), /^\\citet\{knuth1984\}$/);
+  assert.equal(c.command, 'citet'); assert.equal(c.text, 'Knuth [1984]'); assert.equal(c.missing, false); assert.match(at(c), /^\\citet\{knuth1984\}$/);
   assert.equal(D.references.length, 5);
-  assert.ok(D.references.find((r) => r.key === 'knuth1984').text.startsWith('Knuth, Donald E.'));
+  assert.ok(D.references.find((r) => r.key === 'knuth1984').text.startsWith('Donald E. Knuth. The TeXbook.'));
   assert.deepEqual([...D.cited].sort(), ['kastrup2002', 'knuth1984', 'knuthplass1981', 'lamport1994', 'wen2018']);
   assert.deepEqual(D.labels.find((l) => l.name === 'eq:bellman'), { name: 'eq:bellman', kind: 'equation', number: '1', file: 'main.tex' });
   const r = D.crossReferences.find((x) => x.label === 'eq:bellman');

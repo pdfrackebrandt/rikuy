@@ -1094,11 +1094,36 @@ def leading(page):
           r['lines'] >= 8 and all(abs(x - r['lh']) <= 0.35 for x in r['d']), r)
 
 
+def r6_empty_para(page):
+    """(round 6, a new paper) The empty paragraph Enter shows is a paragraph for every paragraph
+    setting, as Word's empty paragraph is: Center pressed there (or Ctrl+R, the line spacing, an
+    indent, Keep with next) sets the words typed next. Every one was greyed out there ("Type the
+    paragraph first"), right where a person centres a line before typing it."""
+    D = '\\documentclass{article}\n\\begin{document}\n\nWe use three sources:\n\n\\end{document}\n'
+    def blank():
+        load_doc(page, D); click_text(page, 'sources:', 8); page.keyboard.press('Enter'); settle(page, 150)
+    blank()
+    off = page.evaluate("['rc-align-left', 'rc-align-center', 'rc-align-right', 'rc-justify', 'rb-indent'].filter((id) => { const b = document.getElementById(id); return !b || b.disabled; })")
+    check('r6_empty_para: the alignment and indent buttons are pressable on the empty paragraph Enter showed', not off, off)
+    h0 = page.evaluate('window.rikuy.hist.length')
+    page.click('#rc-align-center'); settle(page, 200)
+    check('r6_empty_para: Center pressed there: no step yet, the button pressed, the caret drawn centred',
+          src(page) == D and page.evaluate('window.rikuy.hist.length') == h0 and pressed(page, 'align-center') and page.evaluate("window.rikuy.ghost && window.rikuy.ghost.el.style.textAlign") == 'center', (src(page)[40:], pressed(page, 'align-center')))
+    page.keyboard.type('Total sales'); settle(page, 200)
+    check('r6_empty_para: the words typed next are a centred paragraph', src(page) == D.replace('sources:\n', 'sources:\n\n\\begin{center}\nTotal sales\n\\end{center}\n'), src(page)[40:])
+    blank(); page.keyboard.press('Control+r'); settle(page, 150); page.keyboard.type('Right'); settle(page, 200)
+    check('r6_empty_para: Ctrl+R there, then words: a paragraph set right', '\\begin{flushright}\nRight\n\\end{flushright}' in src(page), src(page)[40:])
+    blank(); cmd(page, 'line-spacing', {'lines': 2}); page.keyboard.type('Wide'); settle(page, 200)
+    check('r6_empty_para: double line spacing there, then words: the paragraph in doublespace, setspace loaded', '\\begin{doublespace}\nWide\n\\end{doublespace}' in src(page) and '\\usepackage{setspace}' in src(page), src(page))
+    blank(); page.click('#rb-indent'); settle(page, 150); page.keyboard.type('In'); settle(page, 200)
+    check('r6_empty_para: Increase Indent there, then words: the paragraph indented (changepage)', '\\begin{adjustwidth}{1.27cm}{}\nIn\n\\end{adjustwidth}' in src(page) and '\\usepackage{changepage}' in src(page), src(page))
+
+
 def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, leading, r5_indent, r5_indent2, r5_blindtext, r5_userenv, r5_userenv2, r5_userenv3, r5_userenv_para, r5_userenv4, r5_userenv5):
+        for f in (alignment, spacing, indents, flags, boxes, marks, dialog, layout_and_design, agents, compile_pdf, reviewed, r1_marks, r1_fills, r1_tabs, r1_widows, r1_para_pdf, leading, r5_indent, r5_indent2, r5_blindtext, r5_userenv, r5_userenv2, r5_userenv3, r5_userenv_para, r5_userenv4, r5_userenv5, r6_empty_para):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

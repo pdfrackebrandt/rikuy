@@ -1630,9 +1630,72 @@ def r2_heading_join(page):
     check('r2_heading_join: a paragraph with a footnote stays out of the heading, and Backspace says why', src(page) == F and 'footnote' in toast, toast)
 
 
+def r6_title_block(page):
+    """(round 6, a new paper from a blank document) The title block as Word's title page: each line a
+    paragraph of words. The date \\maketitle prints where the document sets none (TeX's \\today) took
+    no caret: Backspace at its end took the author's last letter, a letter typed there joined the
+    author, a double click put the caret before the title, and a triple click anywhere in the block
+    selected the title and the author together, so typing a new title emptied \\author{}. Now a
+    key in the date writes it as \\date{...} with the key's change, one step; a double click
+    selects a word of it; a triple click selects that line alone; Enter there goes below the block."""
+    T = '\\documentclass{article}\n\\title{Rain and Coffee Sales}\n\\author{Ana Torres}\n\\begin{document}\n\n\\maketitle\n\nText.\n\n\\end{document}\n'
+    def at(sel, frac):
+        return page.evaluate('([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width * f, r.top + r.height / 2] }', [sel, frac])
+    def go(sel, frac, clicks=1, dx=0):
+        load_doc(page, T); x, y = at(sel, frac); page.mouse.click(x + dx, y, click_count=clicks); settle(page, 150)
+    # (a press a little right of the date's last letter, as Word users put the caret at a line's end)
+    go('.ttl-auto', 1.0, dx=15); today = page.evaluate("document.querySelector('.ttl-d').textContent"); h0 = page.evaluate('window.rikuy.hist.length')
+    page.keyboard.press('Backspace'); settle(page, 200)
+    check('r6_title_block: Backspace at the end of TeX\'s own date takes its last letter, written as \\date{...}; the author stays',
+          src(page) == T.replace('\\author{Ana Torres}\n', '\\author{Ana Torres}\n\\date{' + today[:-1] + '}\n'), src(page)[:140])
+    check('r6_title_block: one step', page.evaluate('window.rikuy.hist.length') == h0 + 1)
+    check('r6_title_block: the page draws the date so', page.evaluate("document.querySelector('.ttl-d').textContent") == today[:-1], page.evaluate("document.querySelector('.ttl-d').textContent"))
+    page.keyboard.type('7'); settle(page, 200)
+    check('r6_title_block: what is typed next goes on in it', '\\date{' + today[:-1] + '7}' in src(page), src(page)[:140])
+    page.keyboard.press('Control+z'); settle(page, 150); page.keyboard.press('Control+z'); settle(page, 150)
+    check('r6_title_block: undo gives the document back to the byte', src(page) == T, src(page)[:140])
+    # (and in the margin beside it)
+    go('.ttl-d', 1.0, dx=8); page.keyboard.type('!'); settle(page, 200)
+    check('r6_title_block: a letter typed after a press in the margin beside the date joins the date, not the author or the title', '\\author{Ana Torres}\n\\date{' + today + '!}\n' in src(page), src(page)[:140])
+    go('.ttl-d', 0.1, clicks=2); page.keyboard.type('May'); settle(page, 200)
+    check('r6_title_block: a double click selects a word of the date, typing replaces it', '\\date{May ' + today.split(' ', 1)[1] + '}' in src(page) and '\\title{Rain and Coffee Sales}' in src(page), src(page)[:140])
+    go('.ttl-d', 0.5, clicks=3); page.keyboard.type('Spring 2026'); settle(page, 200)
+    check('r6_title_block: a triple click selects the whole date, typing replaces it', src(page) == T.replace('\\author{Ana Torres}\n', '\\author{Ana Torres}\n\\date{Spring 2026}\n'), src(page)[:140])
+    go('.ttl-t', 0.5, clicks=3); page.keyboard.type('New Title'); settle(page, 200)
+    check('r6_title_block: a triple click on the title selects the title alone; the author stays', src(page) == T.replace('Rain and Coffee Sales', 'New Title'), src(page)[:140])
+    go('.ttl-au', 0.5, clicks=3); page.keyboard.press('Delete'); settle(page, 200)
+    check('r6_title_block: a triple click on the author and Delete takes the author alone', '\\title{Rain and Coffee Sales}' in src(page) and '\\author{}' in src(page), src(page)[:140])
+    # (words composed there, an input method's or a phone keyboard's: in the date too; they went into
+    # the body's first paragraph)
+    cdp = page.context.new_cdp_session(page)
+    for steps, typed in ((['X', 'Xy'], 'Xy'), (['w', 'wo'], 'wo z')):
+        go('.ttl-d', 1.0, dx=8)
+        for t in steps: cdp.send('Input.imeSetComposition', {'text': t, 'selectionStart': len(t), 'selectionEnd': len(t)}); settle(page, 80)
+        cdp.send('Input.insertText', {'text': steps[-1]}); settle(page, 200)
+        if typed.endswith(' z'): cdp.send('Input.insertText', {'text': ' z'}); settle(page, 200)
+        check('r6_title_block: words composed at the date\'s end (%s) go in the date, none in the text' % '+'.join(steps), src(page) == T.replace('\\author{Ana Torres}\n', '\\author{Ana Torres}\n\\date{' + today + typed + '}\n'), src(page)[:160])
+    go('.ttl-d', 1.0, dx=8); page.keyboard.press('Enter'); settle(page, 200); page.keyboard.type('Hi'); settle(page, 200)
+    check('r6_title_block: Enter at the date\'s end starts the text below the title block', src(page) == T.replace('\\maketitle\n\n', '\\maketitle\n\nHi\n\n'), src(page)[40:])
+
+
+def r6_title_caret(page):
+    """(round 6) Title, or Author, on the paragraph the caret is in: the caret stays where it was in
+    those words, as Word's caret when a style is applied. It was put at \\maketitle, which the page
+    drew in the middle of the title, and what was typed next landed inside a word."""
+    B = '\\documentclass{article}\n\\begin{document}\n\nRain and Coffee Sales\n\n\\end{document}\n'
+    load_doc(page, B); click_text(page, 'Rain and Coffee Sales', 21)
+    run_cmd(page, 'style-title'); settle(page, 150)
+    page.keyboard.type(' Today'); settle(page, 200)
+    check('r6_title_caret: Title keeps the caret at the end of the words; what is typed goes on after them', '\\title{Rain and Coffee Sales Today}' in src(page) and '\\maketitle' in src(page), src(page)[:120])
+    load_doc(page, '\\documentclass{article}\n\\title{T}\n\\begin{document}\n\n\\maketitle\n\nAna Torres\n\n\\end{document}\n'); click_text(page, 'Ana Torres', 3)
+    run_cmd(page, 'style-author'); settle(page, 150)
+    page.keyboard.type('X'); settle(page, 200)
+    check('r6_title_caret: Author keeps it in the middle of the name', '\\author{AnaX Torres}' in src(page), src(page)[:120])
+
+
 def run():
     with sync_playwright() as p:
-        fns = (styles, gallery, gallery_widths, gallery_paging, gallery_keys, quote_style, headings, numbering, environments, many, autoformat, keys_and_boxes, modify, create_and_update, lazy_names, design, tile_menu, big, review, verify, compile_all, r2, r2_compile, r2_review, heading_enter, block_join, item_heading, style_why, review_joins, r2_heading_join, r3_fontspec, r3_beamer)
+        fns = (styles, gallery, gallery_widths, gallery_paging, gallery_keys, quote_style, headings, numbering, environments, many, autoformat, keys_and_boxes, modify, create_and_update, lazy_names, design, tile_menu, big, review, verify, compile_all, r2, r2_compile, r2_review, heading_enter, block_join, item_heading, style_why, review_joins, r2_heading_join, r3_fontspec, r3_beamer, r6_title_block, r6_title_caret)
         # (the tests that read the tiles see all six: from 1600 px the gallery has room for them)
         wide = (styles, gallery, gallery_keys, quote_style)
         # (names given on the command line run those alone)
