@@ -129,6 +129,18 @@ def first_visit(page, w):
     check(f'and the page did not scroll to it ({w})', page.evaluate("document.getElementById('desk').scrollTop") == top)
     page.keyboard.press('Control+z'); settle(page, 200)
     check(f'one Undo takes it back ({w})', src(page) == before)
+    # Load the sample (the status bar's, then Replace in its note) opens it as a first visit does:
+    # the caret at its first paragraph's start. The note's button took the focus and went, and the
+    # keys typed next went nowhere
+    page.evaluate("window.__files0 = window.rikuy.files")
+    page.click('#b-sample'); settle(page, 200)
+    page.locator('#toast').get_by_role('button', name='Replace', exact=True).click()
+    until(page, "() => window.rikuy.files !== window.__files0"); settle(page, 300)
+    before = src(page)
+    page.keyboard.type('Z'); settle(page, 300)
+    check(f'Load the sample, then Replace: a key typed lands at the start of its first paragraph ({w})',
+          src(page) == before.replace('\\begin{abstract}\n' + first, '\\begin{abstract}\nZ' + first, 1) and src(page) != before,
+          (page.evaluate("document.activeElement.id"), [l for l in src(page).splitlines() if 'Z' in l][:2]))
 
 
 def open_tab(page, name, touch=False):

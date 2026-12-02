@@ -8374,6 +8374,11 @@ class App {
     this.snapshot('Sample');
     this.resetPdf();
     this.refreshNav();
+    // the sample opens as on a first visit, the caret at its first paragraph's start: the note's
+    // Replace button had the focus and went with the note, and the keys typed next went nowhere
+    // (the selection the page kept stood at the old document's offset, in the new one's words)
+    getSelection().removeAllRanges();
+    this.placeInitialCaret();
   }
 
   // the project as a .zip: text in the encoding it came in (untouched files byte for byte),
