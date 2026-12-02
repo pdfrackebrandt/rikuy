@@ -132,6 +132,15 @@ def bubble_touch(page, w):
     check(f'a double tap selects the word and shows the bubble, its buttons 44 px targets inside the screen ({w})', g['sel'] == 'Second' and g['shown'] and g['inside'] and not g['small'], g)
     tap(page, page.locator('#bubble button[aria-label="Bold selection"]'), 250)
     check(f'Bold by a tap on the bubble ({w})', '\\textbf{Second}' in src(page), src(page)[-80:])
+    # (the copy on claude.ai has Ask Claude in it too, body.has-ai: on a 320 px screen it fits)
+    vp = page.viewport_size
+    page.set_viewport_size({'width': 320, 'height': vp['height']}); page.evaluate("document.body.classList.add('has-ai')"); settle(page, 300, full=True)
+    x, y = page.evaluate("""() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('paragraph here')); s.scrollIntoView({ block: 'center' });
+      const i = s.textContent.indexOf('paragraph') + 2, r = document.createRange(); r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 1); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }""")
+    page.touchscreen.tap(x, y); page.wait_for_timeout(80); page.touchscreen.tap(x, y); settle(page, 400)
+    g = page.evaluate("""() => { const b = document.getElementById('bubble'), r = b.getBoundingClientRect(); return { shown: !b.hidden, n: [...b.querySelectorAll('button')].filter((e) => e.checkVisibility()).length, left: Math.round(r.left), right: Math.round(r.right), w: innerWidth }; }""")
+    check(f'at 320 px with Ask Claude, the bubble inside the screen ({w})', g['shown'] and g['n'] >= 6 and g['left'] >= 0 and g['right'] <= g['w'], g)
+    page.evaluate("document.body.classList.remove('has-ai')"); page.set_viewport_size(vp); settle(page, 300, full=True)
 
 
 def pinch(page, cx, cy, d0, d1, steps=8):

@@ -1049,6 +1049,8 @@ body.dropping .dropzone { display: grid; }
 /* (under a finger, 44 px targets as the phone's ribbon row has: 30 by 28 px, a tap meant for Bold
    took Italic or the words under the bubble) */
 @media (pointer: coarse) { .bubble button { height: 44px; min-width: 44px; } }
+/* (and on two rows where one is wider than the screen: with Ask Claude it ran 10 px off a 320 px one) */
+@media (pointer: coarse) { .bubble { max-width: calc(100vw - 16px); flex-wrap: wrap; box-sizing: border-box; } }
 .bubble .mono { font-family: var(--font-mono); font-size: 12px; }
 /* border-box: the max height set from the window then holds the padding too, so a tall popover
    (the help) ends inside the window instead of 22px below it */
@@ -1964,6 +1966,8 @@ body.fpainting #pages { cursor: copy; }
 .stp-x { flex: none; width: 24px; border: 0; background: transparent; color: var(--mute); border-radius: 5px; cursor: pointer; opacity: 0; }
 .stp-x:focus-visible { opacity: 1; }
 @media (hover: hover) { .stp-row:hover .stp-x { opacity: 1; } }
+/* (a pen hovers nothing either, and is no coarse pointer: there too the button shows) */
+@media (hover: none) { .stp-x { opacity: 1; } }
 @media (hover: hover) { .stp-x:hover { background: var(--blue-wash); color: var(--ink-ui); } }
 .stp-x svg { width: 9px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .stp-look.stl-p .stp-n, .stp-look.stl-env .stp-n, .stp-look.stl-char .stp-n { font: 13.5px var(--font-doc); }
