@@ -7852,20 +7852,43 @@ class App {
     if (!from && !zipCode() && !gitFiles.has('.git/HEAD')) {
       const next = pickMain(texts, await latexmkrcText(extra)) || onlyTex[0];
       const want = cleanProjectName(zipName || next.replace(/\.tex$/i, '').split('/').pop());
+      // (a picture or a data file the same only byte for byte: a figure drawn again on the computer
+      // and opened with its .tex was dropped without a word, the old one kept, review of R6 #1)
+      const sameBytes = async (have, b) => {
+        if (!have || have.size !== b.size) return false;
+        const [x, y] = await Promise.all([have.arrayBuffer(), b.arrayBuffer()]).then((r) => r.map((u) => new Uint8Array(u)));
+        for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+        return true;
+      };
+      const binsAs = async (has) => { for (const [n, b] of [...blobs, ...extra]) if (!(await sameBytes(has(n), b))) return false; return true; };
       if (want === this.name && this.base && !sample) {
         const asOpened = (n) => this.orig.get(n) && this.orig.get(n).text;
         const edits = [...this.files].some(([n, t]) => asOpened(n) !== t);
-        const bins = [...blobs.keys(), ...extra.keys()].every((n) => this.assetBlobs.has(n) || this.extra.has(n));
-        if (next === this.main && bins && [...texts].every(([n, t]) => this.files.get(n) === t || asOpened(n) === t)) {
+        if (next === this.main && [...texts].every(([n, t]) => this.files.get(n) === t || asOpened(n) === t) && await binsAs((n) => this.assetBlobs.get(n) || this.extra.get(n))) {
           this.toast(next + ' is open already' + (edits ? ', with the edits made here since it was opened.' : '.'), 6000);
           return;
         }
         // (nothing changed here since it was opened: read in again, it loses nothing)
         apart = edits;
       } else if (want !== this.name) {
-        const v = (await this.allSnaps()).find((x) => x.name === want);
+        const v = (await this.allSnaps()).find((x) => x.name === want && x.main === next);
         const kept = v ? await this.versionFiles(v) : null;
-        if (kept) { const k = new Map(kept); apart = [...texts].some(([n, t]) => k.get(n) !== t); }
+        if (kept) {
+          // A document of File, Recent whose file is opened again as it was opened then (or as it
+          // is now): that document, with its edits, as Recent opens it, not a copy beside it
+          // without them (review of R6 #2). Its files as they came in are kept beside its versions.
+          const k = new Map(kept);
+          let bin = null;
+          try { bin = this.noIdb ? null : await kvGet('bin:' + want + '|' + next); } catch (e) { bin = null; }
+          const came = new Map(((bin && bin.orig) || []).map(([n, o]) => [n, o && o.bytes ? decodeText(o.bytes).text : null]));
+          const held = new Map([...((bin && bin.assets) || []), ...((bin && bin.extra) || [])]);
+          if ([...texts].every(([n, t]) => k.get(n) === t || came.get(n) === t) && await binsAs((n) => held.get(n))) {
+            const edits = [...k].some(([n, t]) => came.get(n) !== t);
+            await this.runCommand('recent', { open: want });
+            if (this.name === want) { this.toast(next + ' is open already' + (edits ? ', with the edits made here since it was opened.' : '.'), 6000); return; }
+          }
+          apart = [...texts].some(([n, t]) => k.get(n) !== t);
+        }
       }
     }
     // the project open until now stays in this browser; the toast says where, so nobody thinks it gone
@@ -8046,7 +8069,6 @@ class App {
         this.toast((!ok ? 'This browser is not keeping your work: its storage is full or turned off here.' : 'This browser keeps the text but not the figures: its storage is full or turned off here.') + ' Save ' + out + ' before you close the page.', 12000);
       }
       document.body.classList.toggle('zip-dirty', !!this.zipDirty);
-      const what = this.singleFile() ? this.main.split('/').pop() : 'the project as .zip';
       this.saveTitle();
       this.noteSaveState(ok && !partial);
     };
@@ -8408,8 +8430,6 @@ class App {
   }
   // a blank article to type into; the open project stays in File, Recent (and Review, Versions)
   async newDocument() {
-    // (where the caret was in the one left, for File, Recent to bring it back there)
-    this.leaving();
     await this.snapshot('Before starting a new document', { force: !this.lastSig });
     await this.stashBinary();
     const taken = new Set((await this.allSnaps()).map((v) => v.name));

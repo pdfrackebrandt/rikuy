@@ -665,6 +665,42 @@ def reopen():
         if btn.count():
             btn.click(); settle(page, 300)
         check('reopen: Undo in the message puts the project\'s .bib back', 'solow' in (src(page, 'refs.bib') or '') and 'romer' not in (src(page, 'refs.bib') or ''), src(page, 'refs.bib'))
+        # a figure drawn again on the computer, opened with its .tex: never "open already" with the old
+        # figure kept; the files open beside the edited document (review of R6, #1)
+        import struct, zlib
+        def png(w, rgb):
+            ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+            raw = b''.join(b'\x00' + bytes(rgb) * w for _ in range(w))
+            return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, w, 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw)) + ch(b'IEND', b'')
+        plot, fig = os.path.join(TMP, 'plot.tex'), os.path.join(TMP, 'fig.png')
+        with open(plot, 'w') as f: f.write('\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\nA plot below.\n\n\\includegraphics{fig.png}\n\\end{document}\n')
+        with open(fig, 'wb') as f: f.write(png(2, (200, 0, 0)))
+        page.set_input_files('#fileinput', [plot, fig])
+        page.wait_for_function("window.rikuy.name === 'plot'", timeout=10000); settle(page, 300)
+        click_text(page, 'A plot below.', 1); page.keyboard.type('EDIT '); settle(page, 400)
+        new_fig = png(40, (0, 0, 200))
+        with open(fig, 'wb') as f: f.write(new_fig)
+        page.evaluate(SAID)
+        page.set_input_files('#fileinput', [plot, fig])
+        until(page, '() => window.rikuy.__said.length > 0')
+        said = page.evaluate('window.rikuy.__said.join(" | ")')
+        size = page.evaluate("() => (window.rikuy.assetBlobs.get('fig.png') || {}).size")
+        check('reopen: a figure drawn again and opened with its .tex comes in (beside the edited document), never "open already" with the old one',
+              'open already' not in said and size == len(new_fig) and page.evaluate('window.rikuy.name') != 'plot', (said, size, len(new_fig), page.evaluate('window.rikuy.name')))
+        # a document of File, Recent whose file is opened again, unchanged: that document with its
+        # edits, as Recent opens it, not a copy without them (review of R6, #2)
+        memo = os.path.join(TMP, 'memo.tex')
+        with open(memo, 'w') as f: f.write('\\documentclass{article}\n\\begin{document}\nMemo words.\n\\end{document}\n')
+        page.set_input_files('#fileinput', memo)
+        page.wait_for_function("window.rikuy.name === 'memo'", timeout=10000); settle(page, 300)
+        click_text(page, 'Memo words.', 5); page.keyboard.type('KEPT '); settle(page, 400)
+        page.evaluate('() => window.rikuy.runCommand("new-document")'); settle(page, 900)
+        page.evaluate(SAID)
+        page.set_input_files('#fileinput', memo)
+        until(page, '() => window.rikuy.__said.some((x) => /open already|Opened/.test(x))')
+        said = page.evaluate('window.rikuy.__said.join(" | ")')
+        check('reopen: the unchanged file of a document in File, Recent opens that document, with its edits',
+              page.evaluate('window.rikuy.name') == 'memo' and 'Memo KEPT words.' in src(page, 'memo.tex') and 'open already' in said, (page.evaluate('window.rikuy.name'), said))
         check('reopen: no page errors', not errors, errors[:3])
         browser.close()
 
