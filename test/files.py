@@ -804,6 +804,21 @@ def ids():
             page.click('#toast button'); settle(page, 800)
         n = page.evaluate('(pid) => (async () => { const g = window.rikuy; g.snapList = null; return (await g.allSnaps()).filter((v) => v.pid === pid).length; })()', mine)
         check('ids, sample: removing the sample from Recent leaves My paper and its versions', n > 0 and ['My paper', mine] in page.evaluate(DOCS), (n, page.evaluate(DOCS)))
+        # a picture in the edited sample, then Load the sample again: the new copy takes a name of its
+        # own, "Editing in Print (2)", so the first copy's picture, kept under its name, stays its own
+        # (the second copy took the name, and its switch wrote over the first's pictures)
+        page.evaluate('() => window.rikuy.doReset()'); settle(page, 900); written(page)
+        click_text(page, 'Rikuy', 2); page.keyboard.type('Pic '); written(page)
+        first = page.evaluate('window.rikuy.projectId()')
+        page.evaluate("(b) => { const g = window.rikuy; g.addAsset('fig.png', new Blob([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], { type: 'image/png' })); g.binaryDirty = true; g.persist(); }", __import__('base64').b64encode(PNG).decode())
+        written(page)
+        page.evaluate('() => window.rikuy.doReset()'); settle(page, 900); written(page)
+        name2 = page.evaluate('window.rikuy.name')
+        page.evaluate('() => window.rikuy.runCommand("new-document")'); settle(page, 900); written(page)
+        page.evaluate('(pid) => window.rikuy.runCommand("recent", { open: "Editing in Print", pid })', first); settle(page, 900)
+        check('ids, sample: Load the sample again names the new copy Editing in Print (2); the first keeps its name and its picture',
+              name2 == 'Editing in Print (2)' and page.evaluate('window.rikuy.projectId()') == first and page.evaluate("window.rikuy.assetBlobs.has('fig.png')"),
+              (name2, page.evaluate('window.rikuy.name'), page.evaluate("[...window.rikuy.assetBlobs.keys()]")))
         check('ids, sample: no page errors', not errors, errors[:3])
         browser.close()
     with sync_playwright() as p:

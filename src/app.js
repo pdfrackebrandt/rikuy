@@ -8677,7 +8677,13 @@ class App {
   async doReset() {
     await this.snapshot('Before loading the sample', { force: !this.lastSig });
     await this.stashBinary();
+    // (a name of its own where another copy of the sample, typed into, holds its name: that copy's
+    // pictures are kept under its name, and this load's next switch wrote over them; "Editing in
+    // Print (2)", as a stale rename takes. An untouched copy holds nothing and leaves it free.)
+    const all = await this.allSnaps(), untouched = this.sampleSig();
+    const taken = (n) => all.some((v) => v.name === n && v.sig !== untouched);
     this.loadSample();
+    for (let k = 2, base = this.name; taken(this.name); k++) this.name = base + ' (' + k + ')';
     this.clearLink();
     this.hist = []; this.redoStack = []; this.updateUndoUI();
     this.forceRender = true;
