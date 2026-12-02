@@ -132,7 +132,12 @@ const WIDGET_FILE = APP ? 'widget-' + crypto.createHash('sha256').update(WIDGET_
 // name without it (and serves the file there), and the frame, the service worker's install and
 // the HTTP cache must all name the one address that answers 200
 const WIDGET_URL = WIDGET_FILE.replace(/\.html$/, '');
-const out = await build({ entryPoints: [R('src/app.js')], bundle: true, format: 'iife', minify: process.argv.includes('--dev') ? false : true, write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', define: { __RIKUY_MIRROR__: JSON.stringify(process.env.RIKUY_MIRROR || ''), __RIKUY_SHARE__: JSON.stringify(process.env.RIKUY_SHARE || ''), __RIKUY_APP__: JSON.stringify(APP), __RIKUY_WORD__: JSON.stringify(WORD), __RIKUY_WORD_HOST__: JSON.stringify(process.env.RIKUY_WORD_HOST || ''), __RIKUY_CORE__: JSON.stringify(CORE), __RIKUY_PIC__: JSON.stringify(PIC), __RIKUY_SPELL__: JSON.stringify(SPELL), __RIKUY_TEXNAMES__: JSON.stringify(TEXNAMES), __RIKUY_WIDGET_SHELL__: JSON.stringify(WIDGET_URL), __RIKUY_DEV__: JSON.stringify(process.argv.includes("--dev")) } });
+// File, New's template tiles: a picture of each template's first page as the page draws it
+// (build/templates/<id>.png, dev/template_thumbs.py's output), in the page as data: (a few
+// kilobytes for all of them; the artifact host's page takes pictures no other way)
+const THUMBS = {};
+if (fs.existsSync(R('build/templates'))) for (const f of fs.readdirSync(R('build/templates')).filter((n) => /^[a-z0-9]+\.png$/.test(n)).sort()) THUMBS[f.slice(0, -4)] = 'data:image/png;base64,' + fs.readFileSync(R('build/templates/' + f)).toString('base64');
+const out = await build({ entryPoints: [R('src/app.js')], bundle: true, format: 'iife', minify: process.argv.includes('--dev') ? false : true, write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', define: { __RIKUY_MIRROR__: JSON.stringify(process.env.RIKUY_MIRROR || ''), __RIKUY_SHARE__: JSON.stringify(process.env.RIKUY_SHARE || ''), __RIKUY_APP__: JSON.stringify(APP), __RIKUY_WORD__: JSON.stringify(WORD), __RIKUY_WORD_HOST__: JSON.stringify(process.env.RIKUY_WORD_HOST || ''), __RIKUY_CORE__: JSON.stringify(CORE), __RIKUY_PIC__: JSON.stringify(PIC), __RIKUY_SPELL__: JSON.stringify(SPELL), __RIKUY_TEXNAMES__: JSON.stringify(TEXNAMES), __RIKUY_WIDGET_SHELL__: JSON.stringify(WIDGET_URL), __RIKUY_THUMBS__: JSON.stringify(THUMBS), __RIKUY_DEV__: JSON.stringify(process.argv.includes("--dev")) } });
 let js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 
 // 2b. git, loaded by the page the first time the Git panel opens; the packages it bundles keep

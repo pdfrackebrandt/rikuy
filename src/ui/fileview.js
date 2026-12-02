@@ -22,18 +22,27 @@ const under = (on) => { for (const s of UNDER) { const e = $(s); if (e) e.inert 
 // keeps, newest first, each a press away, not behind the Templates and Recent menus. Drawn again
 // each time the view opens (the list changes as documents are made).
 const PAGE = '<span class="rf-sheet" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+// (each template's first page as the page draws it, Word's way: build/templates, named in the
+// build; they all showed the same four grey lines)
+const THUMBS = typeof __RIKUY_THUMBS__ === 'undefined' ? {} : __RIKUY_THUMBS__;
 function fillHome(app) {
   const panel = $('#rp-file');
   if (!panel) return;
   let home = $('#rf-home');
   if (!home) { home = mk('div', 'rf-home'); home.id = 'rf-home'; panel.append(home); }
   home.replaceChildren();
-  const tile = (label, name, title, run, cls) => {
+  const tile = (label, name, title, run, cls, tid) => {
     const b = mk('button', 'rf-tile' + (cls ? ' ' + cls : ''));
     b.type = 'button'; b.setAttribute('aria-label', name);
     // (its name, then what it is, as every tooltip: UI-PRINCIPLES.md C14)
     b.title = title ? name + ': ' + (/^[A-Z][a-z]/.test(title) ? title[0].toLowerCase() + title.slice(1) : title) : name;
-    b.innerHTML = PAGE;
+    if (tid && THUMBS[tid]) {
+      const sh = mk('span', 'rf-sheet rf-shot'), img = mk('img');
+      sh.setAttribute('aria-hidden', 'true');
+      img.src = THUMBS[tid]; img.alt = ''; img.decoding = 'async';
+      sh.append(img);
+      b.append(sh);
+    } else b.innerHTML = PAGE;
     b.append(mk('span', 'rf-tile-n', label));
     b.addEventListener('click', run);
     return b;
@@ -42,7 +51,7 @@ function fillHome(app) {
   const tiles = mk('div', 'rf-tiles');
   const blank = command('new-blank'), tpl = command('new-template');
   if (blank) tiles.append(tile('Blank document', 'New blank document', blank.title, () => app.runCommand('new-blank'), 'blank'));
-  for (const it of (tpl && tpl.menuItems ? tpl.menuItems(app) : [])) tiles.append(tile(it.name, it.name + ' template', it.title, it.run));
+  for (const it of (tpl && tpl.menuItems ? tpl.menuItems(app) : [])) tiles.append(tile(it.name, it.name + ' template', it.title, it.run, '', it.tid));
   home.append(tiles);
   home.append(mk('h2', 'rf-h', 'Recent'));
   const list = mk('div', 'rf-recent-list');

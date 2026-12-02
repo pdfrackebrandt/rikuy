@@ -80,7 +80,7 @@ register(
     tab: 'file', group: 'new', el: 'rf-blank', label: 'Blank document', icon: I.blank, when: always, run: (app) => app.newFromText(app.defaultPreambleDoc(), 'Untitled', 'New document') },
   { id: 'new-template', name: 'New from template', order: 20, title: 'A new document from a template: article, report, book or thesis, letter, KOMA-Script, slides, exam, CV', synonyms: ['Templates', 'Letter', 'Thesis', 'Slides', 'Beamer', 'Exam', 'CV', 'Report', 'Resume'],
     tab: 'file', group: 'new', el: 'rf-template', label: 'Templates', icon: I.tpl, kind: 'menu', when: always,
-    menuItems: (app) => TEMPLATES.map(([id, name, d]) => ({ name, title: d, run: () => app.runCommand('new-template', id) })),
+    menuItems: (app) => TEMPLATES.map(([id, name, d]) => ({ name, title: d, tid: id, run: () => app.runCommand('new-template', id) })),
     run: (app, args) => (typeof args === 'string' ? app.newFromTemplate(args) : app.fileMenu('rf-template', 'New from template', TEMPLATES.map(([id, name, d]) => ({ name, title: d, run: () => app.runCommand('new-template', id) })))) },
   // ---- File ▸ Open
   { id: 'browse', name: 'Browse', order: 10, title: 'Open .tex, .bib, images, an Overleaf .zip or a Word .docx from your computer (Ctrl+O)', synonyms: ['Open file', 'Open from computer'],

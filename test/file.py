@@ -1,7 +1,7 @@
 """The File tab (src/cmd/file.js), in Chromium.
 
-New: Blank document from the default preamble (Set as default, and Forget the default), each of
-New from template's eight skeletons opened as a document of its own and, where dist/tex exists,
+New: Blank document from the default preamble (Set as default, and Forget the default), each
+template's tile a picture of its own first page, each of New from template's eight skeletons opened as a document of its own and, where dist/tex exists,
 compiled in the page without an error. Open: Recent documents lists the documents kept in this
 browser and opens one; Rename a document gives one another name, its versions, its pictures and
 the open one's record with it (a taken or an empty name refused). Info: Properties as round trips (a title replaced in place, one added
@@ -44,6 +44,14 @@ def new_docs(page):
     for n in ('Blank document', 'New from template', 'Browse', 'Recent documents', 'Properties', 'Check accessibility', 'Export as', 'Print PDF', 'Set as default'):
         check('File has ' + n, page.get_by_role('button', name=n, exact=True).count() == 1)
     page.screenshot(path=os.path.join(SHOTS, 'file-tab-1366.png'))
+    # each template's tile a picture of its first page, Word's way (all eight drew the same four grey
+    # lines); the blank document's an empty sheet
+    th = ev(page, """() => [...document.querySelectorAll('#rf-home .rf-tile')].map((b) => { const i = b.querySelector('.rf-shot img'), r = i && i.getBoundingClientRect();
+      return [b.getAttribute('aria-label'), i ? i.src : '', i ? i.complete && i.naturalWidth > 0 : false, r ? [Math.round(r.width), Math.round(r.height)] : null]; })""")
+    pics = [t for t in th if t[0] != 'New blank document']
+    check('each template\'s tile shows a picture of its own first page, the blank one an empty sheet',
+          len(pics) == 8 and all(t[2] and t[3][0] <= 96 and t[3][1] <= 124 for t in pics) and len({t[1] for t in pics}) == 8 and [t for t in th if t[0] == 'New blank document'][0][1] == '',
+          [(t[0], len(t[1]), t[2], t[3]) for t in th])
     page.get_by_role('button', name='New from template', exact=True).click(); settle(page, 300)
     items = page.get_by_role('menuitem').all_inner_texts()
     check('New from template lists eight templates', [i.split('\n')[0] for i in items] == ['Article', 'Report', 'Book or thesis', 'Letter', 'KOMA-Script article', 'Slides', 'Exam', 'CV'], items)

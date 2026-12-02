@@ -472,6 +472,9 @@ body.file-open #fr { display: none; }
   .rf-sheet i { display: block; height: 3px; border-radius: 2px; background: #C9D1DA; }
   .rf-sheet i:first-child { width: 60%; height: 5px; margin: 0 auto 6px; background: #8996A4; }
   .rf-tile.blank .rf-sheet i { visibility: hidden; }
+  /* (a template's first page as a picture, its own shape: a slide's is wider; the sheet's line round it) */
+  .rf-sheet.rf-shot { padding: 0; gap: 0; align-items: center; justify-content: flex-end; background: none; border: 0; box-shadow: none; }
+  .rf-shot img { display: block; box-sizing: border-box; max-width: 96px; max-height: 124px; background: #fff; border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(20, 32, 44, .14); }
   .rf-tile-n { min-height: 2.5em; text-align: center; line-height: 1.25; }
   .rf-recent-list { display: flex; flex-direction: column; max-width: 760px; border-top: 1px solid var(--line); }
   .rf-doc { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: 100%; min-height: 32px; box-sizing: border-box; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink-ui); font: 13px var(--font-ui); text-align: left; cursor: pointer; }

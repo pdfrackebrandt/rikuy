@@ -109,6 +109,7 @@ a command fails, trust the code and fix this file.
 | how much the native core saves: `parse()`, the model on a keystroke and on first load (node), and a keystroke in the page with the core on and off, also at a phone's speed | `taskset -c 0 node dev/bench_native.mjs -n 41`; `python3 dev/bench_native_page.py -n 40 [--cpu 6 --width 390] [--toggle incr]` (`--toggle incr`: the incremental model build off and on instead, typed in a paragraph of plain text) | 2 min; 3 min (10 at `--cpu 6`) |
 | refresh the tools in `dist/tex` after a program changed | `python3 tex/build_tree.py tools && npm run build` | 1 min |
 | remake the page's fonts | `python3 build/fonts/subset.py` (fontTools) | 10 s |
+| redraw File, New's template pictures (`build/templates/<id>.png`, each template's first page as the page draws it, in the page as data:), after a template or the page's drawing changed | `npm run build && python3 dev/template_thumbs.py`, then `npm run build` | 30 s |
 | redraw the app's icons; the README's logo, screenshot and GitHub's social preview (`docs/*.png`, after `npm run build`, and whenever the bar or the ribbon changes) | `python3 build/icons/make.py`; `python3 dev/readme_images.py` (Pillow) | 5 s each |
 | the corpus, and its PDFs against the desktop | `PLAN.md`, Building | 100 min |
 
