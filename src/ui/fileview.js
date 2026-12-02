@@ -59,8 +59,9 @@ function fillHome(app) {
   home.append(list);
   // (the documents kept in this browser, the open one left out, as the Recent menu lists them)
   Promise.resolve(app.allSnaps ? app.allSnaps() : []).then((all) => {
+    // (each document by its id, its name only a label: src/cmd/file.js recentDocs)
     const seen = new Map();
-    for (const v of all || []) if (v.name && v.name !== app.name && !seen.has(v.name)) seen.set(v.name, v);
+    for (const v of (app.recentDocs ? app.recentDocs(all || []) : [])) seen.set(v.pid || v.name, v);
     const when = (t) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
     if (!seen.size) {
       // (what belongs here, and the command that brings one, UI-PRINCIPLES.md N5)
@@ -76,7 +77,7 @@ function fillHome(app) {
       const b = mk('button', 'rf-doc');
       b.type = 'button'; b.setAttribute('aria-label', 'Open ' + v.name); b.title = 'Open ' + v.name + ': open it, as it was ' + when(v.t);
       b.append(mk('span', 'rf-doc-n', v.name), mk('span', 'rf-doc-t', when(v.t)));
-      b.addEventListener('click', () => app.runCommand('recent', { open: v.name }));
+      b.addEventListener('click', () => app.runCommand('recent', { open: v.name, pid: v.pid }));
       row.append(b); list.append(row);
     }
   }).catch(() => {});

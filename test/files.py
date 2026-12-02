@@ -735,6 +735,58 @@ def recent_tabs():
         browser.close()
 
 
+def ids():
+    """A document is its project id, never its name (review of R6, V1 and V2). Window A's thesis,
+    named Untitled, open in B too; A renames it Thesis (B, which saved nothing since, still calls it
+    Untitled), then makes a new document, which takes the free name Untitled, and types a shopping
+    list. Two windows: B shown again (adoptOtherTab) took the shopping list over its thesis, the
+    name being the same. Three windows: C opening "Untitled" from File, Recent got the shopping
+    list's text under the thesis's id, and B's next save merged it over the thesis."""
+    from browser import saved as written, ready
+    THESIS = '\\documentclass{article}\n\\begin{document}\nThesis chapter one.\n\nThesis chapter two.\n\\end{document}\n'
+    def start(p):
+        browser, pa, errors = open_page(p)
+        pa.evaluate('(t) => { window.rikuy.loadProject(new Map([["main.tex", t]]), "main.tex", "Untitled", "Opened"); window.rikuy.persist(); }', THESIS)
+        written(pa)
+        pb = pa.context.new_page(); pb.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
+        pb.goto('https://rikuy.test/'); ready(pb)
+        p1 = pb.evaluate('window.rikuy.projectId()')
+        check('ids: two windows on the thesis share its id', pa.evaluate('window.rikuy.projectId()') == p1 and 'Thesis chapter one' in src(pb))
+        return browser, pa, pb, errors, p1
+    def shopping(pa, p1):
+        pa.evaluate('() => window.rikuy.runCommand("recent", { rename: "Untitled", to: "Thesis" })'); settle(pa, 600); written(pa)
+        pa.evaluate('() => window.rikuy.runCommand("new-document")'); settle(pa, 900)
+        name = pa.evaluate('window.rikuy.name')
+        pa.keyboard.type('My shopping list.'); written(pa)
+        check('ids: the new document took the free name Untitled, under another id', name == 'Untitled' and pa.evaluate('window.rikuy.projectId()') != p1, (name,))
+    with sync_playwright() as p:
+        # two windows: B shown again takes in nothing of another document of its name
+        browser, pa, pb, errors, p1 = start(p)
+        shopping(pa, p1)
+        pb.evaluate('() => window.rikuy.adoptOtherTab()'); settle(pb, 400)
+        check('ids, two windows: B, shown again, keeps its thesis: another document of the same name is not taken in', 'Thesis chapter one' in src(pb) and 'shopping' not in src(pb) and pb.evaluate('window.rikuy.projectId()') == p1, src(pb)[:160])
+        check('ids, two windows: no page errors', not errors, errors[:3])
+        browser.close()
+    with sync_playwright() as p:
+        # three windows: B types; C opens Untitled from Recent; C and B type again
+        browser, pa, pb, errors, p1 = start(p)
+        pc = pa.context.new_page(); pc.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
+        pc.goto('https://rikuy.test/'); ready(pc)
+        pc.evaluate('() => window.rikuy.runCommand("new-template", "letter")'); settle(pc, 900); written(pc)
+        shopping(pa, p1)
+        click_text(pb, 'Thesis chapter two', 0); pb.keyboard.type('B1 '); written(pb)
+        pc.evaluate('() => window.rikuy.runCommand("recent", { open: "Untitled" })'); settle(pc, 900)
+        ctext, cpid = src(pc), pc.evaluate('window.rikuy.projectId()')
+        check('ids, three windows: C opens a document of File, Recent under that document\'s own id', ('shopping' in ctext and 'Thesis chapter' not in ctext and cpid != p1) or ('Thesis chapter' in ctext and 'shopping' not in ctext and cpid == p1), (ctext[:120], cpid == p1))
+        click_text(pc, 'My shopping' if 'shopping' in ctext else 'Thesis chapter one', 0); pc.keyboard.type('C1 '); written(pc)
+        click_text(pb, 'B1 Thesis', 0); pb.keyboard.type('B2 '); written(pb)
+        check('ids, three windows: B\'s next save keeps the thesis, nothing of the shopping list merged in', 'shopping' not in src(pb) and 'Thesis chapter one' in src(pb) and 'B2 B1 Thesis chapter two' in src(pb), src(pb)[:200])
+        n = pb.evaluate('async () => { const g = window.rikuy; g.snapList = null; return (await g.allSnaps()).filter((v) => v.pid).length; }')
+        check('ids: versions carry their document\'s id', n > 0, n)
+        check('ids, three windows: no page errors', not errors, errors[:3])
+        browser.close()
+
+
 if sys.argv[1:] == ['cross']:
     try: cross_files()
     except Exception as e:
@@ -755,6 +807,15 @@ if sys.argv[1:] == ['r4tabs']:
 
 if sys.argv[1:] == ['recent_tabs']:
     try: recent_tabs()
+    except Exception as e:
+        traceback.print_exc()
+        check('the run reaches its end', False, e)
+    bad = [r for r in results if not r[1]]
+    print('\n%d passed, %d failed' % (len(results) - len(bad), len(bad)))
+    sys.exit(1 if bad else 0)
+
+if sys.argv[1:] == ['ids']:
+    try: ids()
     except Exception as e:
         traceback.print_exc()
         check('the run reaches its end', False, e)
@@ -1172,6 +1233,7 @@ try:
     r4_tabs()
     reopen()
     recent_tabs()
+    ids()
 except Exception as e:
     # a run that stops part way has failed, whatever the checks before it said
     traceback.print_exc()

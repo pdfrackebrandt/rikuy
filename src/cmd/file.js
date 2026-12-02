@@ -370,12 +370,30 @@ export const methods = {
   // ---- Recent documents -----------------------------------------------------------------------
   // The documents kept in this browser, newest first, the open one left out: each opens; Remove
   // takes all of its versions away after a second press of the toast's button.
+  // The documents kept here, each the newest of its versions, newest first, the open one left out.
+  // A document is its id (pid), its name only a label: after a rename in one tab and a new
+  // document there under the freed name, two documents had one name, and Recent gave one of them
+  // the other's id (review of R6 V1). A version from before ids by its name, under the document of
+  // that name that has an id, if one does.
+  recentDocs(all) {
+    const byName = new Map();
+    for (const v of all) if (v.pid && v.name && !byName.has(v.name + '|' + v.main)) byName.set(v.name + '|' + v.main, v.pid);
+    const me = this.projectId(), seen = new Map();
+    for (const v of all) {
+      if (!v.name) continue;
+      const key = v.pid || byName.get(v.name + '|' + v.main) || 'name:' + v.name;
+      if (key === me || (!v.pid && !byName.has(v.name + '|' + v.main) && v.name === this.name)) continue;
+      if (!seen.has(key)) seen.set(key, v);
+    }
+    return [...seen.values()];
+  },
   async openRecent(args) {
-    const all = await this.allSnaps(), seen = new Map();
-    for (const v of all) if (v.name && v.name !== this.name && !seen.has(v.name)) seen.set(v.name, v);
-    const list = [...seen.values()].slice(0, 15);
+    const all = await this.allSnaps();
+    const docs = this.recentDocs(all);
+    const list = docs.slice(0, 15);
     if (args && typeof args === 'object' && args.open) {
-      const v = seen.get(args.open); if (!v) return false; const files = await this.versionFiles(v); if (!files) return false;
+      // (by its id where the caller names one, else the newest document of that name)
+      const v = docs.find((x) => (args.pid ? x.pid === args.pid : x.name === args.open)); if (!v) return false; const files = await this.versionFiles(v); if (!files) return false;
       // (the caret and the view where the document was left, as a reload brings them back, Word's
       // "pick up where you left off": kept for the one being left (stashBinary), taken for this one.
       // It opened at its first line, and the next key typed into its title.)
@@ -384,23 +402,25 @@ export const methods = {
       // came back under a new id, and from then on each tab filed the other's words away as a
       // named version at every save, the two texts drifting apart.)
       let kept = null;
-      if (!this.noIdb) try { const { kvGet } = await import('../store.js'); const cur = await kvGet('project'); if (cur && cur.files && cur.pid && cur.name === v.name && cur.main === v.main) kept = cur; } catch (e) { kept = null; }
-      await this.openVersion(v, kept && kept.t > v.t ? kept.files : files, kept);
+      // (that copy by the document's id alone, never its name, and taken whole: the id and the text
+      // of two documents were put together, and a thesis became a shopping list, review of R6 V1)
+      if (!this.noIdb && v.pid) try { const { kvGet } = await import('../store.js'); const cur = await kvGet('project'); if (cur && cur.files && cur.pid === v.pid && cur.main === v.main) kept = cur; } catch (e) { kept = null; }
+      await this.openVersion(v, kept ? kept.files : files, kept);
       // (the caret the File view gave back, at the first line, makes way for it)
       this.placeTaken = false;
       getSelection().removeAllRanges();
       this.placeInitialCaret();
       return true;
     }
-    if (args && typeof args === 'object' && args.remove) return this.removeRecent(args.remove, all);
+    if (args && typeof args === 'object' && args.remove) return this.removeRecent(args.remove, all, args.pid);
     // (Rename: { rename, to } renames at once, as an agent or a test asks; { rename } alone asks for the name)
     if (args && typeof args === 'object' && args.rename) return args.to != null ? this.renameRecent(args.rename, args.to) : this.renameAsk(args.rename);
     const when = (t) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
     const items = list.length ? list.flatMap((v) => [
-      { name: v.name, title: 'Open it, as it was ' + when(v.t), run: () => this.runCommand('recent', { open: v.name }) }
+      { name: v.name, title: 'Open it, as it was ' + when(v.t), run: () => this.runCommand('recent', { open: v.name, pid: v.pid }) }
     ]) : [{ name: 'No other documents yet', disabled: true }];
     items.push(null, { name: 'Rename a document…', title: 'Give a document kept here another name: all of its versions, its pictures and its settings go with it', run: () => this.fileMenu('rf-recent', 'Rename a document', [this.name, ...list.map((v) => v.name)].map((n, i) => ({ name: 'Rename ' + n + (i ? '' : ' (open)'), run: () => this.runCommand('recent', { rename: n }) }))) });
-    if (list.length) items.push({ name: 'Remove a document…', title: 'Take a document and all of its versions out of this browser', run: () => this.fileMenu('rf-recent', 'Remove a document', list.map((v) => ({ name: 'Remove ' + v.name, run: () => this.runCommand('recent', { remove: v.name }) }))) });
+    if (list.length) items.push({ name: 'Remove a document…', title: 'Take a document and all of its versions out of this browser', run: () => this.fileMenu('rf-recent', 'Remove a document', list.map((v) => ({ name: 'Remove ' + v.name, run: () => this.runCommand('recent', { remove: v.name, pid: v.pid }) }))) });
     return this.fileMenu('rf-recent', 'Recent documents', items);
   },
   // Rename a document: asked in a small dialog, its field holding the name now
@@ -477,9 +497,10 @@ export const methods = {
     this.toast('Renamed ' + from + ' to ' + to + '.');
     return true;
   },
-  async removeRecent(name, all) {
-    if (name === this.name) return false;
-    const vs = all.filter((v) => v.name === name);
+  async removeRecent(name, all, pid) {
+    // (by its id where one is named: another document of the same name stays)
+    if (pid ? pid === this.projectId() : name === this.name) return false;
+    const vs = all.filter((v) => (pid ? v.pid === pid || (!v.pid && v.name === name && !all.some((x) => x.pid && x.pid !== pid && x.name === name)) : v.name === name));
     if (!vs.length) return false;
     this.toast('Remove ' + name + ' and its ' + vs.length + (vs.length === 1 ? ' version' : ' versions') + ' from this browser?', 8000, { label: 'Remove', fn: async () => {
       const { snapDel, kvDel } = await import('../store.js');

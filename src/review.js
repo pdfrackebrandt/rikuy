@@ -197,7 +197,10 @@ export const review = {
   // compares the text with one version (at first, how it was when opened) and lists each
   // change with Accept (keep it) and Reject (put the old text back); "Show on pages" marks
   // the same changes on the typeset pages, like Word's Track Changes.
-  isMine(v) { return v.main === this.main && v.name === this.name; },
+  // (by the document's id where the version has one; older versions by their name)
+  isMine(v) { return v.main === this.main && (v.pid ? v.pid === this.projectId() : v.name === this.name); },
+  // the Track Changes record (kv 'review') of this document: its id, or for an older record its name
+  rvSame(r) { return !!r && r.main === this.main && (r.pid ? r.pid === this.projectId() : r.name === this.name); },
 
   // ---- who made a change ----------------------------------------------------------------------
   // a step's author: the coauthor whose copy is coming in, else the name in AutoCorrect Options
@@ -266,7 +269,7 @@ export const review = {
   async loadReview() {
     let r = null;
     try { r = this.noIdb ? null : await kvGet('review'); } catch (e) { r = null; }
-    if (r && r.main === this.main && r.name === this.name && r.files) { this.base = { t: r.t, label: r.label, id: r.id, files: new Map(r.files), track: !!r.track, n: r.n || 0 }; this.trackPrev = new Map(this.files); this.rvAuthorsFrom(r); }
+    if (this.rvSame(r) && r.files) { this.base = { t: r.t, label: r.label, id: r.id, files: new Map(r.files), track: !!r.track, n: r.n || 0 }; this.trackPrev = new Map(this.files); this.rvAuthorsFrom(r); }
     else this.setBase({ t: Date.now(), label: 'When opened', files: this.files });
     const mine = (await this.allSnaps()).filter((v) => this.isMine(v));
     if (mine.length) { this.lastSig = mine[0].sig; this.lastSnapT = mine[0].t; }
@@ -328,12 +331,12 @@ export const review = {
       if (this.noIdb || !B) return;
       let r = null;
       try { r = await kvGet('review'); } catch (e) { r = null; }
-      const same = r && r.main === this.main && r.name === this.name;
+      const same = this.rvSame(r);
       if (!force && same && (r.n || 0) > (B.n || 0)) { this.rvReloadBase(r); return; }
       B.n = Math.max(B.n || 0, same ? r.n || 0 : 0) + 1;
       // (who wrote what, for the text it was made on: its length says which)
       const authors = [...(this.authors || new Map())].filter(([f]) => this.files.has(f)).map(([f, g]) => [f, this.files.get(f).length, g]);
-      kvPut('review', { t: B.t, label: B.label, id: B.id, main: this.main, name: this.name, files: [...B.files.entries()], track: !!B.track, n: B.n, authors }).catch(() => {});
+      kvPut('review', { t: B.t, label: B.label, id: B.id, main: this.main, name: this.name, pid: this.projectId(), files: [...B.files.entries()], track: !!B.track, n: B.n, authors }).catch(() => {});
     };
     if (now) return go();
     this.baseSaveT = setTimeout(go, 1500);
@@ -344,7 +347,7 @@ export const review = {
     if (this.noIdb || !this.base) return;
     let r = null;
     try { r = await kvGet('review'); } catch (e) { return; }
-    if (r && r.main === this.main && r.name === this.name && (r.n || 0) > (this.base.n || 0)) this.rvReloadBase(r);
+    if (this.rvSame(r) && (r.n || 0) > (this.base.n || 0)) this.rvReloadBase(r);
   },
 
   // With Track Changes off an edit is no change: the base takes it too (absorbText). Which
@@ -383,7 +386,7 @@ export const review = {
   // after another tab's text came in: its base and switch, as that tab left them
   async rvReloadBase(r) {
     if (!r) { try { r = this.noIdb ? null : await kvGet('review'); } catch (e) { r = null; } }
-    if (!r || r.main !== this.main || r.name !== this.name || !r.files) return;
+    if (!this.rvSame(r) || !r.files) return;
     this.base = { t: r.t, label: r.label, id: r.id, files: new Map(r.files), track: !!r.track, n: r.n || 0 };
     this.trackPrev = new Map(this.files);
     this.rvAuthorsFrom(r);
@@ -415,7 +418,8 @@ export const review = {
     const files = [...this.files.entries()];
     const sig = textSig(this.main, files);
     if (!o.force && sig === this.lastSig) { this.snapDirty = false; return null; }
-    const v = { t: Date.now(), label: label || '', named: !!o.named, name: this.name, main: this.main, sig, files };
+    // (the document's id with it: a document is its id, its name only a label, review of R6 V1)
+    const v = { t: Date.now(), label: label || '', named: !!o.named, name: this.name, main: this.main, pid: this.projectId(), sig, files };
     // (a version shared by a link: the link's name and what it allows, for the copy sent back)
     if (o.share) v.share = o.share;
     this.lastSig = sig; this.lastSnapT = v.t; this.snapDirty = false;
@@ -555,6 +559,8 @@ export const review = {
     // (this document as another tab saved it, src/cmd/file.js openRecent: its id and the copy this
     // tab's next save starts from, so the two merge as one document's)
     if (kept) { this.pid = kept.pid; this.pidMap = this.files; this.nameT = kept.nameT || 0; this.savedT = kept.t; this.savedCopy = kept; this.savedMap = this.files; }
+    // (else the id the version was kept under: the same document again, not a new one)
+    else if (v.pid) { this.pid = v.pid; this.pidMap = this.files; this.nameT = 0; }
     this.hist = []; this.redoStack = []; this.updateUndoUI();
     this.binaryDirty = true; this.zipDirty = true; this.forceRender = true;
     this.srcFile = this.main;

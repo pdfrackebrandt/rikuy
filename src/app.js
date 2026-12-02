@@ -7884,8 +7884,8 @@ class App {
           const held = new Map([...((bin && bin.assets) || []), ...((bin && bin.extra) || [])]);
           if ([...texts].every(([n, t]) => k.get(n) === t || came.get(n) === t) && await binsAs((n) => held.get(n))) {
             const edits = [...k].some(([n, t]) => came.get(n) !== t);
-            await this.runCommand('recent', { open: want });
-            if (this.name === want) { this.toast(next + ' is open already' + (edits ? ', with the edits made here since it was opened.' : '.'), 6000); return; }
+            await this.runCommand('recent', { open: want, pid: v.pid });
+            if (v.pid ? this.projectId() === v.pid : this.name === want) { this.toast(next + ' is open already' + (edits ? ', with the edits made here since it was opened.' : '.'), 6000); return; }
           }
           apart = [...texts].some(([n, t]) => k.get(n) !== t);
         }
@@ -8138,11 +8138,15 @@ class App {
     // automatic, so the versions that document makes later take its place. A named version was
     // added at every save of either tab, and never pruned. (This document's own words from
     // another tab stay a named version: those are words this tab did not take in.)
-    const other = !said && cur.name && cur.name !== this.name ? cur.name : null;
+    // (another document by its id, never its name, review of R6 V1: after a rename in one tab and
+    // a new document there under the freed name, two documents had one name; a copy without an
+    // id, from an older Rikuy, by its name)
+    const another = cur.pid ? cur.pid !== this.projectId() : !!cur.name && cur.name !== this.name;
+    const other = !said && another ? cur.name || cur.main : null;
     try {
-      const last = other ? (await this.allSnaps()).find((x) => x.name === other && x.main === cur.main) : null;
+      const last = other ? (await this.allSnaps()).find((x) => (cur.pid ? x.pid === cur.pid : x.name === other) && x.main === cur.main) : null;
       if (last && last.sig === sig) return;
-      const v = { t: Date.now(), label: 'From another tab', named: !other, name: cur.name || cur.main, main: cur.main, sig, files: cur.files };
+      const v = { t: Date.now(), label: 'From another tab', named: !other, name: cur.name || cur.main, main: cur.main, pid: cur.pid, sig, files: cur.files };
       if (last && last.label === 'From another tab' && !last.named && typeof last.id === 'number') await snapPut({ ...v, id: last.id });
       else await snapAdd(v);
     } catch (e) { return; }
@@ -8301,7 +8305,7 @@ class App {
     while (k >= 0 && H[k].kind === 'other-tab') k--;
     const keep = () => {
       const files = [...this.files.entries()];
-      snapAdd({ t: Date.now(), label: 'From another tab', named: true, name: this.name, main: this.main, sig: textSig(this.main, files), files }).then(() => { this.snapList = null; }).catch(() => {});
+      snapAdd({ t: Date.now(), label: 'From another tab', named: true, name: this.name, main: this.main, pid: this.projectId(), sig: textSig(this.main, files), files }).then(() => { this.snapList = null; }).catch(() => {});
       this.toast('Undone: what another tab typed. Its text is kept under Review, Versions, as “From another tab”.', 7000);
       return false;
     };
@@ -8368,11 +8372,13 @@ class App {
     if (!cur || !cur.files || cur.t === this.savedT || this.unsaved) return;
     // (renamed there: the same project, which this tab now shows under its new name)
     if (cur.main === this.main && this.renamedThere(cur, this.name, this.nameT)) this.renamedHere(cur.name, cur.nameT);
-    if (cur.name !== this.name || cur.main !== this.main) return;
+    // (the same document by its id, not only its name: another document that took this one's name
+    // in the other tab, after a rename there, came in over it, review of R6 V2)
+    if ((cur.pid && cur.pid !== this.projectId()) || cur.name !== this.name || cur.main !== this.main) return;
     // (that tab may have marked the project a stranger's since this one read its mark, as an
     // archive dropped there does: read again before its text is drawn and compiled here, V2)
     await this.freshMark();
-    if (cur.name !== this.name || cur.main !== this.main || this.unsaved) return;
+    if ((cur.pid && cur.pid !== this.projectId()) || cur.name !== this.name || cur.main !== this.main || this.unsaved) return;
     this.syncEngineMenu();
     const edits = [];
     for (const [n, t] of cur.files) { const was = this.files.get(n); if (was !== t) edits.push({ f: n, s: 0, e: was == null ? 0 : was.length, t }); }

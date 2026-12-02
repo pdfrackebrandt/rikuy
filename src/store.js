@@ -132,7 +132,8 @@ export async function snapPrune(keep) {
   // keep versions the user named and the newest version of every project (once another project
   // is opened, its versions are all that is left of it); drop the oldest automatic ones
   const newest = new Map();
-  for (const x of all) { const k = x.name + '|' + x.main; if (!newest.has(k) || newest.get(k).t < x.t) newest.set(k, x); }
+  // (a document by its id, an older version without one by its name)
+  for (const x of all) { const k = x.pid || x.name + '|' + x.main; if (!newest.has(k) || newest.get(k).t < x.t) newest.set(k, x); }
   const last = new Set([...newest.values()].map((x) => x.id));
   const auto = all.filter((x) => !x.named && !last.has(x.id)).sort((a, b) => a.t - b.t);
   const drop = auto.slice(0, all.length - keep);
