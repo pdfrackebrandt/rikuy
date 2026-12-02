@@ -2458,7 +2458,7 @@ class App {
     const across = sel && this.listSelEdits ? this.listSelEdits(f, a, b) : null;
     if (across) return across;
     const vr = visibleRanges(this.renderer.blocks, f, a, b);
-    if (!sel) return vr.map(([s, e]) => ({ f, s, e, t: '' }));
+    if (!sel) return this.dropEmptied(f, src, a, vr.map(([s, e]) => ({ f, s, e, t: '' })));
     // A selection whose ends cannot go as LaTeX (it starts in a heading's words, or ends in a
     // list's item: Ctrl+Shift+Home, Shift+Page Down, a drag) still takes whole the paragraphs,
     // headings, lists and displays it holds from end to end; of the two at its ends, the words
@@ -2541,7 +2541,34 @@ class App {
       for (const [x, y] of gone) { if (y <= s || x >= e) continue; if (x > s) out.push({ f, s, e: x, t: '' }); s = Math.max(s, y); }
       if (s < e) out.push({ f, s, e, t: '' });
     }
-    return out.sort((u, v) => u.s - v.s);
+    return this.dropEmptied(f, src, a, out.sort((u, v) => u.s - v.s));
+  }
+  // An edit never leaves an empty format where the caret will not stand: a wrapper (\textbf{},
+  // \emph{}, \textcolor{red}{}, {\bf }, every character format) whose words the deletion took, every
+  // one, its command left (a selection from plain words to a bold word's end, Delete before a one
+  // letter bold word), goes whole, outermost first. It stayed for good, \textbf{} in the source and
+  // an empty box in TeX's PDF. One the deletion starts in (a, where the caret stays) waits for what
+  // is typed next, as Word's format does, and goes once the caret leaves it (src/cmd/font.js
+  // watchDeleted). edits: deletions of src, sorted; the same with the wrappers' own.
+  dropEmptied(f, src, a, edits) {
+    const del = edits.filter((x) => x.t === '');
+    if (!del.length || del.length !== edits.length) return edits;
+    // (every character of [s, e) deleted, or spaces only left)
+    const gone = (s, e) => { let p = s; for (const x of del) { if (x.e <= p || x.s >= e) continue; if (src.slice(p, Math.max(p, x.s)).trim()) return false; p = Math.max(p, x.e); } return !src.slice(p, e).trim(); };
+    const take = [];
+    for (const x of del) {
+      for (const { W } of chainAt(src, x.s, x.e)) {
+        if (take.some(([s, e]) => s <= W.s && W.e <= e)) break;
+        if (W.is === a || W.is >= W.ie || (x.s <= W.s && W.e <= x.e) || !gone(W.is, W.ie)) continue;
+        take.push([W.s, W.e]);
+        break;
+      }
+    }
+    if (!take.length) return edits;
+    const R = [...del.map((x) => [x.s, x.e]), ...take].sort((u, v) => u[0] - v[0]);
+    const out = [];
+    for (const r of R) { const L = out[out.length - 1]; if (L && r[0] <= L[1]) L[1] = Math.max(L[1], r[1]); else out.push([...r]); }
+    return out.map(([s, e]) => ({ f, s, e, t: '' }));
   }
 
   // Everything on the page is selected: what is typed, pasted or deleted then replaces the
