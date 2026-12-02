@@ -732,7 +732,7 @@ def compiled(page):
     select_text(page, 'Words'); cmd(page, 'link', {'url': 'https://ctan.org/#top', 'kind': 'web'})
     click_text(page, 'Last', 1); cmd(page, 'bookmark', {'add': 'last'})
     t, bib = src(page), src(page, 'refs.bib')
-    check('everything written, in the source', all(x in t for x in ('\\tableofcontents', '\\listoffigures', '\\caption{A cat \\& dog}', '\\ref{fig:cat}', '\\endnote{An endnote 50\\%.}', '\\printendnotes', '\\citet{doe2020dna}' if '\\citet{' in t else '\\cite{doe2020dna}', '\\index{alpha|textbf}', '\\printindex', '\\href{https://ctan.org/\\#top}{Words}', '\\label{last}')), t)
+    check('everything written, in the source', all(x in t for x in ('\\tableofcontents', '\\listoffigures', '\\caption{A cat \\& dog}', '\\ref{fig:cat}', '\\endnote{An endnote 50\\%.}', '\\printendnotes', '\\citep{doe2020dna}', '\\index{alpha|textbf}', '\\printindex', '\\href{https://ctan.org/\\#top}{Words}', '\\label{last}')), t)
     for engine in ('pdflatex', 'xelatex', 'lualatex'):
         text = t if engine == 'pdflatex' else '% !TeX program = ' + engine + '\n' + t
         c = compile_doc(page, text, {'refs.bib': bib})
