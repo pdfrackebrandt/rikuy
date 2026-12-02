@@ -8100,7 +8100,16 @@ class App {
     if (sig === textSig(this.main, [...this.files.entries()])) return;
     try { await snapAdd({ t: Date.now(), label: 'From another tab', named: true, name: cur.name || cur.main, main: cur.main, sig, files: cur.files }); } catch (e) { return; }
     this.snapList = null;
-    this.toast(said || 'This document is open in another tab too. What that tab saved is kept under Review, Versions, as “From another tab”.', 9000);
+    // (another document in the other tab, as two Word windows on two documents: each is kept under
+    // its own name, and that is said once a session. "This document is open in another tab too"
+    // was wrong there, and came again at every save of either tab.)
+    const other = !said && cur.name && cur.name !== this.name ? cur.name : null;
+    if (other) {
+      if (!this.otherTabsSaid) this.otherTabsSaid = new Set();
+      if (this.otherTabsSaid.has(other)) return;
+      this.otherTabsSaid.add(other);
+    }
+    this.toast(said || (other ? other + ' is open in another tab. Each document is kept under its own name, in File, Recent.' : 'This document is open in another tab too. What that tab saved is kept under Review, Versions, as “From another tab”.'), 9000);
   }
 
   // The copy to write when another tab of this browser saved this project (cur) since this tab

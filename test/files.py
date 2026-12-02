@@ -455,9 +455,19 @@ def r4_tabs():
         # another project in the other window: nothing of it comes in
         pa.evaluate("() => { window.rikuy.loadProject(new Map([['main.tex', '\\\\documentclass{article}\\n\\\\begin{document}\\nOther project.\\n\\\\end{document}\\n']]), 'main.tex', 'other', 'Opened'); window.rikuy.persist(); }")
         written(pa)
+        pb.evaluate(SAID)
         click_text(pb, 'First', 0); pb.keyboard.type('Z'); written(pb)
         kept = pb.evaluate('async () => { for (const v of await window.rikuy.allSnaps()) { const f = new Map(await window.rikuy.versionFiles(v) || []); if (v.label === "From another tab" && v.name === "other" && (f.get("main.tex") || "").includes("Other project")) return true; } return false; }')
+        # (the other window holds another document: "This document is open in another tab too" was
+        # wrong there, and it came again at every save of either window)
+        said = pb.evaluate('() => window.rikuy.__said')
+        check('tabs: another document in the other window is named as such, and where both are kept', said == ['other is open in another tab. Each document is kept under its own name, in File, Recent.'], said)
         check('tabs: another project saved in the other window does not come in, and is kept under Versions', 'Other project' not in src(pb) and 'ZFirst' in src(pb) and pa.evaluate(STORED)[0] == 'two' and kept, (src(pb)[:120], pa.evaluate(STORED), kept))
+        pa.evaluate("() => { const g = window.rikuy; g.files.set('main.tex', g.files.get('main.tex').replace('Other project.', 'Other project again.')); g.persist(); }")
+        written(pa)
+        pb.evaluate(SAID)
+        click_text(pb, 'ZFirst', 1); pb.keyboard.type('Y'); written(pb)
+        check('tabs: and said once, not again at every save', pb.evaluate('() => window.rikuy.__said') == [], pb.evaluate('() => window.rikuy.__said'))
         # a stranger's archive dropped in the other window marks the project there: this window,
         # bringing its files in at a save, compiles restricted too (as adoptOtherTab does, V2)
         PAPER = '\\documentclass{article}\n\\usepackage{defs}\n\\begin{document}\nMine here.\n\\end{document}\n'
