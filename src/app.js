@@ -7531,6 +7531,31 @@ class App {
       const z = base * e.scale;
       if (!raf) raf = requestAnimationFrame(() => { raf = 0; this.zoomTo(z, at); });
     });
+    // Android's browsers send a pinch as two touches alone, no gesture events: over the pages it
+    // zooms the document as Safari's does, the point between the fingers kept where it is. The
+    // browser's own pinch enlarged the whole window, bars and all, off the screen and blurred
+    // (#desk's touch-action under a finger leaves the browser one finger's panning there)
+    if (!('ongesturestart' in window)) {
+      let t0 = null, traf = 0;
+      const two = (e) => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
+      desk.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 2) { t0 = null; return; }
+        const g = two(e), r = this.webOn && this.webOn() && document.caretRangeFromPoint ? document.caretRangeFromPoint(g.x, g.y) : null;
+        const A = r && r.startContainer.nodeType === 3 && this.root.contains(r.startContainer) ? posFromDom(r.startContainer, r.startOffset, this.root) : null;
+        t0 = { d: g.d, z: this.prefs.zoom === 'fit' ? this.px / PX_PER_PT : this.prefs.zoom, ch: A && !A.ghost && A.f != null ? A : undefined };
+      }, { passive: true });
+      desk.addEventListener('touchmove', (e) => {
+        if (!t0 || e.touches.length !== 2) return;
+        e.preventDefault();
+        const g = two(e);
+        if (!(g.d > 0 && t0.d > 0)) return;
+        const z = t0.z * g.d / t0.d, p = { x: g.x, y: g.y, ch: t0.ch };
+        cancelAnimationFrame(traf);
+        traf = requestAnimationFrame(() => { traf = 0; this.zoomTo(z, p); });
+      }, { passive: false });
+      desk.addEventListener('touchend', (e) => { if (e.touches.length < 2) t0 = null; }, { passive: true });
+      desk.addEventListener('touchcancel', () => { t0 = null; }, { passive: true });
+    }
   }
 
   // The zoom set to z (a scale, 1 is actual size), with the point at (x, y) of the window kept
@@ -7547,11 +7572,29 @@ class App {
       const q = pages[i].getBoundingClientRect();
       if (y < q.bottom || i === pages.length - 1) { k = i; fx = (x - q.left) / q.width; fy = (y - q.top) / q.height; break; }
     }
+    // (in Web Layout, Mobile View, the lines are cut again at the new size: the point is kept as
+    // the letter under it, since a fraction of the one sheet is other text then; a pinch at
+    // "Second paragraph" showed the heading above it)
+    // (a pinch reads that letter once, as its fingers land, and passes it as at.ch: read again at
+    // every frame, a point between two lines took the line above, and the place crept up)
+    let ch = at && at.ch !== undefined ? at.ch : null;
+    if (ch === null && this.webOn && this.webOn() && document.caretRangeFromPoint) {
+      const r0 = document.caretRangeFromPoint(x, y);
+      const A = r0 && r0.startContainer.nodeType === 3 && this.root.contains(r0.startContainer) ? posFromDom(r0.startContainer, r0.startOffset, this.root) : null;
+      if (A && !A.ghost && A.f != null) ch = A;
+    }
     this.prefs.zoom = z;
     clearTimeout(this.zoomSave);
     this.zoomSave = setTimeout(() => store(PREFS, this.prefs), 400);
     if (!this.computePx()) return;
     this.relayout(true);
+    const t = ch && this.index.find(ch.f, ch.p, 1);
+    if (t && t.node) {
+      const r = document.createRange();
+      try { r.setStart(t.node, t.offset); r.collapse(true); } catch (e) { r.selectNode(t.node.nodeType === 1 ? t.node : t.node.parentNode); }
+      const q = r.getBoundingClientRect();
+      if (q.height) { desk.scrollTop += q.top + q.height / 2 - y; desk.scrollLeft += q.left - x; return; }
+    }
     const pg = k >= 0 && this.root.querySelectorAll('.page')[k];
     if (!pg) return;
     const q = pg.getBoundingClientRect();

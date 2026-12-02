@@ -134,6 +134,42 @@ def bubble_touch(page, w):
     check(f'Bold by a tap on the bubble ({w})', '\\textbf{Second}' in src(page), src(page)[-80:])
 
 
+def pinch(page, cx, cy, d0, d1, steps=8):
+    """Two fingers on the screen moved apart (d0 to d1 px) or together, through the browser's own input."""
+    cdp = page.context.new_cdp_session(page)
+    pts = lambda d: [{'x': cx - d / 2, 'y': cy, 'id': 0}, {'x': cx + d / 2, 'y': cy, 'id': 1}]
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': pts(d0)})
+    for k in range(1, steps + 1):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': pts(d0 + (d1 - d0) * k / steps)})
+        # (a finger's moves come a frame apart)
+        page.wait_for_timeout(20)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    cdp.detach()
+
+
+def pinch_zoom(page, w):
+    """A pinch over the pages zooms the document, as Word's phone app and Safari here do: the bars
+    stay as they are, the words between the fingers stay there. Android's browsers send a pinch as
+    touches alone, and the browser zoomed the whole window five times over, bars off the screen."""
+    # (the opening document: long enough to scroll at twice the size, as a point kept needs)
+    G = """([x, y]) => { const r = document.caretRangeFromPoint(x, y); return { scale: visualViewport.scale, zoom: document.getElementById('zoomv').textContent, bar: Math.round(document.getElementById('bar').getBoundingClientRect().top),
+      at: r && r.startContainer.nodeType === 3 ? r.startContainer.textContent.slice(Math.max(0, r.startOffset - 6), r.startOffset + 6) : null }; }"""
+    x, y = page.evaluate("""() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Click anywhere')); s.scrollIntoView({ block: 'center' }); const r = document.createRange();
+      const i = s.textContent.indexOf('anywhere') + 2; r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 1); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }""")
+    g0 = page.evaluate(G, [x, y])
+    pinch(page, x, y, 60, 120); settle(page, 400)
+    g1 = page.evaluate(G, [x, y])
+    pct = lambda g: int(g['zoom'].rstrip('%'))
+    check(f'two fingers apart over the page: the document zooms, the window does not, the bars stay ({w})', g1['scale'] == 1 and pct(g1) >= pct(g0) * 1.5 and g1['bar'] == 0, (g0, g1))
+    # (the line kept under the fingers: Mobile View cuts its lines again, so the word can move along it)
+    dy = page.evaluate("""(y) => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Click anywhere')), i = s.textContent.indexOf('anywhere'), r = document.createRange();
+      r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 8); const b = r.getClientRects()[0]; return [Math.round(b.top + b.height / 2 - y), Math.round(b.height)]; }""", y)
+    check(f'and the words between the fingers stay there, on their line ({w})', abs(dy[0]) <= dy[1], (dy, g0['at'], g1['at']))
+    pinch(page, x, y, 120, 60); settle(page, 400)
+    g2 = page.evaluate(G, [x, y])
+    check(f'two fingers together: back to about the zoom it had ({w})', g2['scale'] == 1 and abs(pct(g2) - pct(g0)) <= 3, (g0, g2))
+
+
 def nav_drawer(page, w):
     """The menu panel (the bar's first button) lies over the page on a phone: a tap outside it closes
     it, as a drawer does, and the tap still does what it was for (the caret where it landed, Search
@@ -1745,6 +1781,7 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'sticky_hover': (sticky_hover, [(390, False), (360, True)]),
          'nav_drawer': (nav_drawer, [(390, False), (360, True), (1366, False)]),
          'bubble_touch': (bubble_touch, [(390, False), (360, True)]),
+         'pinch_zoom': (pinch_zoom, [(390, False), (360, True)]),
          'tab_picker': (tab_picker, [(390, False), (360, True)]),
          'ios_autocorrect': (ios_autocorrect, [(390, False)]),
          'box_tab': (box_tab, [(1366, False)]),
@@ -1753,7 +1790,7 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
 
 
 # the parts that meet a phone's own default, Mobile View (the others open in Print Layout, as the suites written for it do)
-MOBILE = {'android_input', 'keyboard_caret', 'mobile_view', 'first_visit', 'doc_name', 'sample_spelling', 'place_kept'}
+MOBILE = {'android_input', 'keyboard_caret', 'mobile_view', 'first_visit', 'doc_name', 'sample_spelling', 'place_kept', 'pinch_zoom'}
 # the parts on tablets: a touch screen at any width
 TOUCH = {'lows'}
 

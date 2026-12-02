@@ -614,6 +614,8 @@ body.file-open #rp-file .rf-back span { display: inline !important; }
 /* ---- main split ---- */
 #main { flex: 1 1 auto; display: flex; min-height: 0; position: relative; }
 #desk { flex: 1 1 auto; overflow: auto; position: relative; min-width: 0; scroll-behavior: auto; overscroll-behavior: contain; }
+/* (a pinch over the pages is the document's zoom, src/app.js zoomGestures; one finger still pans) */
+@media (pointer: coarse) { #desk { touch-action: pan-x pan-y; } }
 #gutter { width: 0; flex: none; }
 #srcpane { display: none; flex: none; width: min(46vw, 560px); min-width: 260px; background: var(--panel); border-left: 1px solid var(--line); flex-direction: column; min-height: 0; }
 body.src-on #srcpane { display: flex; }
