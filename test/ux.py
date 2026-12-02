@@ -198,30 +198,40 @@ def pinch_zoom(page, w):
 
 def nav_drawer(page, w):
     """The menu panel (the bar's first button) lies over the page on a phone: a tap outside it closes
-    it, as a drawer does, and the tap still does what it was for (the caret where it landed, Search
-    opened). It stayed open: the caret went under it, Search and Share opened over it. Docked
-    beside the page on a wide window, it stays open."""
+    it, as a drawer or a menu does, and does nothing else (no button pressed, no caret moved, no
+    keyboard brought up). It stayed open: the caret went under it, Search and Share opened over it.
+    Docked beside the page on a wide window, it stays open."""
     load_doc(page, DOC); settle(page, 300)
     on = "document.body.classList.contains('nav-on')"
     wide = page.viewport_size['width'] > 860
     press = (lambda t: tap(page, t, 300)) if not wide else (lambda t: (page.mouse.click(*t) if isinstance(t, tuple) else t.click(), settle(page, 300)))
+    select_text(page, 'bold word'); settle(page, 200)
+    before = src(page)
     press(page.locator('#b-nav'))
     press(page.locator('#nt-problems'))
     check(f'a tab of the panel is inside it: the panel stays open ({w})', page.evaluate(on))
     at = page.evaluate("""() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Second paragraph')), n = document.getElementById('nav').getBoundingClientRect();
       const r = document.createRange(); r.setStart(s.firstChild, 3); r.setEnd(s.firstChild, 4); const b = r.getBoundingClientRect();
       return [Math.max(b.left + 1, n.right + 8), b.top + b.height / 2]; }""")
+    STATE = f"""[{on}, document.activeElement.id, getSelection().toString()]"""
+    g0 = page.evaluate(STATE)
     press((at[0], at[1]))
-    g = page.evaluate(f"[{on}, document.activeElement.id, getSelection().rangeCount && document.getElementById('pages').contains(getSelection().anchorNode)]")
+    g = page.evaluate(STATE)
     if wide:
         check(f'docked beside the page, a click on the page leaves the panel open ({w})', g[0], g)
         press(page.locator('#b-nav'))
         return
-    check(f'a tap on the page beside the panel closes it, the caret on the page ({w})', not g[0] and g[1] == 'pages' and g[2], g)
+    # (the focus was in the panel, which is gone: it is not given to the page, whose focus brings up a phone's keyboard)
+    check(f'a tap on the page beside the panel closes it and does nothing else: the selection where it was, the page not focused ({w})', not g[0] and g[2] == g0[2] == 'bold word' and g[1] != 'pages', (g0, g))
+    press(page.locator('#b-nav'))
+    press(page.locator('#rb-b'))
+    check(f'Bold tapped above the open panel: the panel closes, nothing made bold ({w})', not page.evaluate(on) and src(page) == before, src(page)[-90:])
     press(page.locator('#b-nav'))
     press(page.locator('#rk-search'))
     g = page.evaluate(f"[{on}, document.activeElement.tagName]")
-    check(f'Search tapped with the panel open: the panel closes and the search box has the keys ({w})', not g[0] and g[1] == 'INPUT', g)
+    check(f'Search tapped with the panel open: the panel closes, the search box not yet opened ({w})', not g[0] and g[1] != 'INPUT', g)
+    press(page.locator('#rk-search'))
+    check(f'and a second tap opens it ({w})', page.evaluate("document.activeElement.id") == 'rk-search')
     page.keyboard.press('Escape'); settle(page, 200)
     # the panel's own toggles on the ribbon open it and close it again, as Word's do
     for tab, el in (('view', '#rw-nav'), ('review', '#rv-pane')):

@@ -1914,6 +1914,14 @@ class App {
     document.addEventListener('pointerdown', (e) => {
       const t = e.target;
       if (!this.navOpen() || !t.closest || t.closest('#nav, #b-nav, #rw-nav, #rw-outline, #rv-pane, #rk-search-list, .pop, #fr, #toast') || getComputedStyle($('#nav')).position !== 'absolute') return;
+      // (and that press does nothing else, as a tap outside a menu: it pressed Bold above the panel,
+      // and on the page moved the caret and brought the keyboard up. Kept from the press, the
+      // browser's mousedown, which moves the focus and the caret, does not come; its click is
+      // taken, or let go if none comes)
+      e.preventDefault();
+      const eat = (c) => { c.preventDefault(); c.stopPropagation(); };
+      document.addEventListener('click', eat, { capture: true, once: true });
+      setTimeout(() => document.removeEventListener('click', eat, true), 600);
       this.toggleNav(false);
     }, true);
     // Where the bar shows icons alone (a phone hides Help and the zoom steps too), the menu
