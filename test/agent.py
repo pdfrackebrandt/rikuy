@@ -1292,7 +1292,7 @@ def structure(p):
     check('every formula is math named by its LaTeX: the numbered one "Equation (1): ...", the alignment "Equations (2) and (3)", the inline one', eq.count() == 1 and al.count() == 1 and il.count() == 1)
     fig = doc.get_by_role('figure', name='Table 1: Shortcuts. On a Mac, use Cmd for Ctrl.', exact=True)
     check('the table float is a figure named by its caption, with its table inside', fig.count() == 1 and fig.get_by_role('table').count() == 1)
-    cite = doc.get_by_role('link', name='Knuth (1984)', exact=True)
+    cite = doc.get_by_role('link', name='Knuth [1984]', exact=True)
     ref = doc.get_by_role('link', name='(1)', exact=True).first  # (the abstract's and the round trip's)
     check('a citation is a link said to be a citation, described by its keys; a cross reference a link to its label', cite.get_attribute('aria-roledescription') == 'citation' and cite.get_attribute('aria-description') == 'cites knuth1984'
           and ref.get_attribute('aria-roledescription') == 'cross reference' and ref.get_attribute('aria-description') == 'to eq:bellman')
@@ -1304,7 +1304,7 @@ def structure(p):
     props = lambda n: {x['name']: (x.get('value') or {}).get('value') for x in n.get('properties', [])}
     math = [val(n, 'name') for n in nodes if val(n, 'role') == 'math' and not n.get('ignored')]
     figs = [val(n, 'name') for n in nodes if val(n, 'role') == 'figure' and not n.get('ignored')]
-    cites = [(val(n, 'name'), val(n, 'description'), props(n).get('roledescription')) for n in nodes if val(n, 'role') == 'link' and val(n, 'name') == 'Knuth (1984)']
+    cites = [(val(n, 'name'), val(n, 'description'), props(n).get('roledescription')) for n in nodes if val(n, 'role') == 'link' and val(n, 'name') == 'Knuth [1984]']
     check("Chromium's own accessibility tree says the same: the formulas math with their LaTeX, the figure, the citation with its keys",
           any(m.startswith('Equation (1): V(k)') for m in math) and '\\alpha + \\beta = \\gamma' in math and 'Table 1: Shortcuts. On a Mac, use Cmd for Ctrl.' in figs and cites and cites[0][1] == 'cites knuth1984', (math[:4], figs, cites))
     # (review H2) a long document as loaded, its top in view: every page in Chromium's own tree, not

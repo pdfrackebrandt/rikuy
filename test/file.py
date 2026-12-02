@@ -83,7 +83,7 @@ def new_docs(page):
     items = page.get_by_role('menuitem').all_inner_texts()
     check('Recent documents lists the others, newest first, not the open one', items and items[0].startswith('Exam') and not any(i.startswith('CV') for i in items), items)
     page.get_by_role('menuitem', name='Report', exact=True).click(); settle(page, 900)
-    check('a press opens it', ev(page, 'window.rikuy.name') == 'Report' and '\\documentclass[11pt]{report}' in src(page))
+    check('a press opens it', ev(page, 'window.rikuy.name') == 'Report' and '\\documentclass[11pt,letterpaper]{report}' in src(page))
     # L6: Remove takes the document's pictures out of the browser too (Learn Rikuy has one)
     ev(page, "window.rikuy.runCommand('help-tour')"); settle(page, 1200)
     tour = ev(page, 'window.rikuy.name')
@@ -109,7 +109,31 @@ def new_docs(page):
     check('V8: Set as default takes a preamble with \\input@path (it reads no file)', ev(page, 'window.rikuy.runCommand("set-default", "set")') is True)
     ev(page, 'window.rikuy.runCommand("set-default", "reset")')
     ev(page, 'window.rikuy.runCommand("new-blank")'); settle(page, 900)
-    check('Forget the default: a plain article again', src(page).startswith('\\documentclass{article}\n\\usepackage{amsmath}\n\n\\begin{document}'), src(page))
+    check('Forget the default: a plain article again', src(page).startswith('\\documentclass[letterpaper]{article}\n\\usepackage{amsmath}\n\\usepackage{graphicx}\n\n\\begin{document}'), src(page))
+
+
+def r6_paper(p):
+    """(round 6, a new paper) The documents File makes say their paper: letter where the browser's
+    language is the United States' or Canada's, with graphicx, which makes pdfLaTeX's sheet follow
+    it; A4 elsewhere. They said none: the class laid the text out on letter paper while pdfLaTeX's
+    sheet was A4, and the page grew 28 px wider the moment a picture brought graphicx."""
+    for lang, paper in (('en-US', 'letterpaper'), ('de-DE', 'a4paper'), ('fr-CA', 'letterpaper')):
+        b, page, errors = open_page(p, width=1366, height=768, init="Object.defineProperty(navigator, 'languages', { get: () => ['%s'] }); Object.defineProperty(navigator, 'language', { get: () => '%s' });" % (lang, lang))
+        page.get_by_role('tab', name='File', exact=True).click(); settle(page, 300)
+        page.click('#rf-blank'); settle(page, 600)
+        s = src(page)
+        check('r6_paper: %s: Blank document says %s%s' % (lang, paper, ', with graphicx' if paper == 'letterpaper' else ''),
+              s.startswith('\\documentclass[%s]{article}' % paper) and (('\\usepackage{graphicx}' in s) == (paper == 'letterpaper')), s[:120])
+        W = "() => Math.round(document.querySelector('#pages .page').getBoundingClientRect().width)"
+        w0 = ev(page, W)
+        page.keyboard.type('Words.'); settle(page, 300)
+        # (a picture's package as Insert Picture brings it: graphicx in the preamble)
+        page.evaluate("() => { const g = window.rikuy, t = g.src('main.tex'); if (!/graphicx/.test(t)) { g.files.set('main.tex', t.replace('\\\\usepackage{amsmath}', '\\\\usepackage{amsmath}\\n\\\\usepackage{graphicx}')); g.forceRender = true; g.rebuild(); } }")
+        settle(page, 300)
+        check('r6_paper: %s: the page keeps its size when graphicx comes' % lang, ev(page, W) == w0, (w0, ev(page, W)))
+        ev(page, '(t) => window.rikuy.runCommand("new-template", t)', 'report'); settle(page, 900)
+        check('r6_paper: %s: a template says it too' % lang, src(page).startswith('\\documentclass[11pt,%s]{report}' % paper), src(page)[:80])
+        b.close()
 
 
 def rename(page):
@@ -532,6 +556,9 @@ with sync_playwright() as p:
     browser.close()
     if not want or 'phones' in want:
         phones(p)
+    if not want or 'r6_paper' in want:
+        try: r6_paper(p)
+        except Exception as e: check('r6_paper ran to its end', False, repr(e)[:1500])
 
 bad = [r for r in results if not r[1]]
 print('%d checks, %d failed' % (len(results), len(bad)))

@@ -21,6 +21,29 @@ const once = (fn) => { let key = null, val; return (src) => { if (src !== key) {
 const hasPreamble = once((src) => preambleEnd(src) >= 0);
 const DEFAULT_KEY = 'rikuy.default.v1';
 const BLANK = '\\documentclass{article}\n\\usepackage{amsmath}\n\n\\begin{document}\n\n\\end{document}\n';
+// The paper a new document declares: letter where the browser's language is the United States' or
+// Canada's, A4 elsewhere. A class's own default (letter) and pdfLaTeX's sheet (A4) differ, so the
+// page changed size, and the text with it, the moment a picture brought graphicx, which sets the
+// sheet from the paper; a document that says its paper has TeX and the page agree from the start.
+export function localPaper() {
+  const n = typeof navigator === 'object' && navigator ? navigator : null;
+  const tags = n ? [...(n.languages || []), n.language].filter(Boolean) : [];
+  return tags.length && /-(?:US|CA)\b/i.test(tags[0]) ? 'letterpaper' : 'a4paper';
+}
+// A template's text with that paper in its class's options (not where it names a paper, nor a
+// class that sets its own: beamer's slides, KOMA-Script's typearea); letter with graphicx, which
+// makes pdfLaTeX's sheet follow it (A4 is its sheet already)
+export function withPaper(t, paper = localPaper()) {
+  const m = /^\\documentclass(?:\[([^\]]*)\])?\{([A-Za-z0-9-]+)\}/.exec(t);
+  if (!m || /^(?:beamer|scr\w+)$/.test(m[2]) || /paper/.test(m[1] || '')) return t;
+  let out = '\\documentclass[' + (m[1] ? m[1] + ',' : '') + paper + ']{' + m[2] + '}' + t.slice(m[0].length);
+  if (paper !== 'a4paper' && !/\\usepackage(?:\[[^\]]*\])?\{(?:graphicx|geometry|hyperref)\}/.test(out)) {
+    const pk = [...out.matchAll(/^\\usepackage(?:\[[^\]]*\])?\{[^}]*\}[^\n]*\n/gm)].pop();
+    const at = pk ? pk.index + pk[0].length : out.indexOf('\n') + 1;
+    out = out.slice(0, at) + '\\usepackage{graphicx}\n' + out.slice(at);
+  }
+  return out;
+}
 const I = {
   blank: '<path d="M5 2.5h7l3.5 3.5v11.5H5zM12 2.5V6h3.5"/>',
   tpl: '<path d="M4 3.5h12v13H4zM4 7.5h12M8 7.5v9"/>',
@@ -326,7 +349,7 @@ export const methods = {
   async newFromTemplate(id) {
     const t = TEMPLATES.find((x) => x[0] === id);
     if (!t) return false;
-    const ok = await this.newFromText(t[3], t[1], 'New ' + t[1].toLowerCase());
+    const ok = await this.newFromText(withPaper(t[3]), t[1], 'New ' + t[1].toLowerCase());
     // the template's first words to replace (Title, Their name, Your name) selected, as a Word
     // template's placeholder is: what is typed replaces them. The caret stood before them, and a
     // title typed there read "My paperTitle", the template's word left to find and delete.
@@ -335,10 +358,12 @@ export const methods = {
     if (m) this.restoreCaret({ f: c.f, selA: c.a, selB: c.a + m[0].length });
     return ok;
   },
+  // the blank document Rikuy makes, its paper said (the status bar's New document)
+  blankDoc() { return withPaper(BLANK); },
   // the blank document: the default preamble kept by Set as default, or Rikuy's article
   defaultPreambleDoc() {
     const d = load(DEFAULT_KEY);
-    if (!d || typeof d.pre !== 'string' || d.pre.length > 200000 || !/\\documentclass/.test(d.pre)) return BLANK;
+    if (!d || typeof d.pre !== 'string' || d.pre.length > 200000 || !/\\documentclass/.test(d.pre)) return withPaper(BLANK);
     const nl = d.pre.includes('\r\n') ? '\r\n' : '\n';
     return d.pre.replace(/\s+$/, '') + nl + nl + '\\begin{document}' + nl + nl + '\\end{document}' + nl;
   },

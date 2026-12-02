@@ -1838,6 +1838,23 @@ def math_selection(page, w):
 
 
 
+
+def r6_save_words(page, w):
+    """(round 6) The words beside the document's name while an edit waits to be kept: "Saving…", as
+    Word's AutoSave says, then "Saved". They read "Not saved" after every keystroke, which a person
+    takes for a failure; "Not saved" is left for a text this browser could not keep. Their change
+    moved the search box beside them at every edit, by the difference of the words' widths."""
+    load_doc(page, '\\documentclass{article}\n\\begin{document}\nWords here.\n\\end{document}\n'); settle(page, 300)
+    click_text(page, 'Words here.', 11)
+    SX = "() => Math.round(document.querySelector('#bar .search, #bar input').getBoundingClientRect().x)"
+    until(page, "() => document.getElementById('savestate').textContent === 'Saved'", timeout=8000); x0 = page.evaluate(SX)
+    page.keyboard.type('X')
+    now, x1 = page.evaluate("document.getElementById('savestate').textContent"), page.evaluate(SX)
+    until(page, "() => document.getElementById('savestate').textContent === 'Saved'", timeout=8000)
+    check(f'the save state says Saving… while an edit waits, then Saved ({w})', now == 'Saving…' and page.evaluate("document.getElementById('savestate').textContent") == 'Saved', now)
+    check(f'and the search box beside it stays where it is ({w})', x0 == x1 == page.evaluate(SX), (x0, x1, page.evaluate(SX)))
+
+
 def file_short(p):
     """File on a short window, a 1366 x 768 laptop's and 900 x 600: every command reachable by
     scrolling the view, the column's bottom padding with it (stretched to the window's height, the
@@ -1898,7 +1915,8 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'ios_autocorrect': (ios_autocorrect, [(390, False)]),
          'box_tab': (box_tab, [(1366, False)]),
          'math_selection': (math_selection, [(1366, False), (1920, True)]),
-         'file_short': (file_short, None)}
+         'file_short': (file_short, None),
+         'r6_save_words': (r6_save_words, [(1366, False)])}
 
 
 # the parts that meet a phone's own default, Mobile View (the others open in Print Layout, as the suites written for it do)

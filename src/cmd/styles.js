@@ -9,7 +9,7 @@
 import { register, command, onInsertText, onInstall } from '../commands.js';
 import { $ } from '../ui/dom.js';
 import { BLOCKS } from '../render.js';
-import { NOT_PLAIN, latexSpot, restyle, splitEnvEdits, startsLine, headLevels, isHeading, ENV_STYLES, THM_STYLES, isEnvStyle, envOf, quoteWords, thmLine, starEdits, applyEdits, numberingEdits, charStyleBody, formatOnlyBegin, thmDefsIn, eolAt, codeSafe, codeBlock, codeText, titleInfo, titlePartAt, titlePartEdits, titleNormalEdits, renameEdits, createsOwn, verbatimRuns, makesCounter } from '../styles.js';
+import { NOT_PLAIN, latexSpot, restyle, splitEnvEdits, startsLine, headLevels, isHeading, ENV_STYLES, THM_STYLES, isEnvStyle, envOf, quoteWords, thmLine, starEdits, applyEdits, numberingEdits, charStyleBody, formatOnlyBegin, thmDefsIn, eolAt, codeSafe, codeBlock, codeText, titleInfo, titlePartAt, titlePartEdits, titleNormalEdits, autoDateEdit, renameEdits, createsOwn, verbatimRuns, makesCounter } from '../styles.js';
 import { escapeTeX } from '../editor.js';
 import { defines, packageLine, packageOptions, preambleEnd, stripComments } from '../preamble.js';
 import { wrapBlockEdits } from '../blockenv.js';
@@ -676,7 +676,7 @@ export const methods = {
     if (cur.v === to || !cur.to.has(to)) return;
     // (R2) a part of the title block made a paragraph again; a paragraph made a part of it
     if (cur.titlePart) return this.titleStyleSet(titleNormalEdits(this.src(this.main), c.a));
-    if (to === 'title' || TITLE_PARTS[to]) return this.titleStyleSet(titlePartEdits(this.src(this.main), cur.b, to, { koma: !!(this.model && this.model.opts.koma) }));
+    if (to === 'title' || TITLE_PARTS[to]) return this.titleStyleSet(titlePartEdits(this.src(this.main), cur.b, to, { koma: !!(this.model && this.model.opts.koma), at: c.collapsed && c.f === this.main ? c.a : null }));
     this.closeGroup();
     if (c.ghost) {
       const g = this.ghost, needs = this.styleNeeds(to);
@@ -759,6 +759,89 @@ export const methods = {
     this.closeGroup();
     this.commit(edits.map((x) => ({ f, ...x })), { f, p: r.p, bias: -1 }, 'block');
     this.closeGroup();
+  },
+  // A key with the caret (or a selection) in the date \maketitle prints where the document sets
+  // none: today's, drawn as words with no source of their own. It went to the nearest words that
+  // have one, the author's: Backspace at the date's end took the author's last letter, a letter
+  // typed there joined the author. Now, as in Word's title page where the date is words to edit,
+  // the key's change is made to the date's words and they are written as \date{...}, one step;
+  // any other input there edits nothing. type: the beforeinput's inputType; true where taken.
+  autoDateInput(type, data) {
+    if (type === 'historyUndo' || type === 'historyRedo') return false;
+    const s = getSelection();
+    if (!s.rangeCount) return false;
+    const r = s.getRangeAt(0), el = (n) => (n && n.nodeType !== 1 ? n.parentElement : n);
+    const D = el(r.startContainer) && el(r.startContainer).closest('.ttl-d');
+    // (only TeX's own date, src/model.js titleBlock: a \date{\today} is a chip of the source)
+    if (!D || D !== (el(r.endContainer) && el(r.endContainer).closest('.ttl-d')) || !D.querySelector('.ttl-auto') || !this.root.contains(D)) return false;
+    const at = (n, o) => { const q = document.createRange(); q.setStart(D, 0); q.setEnd(n, o); return q.toString().length; };
+    const text = D.textContent;
+    let a = Math.min(text.length, at(r.startContainer, r.startOffset)), b = Math.min(text.length, at(r.endContainer, r.endOffset)), put = '';
+    if (type === 'insertText' || type === 'insertReplacementText') put = (data || '').replace(/[\r\n]+/g, ' ');
+    else if (/^delete/.test(type)) {
+      if (a === b) {
+        if (type === 'deleteContentBackward') a = Math.max(0, a - 1);
+        else if (type === 'deleteContentForward') b = Math.min(text.length, b + 1);
+        else if (type === 'deleteWordBackward') a -= /\S*\s*$/.exec(text.slice(0, a))[0].length;
+        else if (type === 'deleteWordForward') b += /^\s*\S*/.exec(text.slice(b))[0].length;
+        else if (/Backward$/.test(type)) a = 0;
+        else if (/Forward$/.test(type)) b = text.length;
+      }
+    } else {
+      // (Enter: the text below the title block, as at the title's end, src/app.js enter)
+      if (type === 'insertParagraph' || type === 'insertLineBreak') { const it = D.closest('.it'), B = it && BLOCKS.get(+it.dataset.b); if (B) { this.showGhost(it, B.f, B.e); this.enterAct(); } }
+      return true;
+    }
+    if (a === b && !put) return true;
+    const away = this.titleAway();
+    const before = text.slice(0, a), words = escapeTeX(before) + escapeTeX(put, before.slice(-2) || ' '), tex = words + escapeTeX(text.slice(b), (before + put).slice(-2) || ' ');
+    const R = !away && autoDateEdit(this.src(this.main), tex);
+    if (!R) { this.toast(away ? 'The title is set in ' + away + ': its date is edited there.' : 'This date is TeX\'s own: Date on a paragraph after the title sets one of yours.'); return true; }
+    this.closeGroup();
+    this.commit([{ f: this.main, ...R.edit }], { f: this.main, p: R.at + words.length, bias: 1 }, put ? 'type' : 'del');
+    this.closeGroup();
+    return true;
+  },
+  // Where a range lies in TeX's own date, as offsets of its words ({ a, b }), or null: a composition
+  // there (a phone's keyboard, an input method) is written by autoDateCompose
+  autoDateOffsets(r) {
+    if (!r) return null;
+    const el = (n) => (n && n.nodeType !== 1 ? n.parentElement : n), D = el(r.startContainer) && el(r.startContainer).closest('.ttl-d');
+    if (!D || D !== (el(r.endContainer) && el(r.endContainer).closest('.ttl-d')) || !D.querySelector('.ttl-auto') || !this.root.contains(D)) return null;
+    const at = (n, o) => { const q = document.createRange(); q.setStart(D, 0); q.setEnd(n, o); return q.toString().length; };
+    return { a: at(r.startContainer, r.startOffset), b: at(r.endContainer, r.endOffset) };
+  },
+  // A composition's words in TeX's own date (compositionend): the page drawn again as it was, the
+  // selection where the composition began or its first change said, and the words written as a key
+  // there writes them (autoDateInput). They went into the body's first paragraph.
+  autoDateCompose(o, data) {
+    this.forceRender = true;
+    this.rebuild();
+    const A = this.root.querySelector('.ttl-d .ttl-auto'), t = A && A.firstChild;
+    if (!t || t.nodeType !== 3) return;
+    const r = document.createRange(), s = getSelection();
+    r.setStart(t, Math.min(o.a, t.length)); r.setEnd(t, Math.min(Math.max(o.a, o.b), t.length));
+    s.removeAllRanges(); s.addRange(r);
+    if (data) this.autoDateInput('insertText', data);
+  },
+  // A press beside TeX's own date, to the right of its last letter or the left of its first, as Word
+  // users put the caret at a line's end: the caret at that end of the date. The browser put it at
+  // the title block's start on some machines (CI's Chromium), and what was typed went into the title.
+  // true where taken (the press's own default is then not wanted).
+  autoDateClick(e) {
+    // (the date's line, or the margin beside it: a press in the page outside any words, at its height)
+    const el = e.target && e.target.closest ? e.target : null, pg = el && el.closest('.page');
+    let D = el && el.closest('.ttl-d');
+    if (!D && pg && !el.closest('span.t, .atom')) D = [...pg.querySelectorAll('.ttl-d')].find((d) => { const q = d.getBoundingClientRect(); return e.clientY >= q.top && e.clientY < q.bottom; }) || null;
+    const A = D && D.querySelector('.ttl-auto'), t = A && A.firstChild;
+    if (!t || t.nodeType !== 3 || !this.root.contains(D)) return false;
+    const b = A.getBoundingClientRect();
+    if (e.clientX > b.left && e.clientX < b.right) return false;
+    this.root.focus({ preventScroll: true });
+    const r = document.createRange(), s = getSelection();
+    r.setStart(t, e.clientX >= b.right ? t.length : 0); r.collapse(true);
+    s.removeAllRanges(); s.addRange(r);
+    return true;
   },
   titleStyleSet(r) {
     if (!r || r.why) { if (r && r.why) this.toast(r.why); return; }

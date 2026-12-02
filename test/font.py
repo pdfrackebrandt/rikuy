@@ -1026,6 +1026,26 @@ def review3(page):
         check('review %s compiles, the PDF reads "%s"' % (name, words), r[0] and (r[1] is None or words in ' '.join(r[1].split())), (r[0], (r[1] or '')[:120], t[t.find('begin{document}'):][:120]))
 
 
+def r6_emptied(page):
+    """(round 6) A deletion never leaves an empty format where the caret will not stand: a selection
+    from plain words to the end of a bold or an italic word, or over a coloured one's words from
+    before it, takes the format with its words. \\textbf{} and \\emph{} stayed for good (the caret was
+    before them, so nothing watched them), an empty box in TeX's PDF. A deletion that starts in the
+    format still leaves it waiting for what is typed next, as Word's (deleted_formats)."""
+    k = page.keyboard
+    T = WRAP('This is \\textbf{very} clear and \\emph{surprising} to \\textcolor{red}{owners} now.')
+    from browser import select_between
+    for label, sel, want in (('from plain words to a bold word\'s end', ('This is', 5, 'very', 4), 'This  clear and \\emph{surprising} to \\textcolor{red}{owners} now.'),
+                             ('to an italic word\'s end', ('clear and', 6, 'surprising', 10), 'This is \\textbf{very} clear  to \\textcolor{red}{owners} now.'),
+                             ('over a coloured word from the space before it to its end', (' to ', 3, 'owners', 6), 'This is \\textbf{very} clear and \\emph{surprising} to now.')):
+        load_doc(page, T); select_between(page, *sel); settle(page, 120); k.press('Delete'); settle(page, 200)
+        check('r6_emptied: Delete over a selection ' + label + ': its format goes with its words, at once', body(page) == want, body(page))
+        k.press('Control+z'); settle(page, 200)
+        check('r6_emptied: one undo gives it back', src(page) == T, body(page))
+    load_doc(page, T); select_between(page, 'very', 0, 'clear and', 9); settle(page, 120); k.press('Delete'); settle(page, 200)
+    check('r6_emptied: from a bold word\'s start, the bold waits at the caret for what is typed', body(page).startswith('This is \\textbf{} \\emph'), body(page))
+
+
 def phone_box(page, sel):
     """The rect of the last element sel matches, the smallest of its controls, and the page's sideways overflow."""
     return page.evaluate("""(sel) => { const all = [...document.querySelectorAll(sel)].filter((x) => x.offsetParent || getComputedStyle(x).position === 'fixed'); const p = all[all.length - 1];
@@ -1222,7 +1242,7 @@ def r2_bare_switch(page):
 
 def run():
     with sync_playwright() as p:
-        fns = (round_trips, keys, colors, sizes, fonts, case_and_clear, painter, autoformat, dialog, page_looks, review, review2, cells, r2, r2_review, enter_formats, r3_join, blank_formats, caret_formats, word_formats, switch_space, deleted_formats, between_words, review3, r2_bare_switch, phones, compiles, r2_compiles)
+        fns = (round_trips, keys, colors, sizes, fonts, case_and_clear, painter, autoformat, dialog, page_looks, review, review2, cells, r2, r2_review, enter_formats, r3_join, blank_formats, caret_formats, word_formats, switch_space, deleted_formats, r6_emptied, between_words, review3, r2_bare_switch, phones, compiles, r2_compiles)
         for fn in [f for f in fns if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]]:
             if fn is phones:
                 phones(p)
