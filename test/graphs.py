@@ -144,6 +144,14 @@ def opening(p):
               g.setAsset(n, new Blob([t.replace(/^(% rikuy-graph: \S+ [0-9a-f]{8} \d+) r\d+\n/, '$1\n')], { type: 'text/plain' })); await g.graphRefresh(); }''')
             first = (asset_text(page, 'graphs/saving.pgf') or '').split('\n', 1)[0]
             check('opening %d: a PDF picture of an earlier writer is drawn again, with this one\'s revision' % w, first.startswith('% rikuy-graph: graphs/saving.html') and first.endswith(' r2'), first)
+        # Insert, Interactive graph: its Insert and Cancel in sight as it opens, whatever the window's
+        # height (on 768 px they were below the dialog's edge, a scroll away)
+        page.evaluate("window.rikuy.selectTab('insert')"); settle(page, 200)
+        page.locator('#rc-insert-interactive-graph').click(); settle(page, 500)
+        r = page.evaluate('''() => { const b = document.getElementById('gd-ok'), q = b.getBoundingClientRect(), e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+          return { bottom: Math.round(q.bottom), h: innerHeight, top: !!e && b.contains(e) }; }''')
+        check('opening %d: the graph dialog\'s Insert button is in sight, on top, as it opens' % w, r['bottom'] <= r['h'] and r['top'], r)
+        page.keyboard.press('Escape'); settle(page, 200)
         check('opening %d: no console errors' % w, not errors, errors[:3])
         browser.close()
 
