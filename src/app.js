@@ -2241,6 +2241,8 @@ class App {
     // (every input but a letter that may wait writes the letters waiting first, before its target
     // ranges are read: Undo from a menu, a system's autocorrect, a gesture come with no key)
     if (!(t === 'insertText' && this.typeQ != null && this.typeQueueable(e.data))) this.typeFlush();
+    // (the date \maketitle prints where the document sets none: src/cmd/styles.js autoDateInput)
+    if (this.autoDateInput && this.autoDateInput(t, e.data)) return;
     switch (t) {
       case 'insertText': case 'insertReplacementText': {
         let data = e.data;
@@ -4319,6 +4321,8 @@ class App {
     const html = dt.getData('text/html') || '';
     const plainOnly = this.plainPaste;
     this.plainPaste = false;
+    // (into the date \maketitle prints where the document sets none: its words, src/cmd/styles.js)
+    if (this.autoDateInput && plain && this.autoDateInput('insertText', plain)) return;
     // a screenshot or an image copied from a page joins the project, as a dropped file does (the
     // paste did nothing at all), under a name of its own: browsers call every pasted image image.png
     // a .docx copied in the file manager and pasted here opens as Open would open it
@@ -4534,8 +4538,11 @@ class App {
   // The paragraph el is in selected whole, from its first word to its last (a formula or a
   // citation at either end with it): a table's cell, a caption or a footnote alone, a paragraph a
   // page cuts with its other part. Not a LaTeX paragraph, whose box is source: the browser's own.
+  // (a line of the title block alone, the title, the subtitle, an author or the date, as each is a
+  // paragraph of Word's title page: the whole block was selected, and the words typed over it
+  // replaced the title and left \author{} empty)
   paraClick(el) {
-    const box = el.closest && el.closest('td, th, .cap, .fn');
+    const box = el.closest && el.closest('td, th, .cap, .fn, .ttl-t, .ttl-s, .ttl-au, .ttl-d');
     const it = el.closest && el.closest('.it');
     let parts;
     if (box && this.root.contains(box)) parts = [box];
@@ -4547,7 +4554,7 @@ class App {
       while (j < all.length - 1 && all[j].classList.contains('split-a')) j++;
       parts = all.slice(i, j + 1);
     }
-    const nodes = parts.flatMap((P) => [...P.querySelectorAll('span.t, .atom')].filter((n) => !n.classList.contains('gh') && !n.parentElement.closest('.atom')));
+    const nodes = parts.flatMap((P) => [...P.querySelectorAll('span.t, .atom, .ttl-auto')].filter((n) => !n.classList.contains('gh') && !n.parentElement.closest('.atom')));
     if (!nodes.length) return false;
     const A = nodes[0], Z = nodes[nodes.length - 1], r = document.createRange();
     if (A.classList.contains('t') && A.firstChild && A.firstChild.nodeType === 3) r.setStart(A.firstChild, 0); else r.setStartBefore(A);

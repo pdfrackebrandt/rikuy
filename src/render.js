@@ -384,6 +384,10 @@ export class Renderer {
         for (const au of it.authors) { const s = document.createElement('span'); s.className = 'ttl-au'; this.inl(au, s); a.appendChild(s); }
         el.appendChild(a);
         if (it.date && it.date.length) { const d = div('ttl-d'); this.inl(it.date, d); el.appendChild(d); }
+        // (TeX's own date takes the caret, a double click's word and a key, as typed words do: shut
+        // to the caret, a click put it after the date, a double click before the title, and the
+        // key went to the author's words)
+        for (const x of el.querySelectorAll('.ttl-auto')) x.removeAttribute('contenteditable');
         A11Y.titleParts(el);
         item.sbEm = 0;
         break;

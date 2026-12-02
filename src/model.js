@@ -2481,7 +2481,9 @@ class Builder {
     }
     if (m.date) {
       if (m.date.a) { date = this.inl(m.date.a.nodes, m.date.ctx, fns); trimInl(date); at(m.date); }
-    } else date = [{ k: 'chr', text: today(this.opts.lang) }];
+    // (TeX's own date where the document sets none: words to edit on the page, src/cmd/styles.js
+    // autoDateInput writes them as \date{...} at the first key)
+    } else date = [{ k: 'chr', text: today(this.opts.lang), cls: 'ttl-auto' }];
     this.thanksMode = false;
     // (what it draws is part of its signature: a \title away from \maketitle is outside the
     // block's range, and the page kept the drawing of the title as it was before a keystroke)

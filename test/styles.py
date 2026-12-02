@@ -1630,9 +1630,46 @@ def r2_heading_join(page):
     check('r2_heading_join: a paragraph with a footnote stays out of the heading, and Backspace says why', src(page) == F and 'footnote' in toast, toast)
 
 
+def r6_title_block(page):
+    """(round 6, a new paper from a blank document) The title block as Word's title page: each line a
+    paragraph of words. The date \\maketitle prints where the document sets none (TeX's \\today) took
+    no caret: Backspace at its end took the author's last letter, a letter typed there joined the
+    author, a double click put the caret before the title, and a triple click anywhere in the block
+    selected the title and the author together, so typing a new title emptied \\author{}. Now a
+    key in the date writes it as \\date{...} with the key's change, one step; a double click
+    selects a word of it; a triple click selects that line alone; Enter there goes below the block."""
+    T = '\\documentclass{article}\n\\title{Rain and Coffee Sales}\n\\author{Ana Torres}\n\\begin{document}\n\n\\maketitle\n\nText.\n\n\\end{document}\n'
+    def at(sel, frac):
+        return page.evaluate('([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width * f, r.top + r.height / 2] }', [sel, frac])
+    def go(sel, frac, clicks=1, dx=0):
+        load_doc(page, T); x, y = at(sel, frac); page.mouse.click(x + dx, y, click_count=clicks); settle(page, 150)
+    go('.ttl-d', 1.0, dx=8); today = page.evaluate("document.querySelector('.ttl-d').textContent"); h0 = page.evaluate('window.rikuy.hist.length')
+    page.keyboard.press('Backspace'); settle(page, 200)
+    check('r6_title_block: Backspace at the end of TeX\'s own date takes its last letter, written as \\date{...}; the author stays',
+          src(page) == T.replace('\\author{Ana Torres}\n', '\\author{Ana Torres}\n\\date{' + today[:-1] + '}\n'), src(page)[:140])
+    check('r6_title_block: one step', page.evaluate('window.rikuy.hist.length') == h0 + 1)
+    check('r6_title_block: the page draws the date so', page.evaluate("document.querySelector('.ttl-d').textContent") == today[:-1], page.evaluate("document.querySelector('.ttl-d').textContent"))
+    page.keyboard.type('7'); settle(page, 200)
+    check('r6_title_block: what is typed next goes on in it', '\\date{' + today[:-1] + '7}' in src(page), src(page)[:140])
+    page.keyboard.press('Control+z'); settle(page, 150); page.keyboard.press('Control+z'); settle(page, 150)
+    check('r6_title_block: undo gives the document back to the byte', src(page) == T, src(page)[:140])
+    go('.ttl-d', 1.0, dx=8); page.keyboard.type('!'); settle(page, 200)
+    check('r6_title_block: a letter typed at the date\'s end joins the date, not the author', '\\author{Ana Torres}\n\\date{' + today + '!}\n' in src(page), src(page)[:140])
+    go('.ttl-d', 0.1, clicks=2); page.keyboard.type('May'); settle(page, 200)
+    check('r6_title_block: a double click selects a word of the date, typing replaces it', '\\date{May ' + today.split(' ', 1)[1] + '}' in src(page) and '\\title{Rain and Coffee Sales}' in src(page), src(page)[:140])
+    go('.ttl-d', 0.5, clicks=3); page.keyboard.type('Spring 2026'); settle(page, 200)
+    check('r6_title_block: a triple click selects the whole date, typing replaces it', src(page) == T.replace('\\author{Ana Torres}\n', '\\author{Ana Torres}\n\\date{Spring 2026}\n'), src(page)[:140])
+    go('.ttl-t', 0.5, clicks=3); page.keyboard.type('New Title'); settle(page, 200)
+    check('r6_title_block: a triple click on the title selects the title alone; the author stays', src(page) == T.replace('Rain and Coffee Sales', 'New Title'), src(page)[:140])
+    go('.ttl-au', 0.5, clicks=3); page.keyboard.press('Delete'); settle(page, 200)
+    check('r6_title_block: a triple click on the author and Delete takes the author alone', '\\title{Rain and Coffee Sales}' in src(page) and '\\author{}' in src(page), src(page)[:140])
+    go('.ttl-d', 1.0, dx=8); page.keyboard.press('Enter'); settle(page, 200); page.keyboard.type('Hi'); settle(page, 200)
+    check('r6_title_block: Enter at the date\'s end starts the text below the title block', src(page) == T.replace('\\maketitle\n\n', '\\maketitle\n\nHi\n\n'), src(page)[40:])
+
+
 def run():
     with sync_playwright() as p:
-        fns = (styles, gallery, gallery_widths, gallery_paging, gallery_keys, quote_style, headings, numbering, environments, many, autoformat, keys_and_boxes, modify, create_and_update, lazy_names, design, tile_menu, big, review, verify, compile_all, r2, r2_compile, r2_review, heading_enter, block_join, item_heading, style_why, review_joins, r2_heading_join, r3_fontspec, r3_beamer)
+        fns = (styles, gallery, gallery_widths, gallery_paging, gallery_keys, quote_style, headings, numbering, environments, many, autoformat, keys_and_boxes, modify, create_and_update, lazy_names, design, tile_menu, big, review, verify, compile_all, r2, r2_compile, r2_review, heading_enter, block_join, item_heading, style_why, review_joins, r2_heading_join, r3_fontspec, r3_beamer, r6_title_block)
         # (the tests that read the tiles see all six: from 1600 px the gallery has room for them)
         wide = (styles, gallery, gallery_keys, quote_style)
         # (names given on the command line run those alone)
