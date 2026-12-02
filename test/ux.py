@@ -147,11 +147,37 @@ def pinch(page, cx, cy, d0, d1, steps=8):
     cdp.detach()
 
 
+def drag2(page, cx, cy, dy, gap=80, steps=10):
+    """Two fingers gap px apart moved dy px together, the distance between them the same."""
+    cdp = page.context.new_cdp_session(page)
+    pts = lambda y: [{'x': cx - gap / 2, 'y': y, 'id': 0}, {'x': cx + gap / 2, 'y': y, 'id': 1}]
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': pts(cy)})
+    for k in range(1, steps + 1):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': pts(cy + dy * k / steps)})
+        # (a finger's moves come a frame apart)
+        page.wait_for_timeout(20)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    cdp.detach()
+
+
 def pinch_zoom(page, w):
-    """A pinch over the pages zooms the document, as Word's phone app and Safari here do: the bars
-    stay as they are, the words between the fingers stay there. Android's browsers send a pinch as
-    touches alone, and the browser zoomed the whole window five times over, bars off the screen."""
+    """A pinch over the pages zooms the document, as Word's phone app and Safari here do, the words
+    between the fingers kept there; Android's browsers send a pinch as touches alone, which nothing
+    in the page heard, so the document's zoom stayed where it was (the browser's own pinch zooms the
+    window, bars and all). Two fingers dragged without pinching scroll the page, as before, and
+    leave the zoom alone: Fit stays Fit, so a phone turned fits the page again."""
     # (the opening document: long enough to scroll at twice the size, as a point kept needs)
+    D = "[document.getElementById('desk').scrollTop, document.getElementById('zoomv').textContent]"
+    page.evaluate("document.getElementById('desk').scrollTop = 600"); settle(page, 200)
+    a = page.evaluate(D)
+    drag2(page, 195, 600, -200); settle(page, 300)
+    b = page.evaluate(D)
+    check(f'two fingers dragged up together: the page scrolls with them, the zoom as it was ({w})', b[0] - a[0] >= 150 and a[1] == b[1], (a, b))
+    vp = page.viewport_size
+    page.set_viewport_size({'width': vp['height'], 'height': vp['width']}); settle(page, 700, full=True)
+    land = page.evaluate(D)[1]
+    page.set_viewport_size(vp); settle(page, 700, full=True)
+    check(f'and Fit stays on: turned to landscape, the page is fitted to the new width ({w})', land != a[1], (a[1], land))
     G = """([x, y]) => { const r = document.caretRangeFromPoint(x, y); return { scale: visualViewport.scale, zoom: document.getElementById('zoomv').textContent, bar: Math.round(document.getElementById('bar').getBoundingClientRect().top),
       at: r && r.startContainer.nodeType === 3 ? r.startContainer.textContent.slice(Math.max(0, r.startOffset - 6), r.startOffset + 6) : null }; }"""
     x, y = page.evaluate("""() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Click anywhere')); s.scrollIntoView({ block: 'center' }); const r = document.createRange();
@@ -160,7 +186,7 @@ def pinch_zoom(page, w):
     pinch(page, x, y, 60, 120); settle(page, 400)
     g1 = page.evaluate(G, [x, y])
     pct = lambda g: int(g['zoom'].rstrip('%'))
-    check(f'two fingers apart over the page: the document zooms, the window does not, the bars stay ({w})', g1['scale'] == 1 and pct(g1) >= pct(g0) * 1.5 and g1['bar'] == 0, (g0, g1))
+    check(f'two fingers apart over the page: the document\'s zoom grows by half or more, the window\'s scale stays 1, the bars at the top ({w})', g1['scale'] == 1 and pct(g1) >= pct(g0) * 1.5 and g1['bar'] == 0, (g0, g1))
     # (the line kept under the fingers: Mobile View cuts its lines again, so the word can move along it)
     dy = page.evaluate("""(y) => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Click anywhere')), i = s.textContent.indexOf('anywhere'), r = document.createRange();
       r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 8); const b = r.getClientRects()[0]; return [Math.round(b.top + b.height / 2 - y), Math.round(b.height)]; }""", y)

@@ -7534,21 +7534,35 @@ class App {
     // Android's browsers send a pinch as two touches alone, no gesture events: over the pages it
     // zooms the document as Safari's does, the point between the fingers kept where it is. The
     // browser's own pinch enlarged the whole window, bars and all, off the screen and blurred
-    // (#desk's touch-action under a finger leaves the browser one finger's panning there)
+    // (#desk's touch-action under a finger leaves the browser one finger's panning there). Two
+    // fingers that only move together pan the page, as before, and leave the zoom (and Fit) alone:
+    // the distance between them must change by a twentieth before it is a pinch. Where the window
+    // itself is zoomed (a pinch on the bars, someone who needs it larger), the browser keeps every
+    // touch, so the window can be brought back (html.vv-zoomed). A live graph's frame takes its own
+    // touches: a pinch begun over one zooms nothing.
     if (!('ongesturestart' in window)) {
-      let t0 = null, traf = 0;
+      let t0 = null, last = null, traf = 0;
+      const vv = window.visualViewport, zoomed = () => !!vv && vv.scale > 1.01;
+      if (vv) { const mark = () => document.documentElement.classList.toggle('vv-zoomed', zoomed()); vv.addEventListener('resize', mark); mark(); }
       const two = (e) => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
       desk.addEventListener('touchstart', (e) => {
-        if (e.touches.length !== 2) { t0 = null; return; }
+        if (e.touches.length !== 2 || zoomed()) { t0 = null; return; }
         const g = two(e), r = this.webOn && this.webOn() && document.caretRangeFromPoint ? document.caretRangeFromPoint(g.x, g.y) : null;
         const A = r && r.startContainer.nodeType === 3 && this.root.contains(r.startContainer) ? posFromDom(r.startContainer, r.startOffset, this.root) : null;
-        t0 = { d: g.d, z: this.prefs.zoom === 'fit' ? this.px / PX_PER_PT : this.prefs.zoom, ch: A && !A.ghost && A.f != null ? A : undefined };
+        t0 = { d: g.d, z: this.prefs.zoom === 'fit' ? this.px / PX_PER_PT : this.prefs.zoom, ch: A && !A.ghost && A.f != null ? A : undefined, pinch: false };
+        last = { x: g.x, y: g.y };
       }, { passive: true });
       desk.addEventListener('touchmove', (e) => {
         if (!t0 || e.touches.length !== 2) return;
         e.preventDefault();
         const g = two(e);
+        // (the point between the fingers moved: the page moves with it, pinching or not)
+        desk.scrollLeft -= g.x - last.x;
+        desk.scrollTop -= g.y - last.y;
+        last = { x: g.x, y: g.y };
         if (!(g.d > 0 && t0.d > 0)) return;
+        if (!t0.pinch && Math.abs(g.d / t0.d - 1) < 0.05) return;
+        t0.pinch = true;
         const z = t0.z * g.d / t0.d, p = { x: g.x, y: g.y, ch: t0.ch };
         cancelAnimationFrame(traf);
         traf = requestAnimationFrame(() => { traf = 0; this.zoomTo(z, p); });
