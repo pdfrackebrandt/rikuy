@@ -194,6 +194,9 @@ export const methods = {
     }
     this.viewSync();
     this.ribbonSync();
+    // (the page's focus as the view leaves it: let go under the PDF view, the caret back where the
+    // page shows again with the focus nowhere; src/app.js pageFocusRule)
+    if (this.pageFocusRule) this.pageFocusRule();
     return true;
   },
 

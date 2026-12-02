@@ -1513,24 +1513,28 @@ class App {
     if (r && r.bottom > foot - 8) this.desk.scrollTop += r.bottom - foot + r.height + 8;
   }
 
-  // The page, with the focus, covered by what a press opened (a pane across a phone's screen, the
-  // PDF view): it lets the focus go, so the on-screen keyboard goes down and what is typed goes into
-  // no hidden words. Looked at where the caret is (the page's middle where it is out of sight),
-  // once drawn and once a pane's slide is over; a note or a menu over it covers nothing.
-  pageCoveredSoon() {
-    const look = () => {
-      const R = this.root;
-      if (document.activeElement !== R) return;
-      const s = getSelection(), D = this.desk.getBoundingClientRect();
-      const r = s.rangeCount && R.contains(s.anchorNode) ? s.getRangeAt(0).getBoundingClientRect() : null;
-      const seen = r && r.height && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.left < innerWidth;
-      const x = seen ? r.left + 1 : D.left + D.width / 2, y = seen ? r.top + r.height / 2 : D.top + D.height / 2;
-      const el = D.width && D.height ? document.elementFromPoint(x, y) : null;
-      if (el && (this.desk.contains(el) || el.closest('#toast, .pop, #bubble'))) return;
-      R.blur();
-    };
-    requestAnimationFrame(() => requestAnimationFrame(look));
-    setTimeout(look, 450);
+  // Whether a pane or a view covers the page, as the code that opens it says: the PDF view (Read
+  // Mode) or the LaTeX view, or on a narrow window (860 px, app.css) the side panel, the source or the PDF pane, laid
+  // over it (body.nav-on, src-on, pdf-on). Never a guess from where the caret is drawn: a caret
+  // scrolled behind the ribbon read as covered, and the next keys were lost.
+  pageCovered() {
+    const b = document.body.classList;
+    return this.view === 'pdf' || this.view === 'latex' || (matchMedia('(max-width: 860px)').matches && (b.contains('nav-on') || b.contains('src-on') || b.contains('pdf-on')));
+  }
+  // The page's focus after a press round it or a view chosen (SHELL, setView): covered, the page
+  // lets the focus go, so the on-screen keyboard goes down and no key types into words no one
+  // sees; shown again with the focus nowhere (the body), on a computer the caret comes back where
+  // it was (after the PDF view, Print Layout left the keys typing into nothing)
+  pageFocusRule() {
+    const R = this.root, a = document.activeElement;
+    if (this.pageCovered()) { if (a === R) R.blur(); return; }
+    if ((!a || a === document.body) && !this.pop && !document.body.classList.contains('file-open') && !matchMedia('(pointer: coarse)').matches) this.ribbonBack();
+  }
+  // (once the press's own work has run, and again once what it did asynchronously, a view's
+  // change, has: the state is the code's, not the screen's)
+  pageFocusSoon() {
+    setTimeout(() => this.pageFocusRule(), 0);
+    setTimeout(() => this.pageFocusRule(), 450);
   }
 
   // ---- edits & history ----------------------------------------------------------
@@ -1909,11 +1913,11 @@ class App {
     // button went or kept it, and the words typed next went nowhere. What a button opens takes the
     // focus itself (Share's and Help's fields, a menu's first item); the search box is no button.
     // Where what it opened covers the page (a pane on a phone, the PDF view), the page lets the
-    // focus go (pageCovered): the keyboard goes down, and no key types into words no one sees.
+    // focus go, and where it shows the page again the caret comes back (pageFocusRule).
     const SHELL = '#bar, #status, #toast, #nav .nav-tabs, #pdfpane .pdf-bar';
     const shellButton = (e) => { const b = e.target && e.target.closest ? e.target.closest('button') : null; return b && b.closest(SHELL) ? b : null; };
     document.addEventListener('mousedown', (e) => { if (shellButton(e)) e.preventDefault(); }, true);
-    document.addEventListener('click', (e) => { if (shellButton(e) || (e.target && e.target.closest && e.target.closest('#ribbon button'))) this.pageCoveredSoon(); });
+    document.addEventListener('click', (e) => { if (shellButton(e) || (e.target && e.target.closest && e.target.closest('#ribbon button'))) this.pageFocusSoon(); });
     // the status line scrolls when it is wider than the window; the fades follow the cut edges
     const stBar = $('#status');
     if (stBar) {

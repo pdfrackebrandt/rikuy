@@ -104,6 +104,31 @@ def dialogs_give_the_caret_back(page, w):
             ('the PDF\'s close', cl('#pdf-x'), None, None), ('Track Changes in the status bar', cl('#st-track'), None, cl('#st-track')),
             ('Page in the status bar', cl('#sv-page'), None, None), ('a note\'s button', cl('#toast button'), note, None)):
         mid(name, press, prep, after)
+    # "Covered" is a state the code that covers the page sets (the PDF view; a pane over a narrow
+    # window), never where the caret is drawn: with its line scrolled behind the ribbon, a press on
+    # Show marks, Format Painter or Save blurred the page and the next key was lost
+    many = '\\documentclass{article}\n\\begin{document}\n' + '\n\n'.join('Paragraph %d has some words in it.' % k for k in range(40)) + '\n\\end{document}\n'
+    for name, el in (('Show marks', '#rc-show-marks'), ('Format Painter', '#rc-format-painter'), ('Save', '#qat-save')):
+        load_doc(page, many); open_tab(page, 'Home')
+        click_text(page, 'Paragraph 12 has', 4)
+        page.evaluate("(() => { const d = document.getElementById('desk'), r = getSelection().getRangeAt(0).getBoundingClientRect(); d.scrollTop += r.top - d.getBoundingClientRect().top + 30; })()"); settle(page, 300)
+        page.click(el); settle(page, 600)
+        if el == '#rc-format-painter': page.keyboard.press('Escape'); settle(page, 150)
+        page.keyboard.type('Q'); settle(page, 250)
+        check(f'the caret\'s line behind the ribbon, {name} pressed: the next key types at the caret ({w})', 'ParaQgraph 12 has' in src(page), (page.evaluate("document.activeElement.id || document.activeElement.tagName"), [l for l in src(page).splitlines() if 'Q' in l][:1]))
+        if el == '#rc-show-marks': page.click(el); settle(page, 200)
+    # After the PDF view the page takes the focus back where it shows again, the caret at the place
+    # read (Page, LaTeX and PDF at the same place): Read Mode then Print Layout, the status bar's PDF
+    # then Page. The keys typed then went into nothing
+    for name, a, b in (('Read Mode, then Print Layout', '#rw-read', '#rw-print'), ('the status bar\'s PDF, then Page', '#sv-pdf', '#sv-page')):
+        load_doc(page, DOC); click_text(page, 'Second paragraph', 3)
+        if a.startswith('#rw'): open_tab(page, 'View')
+        page.click(a); settle(page, 800, full=True)
+        covered = page.evaluate("document.activeElement.id") != 'pages'
+        # (typed at once, as a person does)
+        page.click(b); page.keyboard.type('Q'); settle(page, 1000, full=True)
+        check(f'{name}: the page let the focus go under the PDF view, and the next key types on the page after ({w})', covered and page.evaluate("document.activeElement.id") == 'pages' and src(page).count('Q') == DOC.count('Q') + 1, (covered, page.evaluate("document.activeElement.id || document.activeElement.tagName"), src(page)[-80:]))
+    open_tab(page, 'Home')
     # A button of the title bar that opens nothing leaves the caret where it was, as the ribbon's
     # and the status bar's do: Word's Save keeps the document typing. After a click on Save the
     # next keys went to the button, and the words typed were lost.
