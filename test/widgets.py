@@ -227,6 +227,14 @@ try:
         check('the widget is a text file of the project, the fallback a figure', page.evaluate("typeof window.rikuy.files.get('widgets/clt.html') === 'string' && window.rikuy.assetBlobs.has('figures/clt.png') && !window.rikuy.extra.has('widgets/clt.html')"))
         g = page.evaluate("""() => { const s = document.querySelector('.w-live'); const i = s && s.querySelector('img'); return { gated: s.classList.contains('gated'), img: !!(i && i.complete && i.naturalWidth), frames: document.querySelectorAll('#wlayer iframe').length, run: document.querySelectorAll('#wlayer .w-run').length }; }""")
         check('from a .zip the widget waits: its fallback shows, with a Run button and no frame', g['gated'] and g['img'] and g['frames'] == 0 and g['run'] == 1, g)
+        # a width option sizes the waiting box as it sizes the running one and TeX's picture: the
+        # sample's graph (width=0.48\\linewidth) in a shared copy showed at the whole line's width
+        page.evaluate("(c) => { const g = window.rikuy; g.files.set('main.tex', g.files.get('main.tex').replace(c, c.replace('width=\\\\textwidth', 'width=0.5\\\\linewidth'))); g.forceRender = true; g.rebuild(); }", CMD)
+        settle(page, 300)
+        ratio = page.evaluate("() => { const s = document.querySelector('.w-live.gated'); return s ? s.getBoundingClientRect().width / s.parentElement.getBoundingClientRect().width : null; }")
+        check('a waiting live figure with width=0.5\\linewidth is half the line wide, as it is running and in the PDF', ratio and abs(ratio - 0.5) < 0.02, ratio)
+        page.evaluate("(c) => { const g = window.rikuy; g.files.set('main.tex', g.files.get('main.tex').replace(c.replace('width=\\\\textwidth', 'width=0.5\\\\linewidth'), c)); g.forceRender = true; g.rebuild(); }", CMD)
+        settle(page, 300)
         check('the pages hold that fallback at the height it is drawn, once it has loaded', measured(page), page.evaluate("window.rikuy.items.map((it) => [it.kind, Math.round(it.h), Math.round(it.el.getBoundingClientRect().height)])"))
         bb = page.locator('.w-live.gated img').bounding_box()
         page.mouse.click(bb['x'] + bb['width'] * 0.3, bb['y'] + bb['height'] * 0.3)

@@ -1141,6 +1141,10 @@ export class Renderer {
           s.classList.add('w-live', 'gated');
           s.dataset.w = x.wfile + ':' + x.wsig;
           s.dataset.wf = x.wfile;
+          // (its width option sizes it as it sizes the running figure and TeX's picture: a shared
+          // copy's graph at 0.48\linewidth showed at the whole line's width, twice as wide)
+          const gw = imgWidth(x.opts);
+          if (gw) { s.style.width = gw; s.style.marginInline = 'auto'; }
           if (fb) { const img = document.createElement('img'); img.src = fb; img.alt = x.fallback; s.appendChild(img); }
           else {
             s.classList.add('img-missing');
