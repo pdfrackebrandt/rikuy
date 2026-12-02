@@ -317,6 +317,11 @@ def help_tab(page):
     dlg.get_by_role('button', name='Open Learn Rikuy', exact=True).click(); until(page, TOUR_IN, timeout=1500); settle(page, 1500, full=True)
     st = ev(page, "(() => { const g = window.rikuy; return { name: g.name, files: [...g.files.keys()].sort(), assets: [...g.assetBlobs.keys()], frames: document.querySelectorAll('.wlayer iframe').length }; })()")
     check('Learn Rikuy opens a document of its own: main.tex, rikuy.sty, the widget and its picture', st['name'].startswith('Learn Rikuy') and st['files'] == ['main.tex', 'rikuy.sty', 'widgets/wave.html'] and st['assets'] == ['figures/wave.pdf'], st)
+    # its name to type over selected, as a template's placeholder is: what is typed first replaces
+    # it. It read "Click here and type your name", and the click put the caret inside those words
+    page.keyboard.type('Ada'); settle(page, 300)
+    check('Learn Rikuy opens with its name to type over selected: the first keys typed replace it', '\\author{Ada}' in src(page), [l for l in src(page).splitlines() if 'Ada' in l or 'author' in l][:2])
+    page.keyboard.press('Control+z'); settle(page, 300)
     until(page, "() => document.querySelectorAll('.wlayer iframe').length === 1", timeout=1500); settle(page, 1500, full=True)
     check('its live graph runs on the page', ev(page, "document.querySelectorAll('.wlayer iframe').length") == 1)
     pdf = ev(page, "(async () => { const b = await window.rikuy.assetBlobs.get('figures/wave.pdf').arrayBuffer(); return new TextDecoder().decode(b); })()")
