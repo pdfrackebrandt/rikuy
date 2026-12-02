@@ -82,6 +82,28 @@ def dialogs_give_the_caret_back(page, w):
         page.locator('body > .pop button', has_text=button).first.click(); settle(page, 300)
         page.keyboard.type('Q'); settle(page, 250)
         check(f'{cmd} closed with {button}: the next key types at the caret it opened on ({w})', opened and not dialog_open(page) and 'SecQond paragraph' in src(page), (page.evaluate("document.activeElement.id"), src(page)[-60:]))
+    # One rule for every button round the page that acts and opens nothing to type in (src/app.js
+    # SHELL): pressed in the middle of typing, the next keys land at the caret. A note's button,
+    # the side panel's tabs and close and the PDF's close took the focus, and the words went nowhere
+    def mid(name, press, prep=None, after=None):
+        load_doc(page, DOC); click_text(page, 'Second paragraph', 3)
+        if prep: prep(); settle(page, 400)
+        page.keyboard.type('ab'); settle(page, 150)
+        press(); settle(page, 500)
+        page.keyboard.type('cd'); settle(page, 250)
+        check(f'pressed in the middle of typing, {name}: the next keys land at the caret ({w})', 'Secabcdond paragraph' in src(page), (page.evaluate("document.activeElement.id || document.activeElement.tagName"), src(page)[-60:]))
+        if after: after(); settle(page, 400)
+    cl = lambda sel: (lambda: page.click(sel))
+    note = lambda: page.evaluate("window.rikuy.toast('A note with a button.', 8000, { label: 'Do it', fn: () => {} })")
+    for name, press, prep, after in (
+            ('Save', cl('#qat-save'), None, None), ('the side panel button', cl('#b-nav'), None, cl('#b-nav')),
+            ('the side panel\'s Problems tab', cl('#nt-problems'), cl('#b-nav'), None), ('its Review tab', cl('#nt-changes'), None, None),
+            ('its Git tab', cl('#nt-git'), None, None), ('its Outline tab', cl('#nt-outline'), None, None), ('its close', cl('#nav-close'), None, None),
+            ('Comments', cl('#b-comments'), None, cl('#b-comments')), ('Zoom out', cl('#b-zout'), None, None), ('the zoom', cl('#zoomv'), None, None),
+            ('Zoom in', cl('#b-zin'), None, None), ('Source', cl('#b-src'), None, cl('#b-src')), ('Preview', cl('#b-pdf'), None, None),
+            ('the PDF\'s close', cl('#pdf-x'), None, None), ('Track Changes in the status bar', cl('#st-track'), None, cl('#st-track')),
+            ('Page in the status bar', cl('#sv-page'), None, None), ('a note\'s button', cl('#toast button'), note, None)):
+        mid(name, press, prep, after)
     # A button of the title bar that opens nothing leaves the caret where it was, as the ribbon's
     # and the status bar's do: Word's Save keeps the document typing. After a click on Save the
     # next keys went to the button, and the words typed were lost.
@@ -107,6 +129,16 @@ def phone_dialogs(page, w):
     run_cmd(page, 'font-dialog')
     page.keyboard.press('Escape'); settle(page, 200)
     check(f'on a phone, a dialog opened with the keyboard down leaves it down ({w})', page.evaluate("document.activeElement.id") != 'pages')
+    # a tap on Preview or the side panel's button while typing: what it opens covers the page, so the
+    # page lets the focus go (the keyboard goes down) and what is typed next edits no hidden words
+    for name, el, back in (('Preview', '#b-pdf', '#pdf-x'), ('the side panel button', '#b-nav', '#nav-close')):
+        load_doc(page, DOC)
+        click_text(page, 'Second paragraph', 3)
+        before = src(page)
+        tap(page, page.locator(el), 600)
+        page.keyboard.type('hidden'); settle(page, 300)
+        check(f'on a phone, {name} tapped while typing covers the page: it loses the focus, nothing typed into it ({w})', page.evaluate("document.activeElement.id") != 'pages' and src(page) == before, (page.evaluate("document.activeElement.id"), src(page)[-60:]))
+        if page.locator(back).is_visible(): tap(page, page.locator(back), 400)
 
 
 def first_visit(page, w):

@@ -262,6 +262,13 @@ def view_tab(page):
     c = on()
     check('and Draft chosen from Outline leaves it too', c[0] is False and c[2] is False and 'pg-draft' in ev(page, 'document.body.className'), c)
     page.get_by_role('button', name='Print Layout', exact=True).click(); settle(page, 400, full=True)
+    page.get_by_role('button', name='Outline', exact=True).click(); settle(page, 400, full=True)
+    sv = lambda: ev(page, "document.getElementById('sv-page').getAttribute('aria-pressed')")
+    a = sv()
+    page.click('#sv-page'); settle(page, 400, full=True)
+    d = on()
+    check('the status bar\'s Page leaves Outline too (not pressed while it is on)', a == 'false' and d == [False, True, False] and sv() == 'true', (a, d, sv()))
+    page.get_by_role('button', name='Print Layout', exact=True).click(); settle(page, 400, full=True)
     px0 = ev(page, 'window.rikuy.px')
     page.get_by_role('button', name='Side to Side', exact=True).click(); settle(page, 500, full=True)
     r = ev(page, "(() => { const p = [...document.querySelectorAll('.page')]; const a = p[0].getBoundingClientRect(), b = p[1].getBoundingClientRect(); return [Math.round(a.top - b.top), b.left > a.right]; })()")
@@ -311,6 +318,14 @@ def view_tab(page):
     page.keyboard.type('Q'); settle(page, 300)
     check('the zoom slider dragged by the mouse: the next key types at the caret', 'ParQagraph 3' in src(page) and len(src(page)) == len(before) + 1, (ev(page, 'document.activeElement.id'), [l for l in src(page).splitlines() if 'Q' in l][:1]))
     page.keyboard.press('Control+z'); settle(page, 200)
+    # a press on its thumb that moves nothing gives it back too: the next arrow moves the caret, the
+    # zoom stays (the arrow zoomed, and only then gave the caret back)
+    click_text(page, 'Paragraph 3', 3)
+    z0 = ev(page, "document.getElementById('st-zoomv').textContent")
+    t = ev(page, "(() => { const s = document.getElementById('st-zoom'), r = s.getBoundingClientRect(), k = (s.value - s.min) / (s.max - s.min); return [r.left + 7 + (r.width - 14) * k, r.top + r.height / 2]; })()")
+    page.mouse.click(t[0], t[1]); settle(page, 300, full=True)
+    page.keyboard.press('ArrowRight'); page.keyboard.press('ArrowRight'); settle(page, 300, full=True)
+    check('a press on the zoom slider that moves nothing: the arrows then move the caret, the zoom stays', ev(page, "document.getElementById('st-zoomv').textContent") == z0 and ev(page, 'document.activeElement.id') == 'pages', (z0, ev(page, "document.getElementById('st-zoomv').textContent"), ev(page, 'document.activeElement.id')))
     page.get_by_role('button', name='Page width', exact=True).click()
 
 

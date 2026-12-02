@@ -50,11 +50,11 @@ register(
 
   // ---- the status bar: Page · LaTeX · PDF, and the zoom slider (Word's view buttons and slider)
   { id: 'view-page', name: 'Page view', el: 'sv-page', static: true, place: 'status', kind: 'toggle', title: 'Page: the typeset page you type on, at the same place', synonyms: ['Print Layout', 'Typeset page', 'Editing view'],
-    when: always, on: viewIs('page'), run: (app) => app.setView('page'), sync: (app) => app.viewSync() },
+    when: always, on: (app) => viewIs('page')(app) && !app.outlineView, run: (app) => { leaveOutline(app); app.setView('page'); }, sync: (app) => app.viewSync() },
   { id: 'view-latex', name: 'LaTeX view', el: 'sv-latex', static: true, place: 'status', kind: 'toggle', title: 'LaTeX: the source across the window, the caret at the same place', synonyms: ['Source view', 'Code view', 'LaTeX Mode'],
-    when: always, on: viewIs('latex'), run: (app) => app.setView('latex') },
+    when: always, on: viewIs('latex'), run: (app) => { leaveOutline(app); app.setView('latex'); } },
   { id: 'view-pdf', name: 'PDF view', el: 'sv-pdf', static: true, place: 'status', kind: 'toggle', title: 'PDF: TeX\'s PDF across the window, at the same place', synonyms: ['Read Mode', 'Reading view', 'PDF preview'],
-    when: always, on: viewIs('pdf'), run: (app) => app.setView('pdf') },
+    when: always, on: viewIs('pdf'), run: (app) => { leaveOutline(app); app.setView('pdf'); } },
   // Mobile View, as Word's phone app has it: Web Layout's reflowed text at a size to read, the
   // default on a window under 700 px; off is Print Layout, TeX's pages. One tap in the status bar,
   // remembered on this device (prefs.narrowWeb, apart from a wide window's Web Layout)
@@ -212,7 +212,8 @@ export const methods = {
 
   viewSync() {
     const v = this.view || 'page';
-    for (const k of VIEWS) { const b = $('#sv-' + k); if (b) setAttr(b, 'aria-pressed', k === v ? 'true' : 'false'); }
+    // (in the Outline view no view of the status bar is pressed, as in Word's)
+    for (const k of VIEWS) { const b = $('#sv-' + k); if (b) setAttr(b, 'aria-pressed', k === v && !(k === 'page' && this.outlineView) ? 'true' : 'false'); }
     const m = $('#sv-mobile');
     if (m) setAttr(m, 'aria-pressed', v === 'page' && this.webOn() ? 'true' : 'false');
     this.zoomShow();
@@ -675,11 +676,11 @@ onInstall((app) => {
     clearTimeout(sideT); sideT = setTimeout(() => { if (cls().contains('pg-side')) app.fitSide(true); }, 120);
   }).observe(app.desk);
   const mv = $('#sv-mobile');
-  if (mv) { mv.addEventListener('mousedown', (e) => e.preventDefault()); mv.addEventListener('click', () => app.runCommand('mobile-view')); }
+  // (a press on these leaves the caret where it was: the status bar's rule, src/app.js SHELL)
+  if (mv) mv.addEventListener('click', () => app.runCommand('mobile-view'));
   for (const k of VIEWS) {
     const b = $('#sv-' + k);
     if (!b) continue;
-    b.addEventListener('mousedown', (e) => e.preventDefault());
     b.addEventListener('click', () => app.runCommand('view-' + k));
     // the arrows move between the three, as in a set of tabs
     b.addEventListener('keydown', (e) => {
@@ -692,16 +693,18 @@ onInstall((app) => {
   const s = $('#st-zoom');
   if (s) {
     s.addEventListener('input', () => { $('#st-zoomv').textContent = s.value + '%'; app.zoomSlide = s.value; clearTimeout(app.zoomSlideT); app.zoomSlideT = setTimeout(() => app.runCommand('zoom-slider', +app.zoomSlide), 60); });
-    // dragged with the mouse, it gives the caret back once let go, as Word's zoom slider never
-    // takes it: the keys typed next went to the slider, and the arrows zoomed instead of moving
-    // the caret. (From the keyboard it keeps the focus, for the next arrow.)
-    let dragged = false;
-    s.addEventListener('pointerdown', (e) => { dragged = e.pointerType === 'mouse'; });
-    s.addEventListener('change', () => { if (dragged && document.activeElement === s) { dragged = false; app.ribbonBack(); } });
+    // pressed or dragged with the mouse, it gives the caret back once let go, as Word's zoom slider
+    // never takes it: the keys typed next went to the slider, and the arrows zoomed instead of
+    // moving the caret. (From the keyboard it keeps the focus, for the next arrow: a press that
+    // moved nothing armed the give back for the next key's change)
+    s.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      addEventListener('pointerup', () => setTimeout(() => { if (document.activeElement === s) app.ribbonBack(); }, 0), { once: true, capture: true });
+    });
     $('#st-zoomv').addEventListener('click', () => app.runCommand('zoom-level'));
   }
   const ux = $('#b-undo-x');
-  if (ux) { ux.addEventListener('mousedown', (e) => e.preventDefault()); ux.addEventListener('click', () => app.runCommand('undo-options')); }
+  if (ux) ux.addEventListener('click', () => app.runCommand('undo-options'));
   const fx = $('#focus-x');
   if (fx) fx.addEventListener('click', () => app.runCommand('focus'));
   // Esc: out of a block shown as LaTeX (the caret's), else out of Focus

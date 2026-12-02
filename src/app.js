@@ -1513,6 +1513,26 @@ class App {
     if (r && r.bottom > foot - 8) this.desk.scrollTop += r.bottom - foot + r.height + 8;
   }
 
+  // The page, with the focus, covered by what a press opened (a pane across a phone's screen, the
+  // PDF view): it lets the focus go, so the on-screen keyboard goes down and what is typed goes into
+  // no hidden words. Looked at where the caret is (the page's middle where it is out of sight),
+  // once drawn and once a pane's slide is over; a note or a menu over it covers nothing.
+  pageCoveredSoon() {
+    const look = () => {
+      const R = this.root;
+      if (document.activeElement !== R) return;
+      const s = getSelection(), D = this.desk.getBoundingClientRect();
+      const r = s.rangeCount && R.contains(s.anchorNode) ? s.getRangeAt(0).getBoundingClientRect() : null;
+      const seen = r && r.height && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.left < innerWidth;
+      const x = seen ? r.left + 1 : D.left + D.width / 2, y = seen ? r.top + r.height / 2 : D.top + D.height / 2;
+      const el = D.width && D.height ? document.elementFromPoint(x, y) : null;
+      if (el && (this.desk.contains(el) || el.closest('#toast, .pop, #bubble'))) return;
+      R.blur();
+    };
+    requestAnimationFrame(() => requestAnimationFrame(look));
+    setTimeout(look, 450);
+  }
+
   // ---- edits & history ----------------------------------------------------------
   // blobs: pictures the same step puts in the project ([{ name, blob }], an interactive graph's
   // picture for the PDF): one undo takes them out again with the text, or back to what they were
@@ -1882,14 +1902,18 @@ class App {
     quiet();
     // a click on the word count opens Word Count, as in Word
     $('#st-words').addEventListener('click', () => this.runCommand('word-count'));
-    // a press on a button of the status bar leaves the page its focus, as the ribbon's do: the
-    // dialog it opens (Word Count, Go To) gives the caret back when it closes
-    $('#status').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
-    // (and the title bar's: Word's Save, its zoom and its panes' buttons leave the caret typing
-    // where it was. A press on Save took the focus, and the words typed next went nowhere; a phone's
-    // keyboard went down after the zoom button. What a button opens takes the focus itself: Share's
-    // and Help's fields, a menu's first item, the search box, which is no button)
-    $('#bar').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+    // One rule for the buttons round the page (SHELL: the title bar, the status bar, a note's,
+    // the side panel's tabs and close, the PDF's bar), as for the ribbon's (src/ribbon/tabs.js): a
+    // press leaves the focus where it was, so the caret types on where it stood, as Word's never take
+    // it. A press on Save, a note's Stop automatic lists or the panel's close took the focus, the
+    // button went or kept it, and the words typed next went nowhere. What a button opens takes the
+    // focus itself (Share's and Help's fields, a menu's first item); the search box is no button.
+    // Where what it opened covers the page (a pane on a phone, the PDF view), the page lets the
+    // focus go (pageCovered): the keyboard goes down, and no key types into words no one sees.
+    const SHELL = '#bar, #status, #toast, #nav .nav-tabs, #pdfpane .pdf-bar';
+    const shellButton = (e) => { const b = e.target && e.target.closest ? e.target.closest('button') : null; return b && b.closest(SHELL) ? b : null; };
+    document.addEventListener('mousedown', (e) => { if (shellButton(e)) e.preventDefault(); }, true);
+    document.addEventListener('click', (e) => { if (shellButton(e) || (e.target && e.target.closest && e.target.closest('#ribbon button'))) this.pageCoveredSoon(); });
     // the status line scrolls when it is wider than the window; the fades follow the cut edges
     const stBar = $('#status');
     if (stBar) {
