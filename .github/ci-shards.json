@@ -144,7 +144,7 @@
    "commands": [
     {"name": "The ribbon (styles, lists, inserting, the three downloads)", "argv": ["python3", "ribbon.py"], "p95": 112.5, "n": 5},
     {"name": "Spelling (Hunspell in its worker, only prose marked, suggestions, Ignore, Add to Dictionary, languages, the Spelling pane, phones)", "argv": ["python3", "spell.py"], "p95": 73.1, "n": 5},
-    {"name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)", "argv": ["python3", "ux.py", "bar_room", "tooltips", "text_spacing", "menus", "focus_rules", "place_kept", "pane_room", "wide_print", "sample_spelling", "doc_name", "dialogs", "phone_dialogs", "box_tab", "math_selection"], "p95": 135.0, "n": 5},
+    {"name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)", "argv": ["python3", "ux.py", "bar_room", "tooltips", "text_spacing", "menus", "focus_rules", "place_kept", "pane_room", "wide_print", "sample_spelling", "doc_name", "dialogs", "phone_dialogs", "box_tab", "math_selection", "sticky_hover", "place_relayout", "nav_drawer", "bubble_touch", "pinch_zoom"], "p95": 200.0, "n": 5},
     {"name": "Paste from Word, Google Docs, web pages and chat assistants", "argv": ["python3", "paste.py"], "p95": 31.4, "n": 5},
     {"name": "Objects formatted after they are in (Shape Format, Chart Design and Format, SmartArt Design and Format, picture tools, Arrange, Selection Pane, phones)", "argv": ["python3", "objects.py", "shapes", "charts", "smart", "menus", "pictures", "arrange", "selpane", "phones", "pictures_unloaded", "pictures_phone"], "p95": 132.2, "n": 5}
    ]

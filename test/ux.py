@@ -88,6 +88,207 @@ def phone_dialogs(page, w):
     check(f'on a phone, a dialog opened with the keyboard down leaves it down ({w})', page.evaluate("document.activeElement.id") != 'pages')
 
 
+# every rule of the page's own styles (src/app.css) with a :hover that is not inside @media (hover: hover)
+LOOSE_HOVER = """() => { const out = [];
+  const walk = (rules, hov) => { for (const r of rules) {
+    if (r.cssRules && r.conditionText !== undefined) walk(r.cssRules, hov || /\\(hover:\\s*hover\\)/.test(r.conditionText));
+    else if (r.selectorText && /:hover/.test(r.selectorText.replace(/:not\\(:hover\\)/g, '')) && !hov) out.push(r.selectorText); } };
+  for (const s of document.styleSheets) if (s.ownerNode && s.ownerNode.textContent.includes('.rb-tab')) walk(s.cssRules, false);
+  return out; }"""
+
+
+def sticky_hover(page, w):
+    """A finger has no hover, but a phone's browser keeps :hover on what was tapped last until
+    another tap: a hover style stayed drawn after the tap, so Bold tapped off still looked on, and
+    Undo greyed out kept a grey square. Every :hover style is for a pointer that hovers alone."""
+    loose = page.evaluate(LOOSE_HOVER)
+    check(f'every :hover style of the page is inside @media (hover: hover) ({w})', not loose, loose[:6])
+    load_doc(page, DOC); settle(page, 300)
+    select_text(page, 'bold word'); settle(page, 200)
+    bg = "getComputedStyle(document.getElementById('rb-b')).backgroundColor"
+    off = page.evaluate(bg)
+    tap(page, page.locator('#rb-b'), 250)
+    on = page.evaluate(bg)
+    tap(page, page.locator('#rb-b'), 250)
+    again = page.evaluate(bg)
+    check(f'Bold tapped on and off again: the button looks off again, as before the first tap ({w})', '\\textbf{' not in src(page) and on != off and again == off, (off, on, again, src(page)[-80:]))
+    tap(page, page.locator('#b-undo'), 250)
+    tap(page, page.locator('#b-undo'), 250)
+    g = page.evaluate("[document.getElementById('b-undo').disabled, getComputedStyle(document.getElementById('b-undo')).backgroundColor]")
+    check(f'Undo tapped until there is nothing to undo: greyed out, no square left drawn round it ({w})', g[0] and g[1] == 'rgba(0, 0, 0, 0)', g)
+
+
+def bubble_touch(page, w):
+    """A word selected by a finger (a double tap) shows the bubble over it: every button a 44 px
+    target, as the phone's ribbon row has them, inside the screen, and Bold by a tap there."""
+    load_doc(page, DOC); settle(page, 300)
+    x, y = page.evaluate("""() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Second paragraph')); s.scrollIntoView({ block: 'center' });
+      const i = s.textContent.indexOf('Second') + 2, r = document.createRange(); r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 1); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }""")
+    # (two taps on one word inside the double tap time: the time is what makes them one double tap)
+    page.touchscreen.tap(x, y); page.wait_for_timeout(80); page.touchscreen.tap(x, y); settle(page, 400)
+    g = page.evaluate("""() => { const b = document.getElementById('bubble'), r = b.getBoundingClientRect();
+      return { sel: getSelection().toString(), shown: !b.hidden, inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0,
+               small: [...b.querySelectorAll('button')].filter((e) => e.checkVisibility()).map((e) => [e.getAttribute('aria-label'), Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)]).filter((t) => t[1] < 44 || t[2] < 44) }; }""")
+    check(f'a double tap selects the word and shows the bubble, its buttons 44 px targets inside the screen ({w})', g['sel'] == 'Second' and g['shown'] and g['inside'] and not g['small'], g)
+    tap(page, page.locator('#bubble button[aria-label="Bold selection"]'), 250)
+    check(f'Bold by a tap on the bubble ({w})', '\\textbf{Second}' in src(page), src(page)[-80:])
+    # (the copy on claude.ai has Ask Claude in it too, body.has-ai: on a 320 px screen it fits)
+    vp = page.viewport_size
+    page.set_viewport_size({'width': 320, 'height': vp['height']}); page.evaluate("document.body.classList.add('has-ai')"); settle(page, 300, full=True)
+    x, y = page.evaluate("""() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('paragraph here')); s.scrollIntoView({ block: 'center' });
+      const i = s.textContent.indexOf('paragraph') + 2, r = document.createRange(); r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 1); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }""")
+    page.touchscreen.tap(x, y); page.wait_for_timeout(80); page.touchscreen.tap(x, y); settle(page, 400)
+    g = page.evaluate("""() => { const b = document.getElementById('bubble'), r = b.getBoundingClientRect(); return { shown: !b.hidden, n: [...b.querySelectorAll('button')].filter((e) => e.checkVisibility()).length, left: Math.round(r.left), right: Math.round(r.right), w: innerWidth }; }""")
+    check(f'at 320 px with Ask Claude, the bubble inside the screen ({w})', g['shown'] and g['n'] >= 6 and g['left'] >= 0 and g['right'] <= g['w'], g)
+    page.evaluate("document.body.classList.remove('has-ai')"); page.set_viewport_size(vp); settle(page, 300, full=True)
+
+
+def pinch(page, cx, cy, d0, d1, steps=8):
+    """Two fingers on the screen moved apart (d0 to d1 px) or together, through the browser's own input."""
+    cdp = page.context.new_cdp_session(page)
+    pts = lambda d: [{'x': cx - d / 2, 'y': cy, 'id': 0}, {'x': cx + d / 2, 'y': cy, 'id': 1}]
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': pts(d0)})
+    for k in range(1, steps + 1):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': pts(d0 + (d1 - d0) * k / steps)})
+        # (a finger's moves come a frame apart)
+        page.wait_for_timeout(20)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    cdp.detach()
+
+
+def drag2(page, cx, cy, dy, gap=80, steps=10, gap1=None):
+    """Two fingers gap px apart moved dy px together, the distance between them the same (or going
+    to gap1 px on the way, as two fingers are never quite even)."""
+    cdp = page.context.new_cdp_session(page)
+    g1 = gap if gap1 is None else gap1
+    pts = lambda y, g: [{'x': cx - g / 2, 'y': y, 'id': 0}, {'x': cx + g / 2, 'y': y, 'id': 1}]
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': pts(cy, gap)})
+    for k in range(1, steps + 1):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': pts(cy + dy * k / steps, gap + (g1 - gap) * k / steps)})
+        # (a finger's moves come a frame apart)
+        page.wait_for_timeout(20)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    cdp.detach()
+
+
+def pinch_zoom(page, w):
+    """A pinch over the pages zooms the document, as Word's phone app and Safari here do, the words
+    between the fingers kept there; Android's browsers send a pinch as touches alone, which nothing
+    in the page heard, so the document's zoom stayed where it was (the browser's own pinch zooms the
+    window, bars and all). Two fingers dragged without pinching scroll the page, as before, and
+    leave the zoom alone: Fit stays Fit, so a phone turned fits the page again."""
+    # (the opening document: long enough to scroll at twice the size, as a point kept needs)
+    D = "[document.getElementById('desk').scrollTop, document.getElementById('zoomv').textContent]"
+    page.evaluate("document.getElementById('desk').scrollTop = 600"); settle(page, 200)
+    a = page.evaluate(D)
+    drag2(page, 195, 600, -200); settle(page, 300)
+    b = page.evaluate(D)
+    check(f'two fingers dragged up together: the page scrolls with them, the zoom as it was ({w})', b[0] - a[0] >= 150 and a[1] == b[1], (a, b))
+    page.evaluate("document.getElementById('desk').scrollTop = 600"); settle(page, 200)
+    a2 = page.evaluate(D)
+    drag2(page, 195, 650, -300, gap=120, gap1=127, steps=12); settle(page, 300)
+    b2 = page.evaluate(D)
+    check(f'and dragged unevenly, 7 px further apart by the end: still a scroll, the zoom as it was ({w})', b2[0] - a2[0] >= 200 and a2[1] == b2[1], (a2, b2))
+    vp = page.viewport_size
+    page.set_viewport_size({'width': vp['height'], 'height': vp['width']}); settle(page, 700, full=True)
+    land = page.evaluate(D)[1]
+    page.set_viewport_size(vp); settle(page, 700, full=True)
+    check(f'and Fit stays on: turned to landscape, the page is fitted to the new width ({w})', land != a[1], (a[1], land))
+    G = """([x, y]) => { const r = document.caretRangeFromPoint(x, y); return { scale: visualViewport.scale, zoom: document.getElementById('zoomv').textContent, bar: Math.round(document.getElementById('bar').getBoundingClientRect().top),
+      at: r && r.startContainer.nodeType === 3 ? r.startContainer.textContent.slice(Math.max(0, r.startOffset - 6), r.startOffset + 6) : null }; }"""
+    x, y = page.evaluate("""() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Click anywhere')); s.scrollIntoView({ block: 'center' }); const r = document.createRange();
+      const i = s.textContent.indexOf('anywhere') + 2; r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 1); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }""")
+    g0 = page.evaluate(G, [x, y])
+    pinch(page, x, y, 60, 140, steps=10); settle(page, 400)
+    g1 = page.evaluate(G, [x, y])
+    pct = lambda g: int(g['zoom'].rstrip('%'))
+    check(f'two fingers apart over the page: the document\'s zoom grows by half or more, the window\'s scale stays 1, the bars at the top ({w})', g1['scale'] == 1 and pct(g1) >= pct(g0) * 1.5 and g1['bar'] == 0, (g0, g1))
+    # (the line kept under the fingers: Mobile View cuts its lines again, so the word can move along it)
+    dy = page.evaluate("""(y) => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Click anywhere')), i = s.textContent.indexOf('anywhere'), r = document.createRange();
+      r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 8); const b = r.getClientRects()[0]; return [Math.round(b.top + b.height / 2 - y), Math.round(b.height)]; }""", y)
+    check(f'and the words between the fingers stay there, on their line ({w})', abs(dy[0]) <= dy[1], (dy, g0['at'], g1['at']))
+    pinch(page, x, y, 140, 60, steps=10); settle(page, 400)
+    g2 = page.evaluate(G, [x, y])
+    # (the first 16 px or tenth of a pinch tell it from a scroll and zoom nothing, as Android's own)
+    check(f'two fingers together: the zoom comes down again, near where it was ({w})', g2['scale'] == 1 and pct(g2) <= pct(g0) * 1.15 and pct(g2) < pct(g1), (g0, g1, g2))
+    # a slow pinch in Print Layout, a pixel a frame: the line between the fingers stays there
+    tap(page, page.locator('#sv-mobile'), 400)
+    x, y = page.evaluate("""() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Click anywhere')); s.scrollIntoView({ block: 'center' }); const r = document.createRange();
+      const i = s.textContent.indexOf('anywhere') + 2; r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 1); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }""")
+    z0 = page.evaluate("document.getElementById('zoomv').textContent")
+    pinch(page, x, y, 100, 160, steps=60); settle(page, 400)
+    dy = page.evaluate("""(y) => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Click anywhere')), i = s.textContent.indexOf('anywhere'), r = document.createRange();
+      r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 8); const b = r.getClientRects()[0]; return [Math.round(b.top + b.height / 2 - y), Math.round(b.height)]; }""", y)
+    z1 = page.evaluate("document.getElementById('zoomv').textContent")
+    check(f'a slow pinch in Print Layout zooms with the words between the fingers still on their line ({w})', z1 != z0 and abs(dy[0]) <= dy[1], (z0, z1, dy))
+    tap(page, page.locator('#sv-mobile'), 400)
+
+
+def nav_drawer(page, w):
+    """The menu panel (the bar's first button) lies over the page on a phone: a tap outside it closes
+    it, as a drawer or a menu does, and does nothing else (no button pressed, no caret moved, no
+    keyboard brought up). It stayed open: the caret went under it, Search and Share opened over it.
+    Docked beside the page on a wide window, it stays open."""
+    load_doc(page, DOC); settle(page, 300)
+    on = "document.body.classList.contains('nav-on')"
+    wide = page.viewport_size['width'] > 860
+    press = (lambda t: tap(page, t, 300)) if not wide else (lambda t: (page.mouse.click(*t) if isinstance(t, tuple) else t.click(), settle(page, 300)))
+    select_text(page, 'bold word'); settle(page, 200)
+    before = src(page)
+    press(page.locator('#b-nav'))
+    press(page.locator('#nt-problems'))
+    check(f'a tab of the panel is inside it: the panel stays open ({w})', page.evaluate(on))
+    at = page.evaluate("""() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Second paragraph')), n = document.getElementById('nav').getBoundingClientRect();
+      const r = document.createRange(); r.setStart(s.firstChild, 3); r.setEnd(s.firstChild, 4); const b = r.getBoundingClientRect();
+      return [Math.max(b.left + 1, n.right + 8), b.top + b.height / 2]; }""")
+    STATE = f"""[{on}, document.activeElement.id, getSelection().toString()]"""
+    g0 = page.evaluate(STATE)
+    press((at[0], at[1]))
+    g = page.evaluate(STATE)
+    if wide:
+        check(f'docked beside the page, a click on the page leaves the panel open ({w})', g[0], g)
+        press(page.locator('#b-nav'))
+        return
+    # (the focus was in the panel, which is gone: it is not given to the page, whose focus brings up a phone's keyboard)
+    check(f'a tap on the page beside the panel closes it and does nothing else: the selection where it was, the page not focused ({w})', not g[0] and g[2] == g0[2] == 'bold word' and g[1] != 'pages', (g0, g))
+    press(page.locator('#b-nav'))
+    press(page.locator('#rb-b'))
+    check(f'Bold tapped above the open panel: the panel closes, nothing made bold ({w})', not page.evaluate(on) and src(page) == before, src(page)[-90:])
+    # a swipe on the page beside the panel closes it too, and makes no click: the next tap is the person's own
+    press(page.locator('#b-nav'))
+    cdp = page.context.new_cdp_session(page)
+    sx = at[0]
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': sx, 'y': 600}]})
+    for k in range(1, 7):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': sx, 'y': 600 - 25 * k}]})
+        page.wait_for_timeout(16)
+    # (held still before it lifts: no fling, whose end a tap only stops; the times are the swipe's own)
+    page.wait_for_timeout(120)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    cdp.detach()
+    closed = not page.evaluate(on)
+    page.locator('#rb-b').tap(); settle(page, 300)
+    check(f'a swipe beside the panel closes it, and Bold tapped at once after it works ({w})', closed and '\\textbf{bold word}' in src(page), (closed, src(page)[-90:]))
+    press(page.locator('#b-nav'))
+    press(page.locator('#rk-search'))
+    g = page.evaluate(f"[{on}, document.activeElement.tagName]")
+    check(f'Search tapped with the panel open: the panel closes, the search box not yet opened ({w})', not g[0] and g[1] != 'INPUT', g)
+    press(page.locator('#rk-search'))
+    check(f'and a second tap opens it ({w})', page.evaluate("document.activeElement.id") == 'rk-search')
+    page.keyboard.press('Escape'); settle(page, 200)
+    # the panel's own toggles on the ribbon open it and close it again, as Word's do
+    for tab, el in (('view', '#rw-nav'), ('review', '#rv-pane')):
+        page.select_option('#rb-tabsel', tab); settle(page, 300)
+        b = page.locator(el)
+        b.evaluate("(e) => e.scrollIntoView({ inline: 'center', block: 'nearest' })"); settle(page, 150)
+        tap(page, b, 300)
+        o1 = page.evaluate(f"[{on}, document.querySelector('{el}').getAttribute('aria-pressed')]")
+        tap(page, b, 300)
+        o2 = page.evaluate(f"[{on}, document.querySelector('{el}').getAttribute('aria-pressed')]")
+        check(f'{el} tapped twice: the panel opens, then closes, the button pressed and then not ({w})', o1 == [True, 'true'] and o2 == [False, 'false'], (o1, o2))
+    page.select_option('#rb-tabsel', 'home'); settle(page, 300)
+
+
 def first_visit(page, w):
     """Word opens a document with the caret at its start: the first key a newcomer types lands,
     with no click first. Not on a phone, where focusing the page brings up the keyboard unasked."""
@@ -684,6 +885,35 @@ def place_kept(page, w):
         y1 = page.evaluate("(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(), d = document.getElementById('desk').getBoundingClientRect(); return [Math.round(r.top), Math.round(d.top), Math.round(d.bottom)]; })()")
         check(f'Web Layout with the caret in view: the caret stays in view, near where it was ({w})', y1[1] <= y1[0] <= y1[2] and abs(y1[0] - y0) < 60, (y0, y1))
         run_cmd(page, 'web-layout')
+
+
+def place_relayout(page, w):
+    """Whatever lays the pages out again leaves the reader's place where it was: a font that comes
+    late, and a phone turned to landscape and back. The pass takes the pages away and builds them
+    again, and the browser cut the view's scroll to what was built: the opening document, read at
+    section 2 in Print Layout, went back to the abstract."""
+    PARA = """() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('The page and the source')), d = document.getElementById('desk').getBoundingClientRect();
+      return s ? Math.round(s.getBoundingClientRect().top - d.top) : null; }"""
+    page.evaluate("(() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('The page and the source')); const d = document.getElementById('desk'); d.scrollTop += s.getBoundingClientRect().top - d.getBoundingClientRect().top - 30; })()")
+    settle(page, 300)
+    y0 = page.evaluate(PARA)
+    # (a font arriving: the browser's own event, as the hosted page's fonts come after it)
+    page.evaluate("document.fonts.dispatchEvent(new Event('loadingdone'))")
+    settle(page, 300, full=True)
+    y1 = page.evaluate(PARA)
+    check(f'a font that comes late leaves the paragraph read where it was ({w})', y0 == 30 and y1 is not None and abs(y1 - y0) <= 2, (y0, y1))
+    # (turned: the section read, its heading or its first lines, still in the window; the pages
+    # break elsewhere at landscape's zoom, so the heading can end a page there)
+    SEEN = """() => { const d = document.getElementById('desk').getBoundingClientRect(), r = [...document.querySelectorAll('#pages span.t')].filter((x) => /The round trip|The page and the source/.test(x.textContent)).map((x) => x.getBoundingClientRect());
+      return [r.some((q) => q.top >= d.top && q.bottom <= d.bottom), ...r.map((q) => Math.round(q.top - d.top)), Math.round(d.height)]; }"""
+    vp = page.viewport_size
+    page.set_viewport_size({'width': vp['height'], 'height': vp['width']}); settle(page, 700, full=True)
+    land = page.evaluate(SEEN)
+    zooms = page.evaluate("[document.getElementById('zoomv').textContent, document.getElementById('st-zoomv').textContent]")
+    page.set_viewport_size(vp); settle(page, 700, full=True)
+    back = page.evaluate(SEEN)
+    check(f'turned to landscape and back, the section read stays in the window ({w})', land[0] and back[0], (land, back))
+    check(f'turned to landscape, the status bar\'s zoom says the bar\'s ({w})', zooms[0] == zooms[1], zooms)
 
 
 def verify_lows(page, w):
@@ -1621,6 +1851,7 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'dialog_kinds': (dialog_kinds, [(1366, False), (1920, True), (390, False), (360, True)]),
          'verify_lows': (verify_lows, [(1366, False), (1920, True)]), 'widen': (widen, None),
          'place_kept': (place_kept, [(1366, False), (390, False)]),
+         'place_relayout': (place_relayout, [(390, False), (360, True)]),
          'lows': (lows, [(390, False), (768, False), (1024, True)]),
          'pane_room': (pane_room, [(1024, False), (1920, True)]),
          'caret_back': (caret_back, [(1366, False), (1100, True)]),
@@ -1637,6 +1868,10 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'first_visit': (first_visit, [(1366, False), (1920, True), (390, False), (360, True)]),
          'dialogs': (dialogs_give_the_caret_back, [(1400, False), (1400, True)]),
          'phone_dialogs': (phone_dialogs, [(390, False), (360, True)]),
+         'sticky_hover': (sticky_hover, [(390, False), (360, True)]),
+         'nav_drawer': (nav_drawer, [(390, False), (360, True), (1366, False)]),
+         'bubble_touch': (bubble_touch, [(390, False), (360, True)]),
+         'pinch_zoom': (pinch_zoom, [(390, False), (360, True)]),
          'tab_picker': (tab_picker, [(390, False), (360, True)]),
          'ios_autocorrect': (ios_autocorrect, [(390, False)]),
          'box_tab': (box_tab, [(1366, False)]),
@@ -1645,7 +1880,7 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
 
 
 # the parts that meet a phone's own default, Mobile View (the others open in Print Layout, as the suites written for it do)
-MOBILE = {'android_input', 'keyboard_caret', 'mobile_view', 'first_visit', 'doc_name', 'sample_spelling', 'place_kept'}
+MOBILE = {'android_input', 'keyboard_caret', 'mobile_view', 'first_visit', 'doc_name', 'sample_spelling', 'place_kept', 'pinch_zoom'}
 # the parts on tablets: a touch screen at any width
 TOUCH = {'lows'}
 
