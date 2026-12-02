@@ -114,7 +114,9 @@ def levels(page):
     # glued to the item before: "\item Three\end{itemize}")
     load_doc(page, L3); click_text(page, 'Three', 5)
     key(page, 'Enter'); key(page, 'Enter'); page.keyboard.type('After'); settle(page, 200)
-    check('Enter twice at a list\'s end leaves it, its \\end on a line of its own', src(page) == WRAP('\\begin{itemize}\n  \\item One\n  \\item Two\n  \\item Three\n\\end{itemize}\n\nAfter'), src(page)[40:])
+    # (the empty paragraph below it shown, r6_list_end: what is typed is written as any last paragraph,
+    # a blank line before \end{document})
+    check('Enter twice at a list\'s end leaves it, its \\end on a line of its own', src(page) == WRAP('\\begin{itemize}\n  \\item One\n  \\item Two\n  \\item Three\n\\end{itemize}\n\nAfter\n'), src(page)[40:])
     # in a file whose lines end in CR LF the lines written end so too (a lone LF was written)
     crlf = L3.replace('\n', '\r\n')
     load_doc(page, crlf); click_text(page, 'Three', 5)
