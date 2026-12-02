@@ -806,6 +806,9 @@ class App {
     if (zv.textContent !== zt) zv.textContent = zt;
     // (its name stays "Fit width", what a press does; the zoom it shows is its description)
     if (zv.getAttribute('aria-description') !== 'Zoom: ' + zt) zv.setAttribute('aria-description', 'Zoom: ' + zt);
+    // (and the status bar's, from the same number: written by the zoom commands alone, it still
+    // said 62 % beside the bar's 97 % after a phone was turned or a pane narrowed the page)
+    if (this.zoomShow) this.zoomShow();
     // with the text block as wide as the screen, the view starts at the text, not at the margin
     if (this.textFit && changed) requestAnimationFrame(() => { if (this.textFit) this.desk.scrollLeft = Math.max(0, P.ml * px - 6); });
     else if (web && changed) requestAnimationFrame(() => { if (!this.textFit) this.desk.scrollLeft = 0; });
@@ -1074,11 +1077,16 @@ class App {
   // window's top, with its distance from the top. A layout at another width or in another view
   // (a pane docked, Mobile View or Web Layout on and off) moves every line; kept as a place in the
   // source, it is found again where the text now is (a page fraction lost it: Part 81 to 51)
+  // (the place's height on the screen measured as toReaderSpot finds it again, spotAt: measured
+  // from the selection or the letter read, a place whose node is another, as a selected picture's,
+  // moved the view 190 px at every relayout)
   readerSpot() {
     const D = this.desk.getBoundingClientRect(), s = getSelection();
+    const at = (f, p) => { const m = this.spotAt(f, p), t = m && m.top(); return t == null ? null : { f, p, dy: t - D.top }; };
     if (s.rangeCount && this.root.contains(s.anchorNode)) {
       const q = s.getRangeAt(0).getBoundingClientRect(), c = this.caretNow();
-      if (q.height && q.top >= D.top && q.bottom <= D.bottom && c && !c.ghost && !c.crossFile) return { f: c.f, p: c.a, dy: q.top - D.top };
+      const sp = q.height && q.top >= D.top && q.bottom <= D.bottom && c && !c.ghost && !c.crossFile ? at(c.f, c.a) : null;
+      if (sp) return sp;
     }
     if (!document.caretRangeFromPoint) return null;
     for (const fy of [16, 48, 96, 160]) {
@@ -1090,26 +1098,35 @@ class App {
         const q = r.getBoundingClientRect();
         if (!q.height || Math.abs(q.top + q.height / 2 - (D.top + fy)) > q.height) continue;
         const A = posFromDom(r.startContainer, r.startOffset, this.root);
-        if (A && !A.ghost && A.f != null) return { f: A.f, p: A.p, dy: q.top - D.top };
+        const sp = A && !A.ghost && A.f != null ? at(A.f, A.p) : null;
+        if (sp) return sp;
       }
     }
     return null;
   }
-  toReaderSpot(sp) {
-    if (!sp) return;
-    const x = this.index.find(sp.f, sp.p, 1);
-    if (!x || !x.node) return;
+  // a source place as drawn now: its node, and a function giving its top on the screen
+  spotAt(f, p) {
+    const x = this.index.find(f, p, 1);
+    if (!x || !x.node) return null;
     const r = document.createRange();
-    try { r.setStart(x.node, x.offset); r.collapse(true); } catch (e) { return; }
-    const go = () => {
+    try { r.setStart(x.node, x.offset); r.collapse(true); } catch (e) { return null; }
+    const top = () => {
       let q = r.getBoundingClientRect();
-      if (!q.height) { const e = x.node.nodeType === 1 ? x.node : x.node.parentElement; if (!e) return; q = e.getBoundingClientRect(); }
-      this.desk.scrollTop += q.top - this.desk.getBoundingClientRect().top - sp.dy;
+      if (!q.height) { const e = x.node.nodeType === 1 ? x.node : x.node.parentElement; if (!e) return null; q = e.getBoundingClientRect(); }
+      return q.top;
     };
+    return { x, top };
+  }
+  toReaderSpot(sp, once) {
+    if (!sp) return;
+    const m = this.spotAt(sp.f, sp.p);
+    if (!m) return;
+    const go = () => { const t = m.top(); if (t != null) this.desk.scrollTop += t - this.desk.getBoundingClientRect().top - sp.dy; };
     go();
     // (pages out of view are drawn when they come into it, at their real height: the place is
-    // looked up again once they are)
-    requestAnimationFrame(() => requestAnimationFrame(() => { if (x.node.isConnected) go(); }));
+    // looked up again once they are; not for relayout's own keeping, once: whoever called it may
+    // scroll after it, as a pinch keeps the point under the fingers)
+    if (!once) requestAnimationFrame(() => requestAnimationFrame(() => { if (m.x.node.isConnected) go(); }));
   }
 
   // The page's width changed (the window, a pane docked or closed): laid out again at the new fit,
@@ -1139,7 +1156,13 @@ class App {
     const fe = document.activeElement, field = fe && /^(INPUT|TEXTAREA|SELECT)$/.test(fe.tagName) && fe.closest('.pop');
     const RA = field && this.rbRange && this.root.contains(this.rbRange.startContainer) ? posFromDom(this.rbRange.startContainer, this.rbRange.startOffset, this.root) : null;
     const RB = RA && posFromDom(this.rbRange.endContainer, this.rbRange.endOffset, this.root);
+    // (the reader's place, put back after the pass: the pass takes the pages away and measures as
+    // it builds them again, and the browser cut the view's scroll to what was built by then. A font
+    // that came after a phone was turned, a live figure's new height or a picture that loaded sent
+    // the reader from section 2 back to the abstract)
+    const sp = this.readerSpot();
     this.layoutPass(force);
+    this.toReaderSpot(sp, true);
     if (RA && RB && !RA.ghost && !RB.ghost && RA.f === RB.f) {
       const x = this.index.find(RA.f, RA.p, 1), y = this.index.find(RB.f, RB.p, -1);
       if (x && x.node && y && y.node) { const r = document.createRange(); r.setStart(x.node, x.offset); r.setEnd(y.node, y.offset); this.rbRange = r; }
@@ -1908,6 +1931,29 @@ class App {
     }
     $('#b-nav').addEventListener('click', () => this.toggleNav());
     $('#nav-close').addEventListener('click', () => this.toggleNav(false));
+    // Where the panel lies over the page (a window under 860 px, a phone) a press outside it closes
+    // it, as a drawer does: a tap on the page beside it put the caret under the panel, and Search,
+    // Share or the PDF opened with the panel left open beneath them. Docked beside the page, it stays.
+    // (the controls that open and close it themselves are not outside it: View's Navigation pane and
+    // Outline, Review's Reviewing pane, and the search box's list, whose commands do the same.
+    // Closed by the press, the panel was opened again by the button's click)
+    document.addEventListener('pointerdown', (e) => {
+      const t = e.target;
+      if (!this.navOpen() || !t.closest || t.closest('#nav, #b-nav, #rw-nav, #rw-outline, #rv-pane, #rk-search-list, .pop, #fr, #toast') || getComputedStyle($('#nav')).position !== 'absolute') return;
+      // (and that press does nothing else, as a tap outside a menu: it pressed Bold above the panel,
+      // and on the page moved the caret and brought the keyboard up. Kept from the press, the
+      // browser's mousedown, which moves the focus and the caret, does not come; its click is
+      // taken, or let go if none comes)
+      e.preventDefault();
+      const eat = (c) => { c.preventDefault(); c.stopPropagation(); };
+      const drop = () => document.removeEventListener('click', eat, true);
+      document.addEventListener('click', eat, { capture: true, once: true });
+      // (a swipe makes no click: the next press is the person's own, a tap on Bold 0.3 s after the
+      // swipe that closed the panel was lost. Added now, this listener misses the press under way)
+      document.addEventListener('pointerdown', drop, { capture: true, once: true });
+      setTimeout(drop, 600);
+      this.toggleNav(false);
+    }, true);
     // Where the bar shows icons alone (a phone hides Help and the zoom steps too), the menu
     // panel lists each of its actions by name: the bar's own buttons, pressed from here.
     // The three downloads come first: on a phone the ribbon's end, where they are, is a swipe away.
@@ -7526,6 +7572,64 @@ class App {
       const z = base * e.scale;
       if (!raf) raf = requestAnimationFrame(() => { raf = 0; this.zoomTo(z, at); });
     });
+    // Android's browsers send a pinch as two touches alone, no gesture events: over the pages it
+    // zooms the document as Safari's does, the point between the fingers kept where it is. The
+    // browser's own pinch enlarged the whole window, bars and all, off the screen and blurred
+    // (#desk's touch-action under a finger leaves the browser one finger's panning there). Two
+    // fingers that only move together pan the page, as before, and leave the zoom (and Fit) alone:
+    // the distance between them must change past a margin before it is a pinch. Where the window
+    // itself is zoomed (a pinch on the bars, someone who needs it larger), the browser keeps every
+    // touch, so the window can be brought back (html.vv-zoomed). A live graph's frame takes its own
+    // touches: a pinch begun over one zooms nothing.
+    if (!('ongesturestart' in window)) {
+      let t0 = null, last = null, traf = 0;
+      const vv = window.visualViewport, zoomed = () => !!vv && vv.scale > 1.01;
+      if (vv) { const mark = () => document.documentElement.classList.toggle('vv-zoomed', zoomed()); vv.addEventListener('resize', mark); mark(); }
+      const two = (e) => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
+      desk.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 2 || zoomed()) { t0 = null; return; }
+        // (what lies between the fingers as they land: the letter there, in any layout, and the
+        // page's point, for a pinch to keep under them however many frames it takes)
+        const g = two(e), r = document.caretRangeFromPoint ? document.caretRangeFromPoint(g.x, g.y) : null;
+        const q = r && r.startContainer.nodeType === 3 && this.root.contains(r.startContainer) ? r.getBoundingClientRect() : null;
+        const A = q && q.height && Math.abs(q.top + q.height / 2 - g.y) <= q.height ? posFromDom(r.startContainer, r.startOffset, this.root) : null;
+        t0 = { d: g.d, z: this.prefs.zoom === 'fit' ? this.px / PX_PER_PT : this.prefs.zoom, ch: A && !A.ghost && A.f != null ? A : undefined, pg: this.pagePoint(g.x, g.y), pinch: false };
+        last = { x: g.x, y: g.y };
+      }, { passive: true });
+      desk.addEventListener('touchmove', (e) => {
+        if (!t0 || e.touches.length !== 2) return;
+        e.preventDefault();
+        const g = two(e);
+        // (the point between the fingers moved: the page moves with it, pinching or not)
+        desk.scrollLeft -= g.x - last.x;
+        desk.scrollTop -= g.y - last.y;
+        last = { x: g.x, y: g.y };
+        if (!(g.d > 0 && t0.d > 0)) return;
+        // (a pinch once the fingers' distance has changed by 16 px or a tenth, as Android counts one:
+        // two fingers dragging a page are never quite even, and a twentieth, 7 px, zoomed a scroll.
+        // The zoom then starts from that distance, with no jump by the margin)
+        if (!t0.pinch) {
+          if (Math.abs(g.d - t0.d) <= Math.max(16, 0.1 * t0.d)) return;
+          t0.pinch = true;
+          t0.d = g.d;
+        }
+        const z = t0.z * g.d / t0.d, p = { x: g.x, y: g.y, ch: t0.ch, pg: t0.pg };
+        cancelAnimationFrame(traf);
+        traf = requestAnimationFrame(() => { traf = 0; this.zoomTo(z, p); });
+      }, { passive: false });
+      desk.addEventListener('touchend', (e) => { if (e.touches.length < 2) t0 = null; }, { passive: true });
+      desk.addEventListener('touchcancel', () => { t0 = null; }, { passive: true });
+    }
+  }
+
+  // which page lies under the point (x, y) of the window, and where on it, as fractions of its size
+  pagePoint(x, y) {
+    const pages = [...this.root.querySelectorAll('.page')];
+    for (let i = 0; i < pages.length; i++) {
+      const q = pages[i].getBoundingClientRect();
+      if (y < q.bottom || i === pages.length - 1) return { k: i, fx: (x - q.left) / q.width, fy: (y - q.top) / q.height };
+    }
+    return { k: -1, fx: 0, fy: 0 };
   }
 
   // The zoom set to z (a scale, 1 is actual size), with the point at (x, y) of the window kept
@@ -7536,17 +7640,32 @@ class App {
     if (Math.abs(z - cur) < 0.005 && this.prefs.zoom !== 'fit') return;
     const desk = this.desk, r = desk.getBoundingClientRect();
     const x = at ? at.x : r.left + desk.clientWidth / 2, y = at ? at.y : r.top + desk.clientHeight / 2;
-    const pages = [...this.root.querySelectorAll('.page')];
-    let k = -1, fx = 0, fy = 0;
-    for (let i = 0; i < pages.length; i++) {
-      const q = pages[i].getBoundingClientRect();
-      if (y < q.bottom || i === pages.length - 1) { k = i; fx = (x - q.left) / q.width; fy = (y - q.top) / q.height; break; }
+    // (a pinch reads the page's point once, as its fingers land, at.pg: read again at every frame of
+    // a slow pinch, its roundings added up to a paragraph)
+    const { k, fx, fy } = at && at.pg ? at.pg : this.pagePoint(x, y);
+    // (in Web Layout, Mobile View, the lines are cut again at the new size: the point is kept as
+    // the letter under it, since a fraction of the one sheet is other text then; a pinch at
+    // "Second paragraph" showed the heading above it)
+    // (a pinch reads that letter once, as its fingers land, and passes it as at.ch: read again at
+    // every frame, a point between two lines took the line above, and the place crept up)
+    let ch = at && at.ch !== undefined ? at.ch : null;
+    if (ch === null && this.webOn && this.webOn() && document.caretRangeFromPoint) {
+      const r0 = document.caretRangeFromPoint(x, y);
+      const A = r0 && r0.startContainer.nodeType === 3 && this.root.contains(r0.startContainer) ? posFromDom(r0.startContainer, r0.startOffset, this.root) : null;
+      if (A && !A.ghost && A.f != null) ch = A;
     }
     this.prefs.zoom = z;
     clearTimeout(this.zoomSave);
     this.zoomSave = setTimeout(() => store(PREFS, this.prefs), 400);
     if (!this.computePx()) return;
     this.relayout(true);
+    const t = ch && this.index.find(ch.f, ch.p, 1);
+    if (t && t.node) {
+      const r = document.createRange();
+      try { r.setStart(t.node, t.offset); r.collapse(true); } catch (e) { r.selectNode(t.node.nodeType === 1 ? t.node : t.node.parentNode); }
+      const q = r.getBoundingClientRect();
+      if (q.height) { desk.scrollTop += q.top + q.height / 2 - y; desk.scrollLeft += q.left - x; return; }
+    }
     const pg = k >= 0 && this.root.querySelectorAll('.page')[k];
     if (!pg) return;
     const q = pg.getBoundingClientRect();
