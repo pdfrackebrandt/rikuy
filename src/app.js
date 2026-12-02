@@ -8386,7 +8386,8 @@ class App {
     let name = 'Untitled';
     for (let k = 2; taken.has(name) || name === this.name; k++) name = 'Untitled ' + k;
     this.clearLink(name, 'main.tex');
-    this.loadProject(new Map([['main.tex', '\\documentclass{article}\n\\usepackage{amsmath}\n\n\\begin{document}\n\n\\end{document}\n']]), 'main.tex', name, 'New document');
+    // (its paper said, src/cmd/file.js withPaper)
+    this.loadProject(new Map([['main.tex', this.blankDoc ? this.blankDoc() : '\\documentclass{article}\n\\usepackage{amsmath}\n\n\\begin{document}\n\n\\end{document}\n']]), 'main.tex', name, 'New document');
     // ready to type: the button kept the focus, so the first words went nowhere and a space
     // pressed it again
     if (this.ghost && this.ghost.sticky) this.caretToGhost();
