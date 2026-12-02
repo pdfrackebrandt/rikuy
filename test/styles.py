@@ -1643,7 +1643,8 @@ def r6_title_block(page):
         return page.evaluate('([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width * f, r.top + r.height / 2] }', [sel, frac])
     def go(sel, frac, clicks=1, dx=0):
         load_doc(page, T); x, y = at(sel, frac); page.mouse.click(x + dx, y, click_count=clicks); settle(page, 150)
-    go('.ttl-d', 1.0, dx=8); today = page.evaluate("document.querySelector('.ttl-d').textContent"); h0 = page.evaluate('window.rikuy.hist.length')
+    # (a press a little right of the date's last letter, as Word users put the caret at a line's end)
+    go('.ttl-auto', 1.0, dx=15); today = page.evaluate("document.querySelector('.ttl-d').textContent"); h0 = page.evaluate('window.rikuy.hist.length')
     page.keyboard.press('Backspace'); settle(page, 200)
     check('r6_title_block: Backspace at the end of TeX\'s own date takes its last letter, written as \\date{...}; the author stays',
           src(page) == T.replace('\\author{Ana Torres}\n', '\\author{Ana Torres}\n\\date{' + today[:-1] + '}\n'), src(page)[:140])
@@ -1653,8 +1654,9 @@ def r6_title_block(page):
     check('r6_title_block: what is typed next goes on in it', '\\date{' + today[:-1] + '7}' in src(page), src(page)[:140])
     page.keyboard.press('Control+z'); settle(page, 150); page.keyboard.press('Control+z'); settle(page, 150)
     check('r6_title_block: undo gives the document back to the byte', src(page) == T, src(page)[:140])
+    # (and in the margin beside it)
     go('.ttl-d', 1.0, dx=8); page.keyboard.type('!'); settle(page, 200)
-    check('r6_title_block: a letter typed at the date\'s end joins the date, not the author', '\\author{Ana Torres}\n\\date{' + today + '!}\n' in src(page), src(page)[:140])
+    check('r6_title_block: a letter typed after a press in the margin beside the date joins the date, not the author or the title', '\\author{Ana Torres}\n\\date{' + today + '!}\n' in src(page), src(page)[:140])
     go('.ttl-d', 0.1, clicks=2); page.keyboard.type('May'); settle(page, 200)
     check('r6_title_block: a double click selects a word of the date, typing replaces it', '\\date{May ' + today.split(' ', 1)[1] + '}' in src(page) and '\\title{Rain and Coffee Sales}' in src(page), src(page)[:140])
     go('.ttl-d', 0.5, clicks=3); page.keyboard.type('Spring 2026'); settle(page, 200)

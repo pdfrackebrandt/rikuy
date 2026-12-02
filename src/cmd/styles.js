@@ -802,6 +802,25 @@ export const methods = {
     this.closeGroup();
     return true;
   },
+  // A press beside TeX's own date, to the right of its last letter or the left of its first, as Word
+  // users put the caret at a line's end: the caret at that end of the date. The browser put it at
+  // the title block's start on some machines (CI's Chromium), and what was typed went into the title.
+  // true where taken (the press's own default is then not wanted).
+  autoDateClick(e) {
+    // (the date's line, or the margin beside it: a press in the page outside any words, at its height)
+    const el = e.target && e.target.closest ? e.target : null, pg = el && el.closest('.page');
+    let D = el && el.closest('.ttl-d');
+    if (!D && pg && !el.closest('span.t, .atom')) D = [...pg.querySelectorAll('.ttl-d')].find((d) => { const q = d.getBoundingClientRect(); return e.clientY >= q.top && e.clientY < q.bottom; }) || null;
+    const A = D && D.querySelector('.ttl-auto'), t = A && A.firstChild;
+    if (!t || t.nodeType !== 3 || !this.root.contains(D)) return false;
+    const b = A.getBoundingClientRect();
+    if (e.clientX > b.left && e.clientX < b.right) return false;
+    this.root.focus({ preventScroll: true });
+    const r = document.createRange(), s = getSelection();
+    r.setStart(t, e.clientX >= b.right ? t.length : 0); r.collapse(true);
+    s.removeAllRanges(); s.addRange(r);
+    return true;
+  },
   titleStyleSet(r) {
     if (!r || r.why) { if (r && r.why) this.toast(r.why); return; }
     this.closeGroup();

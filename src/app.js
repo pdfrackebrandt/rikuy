@@ -4545,6 +4545,8 @@ class App {
       // formula, citation or footnote mark (they are not editable text), and typing over it left
       // the rest of the paragraph standing after the new words.
       if (e.detail === 3 && !e.shiftKey && this.paraClick(e.target)) e.preventDefault();
+      // (beside the date \maketitle prints where the document sets none: src/cmd/styles.js autoDateClick)
+      else if (e.detail === 1 && !e.shiftKey && this.autoDateClick && this.autoDateClick(e)) e.preventDefault();
       return;
     }
     const info = atomOfEl(atomEl);
