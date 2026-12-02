@@ -1044,6 +1044,9 @@ body.dropping .dropzone { display: grid; }
 .bubble { position: fixed; z-index: 30; display: flex; gap: 2px; padding: 3px; background: var(--ink-ui); color: var(--chrome); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
 .bubble button { border: 0; background: transparent; color: inherit; height: 28px; min-width: 30px; padding: 0 8px; border-radius: 5px; cursor: pointer; font-size: 13px; }
 @media (hover: hover) { .bubble button:hover { background: color-mix(in srgb, var(--chrome) 18%, transparent); } }
+/* (under a finger, 44 px targets as the phone's ribbon row has: 30 by 28 px, a tap meant for Bold
+   took Italic or the words under the bubble) */
+@media (pointer: coarse) { .bubble button { height: 44px; min-width: 44px; } }
 .bubble .mono { font-family: var(--font-mono); font-size: 12px; }
 /* border-box: the max height set from the window then holds the padding too, so a tall popover
    (the help) ends inside the window instead of 22px below it */

@@ -118,6 +118,22 @@ def sticky_hover(page, w):
     check(f'Undo tapped until there is nothing to undo: greyed out, no square left drawn round it ({w})', g[0] and g[1] == 'rgba(0, 0, 0, 0)', g)
 
 
+def bubble_touch(page, w):
+    """A word selected by a finger (a double tap) shows the bubble over it: every button a 44 px
+    target, as the phone's ribbon row has them, inside the screen, and Bold by a tap there."""
+    load_doc(page, DOC); settle(page, 300)
+    x, y = page.evaluate("""() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Second paragraph')); s.scrollIntoView({ block: 'center' });
+      const i = s.textContent.indexOf('Second') + 2, r = document.createRange(); r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 1); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }""")
+    # (two taps on one word inside the double tap time: the time is what makes them one double tap)
+    page.touchscreen.tap(x, y); page.wait_for_timeout(80); page.touchscreen.tap(x, y); settle(page, 400)
+    g = page.evaluate("""() => { const b = document.getElementById('bubble'), r = b.getBoundingClientRect();
+      return { sel: getSelection().toString(), shown: !b.hidden, inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0,
+               small: [...b.querySelectorAll('button')].filter((e) => e.checkVisibility()).map((e) => [e.getAttribute('aria-label'), Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)]).filter((t) => t[1] < 44 || t[2] < 44) }; }""")
+    check(f'a double tap selects the word and shows the bubble, its buttons 44 px targets inside the screen ({w})', g['sel'] == 'Second' and g['shown'] and g['inside'] and not g['small'], g)
+    tap(page, page.locator('#bubble button[aria-label="Bold selection"]'), 250)
+    check(f'Bold by a tap on the bubble ({w})', '\\textbf{Second}' in src(page), src(page)[-80:])
+
+
 def nav_drawer(page, w):
     """The menu panel (the bar's first button) lies over the page on a phone: a tap outside it closes
     it, as a drawer does, and the tap still does what it was for (the caret where it landed, Search
@@ -1728,6 +1744,7 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'phone_dialogs': (phone_dialogs, [(390, False), (360, True)]),
          'sticky_hover': (sticky_hover, [(390, False), (360, True)]),
          'nav_drawer': (nav_drawer, [(390, False), (360, True), (1366, False)]),
+         'bubble_touch': (bubble_touch, [(390, False), (360, True)]),
          'tab_picker': (tab_picker, [(390, False), (360, True)]),
          'ios_autocorrect': (ios_autocorrect, [(390, False)]),
          'box_tab': (box_tab, [(1366, False)]),
