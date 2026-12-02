@@ -282,13 +282,17 @@ export const review = {
   // Images and other binary files are kept per project, so opening a version of another
   // project brings its figures back with its text.
   async stashBinary() {
+    // (a rename made in another tab first: the records below go under this document's own name)
+    await this.learnRename();
     // (every switch to another document comes here first: where the caret was in the one left,
     // for File, Recent to bring it back there, whichever way it was left: New, Open, Recent, Learn
     // Rikuy, a link)
     this.leaving();
     if (this.noIdb) return;
     try {
-      await kvPut('bin:' + this.name + '|' + this.main, {
+      // (with the document's id: a rename moves only its own records, never another document's
+      // that took a name it left)
+      await kvPut('bin:' + this.name + '|' + this.main, { pid: this.projectId(),
         assets: [...this.assetBlobs.entries()], extra: [...this.extra.entries()],
         orig: [...this.orig.entries()].map(([n, o]) => [n, { bytes: o.bytes, enc: o.enc, bom: o.bom }])
       });

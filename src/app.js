@@ -29,7 +29,7 @@ const PLACEHOLDER_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAAAAACRn/EaAAAACXBIWXM
 const PLACEHOLDER_EPS = '%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 320 240\n0.85 setgray 0 0 320 240 rectfill\n0.6 setgray 2 setlinewidth 1 1 318 238 rectstroke\nshowpage\n';
 import { texToPlain, shortAuthors, entryYear, parseBib } from './bib.js';
 import { mainLanguage, dictOf, languageSpans, langAt } from './spell/words.js';
-import { kvGet, kvPut, kvDel, kvSwap, decodeText, encodeText, snapAdd, snapPut, snapAll, snapFiles, snapDel, snapPrune } from './store.js';
+import { kvGet, kvPut, kvDel, kvSwap, decodeText, encodeText, snapAdd, snapPut, snapAll, snapFiles, snapDel, snapPrune, projectRename } from './store.js';
 import { changes, spacingOnly, hunks } from './diff.js';
 import { TeXEngine, parseTeXLog, issueText } from './tex.js';
 import { PdfView } from './pdfview.js';
@@ -737,13 +737,13 @@ class App {
     if (__RIKUY_APP__ && APP.on) warmTeX(this);
   }
 
+  // the untouched sample's sig, as its versions have it: File, Recent leaves out copies of the
+  // sample no one typed in (each load of it is a document of its own, with an id of its own)
+  sampleSig() { return this.sampleSigV || (this.sampleSigV = textSig('main.tex', Object.entries(SAMPLE))); }
   loadSample() {
     this.files = new Map(Object.entries(SAMPLE));
     this.main = 'main.tex';
     this.name = 'Editing in Print';
-    // (one id for the sample whenever it is loaded: a document is its id, and every load of the
-    // untouched sample listed itself in File, Recent as another "Editing in Print")
-    this.pid = 'sample'; this.pidMap = this.files; this.nameT = 0;
     this.assets.clear();
     this.assetBlobs.clear();
     this.extra.clear();
@@ -8346,6 +8346,30 @@ class App {
     return !!cur.pid && cur.pid === this.projectId() && typeof cur.name === 'string' && !!cur.name && cur.name !== name && (cur.nameT || 0) > (nameT || 0);
   }
   // This tab takes the name another tab gave the project (its records there were moved already)
+  // A rename of this document made in another tab while this one still held it under the old name
+  // (that tab renamed it, then left it, so no copy of it under the new name came here): taken from
+  // the record Rename leaves (renamed:<id>), before this tab writes anything more under the old
+  // name, which another document may have taken since (New takes a freed name). The versions this
+  // tab wrote under the old name go to the new one, by this document's id alone; a name another
+  // document took meanwhile gives a free one, "Thesis (2)". Two documents shared a name, and a
+  // switch kept this one's pictures under the other's (verification 2 of R6).
+  async learnRename() {
+    if (this.noIdb) return false;
+    const pid = this.projectId();
+    let r = null;
+    try { r = await kvGet('renamed:' + pid); } catch (e) { return false; }
+    if (!r || !r.to || r.to === this.name || (r.t || 0) <= (this.nameT || 0)) return false;
+    this.snapList = null;
+    const all = await this.allSnaps();
+    let to = r.to;
+    const theirs = (n) => all.some((v) => v.name === n && v.pid && v.pid !== pid);
+    if (theirs(to)) { const base = to; for (let k = 2; theirs(to) || all.some((v) => v.name === to && !v.pid); k++) to = base + ' (' + k + ')'; }
+    try { await projectRename(this.name, to, [this.main], ['bin:'], { pid, strict: true }); } catch (e) { return false; }
+    if (to !== r.to) { try { await projectRename(r.to, to, [this.main], ['bin:'], { pid, strict: true }); } catch (e) { /* the versions under the old name moved */ } }
+    this.snapList = null;
+    this.renamedHere(to, r.t);
+    return true;
+  }
   renamedHere(to, nameT) {
     const from = this.name, main = this.main;
     this.name = to;
@@ -8491,6 +8515,7 @@ class App {
     // (Track Changes' base another tab stored, its switch or an Accept, with or without new text)
     if (!this.noIdb && this.rvCheckBase) this.rvCheckBase();
     if (this.noIdb || this.unsaved || !this.model) return;
+    await this.learnRename();
     let cur = null;
     try { cur = await kvGet('project'); } catch (e) { return; }
     if (!cur || !cur.files || cur.t === this.savedT || this.unsaved) return;

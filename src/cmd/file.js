@@ -379,13 +379,17 @@ export const methods = {
     const byName = new Map();
     for (const v of all) if (v.pid && v.name && !byName.has(v.name + '|' + v.main)) byName.set(v.name + '|' + v.main, v.pid);
     const me = this.projectId(), seen = new Map();
+    const untouched = this.sampleSig ? this.sampleSig() : null;
     for (const v of all) {
       if (!v.name) continue;
       const key = v.pid || byName.get(v.name + '|' + v.main) || 'name:' + v.name;
+      // (a copy of the sample no one typed in, its newest version the sample as it comes: each
+      // load of the sample is a document of its own, and they filled the list)
+      if (!seen.has(key) && untouched && v.sig === untouched) { seen.set(key, null); continue; }
       if (key === me || (!v.pid && !byName.has(v.name + '|' + v.main) && v.name === this.name)) continue;
       if (!seen.has(key)) seen.set(key, v);
     }
-    return [...seen.values()];
+    return [...seen.values()].filter(Boolean);
   },
   async openRecent(args) {
     const all = await this.allSnaps();
@@ -465,8 +469,15 @@ export const methods = {
     if (!this.noIdb) {
       // (all or nothing: the versions and every record beside them in one transaction, the new
       // name checked free inside it)
-      const { projectRename } = await import('../store.js');
-      try { await projectRename(from, to, [...mains], ['bin:', 'link:', 'share:', 'scripts:']); } catch (e) {
+      const { projectRename, kvPut } = await import('../store.js');
+      // (by the document's id where its versions have one: another document of the same name,
+      // which a rename in a tab left stale can make, keeps its own)
+      const pid = from === this.name ? this.projectId() : (all.find((v) => v.name === from && v.pid) || {}).pid;
+      try {
+        await projectRename(from, to, [...mains], ['bin:', 'link:', 'share:', 'scripts:'], pid ? { pid } : null);
+        // (what another tab holding it under the old name reads to take the new one: learnRename)
+        if (pid) await kvPut('renamed:' + pid, { to, t: Date.now() }).catch(() => {});
+      } catch (e) {
         this.snapList = null;
         this.toast(e && e.message === 'taken' ? 'A document called ' + to + ' is kept here already: choose another name.' : 'This browser\'s storage refused the change: nothing was renamed.');
         return false;

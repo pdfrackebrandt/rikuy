@@ -785,6 +785,50 @@ def ids():
         check('ids: versions carry their document\'s id', n > 0, n)
         check('ids, three windows: no page errors', not errors, errors[:3])
         browser.close()
+    DOCS = "async () => { const g = window.rikuy; g.snapList = null; return g.recentDocs(await g.allSnaps()).map((v) => [v.name, v.pid]); }"
+    with sync_playwright() as p:
+        # the sample is a new document at each load (verification 2, V3): a newcomer types into it and
+        # names it My paper; after Load the sample, Recent hid My paper (both had the id "sample"),
+        # and removing the new sample from Recent took My paper's versions with it
+        browser, page, errors = open_page(p)
+        click_text(page, 'Rikuy', 2); page.keyboard.type('Mine '); written(page)
+        page.evaluate('() => window.rikuy.runCommand("recent", { rename: "Editing in Print", to: "My paper" })'); settle(page, 600); written(page)
+        mine = page.evaluate('window.rikuy.projectId()')
+        page.evaluate('() => window.rikuy.doReset()'); settle(page, 900); written(page)
+        check('ids, sample: Load the sample is a new document, My paper in File, Recent', page.evaluate('window.rikuy.projectId()') != mine and ['My paper', mine] in page.evaluate(DOCS), page.evaluate(DOCS))
+        page.evaluate('() => window.rikuy.runCommand("new-document")'); settle(page, 900); written(page)
+        docs = page.evaluate(DOCS)
+        sample = [d for d in docs if d[0] == 'Editing in Print']
+        if sample:
+            page.evaluate('(pid) => window.rikuy.runCommand("recent", { remove: "Editing in Print", pid })', sample[0][1]); settle(page, 300)
+            page.click('#toast button'); settle(page, 800)
+        n = page.evaluate('(pid) => (async () => { const g = window.rikuy; g.snapList = null; return (await g.allSnaps()).filter((v) => v.pid === pid).length; })()', mine)
+        check('ids, sample: removing the sample from Recent leaves My paper and its versions', n > 0 and ['My paper', mine] in page.evaluate(DOCS), (n, page.evaluate(DOCS)))
+        check('ids, sample: no page errors', not errors, errors[:3])
+        browser.close()
+    with sync_playwright() as p:
+        # a stale name (verification 2): A renames the thesis to Thesis while B, idle, still calls it
+        # Untitled; A's New takes the freed name Untitled. B learns the rename before it writes under
+        # the old name: its thesis, with its figure, stays Thesis, and the new Untitled has no figure
+        browser, pa, pb, errors, p1 = start(p)
+        pa.evaluate("(b) => { const g = window.rikuy; g.addAsset('fig.png', new Blob([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], { type: 'image/png' })); g.binaryDirty = true; g.persist(); }", __import__('base64').b64encode(PNG).decode())
+        written(pa)
+        pb.reload(); ready(pb)
+        check('ids, stale name: B holds the thesis with its figure', pb.evaluate("window.rikuy.assetBlobs.has('fig.png')") and pb.evaluate('window.rikuy.projectId()') == p1)
+        shopping(pa, p1)
+        # (both windows then go to other documents, each switch keeping its pictures under its name)
+        click_text(pb, 'Thesis chapter two', 0); pb.keyboard.type('B1 '); written(pb)
+        pb.evaluate('() => window.rikuy.runCommand("new-document")'); settle(pb, 900); written(pb)
+        pa.evaluate('() => window.rikuy.runCommand("new-template", "letter")'); settle(pa, 900); written(pa)
+        docs = pb.evaluate(DOCS)
+        check('ids, stale name: the thesis is in Recent under its new name only, Thesis (or a free one), never the other document\'s Untitled',
+              any(d[1] == p1 and d[0].startswith('Thesis') for d in docs) and not any(d[1] == p1 and d[0] == 'Untitled' for d in docs), docs)
+        thesis = [d for d in docs if d[1] == p1]
+        if thesis:
+            pb.evaluate('([n, pid]) => window.rikuy.runCommand("recent", { open: n, pid })', thesis[0]); settle(pb, 900)
+        check('ids, stale name: the thesis opens with its figure', pb.evaluate('window.rikuy.projectId()') == p1 and pb.evaluate("window.rikuy.assetBlobs.has('fig.png')") and 'Thesis chapter one' in src(pb), (pb.evaluate('window.rikuy.name'), pb.evaluate("[...window.rikuy.assetBlobs.keys()]")))
+        check('ids, stale name: no page errors', not errors, errors[:3])
+        browser.close()
 
 
 if sys.argv[1:] == ['cross']:

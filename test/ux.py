@@ -1405,9 +1405,6 @@ def empty_panes(page, w):
     that puts it there (UI-PRINCIPLES.md N5): the Navigation pane's headings, Apply Heading 1, which
     makes the caret's paragraph a heading; File's Recent list, Open a file."""
     load_doc(page, '\\documentclass{article}\n\\begin{document}\nJust one paragraph of plain words.\n\\end{document}\n')
-    # (the same document, its text replaced: its id kept, so the version the page made of it as it
-    # opened is this document's, not another one's for Recent to list; a document is its id)
-    page.evaluate('() => { const g = window.rikuy; g.pidMap = g.files; }')
     click_text(page, 'one paragraph', 2)
     run_cmd(page, 'navigation-pane'); settle(page, 400)
     e = page.evaluate("(() => { const e = [...document.querySelectorAll('#nav .nav-empty')].find((x) => x.offsetParent); if (!e) return null; const t = e.innerText.trim().split('\\n').filter(Boolean); return { lines: t, buttons: [...e.querySelectorAll('button')].map((b) => b.textContent.trim()) }; })()")
