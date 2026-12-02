@@ -1920,8 +1920,12 @@ class App {
       // taken, or let go if none comes)
       e.preventDefault();
       const eat = (c) => { c.preventDefault(); c.stopPropagation(); };
+      const drop = () => document.removeEventListener('click', eat, true);
       document.addEventListener('click', eat, { capture: true, once: true });
-      setTimeout(() => document.removeEventListener('click', eat, true), 600);
+      // (a swipe makes no click: the next press is the person's own, a tap on Bold 0.3 s after the
+      // swipe that closed the panel was lost. Added now, this listener misses the press under way)
+      document.addEventListener('pointerdown', drop, { capture: true, once: true });
+      setTimeout(drop, 600);
       this.toggleNav(false);
     }, true);
     // Where the bar shows icons alone (a phone hides Help and the zoom steps too), the menu
@@ -7547,7 +7551,7 @@ class App {
     // browser's own pinch enlarged the whole window, bars and all, off the screen and blurred
     // (#desk's touch-action under a finger leaves the browser one finger's panning there). Two
     // fingers that only move together pan the page, as before, and leave the zoom (and Fit) alone:
-    // the distance between them must change by a twentieth before it is a pinch. Where the window
+    // the distance between them must change past a margin before it is a pinch. Where the window
     // itself is zoomed (a pinch on the bars, someone who needs it larger), the browser keeps every
     // touch, so the window can be brought back (html.vv-zoomed). A live graph's frame takes its own
     // touches: a pinch begun over one zooms nothing.
@@ -7558,9 +7562,12 @@ class App {
       const two = (e) => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
       desk.addEventListener('touchstart', (e) => {
         if (e.touches.length !== 2 || zoomed()) { t0 = null; return; }
-        const g = two(e), r = this.webOn && this.webOn() && document.caretRangeFromPoint ? document.caretRangeFromPoint(g.x, g.y) : null;
-        const A = r && r.startContainer.nodeType === 3 && this.root.contains(r.startContainer) ? posFromDom(r.startContainer, r.startOffset, this.root) : null;
-        t0 = { d: g.d, z: this.prefs.zoom === 'fit' ? this.px / PX_PER_PT : this.prefs.zoom, ch: A && !A.ghost && A.f != null ? A : undefined, pinch: false };
+        // (what lies between the fingers as they land: the letter there, in any layout, and the
+        // page's point, for a pinch to keep under them however many frames it takes)
+        const g = two(e), r = document.caretRangeFromPoint ? document.caretRangeFromPoint(g.x, g.y) : null;
+        const q = r && r.startContainer.nodeType === 3 && this.root.contains(r.startContainer) ? r.getBoundingClientRect() : null;
+        const A = q && q.height && Math.abs(q.top + q.height / 2 - g.y) <= q.height ? posFromDom(r.startContainer, r.startOffset, this.root) : null;
+        t0 = { d: g.d, z: this.prefs.zoom === 'fit' ? this.px / PX_PER_PT : this.prefs.zoom, ch: A && !A.ghost && A.f != null ? A : undefined, pg: this.pagePoint(g.x, g.y), pinch: false };
         last = { x: g.x, y: g.y };
       }, { passive: true });
       desk.addEventListener('touchmove', (e) => {
@@ -7572,15 +7579,31 @@ class App {
         desk.scrollTop -= g.y - last.y;
         last = { x: g.x, y: g.y };
         if (!(g.d > 0 && t0.d > 0)) return;
-        if (!t0.pinch && Math.abs(g.d / t0.d - 1) < 0.05) return;
-        t0.pinch = true;
-        const z = t0.z * g.d / t0.d, p = { x: g.x, y: g.y, ch: t0.ch };
+        // (a pinch once the fingers' distance has changed by 16 px or a tenth, as Android counts one:
+        // two fingers dragging a page are never quite even, and a twentieth, 7 px, zoomed a scroll.
+        // The zoom then starts from that distance, with no jump by the margin)
+        if (!t0.pinch) {
+          if (Math.abs(g.d - t0.d) <= Math.max(16, 0.1 * t0.d)) return;
+          t0.pinch = true;
+          t0.d = g.d;
+        }
+        const z = t0.z * g.d / t0.d, p = { x: g.x, y: g.y, ch: t0.ch, pg: t0.pg };
         cancelAnimationFrame(traf);
         traf = requestAnimationFrame(() => { traf = 0; this.zoomTo(z, p); });
       }, { passive: false });
       desk.addEventListener('touchend', (e) => { if (e.touches.length < 2) t0 = null; }, { passive: true });
       desk.addEventListener('touchcancel', () => { t0 = null; }, { passive: true });
     }
+  }
+
+  // which page lies under the point (x, y) of the window, and where on it, as fractions of its size
+  pagePoint(x, y) {
+    const pages = [...this.root.querySelectorAll('.page')];
+    for (let i = 0; i < pages.length; i++) {
+      const q = pages[i].getBoundingClientRect();
+      if (y < q.bottom || i === pages.length - 1) return { k: i, fx: (x - q.left) / q.width, fy: (y - q.top) / q.height };
+    }
+    return { k: -1, fx: 0, fy: 0 };
   }
 
   // The zoom set to z (a scale, 1 is actual size), with the point at (x, y) of the window kept
@@ -7591,12 +7614,9 @@ class App {
     if (Math.abs(z - cur) < 0.005 && this.prefs.zoom !== 'fit') return;
     const desk = this.desk, r = desk.getBoundingClientRect();
     const x = at ? at.x : r.left + desk.clientWidth / 2, y = at ? at.y : r.top + desk.clientHeight / 2;
-    const pages = [...this.root.querySelectorAll('.page')];
-    let k = -1, fx = 0, fy = 0;
-    for (let i = 0; i < pages.length; i++) {
-      const q = pages[i].getBoundingClientRect();
-      if (y < q.bottom || i === pages.length - 1) { k = i; fx = (x - q.left) / q.width; fy = (y - q.top) / q.height; break; }
-    }
+    // (a pinch reads the page's point once, as its fingers land, at.pg: read again at every frame of
+    // a slow pinch, its roundings added up to a paragraph)
+    const { k, fx, fy } = at && at.pg ? at.pg : this.pagePoint(x, y);
     // (in Web Layout, Mobile View, the lines are cut again at the new size: the point is kept as
     // the letter under it, since a fraction of the one sheet is other text then; a pinch at
     // "Second paragraph" showed the heading above it)

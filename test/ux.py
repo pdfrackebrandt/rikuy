@@ -156,13 +156,15 @@ def pinch(page, cx, cy, d0, d1, steps=8):
     cdp.detach()
 
 
-def drag2(page, cx, cy, dy, gap=80, steps=10):
-    """Two fingers gap px apart moved dy px together, the distance between them the same."""
+def drag2(page, cx, cy, dy, gap=80, steps=10, gap1=None):
+    """Two fingers gap px apart moved dy px together, the distance between them the same (or going
+    to gap1 px on the way, as two fingers are never quite even)."""
     cdp = page.context.new_cdp_session(page)
-    pts = lambda y: [{'x': cx - gap / 2, 'y': y, 'id': 0}, {'x': cx + gap / 2, 'y': y, 'id': 1}]
-    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': pts(cy)})
+    g1 = gap if gap1 is None else gap1
+    pts = lambda y, g: [{'x': cx - g / 2, 'y': y, 'id': 0}, {'x': cx + g / 2, 'y': y, 'id': 1}]
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': pts(cy, gap)})
     for k in range(1, steps + 1):
-        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': pts(cy + dy * k / steps)})
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': pts(cy + dy * k / steps, gap + (g1 - gap) * k / steps)})
         # (a finger's moves come a frame apart)
         page.wait_for_timeout(20)
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
@@ -182,6 +184,11 @@ def pinch_zoom(page, w):
     drag2(page, 195, 600, -200); settle(page, 300)
     b = page.evaluate(D)
     check(f'two fingers dragged up together: the page scrolls with them, the zoom as it was ({w})', b[0] - a[0] >= 150 and a[1] == b[1], (a, b))
+    page.evaluate("document.getElementById('desk').scrollTop = 600"); settle(page, 200)
+    a2 = page.evaluate(D)
+    drag2(page, 195, 650, -300, gap=120, gap1=127, steps=12); settle(page, 300)
+    b2 = page.evaluate(D)
+    check(f'and dragged unevenly, 7 px further apart by the end: still a scroll, the zoom as it was ({w})', b2[0] - a2[0] >= 200 and a2[1] == b2[1], (a2, b2))
     vp = page.viewport_size
     page.set_viewport_size({'width': vp['height'], 'height': vp['width']}); settle(page, 700, full=True)
     land = page.evaluate(D)[1]
@@ -192,7 +199,7 @@ def pinch_zoom(page, w):
     x, y = page.evaluate("""() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Click anywhere')); s.scrollIntoView({ block: 'center' }); const r = document.createRange();
       const i = s.textContent.indexOf('anywhere') + 2; r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 1); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }""")
     g0 = page.evaluate(G, [x, y])
-    pinch(page, x, y, 60, 120); settle(page, 400)
+    pinch(page, x, y, 60, 140, steps=10); settle(page, 400)
     g1 = page.evaluate(G, [x, y])
     pct = lambda g: int(g['zoom'].rstrip('%'))
     check(f'two fingers apart over the page: the document\'s zoom grows by half or more, the window\'s scale stays 1, the bars at the top ({w})', g1['scale'] == 1 and pct(g1) >= pct(g0) * 1.5 and g1['bar'] == 0, (g0, g1))
@@ -200,9 +207,21 @@ def pinch_zoom(page, w):
     dy = page.evaluate("""(y) => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Click anywhere')), i = s.textContent.indexOf('anywhere'), r = document.createRange();
       r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 8); const b = r.getClientRects()[0]; return [Math.round(b.top + b.height / 2 - y), Math.round(b.height)]; }""", y)
     check(f'and the words between the fingers stay there, on their line ({w})', abs(dy[0]) <= dy[1], (dy, g0['at'], g1['at']))
-    pinch(page, x, y, 120, 60); settle(page, 400)
+    pinch(page, x, y, 140, 60, steps=10); settle(page, 400)
     g2 = page.evaluate(G, [x, y])
-    check(f'two fingers together: back to about the zoom it had ({w})', g2['scale'] == 1 and abs(pct(g2) - pct(g0)) <= 3, (g0, g2))
+    # (the first 16 px or tenth of a pinch tell it from a scroll and zoom nothing, as Android's own)
+    check(f'two fingers together: the zoom comes down again, near where it was ({w})', g2['scale'] == 1 and pct(g2) <= pct(g0) * 1.15 and pct(g2) < pct(g1), (g0, g1, g2))
+    # a slow pinch in Print Layout, a pixel a frame: the line between the fingers stays there
+    tap(page, page.locator('#sv-mobile'), 400)
+    x, y = page.evaluate("""() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Click anywhere')); s.scrollIntoView({ block: 'center' }); const r = document.createRange();
+      const i = s.textContent.indexOf('anywhere') + 2; r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 1); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }""")
+    z0 = page.evaluate("document.getElementById('zoomv').textContent")
+    pinch(page, x, y, 100, 160, steps=60); settle(page, 400)
+    dy = page.evaluate("""(y) => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Click anywhere')), i = s.textContent.indexOf('anywhere'), r = document.createRange();
+      r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 8); const b = r.getClientRects()[0]; return [Math.round(b.top + b.height / 2 - y), Math.round(b.height)]; }""", y)
+    z1 = page.evaluate("document.getElementById('zoomv').textContent")
+    check(f'a slow pinch in Print Layout zooms with the words between the fingers still on their line ({w})', z1 != z0 and abs(dy[0]) <= dy[1], (z0, z1, dy))
+    tap(page, page.locator('#sv-mobile'), 400)
 
 
 def nav_drawer(page, w):
@@ -235,6 +254,21 @@ def nav_drawer(page, w):
     press(page.locator('#b-nav'))
     press(page.locator('#rb-b'))
     check(f'Bold tapped above the open panel: the panel closes, nothing made bold ({w})', not page.evaluate(on) and src(page) == before, src(page)[-90:])
+    # a swipe on the page beside the panel closes it too, and makes no click: the next tap is the person's own
+    press(page.locator('#b-nav'))
+    cdp = page.context.new_cdp_session(page)
+    sx = at[0]
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': sx, 'y': 600}]})
+    for k in range(1, 7):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': sx, 'y': 600 - 25 * k}]})
+        page.wait_for_timeout(16)
+    # (held still before it lifts: no fling, whose end a tap only stops; the times are the swipe's own)
+    page.wait_for_timeout(120)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    cdp.detach()
+    closed = not page.evaluate(on)
+    page.locator('#rb-b').tap(); settle(page, 300)
+    check(f'a swipe beside the panel closes it, and Bold tapped at once after it works ({w})', closed and '\\textbf{bold word}' in src(page), (closed, src(page)[-90:]))
     press(page.locator('#b-nav'))
     press(page.locator('#rk-search'))
     g = page.evaluate(f"[{on}, document.activeElement.tagName]")
