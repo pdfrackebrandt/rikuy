@@ -118,6 +118,35 @@ def sticky_hover(page, w):
     check(f'Undo tapped until there is nothing to undo: greyed out, no square left drawn round it ({w})', g[0] and g[1] == 'rgba(0, 0, 0, 0)', g)
 
 
+def nav_drawer(page, w):
+    """The menu panel (the bar's first button) lies over the page on a phone: a tap outside it closes
+    it, as a drawer does, and the tap still does what it was for (the caret where it landed, Search
+    opened). It stayed open: the caret went under it, Search and Share opened over it. Docked
+    beside the page on a wide window, it stays open."""
+    load_doc(page, DOC); settle(page, 300)
+    on = "document.body.classList.contains('nav-on')"
+    wide = page.viewport_size['width'] > 860
+    press = (lambda t: tap(page, t, 300)) if not wide else (lambda t: (page.mouse.click(*t) if isinstance(t, tuple) else t.click(), settle(page, 300)))
+    press(page.locator('#b-nav'))
+    press(page.locator('#nt-problems'))
+    check(f'a tab of the panel is inside it: the panel stays open ({w})', page.evaluate(on))
+    at = page.evaluate("""() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Second paragraph')), n = document.getElementById('nav').getBoundingClientRect();
+      const r = document.createRange(); r.setStart(s.firstChild, 3); r.setEnd(s.firstChild, 4); const b = r.getBoundingClientRect();
+      return [Math.max(b.left + 1, n.right + 8), b.top + b.height / 2]; }""")
+    press((at[0], at[1]))
+    g = page.evaluate(f"[{on}, document.activeElement.id, getSelection().rangeCount && document.getElementById('pages').contains(getSelection().anchorNode)]")
+    if wide:
+        check(f'docked beside the page, a click on the page leaves the panel open ({w})', g[0], g)
+        press(page.locator('#b-nav'))
+        return
+    check(f'a tap on the page beside the panel closes it, the caret on the page ({w})', not g[0] and g[1] == 'pages' and g[2], g)
+    press(page.locator('#b-nav'))
+    press(page.locator('#rk-search'))
+    g = page.evaluate(f"[{on}, document.activeElement.tagName]")
+    check(f'Search tapped with the panel open: the panel closes and the search box has the keys ({w})', not g[0] and g[1] == 'INPUT', g)
+    page.keyboard.press('Escape'); settle(page, 200)
+
+
 def first_visit(page, w):
     """Word opens a document with the caret at its start: the first key a newcomer types lands,
     with no click first. Not on a phone, where focusing the page brings up the keyboard unasked."""
@@ -1696,6 +1725,7 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'dialogs': (dialogs_give_the_caret_back, [(1400, False), (1400, True)]),
          'phone_dialogs': (phone_dialogs, [(390, False), (360, True)]),
          'sticky_hover': (sticky_hover, [(390, False), (360, True)]),
+         'nav_drawer': (nav_drawer, [(390, False), (360, True), (1366, False)]),
          'tab_picker': (tab_picker, [(390, False), (360, True)]),
          'ios_autocorrect': (ios_autocorrect, [(390, False)]),
          'box_tab': (box_tab, [(1366, False)]),

@@ -1902,6 +1902,14 @@ class App {
     }
     $('#b-nav').addEventListener('click', () => this.toggleNav());
     $('#nav-close').addEventListener('click', () => this.toggleNav(false));
+    // Where the panel lies over the page (a window under 860 px, a phone) a press outside it closes
+    // it, as a drawer does: a tap on the page beside it put the caret under the panel, and Search,
+    // Share or the PDF opened with the panel left open beneath them. Docked beside the page, it stays.
+    document.addEventListener('pointerdown', (e) => {
+      const t = e.target;
+      if (!this.navOpen() || !t.closest || t.closest('#nav, #b-nav, .pop, #fr, #toast') || getComputedStyle($('#nav')).position !== 'absolute') return;
+      this.toggleNav(false);
+    }, true);
     // Where the bar shows icons alone (a phone hides Help and the zoom steps too), the menu
     // panel lists each of its actions by name: the bar's own buttons, pressed from here.
     // The three downloads come first: on a phone the ribbon's end, where they are, is a swipe away.
