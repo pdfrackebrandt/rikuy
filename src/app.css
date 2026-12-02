@@ -131,11 +131,13 @@ button { font: inherit; color: inherit; }
 /* the document's name, centred, with whether this browser has the latest edit */
 .docname { display: block; min-width: 0; max-width: 100%; color: var(--bar-ink); font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* (a click on it renames the document, as on Word's title: it shows it can be pressed) */
-.docname[role=button] { cursor: pointer; padding: 0 6px; border-radius: 4px; line-height: 24px; }
+/* (no padding: the name keeps all of its room, cut at 900 px with it; the hover's shade reaches out
+   by a shadow, which takes no room) */
+.docname[role=button] { cursor: pointer; padding: 0; border-radius: 2px; line-height: 24px; }
 /* (a target of 24 px, 44 px to a finger: UI-PRINCIPLES) */
 @media (pointer: coarse) { .docname[role=button] { line-height: 44px; } }
-@media (hover: hover) { .docname[role=button]:hover { background: var(--bar-hover); } }
-.docname[role=button]:focus-visible { outline: 2px solid var(--bar-ink); outline-offset: 0; }
+@media (hover: hover) { .docname[role=button]:hover { background: var(--bar-hover); box-shadow: 0 0 0 5px var(--bar-hover); } }
+.docname[role=button]:focus-visible { outline: 2px solid var(--bar-ink); outline-offset: 3px; }
 /* (as wide as its longest words, so Saving…, Saved and Not saved, changed at every edit, never move
    the search box beside them) */
 .savestate { flex: none; color: var(--bar-mute); font-size: 12px; font-weight: 400; white-space: nowrap; min-width: 6em; }
