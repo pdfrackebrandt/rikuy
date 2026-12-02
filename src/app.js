@@ -1828,6 +1828,12 @@ class App {
     D.addEventListener('scroll', () => { if (this.pop) this.positionPop(); if (!this._bubbleHold) this.hideBubble(); }, { passive: true });
 
     $('#b-open').addEventListener('click', () => $('#fileinput').click());
+    // the name at the top renames the document, as Word's title does; it was only words, and a
+    // click there took the caret off the page and did nothing (Enter and Space by the keys)
+    // (a press keeps the page's caret, as the bar's buttons do, so it is there again once the name is given)
+    $('#docname').addEventListener('mousedown', (e) => e.preventDefault());
+    $('#docname').addEventListener('click', () => this.runCommand('recent', { rename: this.name }));
+    $('#docname').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.runCommand('recent', { rename: this.name }); } });
     $('#fileinput').addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) this.openFiles(fs); });
     // (b-save is the ribbon's LaTeX download: src/ribbon.js answers its click)
     $('#b-copy').addEventListener('click', () => this.copySource());

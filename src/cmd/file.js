@@ -393,9 +393,11 @@ export const methods = {
     ok.setAttribute('aria-label', 'Rename'); no.setAttribute('aria-label', 'Cancel');
     row.append(mk('span', 'grow'), no, ok);
     p.append(l, why, row);
-    const go = async () => { const to = i.value; this.closePop(true); await this.renameRecent(from, to); };
+    // (closed as Escape closes it, the caret given back to the page it was on: from the name at
+    // the top, closed quietly, it went nowhere and what was typed next was lost)
+    const go = async () => { const to = i.value; this.closePop(); await this.renameRecent(from, to); };
     ok.addEventListener('click', go);
-    no.addEventListener('click', () => this.closePop(true));
+    no.addEventListener('click', () => this.closePop());
     i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
     this.positionPop && this.positionPop();
     setTimeout(() => { i.focus(); i.select(); }, 0);

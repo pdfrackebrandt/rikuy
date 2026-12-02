@@ -129,7 +129,11 @@ button { font: inherit; color: inherit; }
 .brand { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: none; padding: 0 6px; }
 .mark { font-family: var(--font-doc); font-style: italic; font-size: 18px; letter-spacing: .01em; color: var(--bar-ink); }
 /* the document's name, centred, with whether this browser has the latest edit */
-.docname { display: block; min-width: 0; max-width: 100%; color: var(--bar-ink); font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.docname { display: block; min-width: 0; max-width: 100%; color: var(--bar-ink); font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (a click on it renames the document, as on Word's title: it shows it can be pressed) */
+.docname[role=button] { cursor: pointer; padding: 3px 6px; border-radius: 4px; }
+.docname[role=button]:hover { background: var(--bar-hover); }
+.docname[role=button]:focus-visible { outline: 2px solid var(--bar-ink); outline-offset: 0; }
 .savestate { flex: none; color: var(--bar-mute); font-size: 12px; font-weight: 400; white-space: nowrap; }
 .savestate::before { content: "\2014\00a0"; }
 /* the bar's buttons: one size, the ribbon's names (12 px, regular) and its 16 px icons */

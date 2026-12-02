@@ -146,6 +146,31 @@ def rename(page):
     check('the renamed document opens under its name, its text as it was', ev(page, 'window.rikuy.name') == 'My letter' and '\\documentclass' in src(page) and 'letter' in src(page)[:60], src(page)[:60])
 
 
+def title_rename(page):
+    """The document's name at the top renames it, as Word's title does: a click (or Tab to it and
+    Enter) opens Rename a document with the name in its field, Enter renames, the caret goes back
+    to the page. It was only words: the click did nothing and took the caret off the page."""
+    ev(page, '() => window.rikuy.runCommand("new-template", "article")'); settle(page, 900)
+    was = ev(page, 'window.rikuy.name')
+    page.locator('#docname').click(); settle(page, 300)
+    dlg = page.get_by_role('dialog', name='Rename a document')
+    field = dlg.get_by_role('textbox', name='New name')
+    check('a click on the name at the top opens Rename a document, the name in its field, selected', dlg.count() == 1 and field.input_value() == was
+          and ev(page, '() => { const a = document.activeElement; return a.tagName === "INPUT" && a.selectionStart === 0 && a.selectionEnd === a.value.length; }'), (dlg.count(), was))
+    page.screenshot(path=os.path.join(SHOTS, 'file-title-rename-1366.png'))
+    page.keyboard.type('Growth notes'); page.keyboard.press('Enter'); settle(page, 900)
+    check('Enter renames it: the bar says the new name', ev(page, 'window.rikuy.name') == 'Growth notes' and ev(page, "document.getElementById('docname').textContent") == 'Growth notes',
+          ev(page, 'window.rikuy.name'))
+    page.keyboard.type('X'); settle(page, 300)
+    check('the caret is back on the page: what is typed next goes into the document', 'X' in src(page) and dlg.count() == 0, src(page)[:120])
+    page.keyboard.press('Control+z'); settle(page, 300)
+    # by the keys: the name is a button in the bar's order
+    page.locator('#docname').focus(); page.keyboard.press('Enter'); settle(page, 300)
+    check('the name takes the focus and Enter opens the same dialog', dlg.count() == 1 and field.input_value() == 'Growth notes')
+    page.keyboard.press('Escape'); settle(page, 300)
+    check('Escape closes it, the name unchanged', dlg.count() == 0 and ev(page, 'window.rikuy.name') == 'Growth notes')
+
+
 def rename_atomic(page):
     """The review of R5's Rename: storage failing halfway leaves everything as it was and says so
     (M4); two renames to one name at once: one wins, the other is refused, nobody's pictures lost."""
@@ -440,7 +465,7 @@ def phones(p):
 with sync_playwright() as p:
     want = sys.argv[1:]
     browser, page, errors = open_page(p, 1366, 800)
-    for name, fn in (('new_docs', new_docs), ('places', places), ('rename', rename), ('rename_atomic', rename_atomic), ('properties', properties), ('accessibility', accessibility), ('export', export), ('print_first', print_first)):
+    for name, fn in (('new_docs', new_docs), ('places', places), ('rename', rename), ('title_rename', title_rename), ('rename_atomic', rename_atomic), ('properties', properties), ('accessibility', accessibility), ('export', export), ('print_first', print_first)):
         if want and name not in want:
             continue
         try: fn(page)
