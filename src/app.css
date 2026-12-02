@@ -2673,6 +2673,10 @@ html.pic-drag, html.pic-drag body { touch-action: none; overscroll-behavior: non
 .pop-refs .ps-row > .ps-l { flex: 0 0 auto; max-width: 42%; }
 .pop-refs .ps-sel { max-width: 100%; min-width: 0; }
 .pop-en textarea { width: 100%; box-sizing: border-box; }
+/* Create Source: its labels in one column and its fields in another beside it, as Word's (each field
+   began where its label ended, a ragged edge down the form; on a phone they stack, below) */
+.pop-src .ps-row > .ps-l { flex: 0 0 9em; max-width: none; }
+.pop-src .ps-row > :not(.ps-l) { flex: 1 1 auto; min-width: 0; }
 @media (max-width: 520px) { .pop-refs .ps-row { flex-wrap: wrap; } .pop-refs .ps-row > .ps-l { max-width: none; } .pop-refs .ps-row > :not(.ps-l) { flex: 1 1 100%; } }
 @media (pointer: coarse) {
   .pop-refs .refs-it, .pop-refs .ps-text, .pop-refs .ps-sel, .pop-refs .btn, .pop-en .btn { min-height: 44px; }

@@ -1281,7 +1281,18 @@ def r6_style_pdf(page):
           c['ok'] and 'J. Smith and A. Ng' in T and 'John Smith' not in T, T[:240])
 
 
-SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2, 'r5_fnpct': r5_fnpct, 'r6_natbib': r6_natbib, 'r6_reflist': r6_reflist, 'r6_style_pdf': r6_style_pdf}
+def r6_source_form(page):
+    """(round 6) Create Source's fields in one column beside their labels, as Word's: each field began
+    where its label ended, a ragged edge down the form."""
+    load_doc(page, D('Words to cite.')); click_text(page, 'to cite', 2)
+    page.evaluate('rikuy.selectTab("references")'); settle(page, 200)
+    page.click('#rc-add-source'); settle(page, 300)
+    xs = page.evaluate("[...document.querySelectorAll('.pop-src .ps-row')].filter((r) => r.offsetParent).map((r) => { const c = r.querySelector(':scope > :not(.ps-l)'); return c ? Math.round(c.getBoundingClientRect().left) : null; })")
+    check('r6_source_form: every field of Create Source starts at one x', len(xs) >= 5 and len(set(xs)) == 1, xs)
+    page.keyboard.press('Escape'); settle(page, 200)
+
+
+SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2, 'r5_fnpct': r5_fnpct, 'r6_natbib': r6_natbib, 'r6_reflist': r6_reflist, 'r6_style_pdf': r6_style_pdf, 'r6_source_form': r6_source_form}
 
 def main():
     want = sys.argv[1:]
