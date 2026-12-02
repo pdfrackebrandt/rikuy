@@ -4,7 +4,7 @@
 import { parse, scanUserSigs, CHARS, ACCENTS, splitRows, MATH_BUDGET } from './parser.js';
 import { filesRead, resolveIn } from './scan.js';
 import { refsSetup, readIndexArg, indexKey, istRight } from './refsrc.js';
-import { parseBib, texToPlain, shortAuthors, entryYear, formatEntry } from './bib.js';
+import { parseBib, texToPlain, shortAuthors, entryYear, formatEntry, formatPlain, PLAIN_BST } from './bib.js';
 import { siTex, siOptions, siUnitSymbol } from './siunitx.js';
 import { widgetPath, hashText } from './widget.js';
 import { rtlDocument, languageDir, documentLang } from './scripts.js';
@@ -2613,7 +2613,8 @@ class Builder {
     out.forEach((r, k) => {
       r.num = k + 1;
       r.label = O.citeStyle === 'numeric' ? '[' + (k + 1) + ']' : '';
-      r.runs = formatEntry(r.e, r.suffix || '');
+      // (plain.bst's family as TeX prints it, plainnat among them, which Add New Source writes)
+      r.runs = !O.biblatex && Object.prototype.hasOwnProperty.call(PLAIN_BST, O.bibstyle) ? formatPlain(r.e, r.suffix || '', PLAIN_BST[O.bibstyle]) : formatEntry(r.e, r.suffix || '');
     });
     return out;
   }

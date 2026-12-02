@@ -1227,7 +1227,43 @@ def r6_natbib(page):
             check('r6_natbib: ' + label + ': TeX prints the same', c['ok'] and all(w in T for w in want), (T[:200], c['log'][-300:]))
 
 
-SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2, 'r5_fnpct': r5_fnpct, 'r6_natbib': r6_natbib}
+R6_BIB = ('@article{smith20, author={Smith, John and Ng, Ann}, title={Rain and Shopping: {A} Study of {Lima}}, journal={Journal of Weather}, year={2020}, volume={3}, number={2}, pages={10--20}, doi={10.1/x}}\n'
+          '@book{lee94, author={Lee, Ann}, title={A Book of Things}, publisher={Pub}, address={City}, edition={2nd}, year={1994}}\n'
+          '@inproceedings{wen18, author={Wen, Elliott and Weber, Gerald and Poe, P.}, title={Editing on the Web}, booktitle={Proceedings of DocEng}, year={2018}, pages={1--9}}\n'
+          '@incollection{ho17, author={Ho, Cy}, title={Chapter Title}, booktitle={The Book}, editor={Itor, Ed}, publisher={Pub}, address={City}, year={2017}, pages={1--9}}\n'
+          '@phdthesis{kim18, author={Kim, Bo}, title={Thesis Title}, school={Oxford}, year={2018}}\n'
+          '@techreport{tr19, author={Lee, Ann}, title={A Report}, institution={MIT}, number={7}, year={2019}}\n'
+          '@misc{web21, author={Doe, J.}, title={A Page}, howpublished={Online}, year={2021}, url={https://e.com/p}}\n')
+
+
+def r6_reflist(page):
+    """(round 6, a new paper's references against its PDF) The reference list under plain.bst's
+    family as BibTeX writes it: plainnat (what Add New Source writes), plain, abbrv. The page wrote
+    every entry in a form of its own, "Smith, John. 2020. “Rain and shopping.” Journal of Weather.",
+    where the PDF reads "John Smith. Rain and shopping. Journal of Weather, 2020." Where dist/tex
+    holds a TeX tree, each list is compiled and TeX's text holds every entry the page draws."""
+    body = 'Words \\nocite{*}here.\n\n\\bibliographystyle{%s}\n\\bibliography{refs}'
+    want = {'plainnat': ['John Smith and Ann Ng. Rain and shopping: A study of Lima. Journal of Weather, 3(2):10–20, 2020. doi: 10.1/x.',
+                         'Ann Lee. A Book of Things. Pub, City, 2nd edition, 1994.',
+                         'Elliott Wen, Gerald Weber, and P. Poe. Editing on the web. In Proceedings of DocEng, pages 1–9, 2018.',
+                         'Cy Ho. Chapter title. In Ed Itor, editor, The Book, pages 1–9. Pub, City, 2017.',
+                         'Bo Kim. Thesis Title. PhD thesis, Oxford, 2018.',
+                         'Ann Lee. A report. Technical Report 7, MIT, 2019.',
+                         'J. Doe. A page. Online, 2021. URL https://e.com/p.'],
+            'abbrv': ['J. Smith and A. Ng. Rain and shopping: A study of Lima. Journal of Weather, 3(2):10–20, 2020.', 'J. Doe. A page. Online, 2021.']}
+    for bst, pre in (('plainnat', '\\usepackage{natbib}\n'), ('plain', ''), ('abbrv', '')):
+        doc = D(body % bst, pre)
+        load_doc(page, {'main.tex': doc, 'refs.bib': R6_BIB})
+        got = [re.sub(r'^\[\d+\]\s*', '', x).strip() for x in texts(page, '.it.ref')]
+        exp = want.get(bst) or [w.replace(' doi: 10.1/x.', '').replace(' URL https://e.com/p.', '') for w in want['plainnat']]
+        check('r6_reflist: ' + bst + ': the page writes each entry as BibTeX does', all(w in got for w in exp), [g for g in got if g not in exp][:3])
+        # (one compile: a style changed in the same project is r6_style_pdf's)
+        if TEX and bst == 'plainnat':
+            c = compile_doc(page, doc, {'refs.bib': R6_BIB}); T = re.sub(r'\s+', ' ', c['text'])
+            check('r6_reflist: ' + bst + ': TeX prints every entry the page draws', c['ok'] and all(g in T for g in got), ([g for g in got if g not in T][:3], T[:300]))
+
+
+SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2, 'r5_fnpct': r5_fnpct, 'r6_natbib': r6_natbib, 'r6_reflist': r6_reflist}
 
 def main():
     want = sys.argv[1:]

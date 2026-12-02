@@ -264,6 +264,97 @@ export function formatEntry(e, suffix = '') {
   return runs;
 }
 
+// The BibTeX styles of plain.bst's family, whose entries read "Donald E. Knuth. The TeXbook.
+// Addison-Wesley, Reading, MA, 1984." (abbrv's first names as initials; the natbib ones, plainnat
+// and the rest, adding the DOI and the address of a page). formatEntry's own form is no BibTeX
+// style's: the page's list read otherwise than the PDF's under every one of these.
+export const PLAIN_BST = { plain: {}, unsrt: {}, alpha: {}, abbrv: { abbrv: true }, plainnat: { nat: true }, unsrtnat: { nat: true }, abbrvnat: { abbrv: true, nat: true } };
+// A title as change.case$ "t" leaves it: the first letter, a letter after a colon and a space, and
+// what braces hold as they are; every other letter small (a command's name kept)
+export function titleCase(raw) {
+  let out = '', d = 0, first = true, colon = false;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i];
+    if (c === '\\') { const m = /^\\(?:[A-Za-z@]+|.)/.exec(raw.slice(i)); out += m[0]; i += m[0].length - 1; if (!d) { first = false; colon = false; } continue; }
+    if (c === '{') { d++; out += c; if (d === 1) { first = false; colon = false; } continue; }
+    if (c === '}') { d = Math.max(0, d - 1); out += c; continue; }
+    if (d || !/\p{L}/u.test(c)) { out += c; if (!d && c === ':' ) colon = 'colon'; else if (!d && colon === 'colon' && /\s/.test(c)) colon = true; else if (!d && !/\s/.test(c)) colon = false; continue; }
+    out += first || colon === true ? c : c.toLowerCase();
+    first = false; colon = false;
+  }
+  return out;
+}
+export function formatPlain(e, suffix = '', o = {}) {
+  const f = e.fields, P = (x) => texToPlain(x || '').replace(/[{}]/g, '').trim();
+  const has = (k) => !!P(f[k]);
+  const ini = (first) => first.split(/\s+/).filter(Boolean).map((w) => (/^\p{L}\.$/u.test(w) ? w : w.split('-').map((p) => p.charAt(0) + '.').join('-'))).join(' ');
+  const names = (field) => {
+    const list = parseNames(f[field] || '').map((n) => (n.others ? 'others' : ((n.first ? (o.abbrv ? ini(n.first) : n.first) + ' ' : '') + n.last)));
+    if (list[list.length - 1] === 'others') return list.slice(0, -1).join(', ') + (list.length > 2 ? ', et al.' : ' et al.');
+    return list.length <= 2 ? list.join(' and ') : list.slice(0, -1).join(', ') + ', and ' + list[list.length - 1];
+  };
+  const editors = () => names('editor') + (parseNames(f.editor || '').length > 1 ? ', editors' : ', editor');
+  const pages = () => { const p = P(f.pages).replace(/--?/g, '–'); return p ? (/[–,+]/.test(p) ? 'pages ' : 'page ') + p : ''; };
+  const date = () => [P(f.month), P(f.year) + suffix].filter(Boolean).join(' ');
+  // blocks of runs, ". " between blocks and ", " inside one, a full stop at the end
+  const blocks = [];
+  let cur = null;
+  const block = () => { cur = []; blocks.push(cur); };
+  const put = (t, it) => { if (t) cur.push({ t, it: !!it }); };
+  const t = e.type;
+  block();
+  if (has('author')) put(names('author')); else if (has('editor')) put(editors());
+  block();
+  // (a book's title as written, in italics; an article's and the like with change.case$)
+  if (['book', 'manual', 'proceedings', 'phdthesis'].includes(t)) put(P(f.title), true);
+  else put(P(titleCase(f.title || '')));
+  block();
+  if (t === 'article') {
+    put(P(f.journal || f.journaltitle), true);
+    const vol = P(f.volume) + (has('number') ? '(' + P(f.number) + ')' : '');
+    const pg = P(f.pages).replace(/--?/g, '–');
+    put(vol ? vol + (pg ? ':' + pg : '') : pages());
+    put(date());
+  } else if (t === 'book' || t === 'proceedings') {
+    if (has('volume')) { put('volume ' + P(f.volume) + (has('series') ? ' of ' : '')); if (has('series')) cur[cur.length - 1].t += P(f.series); block(); }
+    else if (has('series')) { put(P(f.series)); block(); }
+    put(P(f.publisher)); put(P(f.address));
+    if (has('edition')) put(P(f.edition).toLowerCase() + ' edition');
+    put(date());
+  } else if (t === 'inproceedings' || t === 'conference' || t === 'incollection' || t === 'inbook') {
+    const bt = P(f.booktitle || (t === 'inbook' ? f.title : ''));
+    if (has('editor')) put('In ' + editors()); else if (bt) { cur.push({ t: 'In ', it: false }); }
+    if (bt) { if (has('editor')) put(bt, true); else cur.push({ t: bt, it: true }); }
+    put(pages());
+    if (t === 'incollection' || t === 'inbook') { block(); put(P(f.publisher)); put(P(f.address)); if (has('edition')) put(P(f.edition).toLowerCase() + ' edition'); put(date()); }
+    else if (has('address')) { put(P(f.address)); put(date()); block(); put(P(f.organization)); put(P(f.publisher)); }
+    else { if (has('organization') || has('publisher')) { block(); put(P(f.organization)); put(P(f.publisher)); } put(date()); }
+  } else if (t === 'phdthesis' || t === 'mastersthesis') {
+    put(P(f.type) || (t === 'phdthesis' ? 'PhD thesis' : 'Master’s thesis')); put(P(f.school)); put(P(f.address)); put(date());
+  } else if (t === 'techreport') {
+    put((P(f.type) || 'Technical Report') + (has('number') ? ' ' + P(f.number) : '')); put(P(f.institution)); put(P(f.address)); put(date());
+  } else if (t === 'unpublished') {
+    put(P(f.note)); put(date());
+  } else {
+    put(P(f.howpublished)); put(date());
+  }
+  if (o.nat) {
+    block(); if (has('isbn')) put('ISBN ' + P(f.isbn)); if (has('issn')) put('ISSN ' + P(f.issn)); if (has('doi')) put('doi: ' + P(f.doi));
+  }
+  block(); if (t !== 'unpublished') put(P(f.note));
+  if (o.nat && has('url')) { block(); put('URL ' + P(f.url)); }
+  // (a run joined to the one before it in its block with a comma; "In " runs straight into its title)
+  const runs = [];
+  const live = blocks.filter((b) => b.length);
+  live.forEach((b, k) => {
+    b.forEach((r, j) => { const glue = j && !/ $/.test(b[j - 1].t) ? ', ' : ''; if (glue) runs.push({ t: glue, it: false }); runs.push(r); });
+    const last = runs[runs.length - 1];
+    if (last && !/[.?!]$/.test(last.t)) runs.push({ t: '.', it: false });
+    if (k < live.length - 1) runs.push({ t: ' ', it: false });
+  });
+  return runs;
+}
+
 // ---- writing .bib entries (batch B9: Add New Source, Manage Sources) ----------------------------
 // Word's kinds of source as BibTeX types, with the fields its Create Source form shows for each
 // (Word's names), the ones a style needs first. A biblatex document gets @online for a web site.
