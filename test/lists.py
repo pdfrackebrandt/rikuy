@@ -895,6 +895,19 @@ def r6_blank_list(page):
     check('r6_blank_list: and Ctrl+Shift+L', '\\begin{itemize}\n  \\item K\n\\end{itemize}' in src(page), src(page)[40:])
 
 
+def r6_list_end(page):
+    """(round 6) Enter twice at the end of a list that is the document's last block: the empty
+    paragraph below the list, the caret in it. The caret was drawn back at the end of the last
+    item until a letter was typed, as if Enter had done nothing."""
+    load_doc(page, WRAP('\nWe use:\n\n\\begin{itemize}\n  \\item One\n  \\item Two\n\\end{itemize}\n')); click_text(page, 'Two', 3); key(page, 'Enter'); key(page, 'Enter')
+    geo = page.evaluate('''() => { const s = getSelection(), r = s.rangeCount ? s.getRangeAt(0).getBoundingClientRect() : null;
+      const two = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('Two')).getBoundingClientRect();
+      return { ghost: !!window.rikuy.ghost, y: r ? r.top : null, below: two.bottom }; }''')
+    check('r6_list_end: Enter twice at the end of the last list shows the empty paragraph below it, the caret in it', geo['ghost'] and geo['y'] is not None and geo['y'] >= geo['below'], geo)
+    page.keyboard.type('After.'); settle(page, 200)
+    check('r6_list_end: what is typed there is a paragraph after the list', src(page) == WRAP('\nWe use:\n\n\\begin{itemize}\n  \\item One\n  \\item Two\n\\end{itemize}\n\nAfter.\n'), src(page)[40:])
+
+
 def item_spans(page):
     """(bugs 2026-11-22) A selection from one item's words into another's: Delete, typing over it or
     Enter joins the two items, as Word joins the paragraphs a selection runs over. Only its visible
@@ -1697,7 +1710,7 @@ def run_all():
     want = lambda n: not only or n in only
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested, r5_pifont, r5_pifont2, r5_split, r5_edges, r6_blank_list, r5_fuzz):
+        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested, r5_pifont, r5_pifont2, r5_split, r5_edges, r6_blank_list, r6_list_end, r5_fuzz):
             if not want(f.__name__) or (f is r5_fuzz and 'r5_fuzz' not in only): continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

@@ -3365,7 +3365,10 @@ class App {
         // a caret put before it joined it ("Para After."). The empty paragraph is shown there
         // instead, and what is typed in it is written as a paragraph of its own.
         // (a list of its own on the page: inside a theorem or a quote no empty paragraph can stand by it)
-        if (this.listAlone(f, +ls + base, listEnd) && /^[ \t]*(?:\r?\n)?[ \t]*(?!\\end\b|%)\S/.test(src.slice(at, at + 200))) {
+        // (and a list that is the document's last block, \end{document} after it: the caret stood in
+        // the blank lines written there, drawn at the end of the list's last item, as if Enter had
+        // done nothing, until a letter was typed; Word shows the empty paragraph below the list)
+        if (this.listAlone(f, +ls + base, listEnd) && /^[ \t]*(?:\r?\n)?[ \t]*(?!\\end\b|%)\S|^\s*(?:\\end\s*\{document\}|$)/.test(src.slice(at, at + 200))) {
           this.commit([{ f, s: s2, e, t: '' }], { f, p: s2, bias: -1 }, 'enter');
           this.ghostAt(f, at - removed);
           this.ghostPlaced();
