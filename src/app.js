@@ -3846,6 +3846,9 @@ class App {
         if (W.needs && this.fmtNeedsEdits) extra = [...extra, ...this.fmtNeedsEdits(W.needs)];
       }
     }
+    // (an empty paragraph given paragraph settings, Center and the rest: src/cmd/para.js ghostPara)
+    // (its Quote environment is in those settings' text already)
+    if (g.shell && this.ghostShellInsert && this.ghostShellInsert(g, tex, extra, back)) return;
     const src = this.src(g.f);
     // comment lines right under the paragraph belong to it (a review comment is about the line
     // above it): the new paragraph goes after them (not for one before a block: those are its own)
