@@ -40,7 +40,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from browser import settle, saved, until, ready, open_page, check, results, src, load_doc, click_text, select_between, ROOT
 from playwright.sync_api import sync_playwright
 
-PARTS = sys.argv[1:] or ['formula', 'arrows', 'textfield', 'styles', 'table', 'caption', 'cite', 'paste', 'split', 'filename', 'undo_words', 'enter', 'reload_undo', 'mathpkg', 'intertext', 'envlist', 'replace', 'review', 'review2', 'review3', 'real', 'real2']
+PARTS = sys.argv[1:] or ['formula', 'arrows', 'textfield', 'styles', 'table', 'caption', 'cite', 'paste', 'split', 'filename', 'undo_words', 'enter', 'reload_undo', 'mathpkg', 'intertext', 'envlist', 'replace', 'review', 'review2', 'review3', 'real', 'real2', 'r6_undo_line']
 DIST = os.environ.get('RIKUY_DIST') or os.path.join(ROOT, 'dist')
 TEX = os.path.isdir(os.path.join(DIST, 'tex')) and any(n.endswith('.wasm') for n in os.listdir(os.path.join(DIST, 'tex')))
 
@@ -292,12 +292,35 @@ def undo_words(page):
     click_text(page, 'Second paragraph.', 17)
     k.press('Enter'); k.press('Control+Alt+1'); k.type('Model', delay=15); k.press('Enter')
     k.type('Consider an economy.', delay=15); settle(page, 300)
-    steps = []
-    for _ in range(6):
-        k.press('Control+z'); settle(page, 150); steps.append(src(page))
-    want = ['Consider an \n', 'Consider \n', '\\section{Model}\n\\end', '\\section{}\n\\end', 'Second paragraph.\n\\end']
+    steps, empty = [], []
+    for _ in range(7):
+        k.press('Control+z'); settle(page, 150); steps.append(src(page)); empty.append(page.evaluate("!!document.querySelector('#pages .ghostp')"))
+    # (round 6: the paragraph's first word undone leaves its empty paragraph, as Word's; the next
+    # Ctrl+Z takes that, Enter's step, and a word typed then went into the paragraph above)
+    want = ['Consider an \n', 'Consider \n', '\\section{Model}\n\\end', '\\section{Model}\n\\end', '\\section{}\n\\end', 'Second paragraph.\n\\end']
     check('undo_words: typing is undone word by word, the heading apart from the paragraph after it', all(w in steps[i] for i, w in enumerate(want)), [x[60:] for x in steps])
-    check('undo_words: and back to the start byte for byte', steps[4] == doc, steps[4])
+    check('undo_words: the first word of a paragraph undone leaves the empty paragraph; the next Ctrl+Z takes it', empty[:4] == [False, False, True, False] and empty[5], empty)
+    check('undo_words: and back to the start byte for byte', steps[5] == doc and steps[6] == doc, steps[5])
+
+
+def r6_undo_line(page):
+    """(round 6, a new paper typed from scratch) Enter, a word typed with a slip, Ctrl+Z, the word
+    typed again: it is the new paragraph's, as in Word, where Undo takes the word and leaves the
+    empty paragraph. Undo took the paragraph with the word, and the word typed again joined the
+    paragraph above ("First paragraph.The"). The same for a heading or a list put on the empty
+    paragraph."""
+    k = page.keyboard
+    D = DOC
+    def fresh():
+        load_doc(page, D); click_text(page, 'Second paragraph.', 17); k.press('Enter'); settle(page, 100)
+    fresh(); k.type('Teh', delay=15); settle(page, 200); k.press('Control+z'); settle(page, 200)
+    check('r6_undo_line: the word undone, the empty paragraph stays with the caret in it', src(page) == D and page.evaluate("!!document.querySelector('#pages .ghostp')"), src(page)[-60:])
+    k.type('The', delay=15); settle(page, 200)
+    check('r6_undo_line: the word typed again is a paragraph of its own', 'Second paragraph.\n\nThe\n' in src(page), src(page)[-60:])
+    fresh(); k.press('Control+Alt+1'); settle(page, 100); k.press('Control+z'); settle(page, 200); k.type('Z', delay=15); settle(page, 200)
+    check('r6_undo_line: a heading put on it and undone: what is typed next is a paragraph of its own', 'Second paragraph.\n\nZ\n' in src(page), src(page)[-60:])
+    fresh(); k.press('Control+Shift+L'); settle(page, 100); k.press('Control+z'); settle(page, 200); k.type('Z', delay=15); settle(page, 200)
+    check('r6_undo_line: a list put on it and undone: the same', 'Second paragraph.\n\nZ\n' in src(page), src(page)[-60:])
 
 
 def enter(page):

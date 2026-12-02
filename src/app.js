@@ -1645,6 +1645,10 @@ class App {
     if (top) { top.open = false; top.before = null; top.win = null; top.after = null; }
     const s0 = stepStart(before, (f) => this.files.get(f), win);
     this.hist.push(this.rvStep = { kind, files, caretBefore: cb, caretAfter: ca, time: now, open: true, before, win: s0.win, after: s0.after, abs: this.rvAbsorbs(kind) });
+    // (a step that took the empty paragraph Enter showed, its first letter or a heading, a list, a
+    // formula put there: Undo shows that paragraph again, as Word's Undo of the words typed on a new
+    // line leaves the line. It took the paragraph too, and a word typed again joined the one above)
+    if (this.ghostGone) { this.rvStep.placeBefore = this.ghostGone; this.ghostGone = null; }
     if (this.hist.length > 400 && !this.histHold) this.hist.shift();
     this.redoStack = [];
     this.updateUndoUI();
@@ -1712,6 +1716,9 @@ class App {
     this.rvStep = h;
     const c = h.caretBefore || (h.files[0] ? { f: h.files[0].f, p: h.files[0].s + h.files[0].del.length } : null);
     this.rebuild(c);
+    // (the empty paragraph the step took, shown again: record)
+    const P = h.placeBefore;
+    if (P && this.files.has(P.f) && !inPane) this.ghostAt(P.f, P.pos, P.style, P.line, P.before);
     this.pushToSource();
     if (inPane) this.srcStepShown(h, true);
     this.saveSoon();
@@ -3702,7 +3709,15 @@ class App {
     this.showGhost(after, g.f, g.pos + m[0].length);
     return true;
   }
-  removeGhost() { if (this.ghost) { const g = this.ghost; this.ghost = null; g.el.remove(); if (g.restore) g.restore(); } }
+  removeGhost() {
+    if (this.ghost) {
+      const g = this.ghost; this.ghost = null; g.el.remove(); if (g.restore) g.restore();
+      // (the place it stood, for the step that takes it in this same task, record: Undo of the words
+      // typed on it shows it again)
+      this.ghostGone = { f: g.f, pos: g.pos, style: g.style || null, line: !!g.line, before: !!g.before };
+      queueMicrotask(() => { this.ghostGone = null; });
+    }
+  }
   // Where Right and Delete (fwd) or Left go from the empty paragraph Enter showed: the start of the
   // paragraph after it in the text's flow, or the end of the one before, across pages; never a
   // footnote, a header or a footer, which stand outside the flow (the page's last paragraph went
