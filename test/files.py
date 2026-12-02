@@ -594,6 +594,48 @@ def r4_tabs():
         browser.close()
 
 
+def reopen():
+    """A .tex opened again from the computer after editing it here (as a Word user opens a document
+    again from File, Open): the edits stay. The same file goes back to the document as it is, with
+    its edits, as Word goes to a document already open; a file of that name with other text opens
+    beside it under a name of its own. It was read in over the edits, and "Opened notes.tex" said
+    nothing of them (only a version under Review held them)."""
+    path = os.path.join(TMP, 'notes.tex')
+    first = '\\documentclass{article}\n\\begin{document}\nThe Solow model in one line.\n\\end{document}\n'
+    with open(path, 'w') as f: f.write(first)
+    LAST = "(n) => (async () => { const g = window.rikuy, v = (await g.allSnaps()).find((x) => x.name === n); const f = v && await g.versionFiles(v); return f ? Object.fromEntries(f) : null; })()"
+    with sync_playwright() as p:
+        browser, page, errors = open_page(p)
+        page.evaluate(SAID)
+        page.set_input_files('#fileinput', path)
+        page.wait_for_function("window.rikuy.name === 'notes'", timeout=10000)
+        settle(page, 300)
+        click_text(page, 'The Solow model', 4)
+        page.keyboard.type('EDITED ')
+        settle(page, 400)
+        edited = src(page, 'notes.tex')
+        check('reopen: typed into the opened notes.tex', 'The EDITED Solow' in edited, edited)
+        page.evaluate(SAID)
+        page.set_input_files('#fileinput', path)
+        until(page, '() => window.rikuy.__said.length > 0')
+        said = page.evaluate('window.rikuy.__said.join(" | ")')
+        check('reopen: the same file opened again leaves the document with its edits, and says so',
+              page.evaluate('window.rikuy.name') == 'notes' and src(page, 'notes.tex') == edited and 'open already' in said, (page.evaluate('window.rikuy.name'), said))
+        check('reopen: one undo still takes back the typing', page.evaluate('window.rikuy.hist.length') > 0)
+        # the file changed on the computer meanwhile: both stay, under two names
+        with open(path, 'w') as f: f.write(first.replace('in one line', 'in two lines'))
+        page.evaluate(SAID)
+        page.set_input_files('#fileinput', path)
+        until(page, '() => window.rikuy.__said.length > 0')
+        said = page.evaluate('window.rikuy.__said.join(" | ")')
+        name = page.evaluate('window.rikuy.name')
+        kept = page.evaluate(LAST, 'notes')
+        check('reopen: a changed file of that name opens beside it, under a name of its own', name != 'notes' and 'in two lines' in (src(page, 'notes.tex') or '') and name in said, (name, said))
+        check('reopen: the document with the edits keeps its name and its text', kept is not None and kept.get('notes.tex') == edited, kept)
+        check('reopen: no page errors', not errors, errors[:3])
+        browser.close()
+
+
 if sys.argv[1:] == ['cross']:
     try: cross_files()
     except Exception as e:
@@ -605,6 +647,15 @@ if sys.argv[1:] == ['cross']:
 
 if sys.argv[1:] == ['r4tabs']:
     try: r4_tabs()
+    except Exception as e:
+        traceback.print_exc()
+        check('the run reaches its end', False, e)
+    bad = [r for r in results if not r[1]]
+    print('\n%d passed, %d failed' % (len(results) - len(bad), len(bad)))
+    sys.exit(1 if bad else 0)
+
+if sys.argv[1:] == ['reopen']:
+    try: reopen()
     except Exception as e:
         traceback.print_exc()
         check('the run reaches its end', False, e)
@@ -1009,6 +1060,7 @@ try:
     marks()
     cross_files()
     r4_tabs()
+    reopen()
 except Exception as e:
     # a run that stops part way has failed, whatever the checks before it said
     traceback.print_exc()

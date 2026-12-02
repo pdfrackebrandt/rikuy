@@ -7829,6 +7829,32 @@ class App {
       this.toast(said + use + bibNote + heldNote + markNote + skipNote, skipNote || use || bibNote || heldNote || markNote ? 9000 : undefined);
       return;
     }
+    // A file of one's own opened again under the name of a document this browser keeps (a .tex
+    // chosen once more from the computer, as a Word user opens a document again): the edits made
+    // here are never put out of sight. The file this document was opened from, or its text as it
+    // is now, leaves the document as it is, as Word goes to a document already open; other text
+    // under that name opens beside it under a name of its own. It was read in over the edits, and
+    // "Opened notes.tex" said nothing of them (a version under Review alone held them).
+    let apart = false;
+    if (!from && !zipCode() && !gitFiles.has('.git/HEAD')) {
+      const next = pickMain(texts, await latexmkrcText(extra)) || onlyTex[0];
+      const want = cleanProjectName(zipName || next.replace(/\.tex$/i, '').split('/').pop());
+      if (want === this.name && this.base && !sample) {
+        const asOpened = (n) => this.orig.get(n) && this.orig.get(n).text;
+        const edits = [...this.files].some(([n, t]) => asOpened(n) !== t);
+        const bins = [...blobs.keys(), ...extra.keys()].every((n) => this.assetBlobs.has(n) || this.extra.has(n));
+        if (next === this.main && bins && [...texts].every(([n, t]) => this.files.get(n) === t || asOpened(n) === t)) {
+          this.toast(next + ' is open already' + (edits ? ', with the edits made here since it was opened.' : '.'), 6000);
+          return;
+        }
+        // (nothing changed here since it was opened: read in again, it loses nothing)
+        apart = edits;
+      } else if (want !== this.name) {
+        const v = (await this.allSnaps()).find((x) => x.name === want);
+        const kept = v ? await this.versionFiles(v) : null;
+        if (kept) { const k = new Map(kept); apart = [...texts].some(([n, t]) => k.get(n) !== t); }
+      }
+    }
     // the project open until now stays in this browser; the toast says where, so nobody thinks it gone
     const prev = this.base && !sample ? this.name : null;
     if (this.base) { await this.snapshot('Before opening another project', { force: !this.lastSig }); await this.stashBinary(); }
@@ -7853,7 +7879,7 @@ class App {
     // its versions, and the marks kept per name and main file met the user's own there.
     // (no | in it: a .zip named thesis|talk.zip read as another split of the same key)
     const want = cleanProjectName(zipName || this.main.replace(/\.tex$/i, '').split('/').pop());
-    const name = theirs ? await this.freeProjectName(want) : want;
+    const name = theirs || apart ? await this.freeProjectName(want) : want;
     this.name = name;
     const renamed = name !== want ? ' This browser keeps a project named ' + want + ', so this one is ' + name + '.' : '';
     if (theirs) this.markFromLink('', this.name, this.main, from || (gitFiles.has('.git/HEAD') ? 'git' : 'zip'));
