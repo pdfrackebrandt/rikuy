@@ -13,7 +13,7 @@ import { SYMBOLS, openSymbols } from '../ui/symbol.js';
 import { correct, borderLine, DEFAULTS as AC_DEFAULTS, REPLACE } from '../autocorrect.js';
 import { mainLanguage, dictOf, languageSpans, langAt } from '../spell/words.js';
 import { openGraphDialog } from '../ui/graphdialog.js';
-import { kit as GK, graphHtml, readGraph, isGraph, sameGraph, graphPNG, graphCanvas, graphPGF, pgfMark, specHash, pngWidth, pngMark, TEMPLATES, RIKUY_STY, RIKUY_STY_V10, styDrawsPgf } from '../graph.js';
+import { kit as GK, graphHtml, readGraph, isGraph, sameGraph, graphPNG, graphCanvas, graphPGF, pgfMark, PGF_REV, specHash, pngWidth, pngMark, TEMPLATES, RIKUY_STY, RIKUY_STY_V10, styDrawsPgf } from '../graph.js';
 import { widgetPath } from '../widget.js';
 import { hasPackage, kvEdits } from '../preamble.js';
 import { escapeAlt } from '../picture.js';
@@ -292,7 +292,8 @@ export const methods = {
         if (!old && (this.extra.has(name) || this.files.has(name))) continue;
         const W = Math.round((box && box.getBoundingClientRect().width / k) || (mark && mark.W) || textWidthPx(this));
         // drawn again for another width, or for a description changed by hand (its hash)
-        if (old && Math.abs(mark.W - W) < 2 && (!mark.hash || mark.hash === specHash(spec))) continue;
+        // (and a PGF picture an earlier writer drew, PGF_REV)
+        if (old && Math.abs(mark.W - W) < 2 && (!mark.hash || mark.hash === specHash(spec)) && (png || mark.rev === PGF_REV)) continue;
         try { this.setAsset(name, await pictureBlob(spec, W, u.path, !png)); n++; } catch (e) { /* this one stays as it was; the next is drawn */ }
       }
       // (no save of its own: a picture drawn again is derived, and a save here wrote this tab's text

@@ -213,7 +213,7 @@ ok('the PDF\'s picture as PGF: ASCII TeX, balanced, inside TeX\'s lengths, marke
     const body = p.split('\n').filter((l) => !l.startsWith('%')).join('\n');
     assert.ok(/^[\x09\x0a\x20-\x7e]*$/.test(body), t.id + ': ASCII');
     const m = pgfMark(p);
-    assert.deepEqual(m, { path: 'graphs/' + t.id + '.html', hash: specHash(s), W: 460 }, t.id);
+    assert.deepEqual(m, { path: 'graphs/' + t.id + '.html', hash: specHash(s), W: 460, rev: 2 }, t.id);
     let depth = 0;
     for (const c of body.replace(/\\[{}%$]/g, '')) { if (c === '{') depth++; if (c === '}') depth--; assert.ok(depth >= 0, t.id); }
     assert.equal(depth, 0, t.id);
@@ -240,8 +240,32 @@ ok('the PDF\'s picture as PGF: ASCII TeX, balanced, inside TeX\'s lengths, marke
   assert.notEqual(specHash(template('solow')), specHash({ ...template('solow'), f: ['k'] }));
   assert.equal(pgfMark('\\begin{pgfpicture}'), null);
   assert.equal(pgfMark('% rikuy-graph: graphs/a.html zz 5\n'), null);
+  // (a picture of an earlier writer, with no revision on its line: read as revision 1, drawn again)
+  assert.deepEqual(pgfMark('% rikuy-graph: graphs/a.html 0123abcd 460\n'), { path: 'graphs/a.html', hash: '0123abcd', W: 460, rev: 1 });
   // the comment says what the graph is, ASCII
   assert.match(summary(template('solow')), /^y = k\^α; y = s k\^α; y = \(n \+ δ\) k for k from 0 to 12; s = 0\.3/);
+});
+
+ok('the PDF\'s picture keeps a curve\'s shape: every point the page draws lies within a fraction of a pixel of its PGF path', () => {
+  // (the points of a straight run are left out of the path; tested against the next point alone,
+  // a densely sampled curve lost every point past its first bend: the sample's saving rule printed
+  // as a straight line below the steady state it marks, up to 9 px off on a 460 px picture)
+  const W = 460, seg = (P, A, B) => { const dx = B[0] - A[0], dy = B[1] - A[1], L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L)) : 0; return Math.hypot(P[0] - A[0] - t * dx, P[1] - A[1] - t * dy); };
+  const specs = [JSON.parse(fs.readFileSync(new URL('../sample/graphs/saving.json', import.meta.url), 'utf8')),
+    { kind: 'function', f: ['sqrt(x)'], x: { min: 0, max: 1 }, y: { min: 0, max: 1 } },
+    { kind: 'function', f: ['x^2'], x: { min: 0, max: 1 }, y: { min: 0, max: 1 } }];
+  for (const spec of specs) {
+    const s = K.normalize(spec), p = graphPGF(s, W);
+    // (the first series' path: the first stroke in its colour, after the grid's, the axes' and the type's)
+    const i = p.indexOf('\\pgfsetstrokecolor{rkcd}'), j = p.indexOf('\\pgfusepath{stroke}', i);
+    const q = [...p.slice(i, j).matchAll(/\\rk[ml] (-?[\d.]+) (-?[\d.]+) /g)].map((m) => [+m[1] * W, +m[2] * W]);
+    const pts = K.compute(s, K.defaults(s)).series[0].pts, a = pts[0], b = pts[pts.length - 1], A = q[0], B = q[q.length - 1];
+    // (data to the picture: the path's ends are the series' ends, which are always kept)
+    const at = (P) => [A[0] + (P[0] - a[0]) / (b[0] - a[0]) * (B[0] - A[0]), A[1] + (P[1] - a[1]) / (b[1] - a[1]) * (B[1] - A[1])];
+    let worst = 0;
+    for (const P of pts) { const M = at(P); let d = Infinity; for (let k = 0; k + 1 < q.length; k++) d = Math.min(d, seg(M, q[k], q[k + 1])); worst = Math.max(worst, d); }
+    assert.ok(q.length > 2 && worst < 0.25, JSON.stringify(spec.f) + ': ' + q.length + ' points in the path, a drawn point ' + worst.toFixed(2) + ' px from it');
+  }
 });
 
 ok('rikuy.sty: v1.1 draws .pgf pictures; Rikuy\'s own v1.0 is known (and renewed), one\'s own is left', () => {

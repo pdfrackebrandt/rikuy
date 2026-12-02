@@ -2122,18 +2122,23 @@ class PGFContext {
     };
     let run = [];
     const flush = () => {
-      // (a point within 0.05 px of the chord from the last kept point to the next is left out)
+      // (a point within 0.05 px of the chord from the last kept point to the next is left out, as
+      // long as every point left out since that kept point still is: tested against the next point
+      // alone, a curve sampled densely lost all its points past its first bend, and the PDF drew
+      // the sample's saving rule as a straight line under the steady state it marks. At most 400
+      // points stand for one chord, so a long straight run costs no more than that)
       if (!run.length) return;
-      let A = run[0];
+      let A = run[0], left = [];
       o.push('\\rkm ' + this.P(A[0], A[1]));
       for (let i = 1; i < run.length; i++) {
         const B = run[i], C = run[i + 1];
-        if (C) {
+        if (C && left.length < 400) {
           const dx = C[0] - A[0], dy = C[1] - A[1], n = Math.hypot(dx, dy);
-          if (n > 0 && Math.abs((B[0] - A[0]) * dy - (B[1] - A[1]) * dx) / n < 0.05 && (B[0] - A[0]) * dx + (B[1] - A[1]) * dy > 0 && (C[0] - B[0]) * dx + (C[1] - B[1]) * dy > 0) continue;
+          const near = (Q) => Math.abs((Q[0] - A[0]) * dy - (Q[1] - A[1]) * dx) / n < 0.05 && (Q[0] - A[0]) * dx + (Q[1] - A[1]) * dy > 0 && (C[0] - Q[0]) * dx + (C[1] - Q[1]) * dy > 0;
+          if (n > 0 && near(B) && left.every(near)) { left.push(B); continue; }
         }
         o.push('\\rkl ' + this.P(B[0], B[1]));
-        A = B;
+        A = B; left = [];
       }
       run = [];
     };
@@ -2225,6 +2230,10 @@ class PGFContext {
 // The PDF's picture of a graph as PGF, W CSS pixels wide (the text's width, which only places the
 // type: the lines scale to the width TeX gives). mark: the graph's file, and the description's
 // hash, so a picture Rikuy drew is known and drawn again when its graph changes.
+// The writer's revision, on the picture's first line: a picture an earlier writer drew is drawn
+// again (2: a densely sampled curve kept its bends, emitPath; the pictures of 1 drew the sample's
+// saving rule as a straight line past its first bend)
+export const PGF_REV = 2;
 export function graphPGF(spec, W, mark = '') {
   const s = K.normalize(spec);
   W = Math.max(200, Math.min(1200, Math.round(W)));
@@ -2234,13 +2243,13 @@ export function graphPGF(spec, W, mark = '') {
   // (equal axes: the first drawing says the region the plot shows, the curves worked out on it)
   const r = K.region(s, K.paint(g, s, K.compute(s, vals), R, vals, W, H, null, null));
   if (r !== s) { g = new PGFContext(W, H); K.paint(g, s, K.compute(r, vals), R, vals, W, H, null, null); }
-  return g.text(String(mark).replace(/[^\x20-\x7e]/g, '_').slice(0, 300) + ' ' + specHash(s) + ' ' + W, summary(s));
+  return g.text(String(mark).replace(/[^\x20-\x7e]/g, '_').slice(0, 300) + ' ' + specHash(s) + ' ' + W + ' r' + PGF_REV, summary(s));
 }
 // what a picture of ours says on its first line: { path, hash, W }, or null for any other file
 export function pgfMark(text) {
   if (typeof text !== 'string' || !text.startsWith(PGF_HEAD)) return null;
-  const m = /^% rikuy-graph: (\S+) ([0-9a-f]{8}) (\d+)\n/.exec(text.slice(0, 400));
-  return m ? { path: m[1], hash: m[2], W: +m[3] } : null;
+  const m = /^% rikuy-graph: (\S+) ([0-9a-f]{8}) (\d+)(?: r(\d+))?\n/.exec(text.slice(0, 400));
+  return m ? { path: m[1], hash: m[2], W: +m[3], rev: m[4] ? +m[4] : 1 } : null;
 }
 // A description's hash (FNV-1a over its JSON): a picture drawn for another one is drawn again
 export function specHash(spec) {
