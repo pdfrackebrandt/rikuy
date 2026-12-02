@@ -1721,7 +1721,8 @@ class App {
     this.rebuild(c);
     // (the empty paragraph the step took, shown again: record)
     const P = h.placeBefore;
-    if (P && this.files.has(P.f) && !inPane) this.ghostAt(P.f, P.pos, P.style, P.line, P.before);
+    // (one a step showed, a list split by Enter, is that step's again: the next Ctrl+Z undoes it)
+    if (P && this.files.has(P.f) && !inPane) { this.ghostAt(P.f, P.pos, P.style, P.line, P.before); if (this.ghost && P.place) this.ghost.place = true; }
     this.pushToSource();
     if (inPane) this.srcStepShown(h, true);
     this.saveSoon();
@@ -3717,7 +3718,7 @@ class App {
       const g = this.ghost; this.ghost = null; g.el.remove(); if (g.restore) g.restore();
       // (the place it stood, for the step that takes it in this same task, record: Undo of the words
       // typed on it shows it again)
-      this.ghostGone = { f: g.f, pos: g.pos, style: g.style || null, line: !!g.line, before: !!g.before };
+      this.ghostGone = { f: g.f, pos: g.pos, style: g.style || null, line: !!g.line, before: !!g.before, place: !!g.place };
       queueMicrotask(() => { this.ghostGone = null; });
     }
   }
