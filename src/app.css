@@ -133,7 +133,7 @@ button { font: inherit; color: inherit; }
 /* (a click on it renames the document, as on Word's title: it shows it can be pressed) */
 /* (no padding: the name keeps all of its room, cut at 900 px with it; the hover's shade reaches out
    by a shadow, which takes no room) */
-.docname[role=button] { cursor: pointer; padding: 0; border-radius: 2px; line-height: 24px; }
+.docname[role=button] { cursor: pointer; padding: 0; border-radius: 4px; line-height: 24px; }
 /* (a target of 24 px, 44 px to a finger: UI-PRINCIPLES) */
 @media (pointer: coarse) { .docname[role=button] { line-height: 44px; } }
 @media (hover: hover) { .docname[role=button]:hover { background: var(--bar-hover); box-shadow: 0 0 0 5px var(--bar-hover); } }
