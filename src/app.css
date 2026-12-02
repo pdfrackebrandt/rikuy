@@ -2442,7 +2442,9 @@ textarea.gd-in { resize: vertical; line-height: 1.4; }
 .gd-add { align-self: flex-start; border: 1px solid var(--line); }
 .gd-err { margin: 0; min-height: 1.2em; font-size: 12.5px; color: #C42B1C; }
 .gd-err:empty { min-height: 0; }
-.gd-btns { display: flex; align-items: center; gap: 8px; }
+/* (the buttons stay in sight at the dialog's foot while it scrolls, as a Word dialog's do: on a
+   768 px high window Insert and Cancel were below its edge, a scroll away) */
+.gd-btns { display: flex; align-items: center; gap: 8px; position: sticky; bottom: -10px; z-index: 1; margin: 0 -10px -10px; padding: 8px 10px 10px; background: var(--panel); border-top: 1px solid var(--line); }
 .gd-btns .grow { flex: 1; }
 .gd-btns .btn.ghost { border: 1px solid var(--line); }
 .gd-btns .btn:disabled { opacity: .5; cursor: default; }

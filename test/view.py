@@ -249,6 +249,26 @@ def view_tab(page):
     check('Draft: the pages run on, no gap between them', g == 0 and ev(page, "document.getElementById('rw-draft').getAttribute('aria-pressed')") == 'true', g)
     page.get_by_role('button', name='Print Layout', exact=True).click(); settle(page, 400, full=True)
     check('Print Layout: the pages apart again', 'pg-draft' not in ev(page, 'document.body.className'))
+    # Word's views are one at a time: from Outline, Print Layout (or Draft) leaves it. Print Layout
+    # did nothing there, and both buttons stayed pressed
+    on = lambda: ev(page, "(() => { const g = window.rikuy, c = g.cmds; return [c.command('outline-view').on(g), c.command('print-layout').on(g), document.body.classList.contains('nav-outline')]; })()")
+    page.get_by_role('button', name='Outline', exact=True).click(); settle(page, 400, full=True)
+    a = on()
+    page.get_by_role('button', name='Print Layout', exact=True).click(); settle(page, 400, full=True)
+    b = on()
+    check('Outline on: Outline pressed and Print Layout not; Print Layout then leaves Outline', a == [True, False, True] and b == [False, True, False], (a, b))
+    page.get_by_role('button', name='Outline', exact=True).click(); settle(page, 400, full=True)
+    page.get_by_role('button', name='Draft', exact=True).click(); settle(page, 400, full=True)
+    c = on()
+    check('and Draft chosen from Outline leaves it too', c[0] is False and c[2] is False and 'pg-draft' in ev(page, 'document.body.className'), c)
+    page.get_by_role('button', name='Print Layout', exact=True).click(); settle(page, 400, full=True)
+    page.get_by_role('button', name='Outline', exact=True).click(); settle(page, 400, full=True)
+    sv = lambda: ev(page, "document.getElementById('sv-page').getAttribute('aria-pressed')")
+    a = sv()
+    page.click('#sv-page'); settle(page, 400, full=True)
+    d = on()
+    check('the status bar\'s Page leaves Outline too (not pressed while it is on)', a == 'false' and d == [False, True, False] and sv() == 'true', (a, d, sv()))
+    page.get_by_role('button', name='Print Layout', exact=True).click(); settle(page, 400, full=True)
     px0 = ev(page, 'window.rikuy.px')
     page.get_by_role('button', name='Side to Side', exact=True).click(); settle(page, 500, full=True)
     r = ev(page, "(() => { const p = [...document.querySelectorAll('.page')]; const a = p[0].getBoundingClientRect(), b = p[1].getBoundingClientRect(); return [Math.round(a.top - b.top), b.left > a.right]; })()")
@@ -288,6 +308,24 @@ def view_tab(page):
     check('the zoom slider: 150 shows the page at 150%', abs(ev(page, 'window.rikuy.px') / (96 / 72.27) - 1.5) < 0.01 and ev(page, "document.getElementById('st-zoomv').textContent") == '150%')
     page.get_by_role('button', name='Zoom level', exact=True).click(); settle(page, 400, full=True)
     check('the zoom level: a press gives actual size', ev(page, "document.getElementById('st-zoomv').textContent") == '100%')
+    # dragged with the mouse, the slider gives the caret back once let go, as Word's never takes it:
+    # the keys typed next went to the slider (and the arrows zoomed)
+    click_text(page, 'Paragraph 3', 3)
+    b = page.locator('#st-zoom').bounding_box()
+    page.mouse.move(b['x'] + b['width'] * 0.3, b['y'] + b['height'] / 2); page.mouse.down()
+    page.mouse.move(b['x'] + b['width'] * 0.4, b['y'] + b['height'] / 2, steps=5); page.mouse.up(); settle(page, 500, full=True)
+    before = src(page)
+    page.keyboard.type('Q'); settle(page, 300)
+    check('the zoom slider dragged by the mouse: the next key types at the caret', 'ParQagraph 3' in src(page) and len(src(page)) == len(before) + 1, (ev(page, 'document.activeElement.id'), [l for l in src(page).splitlines() if 'Q' in l][:1]))
+    page.keyboard.press('Control+z'); settle(page, 200)
+    # a press on its thumb that moves nothing gives it back too: the next arrow moves the caret, the
+    # zoom stays (the arrow zoomed, and only then gave the caret back)
+    click_text(page, 'Paragraph 3', 3)
+    z0 = ev(page, "document.getElementById('st-zoomv').textContent")
+    t = ev(page, "(() => { const s = document.getElementById('st-zoom'), r = s.getBoundingClientRect(), k = (s.value - s.min) / (s.max - s.min); return [r.left + 7 + (r.width - 14) * k, r.top + r.height / 2]; })()")
+    page.mouse.click(t[0], t[1]); settle(page, 300, full=True)
+    page.keyboard.press('ArrowRight'); page.keyboard.press('ArrowRight'); settle(page, 300, full=True)
+    check('a press on the zoom slider that moves nothing: the arrows then move the caret, the zoom stays', ev(page, "document.getElementById('st-zoomv').textContent") == z0 and ev(page, 'document.activeElement.id') == 'pages', (z0, ev(page, "document.getElementById('st-zoomv').textContent"), ev(page, 'document.activeElement.id')))
     page.get_by_role('button', name='Page width', exact=True).click()
 
 
@@ -317,6 +355,11 @@ def help_tab(page):
     dlg.get_by_role('button', name='Open Learn Rikuy', exact=True).click(); until(page, TOUR_IN, timeout=1500); settle(page, 1500, full=True)
     st = ev(page, "(() => { const g = window.rikuy; return { name: g.name, files: [...g.files.keys()].sort(), assets: [...g.assetBlobs.keys()], frames: document.querySelectorAll('.wlayer iframe').length }; })()")
     check('Learn Rikuy opens a document of its own: main.tex, rikuy.sty, the widget and its picture', st['name'].startswith('Learn Rikuy') and st['files'] == ['main.tex', 'rikuy.sty', 'widgets/wave.html'] and st['assets'] == ['figures/wave.pdf'], st)
+    # its name to type over selected, as a template's placeholder is: what is typed first replaces
+    # it. It read "Click here and type your name", and the click put the caret inside those words
+    page.keyboard.type('Ada'); settle(page, 300)
+    check('Learn Rikuy opens with its name to type over selected: the first keys typed replace it', '\\author{Ada}' in src(page), [l for l in src(page).splitlines() if 'Ada' in l or 'author' in l][:2])
+    page.keyboard.press('Control+z'); settle(page, 300)
     until(page, "() => document.querySelectorAll('.wlayer iframe').length === 1", timeout=1500); settle(page, 1500, full=True)
     check('its live graph runs on the page', ev(page, "document.querySelectorAll('.wlayer iframe').length") == 1)
     pdf = ev(page, "(async () => { const b = await window.rikuy.assetBlobs.get('figures/wave.pdf').arrayBuffer(); return new TextDecoder().decode(b); })()")
@@ -486,6 +529,21 @@ def ruler(page):
     page.get_by_role('button', name='Ruler', exact=True).click(); settle(page, 400, full=True)
     names = ev(page, "[...document.querySelectorAll('#ruler [role=slider], #vruler [role=slider]')].map((e) => e.getAttribute('aria-label'))")
     check('View › Ruler shows the rulers, its markers sliders by name', not ev(page, "document.getElementById('ruler').hidden") and names == ['First Line Indent', 'Hanging Indent', 'Left Indent', 'Right Indent', 'Left margin', 'Right margin', 'Top margin', 'Bottom margin'], names)
+    # its numbers never run into each other: at Side to Side's small zoom they did (and the quarter
+    # centimetres made a grey band); Word's ruler thins them as it shrinks
+    LAB = """(() => { const o = []; for (const id of ['ruler', 'vruler']) { const v = id === 'vruler', b = [...document.querySelectorAll('#' + id + ' .ru-ticks text')].map((t) => t.getBoundingClientRect()).filter((r) => r.width);
+      b.sort((p, q) => v ? p.top - q.top : p.left - q.left); let n = 0; for (let i = 1; i < b.length; i++) if (v ? b[i].top < b[i - 1].bottom + 2 : b[i].left < b[i - 1].right + 2) n++; o.push(n, b.length); } return o; })()"""
+    # (on a smaller window, where Side to Side's zoom is a third of the page's)
+    size = page.viewport_size
+    page.set_viewport_size({'width': 1000, 'height': 600}); settle(page, 400, full=True)
+    page.get_by_role('button', name='Side to Side', exact=True).click(); settle(page, 600, full=True)
+    r, z = ev(page, LAB), ev(page, 'window.rikuy.layout.px')
+    check('Side to Side with the ruler: its numbers apart, none running into the next', r[0] == 0 and r[2] == 0 and r[1] >= 2 and z < 0.5, (r, z))
+    page.get_by_role('button', name='Side to Side', exact=True).click(); settle(page, 600, full=True)
+    page.set_viewport_size(size); settle(page, 400, full=True)
+    r = ev(page, LAB)
+    check('and back at the page\'s zoom: a number at every centimetre, apart', r[0] == 0 and r[2] == 0 and r[1] >= 10, r)
+    click_text(page, 'Second', 2); settle(page, 200, full=True)
     check('the paragraph\'s first line at LaTeX\'s \\parindent, its indents at 0', marker(page, 'first')['v'] == '0.53 cm' and marker(page, 'left')['v'] == '0 cm' and marker(page, 'right')['v'] == '0 cm', [marker(page, k)['v'] for k in ('first', 'left', 'right')])
     sel = ('Second', 2)
     roundtrip(page, RDOC, sel, ruler_drag('left', 1), CP.replace('\nSecond paragraph here.', '\n\\begin{adjustwidth}{1cm}{}\nSecond paragraph here.\n\\end{adjustwidth}'), off=CP,

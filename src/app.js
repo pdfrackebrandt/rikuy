@@ -1535,6 +1535,35 @@ class App {
     }
     this.root.focus({ preventScroll: true });
     getSelection().collapse(first.firstChild, 0);
+    // its line in sight, the view moved no further than that: on a window 768 px tall the
+    // sample's first paragraph began under the status bar's edge, and the caret could not be seen
+    const r = first.getClientRects()[0], D = this.desk.getBoundingClientRect(), st = $('#status');
+    const foot = Math.min(D.bottom, st && st.offsetParent ? st.getBoundingClientRect().top : D.bottom);
+    if (r && r.bottom > foot - 8) this.desk.scrollTop += r.bottom - foot + r.height + 8;
+  }
+
+  // Whether a pane or a view covers the page, as the code that opens it says: the PDF view (Read
+  // Mode) or the LaTeX view, or on a narrow window (860 px, app.css) the side panel, the source or the PDF pane, laid
+  // over it (body.nav-on, src-on, pdf-on). Never a guess from where the caret is drawn: a caret
+  // scrolled behind the ribbon read as covered, and the next keys were lost.
+  pageCovered() {
+    const b = document.body.classList;
+    return this.view === 'pdf' || this.view === 'latex' || (matchMedia('(max-width: 860px)').matches && (b.contains('nav-on') || b.contains('src-on') || b.contains('pdf-on')));
+  }
+  // The page's focus after a press round it or a view chosen (SHELL, setView): covered, the page
+  // lets the focus go, so the on-screen keyboard goes down and no key types into words no one
+  // sees; shown again with the focus nowhere (the body), on a computer the caret comes back where
+  // it was (after the PDF view, Print Layout left the keys typing into nothing)
+  pageFocusRule() {
+    const R = this.root, a = document.activeElement;
+    if (this.pageCovered()) { if (a === R) R.blur(); return; }
+    if ((!a || a === document.body) && !this.pop && !document.body.classList.contains('file-open') && !matchMedia('(pointer: coarse)').matches) this.ribbonBack();
+  }
+  // (once the press's own work has run, and again once what it did asynchronously, a view's
+  // change, has: the state is the code's, not the screen's)
+  pageFocusSoon() {
+    setTimeout(() => this.pageFocusRule(), 0);
+    setTimeout(() => this.pageFocusRule(), 450);
   }
 
   // ---- edits & history ----------------------------------------------------------
@@ -1920,9 +1949,6 @@ class App {
     quiet();
     // a click on the word count opens Word Count, as in Word
     $('#st-words').addEventListener('click', () => this.runCommand('word-count'));
-    // a press on a button of the status bar leaves the page its focus, as the ribbon's do: the
-    // dialog it opens (Word Count, Go To) gives the caret back when it closes
-    $('#status').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
     // A press on a blank part of the status bar or the title bar leaves the page its caret, as
     // Word's and the ribbon's blank do: it took the focus to the page's body, the next keys went
     // nowhere and Ctrl+A selected every word of the interface. (Only while the page has the
@@ -1930,9 +1956,18 @@ class App {
     const blank = (e) => { if (this.root.contains(document.activeElement) && !e.target.closest('button, input, select, textarea, a, [role=button], [tabindex]')) e.preventDefault(); };
     $('#status').addEventListener('mousedown', blank);
     $('#bar').addEventListener('mousedown', blank);
-    // (and the title bar's zoom: a phone's keyboard stayed down after the zoom button, the page
-    // having lost the focus to it, and Word's zoom leaves the caret typing where it was)
-    $('#bar .zoom').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+    // One rule for the buttons round the page (SHELL: the title bar, the status bar, a note's,
+    // the side panel's tabs and close, the PDF's bar), as for the ribbon's (src/ribbon/tabs.js): a
+    // press leaves the focus where it was, so the caret types on where it stood, as Word's never take
+    // it. A press on Save, a note's Stop automatic lists or the panel's close took the focus, the
+    // button went or kept it, and the words typed next went nowhere. What a button opens takes the
+    // focus itself (Share's and Help's fields, a menu's first item); the search box is no button.
+    // Where what it opened covers the page (a pane on a phone, the PDF view), the page lets the
+    // focus go, and where it shows the page again the caret comes back (pageFocusRule).
+    const SHELL = '#bar, #status, #toast, #nav .nav-tabs, #pdfpane .pdf-bar';
+    const shellButton = (e) => { const b = e.target && e.target.closest ? e.target.closest('button') : null; return b && b.closest(SHELL) ? b : null; };
+    document.addEventListener('mousedown', (e) => { if (shellButton(e)) e.preventDefault(); }, true);
+    document.addEventListener('click', (e) => { if (shellButton(e) || (e.target && e.target.closest && e.target.closest('#ribbon button'))) this.pageFocusSoon(); });
     // the status line scrolls when it is wider than the window; the fades follow the cut edges
     const stBar = $('#status');
     if (stBar) {
@@ -8696,6 +8731,11 @@ class App {
     this.snapshot('Sample');
     this.resetPdf();
     this.refreshNav();
+    // the sample opens as on a first visit, the caret at its first paragraph's start: the note's
+    // Replace button had the focus and went with the note, and the keys typed next went nowhere
+    // (the selection the page kept stood at the old document's offset, in the new one's words)
+    getSelection().removeAllRanges();
+    this.placeInitialCaret();
   }
 
   // the project as a .zip: text in the encoding it came in (untouched files byte for byte),

@@ -6,7 +6,7 @@ $RIKUY_SHOTS (default /tmp/ux-shots).
 Run: cd test && python3 ux.py [part ...]   (no part: all of them)"""
 import os, sys, base64
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from browser import TIMERS, frame, settle, tap, until, open_page, load_doc, click_text, select_text, src, check, results
+from browser import TIMERS, frame, settle, tap, until, ready, open_page, load_doc, click_text, select_text, src, check, results
 from playwright.sync_api import sync_playwright
 
 SHOTS = os.environ.get('RIKUY_SHOTS', '/tmp/ux-shots')
@@ -31,7 +31,7 @@ def dialog_open(page):
 def dialogs_give_the_caret_back(page, w):
     """Word: a dialog closed with Esc, Cancel or its Close button gives the document back with the
     caret or the selection it had, so the next keys type there. A press outside puts the caret
-    where the press is."""
+    where the press is. A button of the title bar that opens nothing (Save) leaves it there."""
     for cmd in ('font-dialog', 'paragraph-settings', 'page-setup', 'insert-table-dialog', 'share'):
         load_doc(page, DOC)
         click_text(page, 'Second paragraph', 3)
@@ -71,6 +71,74 @@ def dialogs_give_the_caret_back(page, w):
     run_cmd(page, 'insert-table-dialog')
     page.locator('body > .pop button', has_text='OK').click(); settle(page, 300)
     check(f'Insert Table with OK: a table in the source, the caret on the page ({w})', '\\begin{tabular}' in src(page) and page.evaluate("document.activeElement.id") == 'pages', src(page)[-160:])
+    # Cancel, and OK where it changes no text, give the caret back as Esc does: the Zoom dialog,
+    # Signature Setup and Equation Options closed quietly, the focus fell to the page's body and
+    # the next keys typed nothing
+    for cmd, button in (('zoom-dialog', 'Cancel'), ('zoom-dialog', 'OK'), ('signature-line', 'Cancel'), ('eq-options', 'Cancel'), ('eq-options', 'OK')):
+        load_doc(page, DOC)
+        click_text(page, 'Second paragraph', 3)
+        run_cmd(page, cmd)
+        opened = dialog_open(page)
+        page.locator('body > .pop button', has_text=button).first.click(); settle(page, 300)
+        page.keyboard.type('Q'); settle(page, 250)
+        check(f'{cmd} closed with {button}: the next key types at the caret it opened on ({w})', opened and not dialog_open(page) and 'SecQond paragraph' in src(page), (page.evaluate("document.activeElement.id"), src(page)[-60:]))
+    # One rule for every button round the page that acts and opens nothing to type in (src/app.js
+    # SHELL): pressed in the middle of typing, the next keys land at the caret. A note's button,
+    # the side panel's tabs and close and the PDF's close took the focus, and the words went nowhere
+    def mid(name, press, prep=None, after=None):
+        load_doc(page, DOC); click_text(page, 'Second paragraph', 3)
+        if prep: prep(); settle(page, 400)
+        page.keyboard.type('ab'); settle(page, 150)
+        press(); settle(page, 500)
+        page.keyboard.type('cd'); settle(page, 250)
+        check(f'pressed in the middle of typing, {name}: the next keys land at the caret ({w})', 'Secabcdond paragraph' in src(page), (page.evaluate("document.activeElement.id || document.activeElement.tagName"), src(page)[-60:]))
+        if after: after(); settle(page, 400)
+    cl = lambda sel: (lambda: page.click(sel))
+    note = lambda: page.evaluate("window.rikuy.toast('A note with a button.', 8000, { label: 'Do it', fn: () => {} })")
+    for name, press, prep, after in (
+            ('Save', cl('#qat-save'), None, None), ('the side panel button', cl('#b-nav'), None, cl('#b-nav')),
+            ('the side panel\'s Problems tab', cl('#nt-problems'), cl('#b-nav'), None), ('its Review tab', cl('#nt-changes'), None, None),
+            ('its Git tab', cl('#nt-git'), None, None), ('its Outline tab', cl('#nt-outline'), None, None), ('its close', cl('#nav-close'), None, None),
+            ('Comments', cl('#b-comments'), None, cl('#b-comments')), ('Zoom out', cl('#b-zout'), None, None), ('the zoom', cl('#zoomv'), None, None),
+            ('Zoom in', cl('#b-zin'), None, None), ('Source', cl('#b-src'), None, cl('#b-src')), ('Preview', cl('#b-pdf'), None, None),
+            ('the PDF\'s close', cl('#pdf-x'), None, None), ('Track Changes in the status bar', cl('#st-track'), None, cl('#st-track')),
+            ('Page in the status bar', cl('#sv-page'), None, None), ('a note\'s button', cl('#toast button'), note, None)):
+        mid(name, press, prep, after)
+    # "Covered" is a state the code that covers the page sets (the PDF view; a pane over a narrow
+    # window), never where the caret is drawn: with its line scrolled behind the ribbon, a press on
+    # Show marks, Format Painter or Save blurred the page and the next key was lost
+    many = '\\documentclass{article}\n\\begin{document}\n' + '\n\n'.join('Paragraph %d has some words in it.' % k for k in range(40)) + '\n\\end{document}\n'
+    for name, el in (('Show marks', '#rc-show-marks'), ('Format Painter', '#rc-format-painter'), ('Save', '#qat-save')):
+        load_doc(page, many); open_tab(page, 'Home')
+        click_text(page, 'Paragraph 12 has', 4)
+        page.evaluate("(() => { const d = document.getElementById('desk'), r = getSelection().getRangeAt(0).getBoundingClientRect(); d.scrollTop += r.top - d.getBoundingClientRect().top + 30; })()"); settle(page, 300)
+        page.click(el); settle(page, 600)
+        if el == '#rc-format-painter': page.keyboard.press('Escape'); settle(page, 150)
+        page.keyboard.type('Q'); settle(page, 250)
+        check(f'the caret\'s line behind the ribbon, {name} pressed: the next key types at the caret ({w})', 'ParaQgraph 12 has' in src(page), (page.evaluate("document.activeElement.id || document.activeElement.tagName"), [l for l in src(page).splitlines() if 'Q' in l][:1]))
+        if el == '#rc-show-marks': page.click(el); settle(page, 200)
+    # After the PDF view the page takes the focus back where it shows again, the caret at the place
+    # read (Page, LaTeX and PDF at the same place): Read Mode then Print Layout, the status bar's PDF
+    # then Page. The keys typed then went into nothing
+    for name, a, b in (('Read Mode, then Print Layout', '#rw-read', '#rw-print'), ('the status bar\'s PDF, then Page', '#sv-pdf', '#sv-page')):
+        load_doc(page, DOC); click_text(page, 'Second paragraph', 3)
+        if a.startswith('#rw'): open_tab(page, 'View')
+        page.click(a); settle(page, 800, full=True)
+        covered = page.evaluate("document.activeElement.id") != 'pages'
+        # (typed at once, as a person does)
+        page.click(b); page.keyboard.type('Q'); settle(page, 1000, full=True)
+        check(f'{name}: the page let the focus go under the PDF view, and the next key types on the page after ({w})', covered and page.evaluate("document.activeElement.id") == 'pages' and src(page).count('Q') == DOC.count('Q') + 1, (covered, page.evaluate("document.activeElement.id || document.activeElement.tagName"), src(page)[-80:]))
+    open_tab(page, 'Home')
+    # A button of the title bar that opens nothing leaves the caret where it was, as the ribbon's
+    # and the status bar's do: Word's Save keeps the document typing. After a click on Save the
+    # next keys went to the button, and the words typed were lost.
+    for name, el, times in (('Save', '#qat-save', 1), ('the side panel', '#b-nav', 2), ('Comments', '#b-comments', 2), ('Source', '#b-src', 2)):
+        load_doc(page, DOC)
+        click_text(page, 'Second paragraph', 3)
+        for _ in range(times):
+            page.click(el); settle(page, 300)
+        page.keyboard.type('Q'); settle(page, 250)
+        check(f'the title bar\'s {name} pressed {times}x: the next key types at the caret ({w})', 'SecQond paragraph' in src(page), (page.evaluate("document.activeElement.id"), src(page)[-60:]))
 
 
 def phone_dialogs(page, w):
@@ -86,6 +154,16 @@ def phone_dialogs(page, w):
     run_cmd(page, 'font-dialog')
     page.keyboard.press('Escape'); settle(page, 200)
     check(f'on a phone, a dialog opened with the keyboard down leaves it down ({w})', page.evaluate("document.activeElement.id") != 'pages')
+    # a tap on Preview or the side panel's button while typing: what it opens covers the page, so the
+    # page lets the focus go (the keyboard goes down) and what is typed next edits no hidden words
+    for name, el, back in (('Preview', '#b-pdf', '#pdf-x'), ('the side panel button', '#b-nav', '#nav-close')):
+        load_doc(page, DOC)
+        click_text(page, 'Second paragraph', 3)
+        before = src(page)
+        tap(page, page.locator(el), 600)
+        page.keyboard.type('hidden'); settle(page, 300)
+        check(f'on a phone, {name} tapped while typing covers the page: it loses the focus, nothing typed into it ({w})', page.evaluate("document.activeElement.id") != 'pages' and src(page) == before, (page.evaluate("document.activeElement.id"), src(page)[-60:]))
+        if page.locator(back).is_visible(): tap(page, page.locator(back), 400)
 
 
 # every rule of the page's own styles (src/app.css) with a :hover that is not inside @media (hover: hover)
@@ -293,6 +371,18 @@ def first_visit(page, w):
     """Word opens a document with the caret at its start: the first key a newcomer types lands,
     with no click first. Not on a phone, where focusing the page brings up the keyboard unasked."""
     touch = page.evaluate("matchMedia('(pointer: coarse)').matches")
+    if not touch:
+        # on a window 768 px tall the first paragraph began under the status bar's edge: the caret
+        # there could not be seen. Its line comes into sight, the view moved no further than that
+        size = page.viewport_size
+        page.set_viewport_size({'width': size['width'], 'height': 768})
+        page.evaluate('localStorage.clear()'); page.reload(); ready(page); settle(page, 300)
+        g = page.evaluate("""(() => { const s = getSelection(), r = s.rangeCount ? s.getRangeAt(0).getBoundingClientRect() : null, st = document.getElementById('status').getBoundingClientRect(), d = document.getElementById('desk');
+          return { caret: r && [Math.round(r.top), Math.round(r.bottom)], status: Math.round(st.top), top: Math.round(d.scrollTop), focus: document.activeElement.id }; })()""")
+        check(f'a first visit on a window 768 px tall: the caret\'s line in sight above the status bar, the view moved less than a screen ({w})',
+              g['focus'] == 'pages' and g['caret'] and g['caret'][0] > 0 and g['caret'][1] <= g['status'] and g['top'] < 200, g)
+        # (then the first visit again at the suite's height, for the checks below)
+        page.set_viewport_size(size); page.evaluate('localStorage.clear()'); page.reload(); ready(page); settle(page, 300)
     shot(page, f'first-visit-{w.replace(" ", "").replace(",", "-")}')
     top = page.evaluate("document.getElementById('desk').scrollTop")
     before = src(page)
@@ -309,6 +399,18 @@ def first_visit(page, w):
     check(f'and the page did not scroll to it ({w})', page.evaluate("document.getElementById('desk').scrollTop") == top)
     page.keyboard.press('Control+z'); settle(page, 200)
     check(f'one Undo takes it back ({w})', src(page) == before)
+    # Load the sample (the status bar's, then Replace in its note) opens it as a first visit does:
+    # the caret at its first paragraph's start. The note's button took the focus and went, and the
+    # keys typed next went nowhere
+    page.evaluate("window.__files0 = window.rikuy.files")
+    page.click('#b-sample'); settle(page, 200)
+    page.locator('#toast').get_by_role('button', name='Replace', exact=True).click()
+    until(page, "() => window.rikuy.files !== window.__files0"); settle(page, 300)
+    before = src(page)
+    page.keyboard.type('Z'); settle(page, 300)
+    check(f'Load the sample, then Replace: a key typed lands at the start of its first paragraph ({w})',
+          src(page) == before.replace('\\begin{abstract}\n' + first, '\\begin{abstract}\nZ' + first, 1) and src(page) != before,
+          (page.evaluate("document.activeElement.id"), [l for l in src(page).splitlines() if 'Z' in l][:2]))
 
 
 def open_tab(page, name, touch=False):

@@ -136,6 +136,22 @@ def opening(p):
         pgf = asset_text(page, 'graphs/saving.pgf')
         check('opening %d: its PDF picture is PGF, drawn as the graph is first shown' % w, bool(pgf) and pgf.startswith('% rikuy-graph: graphs/saving.html') and '\\begin{pgfpicture}' in pgf, (pgf or '')[:80])
         check('opening %d: the sample is still the untouched sample (its version check)' % w, page.evaluate('window.rikuy.files.size') == 4)
+        if w == 1366:
+            # a picture an earlier writer drew (no revision on its first line: the sample's saving
+            # rule printed as a straight line past its first bend) is drawn again, kept by a
+            # returning visitor though the graph and the width are the same
+            page.evaluate(r'''async () => { const g = window.rikuy, n = 'graphs/saving.pgf', t = await g.assetBlobs.get(n).text();
+              g.setAsset(n, new Blob([t.replace(/^(% rikuy-graph: \S+ [0-9a-f]{8} \d+) r\d+\n/, '$1\n')], { type: 'text/plain' })); await g.graphRefresh(); }''')
+            first = (asset_text(page, 'graphs/saving.pgf') or '').split('\n', 1)[0]
+            check('opening %d: a PDF picture of an earlier writer is drawn again, with this one\'s revision' % w, first.startswith('% rikuy-graph: graphs/saving.html') and first.endswith(' r2'), first)
+        # Insert, Interactive graph: its Insert and Cancel in sight as it opens, whatever the window's
+        # height (on 768 px they were below the dialog's edge, a scroll away)
+        page.evaluate("window.rikuy.selectTab('insert')"); settle(page, 200)
+        page.locator('#rc-insert-interactive-graph').click(); settle(page, 500)
+        r = page.evaluate('''() => { const b = document.getElementById('gd-ok'), q = b.getBoundingClientRect(), e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+          return { bottom: Math.round(q.bottom), h: innerHeight, top: !!e && b.contains(e) }; }''')
+        check('opening %d: the graph dialog\'s Insert button is in sight, on top, as it opens' % w, r['bottom'] <= r['h'] and r['top'], r)
+        page.keyboard.press('Escape'); settle(page, 200)
         check('opening %d: no console errors' % w, not errors, errors[:3])
         browser.close()
 
@@ -468,7 +484,9 @@ def compiles(page):
         return
     have_ppm = shutil.which('pdftoppm') is not None
     page.set_default_timeout(600000)
-    for tid in ('supply-demand', 'ramsey', 'budget', 'clt'):
+    # (solow: a curve of a power below one, steep at its start, the kind whose PDF picture lost every
+    # point past its first bend, test/graphs.test.mjs)
+    for tid in ('supply-demand', 'ramsey', 'budget', 'clt', 'solow'):
         load_doc(page, DOC)
         open_dialog(page, tid)
         page.click('#gd-ok'); page.wait_for_function('!document.getElementById("gd-ok")', timeout=15000)

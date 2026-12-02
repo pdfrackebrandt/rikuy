@@ -86,6 +86,13 @@ export const methods = {
     this.assetBlobs.set('figures/wave.pdf', new Blob([tourPdf()], { type: 'application/pdf' }));
     this.loadProject(new Map([['main.tex', tourTex(!!command('insert-interactive-graph'))], ['rikuy.sty', TOUR_STY], ['widgets/wave.html', TOUR_WIDGET]]), 'main.tex', name, 'Learn Rikuy', true);
     if (this.view && this.view !== 'page') this.setView('page');
+    // its name to type over selected, as a template's placeholder is (newFromTemplate): the first
+    // keys typed replace it. It read "Click here and type your name", and the click put the caret
+    // inside those words. On a computer only, as a first visit's caret: a phone's keyboard stays down
+    getSelection().removeAllRanges();
+    this.placeInitialCaret();
+    const at = this.src('main.tex').indexOf('\\author{Your name}');
+    if (at >= 0 && this.caretNow()) this.restoreCaret({ f: 'main.tex', selA: at + 8, selB: at + 17 });
     this.toast('Learn Rikuy: a document of your own to try things in. The one you had is in File, Recent.', 6000);
     return true;
   },
