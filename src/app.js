@@ -1077,11 +1077,16 @@ class App {
   // window's top, with its distance from the top. A layout at another width or in another view
   // (a pane docked, Mobile View or Web Layout on and off) moves every line; kept as a place in the
   // source, it is found again where the text now is (a page fraction lost it: Part 81 to 51)
+  // (the place's height on the screen measured as toReaderSpot finds it again, spotAt: measured
+  // from the selection or the letter read, a place whose node is another, as a selected picture's,
+  // moved the view 190 px at every relayout)
   readerSpot() {
     const D = this.desk.getBoundingClientRect(), s = getSelection();
+    const at = (f, p) => { const m = this.spotAt(f, p), t = m && m.top(); return t == null ? null : { f, p, dy: t - D.top }; };
     if (s.rangeCount && this.root.contains(s.anchorNode)) {
       const q = s.getRangeAt(0).getBoundingClientRect(), c = this.caretNow();
-      if (q.height && q.top >= D.top && q.bottom <= D.bottom && c && !c.ghost && !c.crossFile) return { f: c.f, p: c.a, dy: q.top - D.top };
+      const sp = q.height && q.top >= D.top && q.bottom <= D.bottom && c && !c.ghost && !c.crossFile ? at(c.f, c.a) : null;
+      if (sp) return sp;
     }
     if (!document.caretRangeFromPoint) return null;
     for (const fy of [16, 48, 96, 160]) {
@@ -1093,27 +1098,35 @@ class App {
         const q = r.getBoundingClientRect();
         if (!q.height || Math.abs(q.top + q.height / 2 - (D.top + fy)) > q.height) continue;
         const A = posFromDom(r.startContainer, r.startOffset, this.root);
-        if (A && !A.ghost && A.f != null) return { f: A.f, p: A.p, dy: q.top - D.top };
+        const sp = A && !A.ghost && A.f != null ? at(A.f, A.p) : null;
+        if (sp) return sp;
       }
     }
     return null;
   }
+  // a source place as drawn now: its node, and a function giving its top on the screen
+  spotAt(f, p) {
+    const x = this.index.find(f, p, 1);
+    if (!x || !x.node) return null;
+    const r = document.createRange();
+    try { r.setStart(x.node, x.offset); r.collapse(true); } catch (e) { return null; }
+    const top = () => {
+      let q = r.getBoundingClientRect();
+      if (!q.height) { const e = x.node.nodeType === 1 ? x.node : x.node.parentElement; if (!e) return null; q = e.getBoundingClientRect(); }
+      return q.top;
+    };
+    return { x, top };
+  }
   toReaderSpot(sp, once) {
     if (!sp) return;
-    const x = this.index.find(sp.f, sp.p, 1);
-    if (!x || !x.node) return;
-    const r = document.createRange();
-    try { r.setStart(x.node, x.offset); r.collapse(true); } catch (e) { return; }
-    const go = () => {
-      let q = r.getBoundingClientRect();
-      if (!q.height) { const e = x.node.nodeType === 1 ? x.node : x.node.parentElement; if (!e) return; q = e.getBoundingClientRect(); }
-      this.desk.scrollTop += q.top - this.desk.getBoundingClientRect().top - sp.dy;
-    };
+    const m = this.spotAt(sp.f, sp.p);
+    if (!m) return;
+    const go = () => { const t = m.top(); if (t != null) this.desk.scrollTop += t - this.desk.getBoundingClientRect().top - sp.dy; };
     go();
     // (pages out of view are drawn when they come into it, at their real height: the place is
     // looked up again once they are; not for relayout's own keeping, once: whoever called it may
     // scroll after it, as a pinch keeps the point under the fingers)
-    if (!once) requestAnimationFrame(() => requestAnimationFrame(() => { if (x.node.isConnected) go(); }));
+    if (!once) requestAnimationFrame(() => requestAnimationFrame(() => { if (m.x.node.isConnected) go(); }));
   }
 
   // The page's width changed (the window, a pane docked or closed): laid out again at the new fit,
