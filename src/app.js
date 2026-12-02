@@ -1880,9 +1880,11 @@ class App {
     // a press on a button of the status bar leaves the page its focus, as the ribbon's do: the
     // dialog it opens (Word Count, Go To) gives the caret back when it closes
     $('#status').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
-    // (and the title bar's zoom: a phone's keyboard stayed down after the zoom button, the page
-    // having lost the focus to it, and Word's zoom leaves the caret typing where it was)
-    $('#bar .zoom').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+    // (and the title bar's: Word's Save, its zoom and its panes' buttons leave the caret typing
+    // where it was. A press on Save took the focus, and the words typed next went nowhere; a phone's
+    // keyboard went down after the zoom button. What a button opens takes the focus itself: Share's
+    // and Help's fields, a menu's first item, the search box, which is no button)
+    $('#bar').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
     // the status line scrolls when it is wider than the window; the fades follow the cut edges
     const stBar = $('#status');
     if (stBar) {

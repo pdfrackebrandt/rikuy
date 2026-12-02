@@ -31,7 +31,7 @@ def dialog_open(page):
 def dialogs_give_the_caret_back(page, w):
     """Word: a dialog closed with Esc, Cancel or its Close button gives the document back with the
     caret or the selection it had, so the next keys type there. A press outside puts the caret
-    where the press is."""
+    where the press is. A button of the title bar that opens nothing (Save) leaves it there."""
     for cmd in ('font-dialog', 'paragraph-settings', 'page-setup', 'insert-table-dialog', 'share'):
         load_doc(page, DOC)
         click_text(page, 'Second paragraph', 3)
@@ -71,6 +71,16 @@ def dialogs_give_the_caret_back(page, w):
     run_cmd(page, 'insert-table-dialog')
     page.locator('body > .pop button', has_text='OK').click(); settle(page, 300)
     check(f'Insert Table with OK: a table in the source, the caret on the page ({w})', '\\begin{tabular}' in src(page) and page.evaluate("document.activeElement.id") == 'pages', src(page)[-160:])
+    # A button of the title bar that opens nothing leaves the caret where it was, as the ribbon's
+    # and the status bar's do: Word's Save keeps the document typing. After a click on Save the
+    # next keys went to the button, and the words typed were lost.
+    for name, el, times in (('Save', '#qat-save', 1), ('the side panel', '#b-nav', 2), ('Comments', '#b-comments', 2), ('Source', '#b-src', 2)):
+        load_doc(page, DOC)
+        click_text(page, 'Second paragraph', 3)
+        for _ in range(times):
+            page.click(el); settle(page, 300)
+        page.keyboard.type('Q'); settle(page, 250)
+        check(f'the title bar\'s {name} pressed {times}x: the next key types at the caret ({w})', 'SecQond paragraph' in src(page), (page.evaluate("document.activeElement.id"), src(page)[-60:]))
 
 
 def phone_dialogs(page, w):
