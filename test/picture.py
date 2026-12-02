@@ -223,6 +223,13 @@ def sizing(page):
 
 def tools(page):
     load_doc(page, DOC); settle(page, 400); sel_pic()(page)
+    # the pages laid out again with nothing changed (a font that came late: the browser's own event)
+    # leave a selected picture where it is: the view crept 190 px a pass, and the next press missed it
+    top = "Math.round(document.querySelector('#pages .a-img').getBoundingClientRect().top)"
+    t0 = page.evaluate(top)
+    for _ in range(2):
+        page.evaluate("document.fonts.dispatchEvent(new Event('loadingdone'))"); settle(page, 300, full=True)
+    check('a relayout with the picture selected leaves it where it was on the screen', page.evaluate(top) == t0, (t0, page.evaluate(top)))
     h_before = page.evaluate("document.querySelector('#pages .a-img').getBoundingClientRect().height")
     run_cmd(page, 'picture-crop'); settle(page, 200)
     st = page.evaluate("(() => { const c = document.querySelector('.pic-crop'); return c && { bars: c.querySelectorAll('.pc-h').length, on: document.getElementById('rc-picture-crop').getAttribute('aria-pressed') }; })()")
