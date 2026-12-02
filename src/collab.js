@@ -738,7 +738,8 @@ export const collab = {
 
   // ---- leaving ------------------------------------------------------------------------
   // one .tex when the project is one file, else a .zip; both exactly the source
-  exportLabel() { return this.singleFile() ? 'Download ' + this.main.split('/').pop() : 'Download .zip'; },
+  // (the name the download takes: the document's for a .tex made here, src/cmd/file.js texFileName)
+  exportLabel() { return this.singleFile() ? 'Download ' + this.texFileName() : 'Download .zip'; },
   singleFile() { return this.files.size === 1 && !this.assetBlobs.size && !this.extra.size; },
   exportText(t) { return this.prefs.stripComments ? stripComments(t) : t; },
 

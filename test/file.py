@@ -173,6 +173,11 @@ def title_rename(page):
         page.locator('#b-save').click()
     check('Download LaTeX names the .tex after the document', d.value.suggested_filename == 'Growth notes.tex' and 'Growth notes.tex' in ev(page, '() => document.getElementById("b-save").title'),
           (d.value.suggested_filename, ev(page, '() => document.getElementById("b-save").title')))
+    # (and the Share panel's download names the same file: it said "Download main.tex")
+    page.get_by_role('button', name='Share', exact=True).first.click(); settle(page, 400)
+    names = ev(page, '() => [...document.querySelectorAll(".pop button")].map((b) => b.textContent.trim()).filter((t) => t.startsWith("Download"))')
+    check('the Share panel\'s download names the same file', 'Download Growth notes.tex' in names, names)
+    page.keyboard.press('Escape'); settle(page, 200)
     # by the keys: the name is a button in the bar's order
     page.locator('#docname').focus(); page.keyboard.press('Enter'); settle(page, 300)
     check('the name takes the focus and Enter opens the same dialog', dlg.count() == 1 and field.input_value() == 'Growth notes')
@@ -470,6 +475,20 @@ def recent_place(page):
     check('the next key lands where the caret was left, not in the title', 'ParagraphZY 60 has' in t and '\\title{Y' not in t, [l for l in t.split('\n') if 'Y' in l][:2])
     vis = ev(page, "(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(), d = document.getElementById('desk').getBoundingClientRect(); return r.top >= d.top && r.bottom <= d.bottom; })()")
     check('and that place is in view', vis)
+    page.keyboard.press('Control+z'); settle(page, 200)
+    # left by File, Open (another .tex from the computer), not New: the same (review of R6, #4)
+    import tempfile
+    other = os.path.join(tempfile.mkdtemp(prefix='rikuy-file-'), 'other.tex')
+    with open(other, 'w') as f: f.write('\\documentclass{article}\n\\begin{document}\nOther words.\n\\end{document}\n')
+    click_text(page, 'Paragraph 30 has', 9)
+    page.keyboard.type('Q'); settle(page, 300)
+    page.set_input_files('#fileinput', other)
+    page.wait_for_function("window.rikuy.name === 'other'", timeout=10000); settle(page, 300)
+    page.get_by_role('tab', name='File', exact=True).click(); settle(page, 400)
+    page.locator('.rf-doc', has_text='Long paper').first.click(); settle(page, 900)
+    page.keyboard.type('R'); settle(page, 300)
+    t = src(page)
+    check('left by File, Open: back by Recent, the next key lands where the caret was left', 'ParagraphQR 30 has' in t, [l for l in t.split('\n') if 'R' in l and 'Paragraph' in l][:2])
     page.keyboard.press('Control+z'); settle(page, 200)
 
 

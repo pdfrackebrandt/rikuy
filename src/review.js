@@ -279,6 +279,10 @@ export const review = {
   // Images and other binary files are kept per project, so opening a version of another
   // project brings its figures back with its text.
   async stashBinary() {
+    // (every switch to another document comes here first: where the caret was in the one left,
+    // for File, Recent to bring it back there, whichever way it was left: New, Open, Recent, Learn
+    // Rikuy, a link)
+    this.leaving();
     if (this.noIdb) return;
     try {
       await kvPut('bin:' + this.name + '|' + this.main, {

@@ -311,8 +311,6 @@ export const methods = {
   // ---- New -----------------------------------------------------------------------------------
   // a new project of this text (the open one stays in File, Recent), named base, base 2, ...
   async newFromText(text, base, label) {
-    // (where the caret was in the one left, for File, Recent to bring it back there)
-    this.leaving();
     await this.snapshot('Before starting a new document', { force: !this.lastSig });
     await this.stashBinary();
     const taken = new Set((await this.allSnaps()).map((v) => v.name));
@@ -379,9 +377,8 @@ export const methods = {
     if (args && typeof args === 'object' && args.open) {
       const v = seen.get(args.open); if (!v) return false; const files = await this.versionFiles(v); if (!files) return false;
       // (the caret and the view where the document was left, as a reload brings them back, Word's
-      // "pick up where you left off": kept for the one being left (leaving()), taken for this one.
+      // "pick up where you left off": kept for the one being left (stashBinary), taken for this one.
       // It opened at its first line, and the next key typed into its title.)
-      this.leaving();
       // (the copy another tab saved last, where that tab has this document open: its newer text and
       // its id, so the two tabs go on as one document, each save taking in the other's words. It
       // came back under a new id, and from then on each tab filed the other's words away as a
