@@ -1251,7 +1251,13 @@ R6_BIB = ('@article{smith20, author={Smith, John and Ng, Ann}, title={Rain and S
           '@incollection{ho17, author={Ho, Cy}, title={Chapter Title}, booktitle={The Book}, editor={Itor, Ed}, publisher={Pub}, address={City}, year={2017}, pages={1--9}}\n'
           '@phdthesis{kim18, author={Kim, Bo}, title={Thesis Title}, school={Oxford}, year={2018}}\n'
           '@techreport{tr19, author={Lee, Ann}, title={A Report}, institution={MIT}, number={7}, year={2019}}\n'
-          '@misc{web21, author={Doe, J.}, title={A Page}, howpublished={Online}, year={2021}, url={https://e.com/p}}\n')
+          '@misc{web21, author={Doe, J.}, title={A Page}, howpublished={Online}, year={2021}, url={https://e.com/p}}\n'
+          # (review N1: the kinds plain.bst sets otherwise)
+          '@inbook{big01, author={Big, Al}, title={Big Book}, chapter={4}, pages={10--20}, publisher={Pub}, year={2001}}\n'
+          '@manual{man04, title={The Manual}, organization={Org}, year={2004}}\n'
+          '@book{ed03, editor={Ed, Ann}, title={Edited Volume}, volume={3}, series={Lecture Notes}, publisher={P}, year={2003}}\n'
+          '@misc{just05, author={Just, Jo}, title={Just a title}, year={2005}}\n'
+          '@article{art09, author={Art, Al}, title={Art}, journal={J}, year={2009}, isbn={123}, note={A note}, url={https://x.y}}\n')
 
 
 def r6_reflist(page):
@@ -1267,16 +1273,21 @@ def r6_reflist(page):
                          'Cy Ho. Chapter title. In Ed Itor, editor, The Book, pages 1–9. Pub, City, 2017.',
                          'Bo Kim. Thesis Title. PhD thesis, Oxford, 2018.',
                          'Ann Lee. A report. Technical Report 7, MIT, 2019.',
-                         'J. Doe. A page. Online, 2021. URL https://e.com/p.'],
-            'abbrv': ['J. Smith and A. Ng. Rain and shopping: A study of Lima. Journal of Weather, 3(2):10–20, 2020.', 'J. Doe. A page. Online, 2021.']}
+                         'J. Doe. A page. Online, 2021. URL https://e.com/p.',
+                         'Al Big. Big Book, chapter 4, pages 10–20. Pub, 2001.', 'The Manual. Org, 2004.', 'Ann Ed, editor. Edited Volume, volume 3 of Lecture Notes. P, 2003.',
+                         'Jo Just. Just a title, 2005.', 'Al Art. Art. J, 2009. URL https://x.y. A note.'],
+            'plain': ['John Smith and Ann Ng. Rain and shopping: A study of Lima. Journal of Weather, 3(2):10–20, 2020.', 'J. Doe. A page. Online, 2021.',
+                      'Al Big. Big Book, chapter 4, pages 10–20. Pub, 2001.', 'Org. The Manual, 2004.', 'Jo Just. Just a title, 2005.', 'Al Art. Art. J, 2009. A note.'],
+            'abbrv': ['J. Smith and A. Ng. Rain and shopping: A study of Lima. Journal of Weather, 3(2):10–20, 2020.', 'J. Doe. A page. Online, 2021.',
+                      'A. Big. Big Book, chapter 4, pages 10–20. Pub, 2001.', 'Org. The Manual, 2004.', 'A. Ed, editor. Edited Volume, volume 3 of Lecture Notes. P, 2003.', 'J. Just. Just a title, 2005.']}
     for bst, pre in (('plainnat', '\\usepackage{natbib}\n'), ('plain', ''), ('abbrv', '')):
         doc = D(body % bst, pre)
         load_doc(page, {'main.tex': doc, 'refs.bib': R6_BIB})
         got = [re.sub(r'^\[\d+\]\s*', '', x).strip() for x in texts(page, '.it.ref')]
         exp = want.get(bst) or [w.replace(' doi: 10.1/x.', '').replace(' URL https://e.com/p.', '') for w in want['plainnat']]
         check('r6_reflist: ' + bst + ': the page writes each entry as BibTeX does', all(w in got for w in exp), [g for g in got if g not in exp][:3])
-        # (one compile: a style changed in the same project is r6_style_pdf's)
-        if TEX and bst == 'plainnat':
+        # (each style compiled in turn: bibtex runs again when the style changes, r6_style_pdf)
+        if TEX:
             c = compile_doc(page, doc, {'refs.bib': R6_BIB}); T = re.sub(r'\s+', ' ', c['text'])
             check('r6_reflist: ' + bst + ': TeX prints every entry the page draws', c['ok'] and all(g in T for g in got), ([g for g in got if g not in T][:3], T[:300]))
 

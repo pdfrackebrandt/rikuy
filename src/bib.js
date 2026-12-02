@@ -296,58 +296,78 @@ export function formatPlain(e, suffix = '', o = {}) {
   const editors = () => names('editor') + (parseNames(f.editor || '').length > 1 ? ', editors' : ', editor');
   const pages = () => { const p = P(f.pages).replace(/--?/g, '–'); return p ? (/[–,+]/.test(p) ? 'pages ' : 'page ') + p : ''; };
   const date = () => [P(f.month), P(f.year) + suffix].filter(Boolean).join(' ');
-  // blocks of runs, ". " between blocks and ", " inside one, a full stop at the end
+  // blocks of runs as plain.bst's output.state keeps them: ". " between blocks, ", " inside one
   const blocks = [];
   let cur = null;
   const block = () => { cur = []; blocks.push(cur); };
-  const put = (t, it) => { if (t) cur.push({ t, it: !!it }); };
+  const put = (t, it) => { if (t) cur.push([{ t, it: !!it }]); };
+  const putRuns = (rs) => { const r = rs.filter((x) => x.t); if (r.length) cur.push(r); };
+  // (format.edition: small at the middle of a sentence, a capital at its start)
+  const edition = () => { if (!has('edition')) return; const t = P(f.edition).toLowerCase() + ' edition'; put(cur.length ? t : t.charAt(0).toUpperCase() + t.slice(1)); };
+  // (format.bvolume: "volume 3 of Series", the series in italics)
+  const bvolume = () => { if (has('volume')) putRuns([{ t: 'volume ' + P(f.volume) + (has('series') ? ' of ' : '') }, { t: has('series') ? P(f.series) : '', it: true }]); };
+  // (format.number.series, where there is no volume: "number 5 in Series", or the series)
+  const numberSeries = () => { if (has('volume')) return; if (!has('number')) { put(P(f.series)); return; } put((cur.length ? 'number ' : 'Number ') + P(f.number) + (has('series') ? ' in ' + P(f.series) : '')); };
+  const chapterPages = () => { if (!has('chapter')) { put(pages()); return; } put((has('type') ? P(f.type).toLowerCase() : 'chapter') + ' ' + P(f.chapter) + (has('pages') ? ', ' + pages() : '')); };
+  const inBook = () => { const bt = P(f.booktitle); if (!bt) return; putRuns([{ t: 'In ' + (has('editor') ? editors() + ', ' : '') }, { t: bt, it: true }]); };
+  const title = () => put(P(titleCase(f.title || '')));
+  const btitle = () => put(P(f.title), true);
   const t = e.type;
   block();
-  if (has('author')) put(names('author')); else if (has('editor')) put(editors());
-  block();
-  // (a book's title as written, in italics; an article's and the like with change.case$)
-  if (['book', 'manual', 'proceedings', 'phdthesis'].includes(t)) put(P(f.title), true);
-  else put(P(titleCase(f.title || '')));
-  block();
+  if (has('author')) put(names('author'));
+  else if (['book', 'inbook', 'proceedings'].includes(t) && has('editor')) put(editors());
+  else if (t === 'manual' && !o.nat && has('organization')) { put(P(f.organization)); put(P(f.address)); }
   if (t === 'article') {
+    block(); title(); block();
     put(P(f.journal || f.journaltitle), true);
-    const vol = P(f.volume) + (has('number') ? '(' + P(f.number) + ')' : '');
-    const pg = P(f.pages).replace(/--?/g, '–');
+    const vol = P(f.volume) + (has('number') ? '(' + P(f.number) + ')' : ''), pg = P(f.pages).replace(/--?/g, '–');
     put(vol ? vol + (pg ? ':' + pg : '') : pages());
     put(date());
   } else if (t === 'book' || t === 'proceedings') {
-    if (has('volume')) { put('volume ' + P(f.volume) + (has('series') ? ' of ' : '')); if (has('series')) cur[cur.length - 1].t += P(f.series); block(); }
-    else if (has('series')) { put(P(f.series)); block(); }
-    put(P(f.publisher)); put(P(f.address));
-    if (has('edition')) put(P(f.edition).toLowerCase() + ' edition');
-    put(date());
-  } else if (t === 'inproceedings' || t === 'conference' || t === 'incollection' || t === 'inbook') {
-    const bt = P(f.booktitle || (t === 'inbook' ? f.title : ''));
-    if (has('editor')) put('In ' + editors()); else if (bt) { cur.push({ t: 'In ', it: false }); }
-    if (bt) { if (has('editor')) put(bt, true); else cur.push({ t: bt, it: true }); }
-    put(pages());
-    if (t === 'incollection' || t === 'inbook') { block(); put(P(f.publisher)); put(P(f.address)); if (has('edition')) put(P(f.edition).toLowerCase() + ' edition'); put(date()); }
-    else if (has('address')) { put(P(f.address)); put(date()); block(); put(P(f.organization)); put(P(f.publisher)); }
-    else { if (has('organization') || has('publisher')) { block(); put(P(f.organization)); put(P(f.publisher)); } put(date()); }
+    block(); btitle(); bvolume(); block(); numberSeries(); block();
+    put(P(f.publisher || f.organization)); put(P(f.address)); edition(); put(date());
+  } else if (t === 'inbook') {
+    block(); btitle(); bvolume(); chapterPages(); block(); numberSeries(); block();
+    put(P(f.publisher)); put(P(f.address)); edition(); put(date());
+  } else if (t === 'incollection') {
+    block(); title(); block(); inBook(); bvolume(); numberSeries(); chapterPages(); block();
+    put(P(f.publisher)); put(P(f.address)); edition(); put(date());
+  } else if (t === 'inproceedings' || t === 'conference') {
+    block(); title(); block(); inBook(); bvolume(); numberSeries(); put(pages());
+    if (has('address')) { put(P(f.address)); put(date()); block(); put(P(f.organization)); put(P(f.publisher)); }
+    else { if (has('organization') || has('publisher')) block(); put(P(f.organization)); put(P(f.publisher)); put(date()); }
+  } else if (t === 'manual') {
+    block(); btitle();
+    if (o.nat || has('author')) { if (has('organization') || has('address')) block(); put(P(f.organization)); put(P(f.address)); }
+    else if (!has('organization') && has('address')) { block(); put(P(f.address)); }
+    edition(); put(date());
   } else if (t === 'phdthesis' || t === 'mastersthesis') {
+    block(); if (t === 'phdthesis') btitle(); else title(); block();
     put(P(f.type) || (t === 'phdthesis' ? 'PhD thesis' : 'Master’s thesis')); put(P(f.school)); put(P(f.address)); put(date());
   } else if (t === 'techreport') {
+    block(); title(); block();
     put((P(f.type) || 'Technical Report') + (has('number') ? ' ' + P(f.number) : '')); put(P(f.institution)); put(P(f.address)); put(date());
+  } else if (t === 'booklet') {
+    block(); title(); if (has('howpublished') || has('address')) block(); put(P(f.howpublished)); put(P(f.address)); put(date());
   } else if (t === 'unpublished') {
-    put(P(f.note)); put(date());
+    block(); title(); block(); put(P(f.note)); put(date());
   } else {
-    put(P(f.howpublished)); put(date());
+    // (misc: the title in a block of its own only where there is a way it was published)
+    if (has('title') || has('howpublished')) block(); title(); if (has('howpublished')) block(); put(P(f.howpublished)); put(date());
   }
   if (o.nat) {
-    block(); if (has('isbn')) put('ISBN ' + P(f.isbn)); if (has('issn')) put('ISSN ' + P(f.issn)); if (has('doi')) put('doi: ' + P(f.doi));
+    // (plainnat's identifiers, each a block of its own, for the kinds it writes them for)
+    const books = ['book', 'inbook', 'incollection', 'inproceedings', 'conference', 'proceedings', 'booklet'];
+    if (books.includes(t) && has('isbn')) { block(); put('ISBN ' + P(f.isbn)); }
+    if ((t === 'article' || t === 'misc') && has('issn')) { block(); put('ISSN ' + P(f.issn)); }
+    if ((t === 'article' || books.includes(t)) && has('doi')) { block(); put('doi: ' + P(f.doi)); }
+    if (has('url')) { block(); put('URL ' + P(f.url)); }
   }
-  block(); if (t !== 'unpublished') put(P(f.note));
-  if (o.nat && has('url')) { block(); put('URL ' + P(f.url)); }
-  // (a run joined to the one before it in its block with a comma; "In " runs straight into its title)
+  if (t !== 'unpublished') { block(); put(P(f.note)); }
   const runs = [];
   const live = blocks.filter((b) => b.length);
   live.forEach((b, k) => {
-    b.forEach((r, j) => { const glue = j && !/ $/.test(b[j - 1].t) ? ', ' : ''; if (glue) runs.push({ t: glue, it: false }); runs.push(r); });
+    b.forEach((rs, j) => { if (j) runs.push({ t: ', ', it: false }); runs.push(...rs); });
     const last = runs[runs.length - 1];
     if (last && !/[.?!]$/.test(last.t)) runs.push({ t: '.', it: false });
     if (k < live.length - 1) runs.push({ t: ' ', it: false });
