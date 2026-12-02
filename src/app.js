@@ -1886,6 +1886,13 @@ class App {
     // a press on a button of the status bar leaves the page its focus, as the ribbon's do: the
     // dialog it opens (Word Count, Go To) gives the caret back when it closes
     $('#status').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+    // A press on a blank part of the status bar or the title bar leaves the page its caret, as
+    // Word's and the ribbon's blank do: it took the focus to the page's body, the next keys went
+    // nowhere and Ctrl+A selected every word of the interface. (Only while the page has the
+    // focus: from the search box, a press there still closes it.)
+    const blank = (e) => { if (this.root.contains(document.activeElement) && !e.target.closest('button, input, select, textarea, a, [role=button], [tabindex]')) e.preventDefault(); };
+    $('#status').addEventListener('mousedown', blank);
+    $('#bar').addEventListener('mousedown', blank);
     // (and the title bar's zoom: a phone's keyboard stayed down after the zoom button, the page
     // having lost the focus to it, and Word's zoom leaves the caret typing where it was)
     $('#bar .zoom').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
