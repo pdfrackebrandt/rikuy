@@ -1217,7 +1217,17 @@ def r6_natbib(page):
     cases = [('natbib, plainnat', '\\usepackage{natbib}\n', 'plainnat', ['[Knuth, 1984, Lamport, 1994]', 'Knuth [1984]']),
              ('natbib[round], plainnat', '\\usepackage[round]{natbib}\n', 'plainnat', ['(Knuth, 1984; Lamport, 1994)', 'Knuth (1984)']),
              ('\\setcitestyle{round}, plainnat', '\\usepackage{natbib}\n\\setcitestyle{round}\n', 'plainnat', ['(Knuth, 1984; Lamport, 1994)', 'Knuth (1984)']),
-             ('natbib, apalike', '\\usepackage{natbib}\n', 'apalike', ['(Knuth, 1984; Lamport, 1994)', 'Knuth (1984)'])]
+             ('natbib, apalike', '\\usepackage{natbib}\n', 'apalike', ['(Knuth, 1984; Lamport, 1994)', 'Knuth (1984)']),
+             # (review B1: natbib runs its options in its own order, authoryear's round and semicolon
+             # before round's or comma's; \setcitestyle{authoryear} switches the mode alone)
+             ('[round,authoryear], plainnat', '\\usepackage[round,authoryear]{natbib}\n', 'plainnat', ['(Knuth, 1984; Lamport, 1994)', 'Knuth (1984)']),
+             ('[comma,authoryear], plainnat', '\\usepackage[comma,authoryear]{natbib}\n', 'plainnat', ['(Knuth, 1984, Lamport, 1994)', 'Knuth (1984)']),
+             ('[square] and \\setcitestyle{authoryear}, plainnat', '\\usepackage[square]{natbib}\n\\setcitestyle{authoryear}\n', 'plainnat', ['[Knuth, 1984; Lamport, 1994]', 'Knuth [1984]']),
+             ('[round,numbers,sort&compress], plainnat', '\\usepackage[round,numbers,sort&compress]{natbib}\n', 'plainnat', ['(1, 2)', 'Knuth (1)']),
+             ('[angle,colon,numbers], plainnat', '\\usepackage[angle,colon,numbers]{natbib}\n', 'plainnat', ['<1; 2>', 'Knuth <1>']),
+             # (review N2: plain's .bbl gives natbib no author or year: numbers, \citet's author unknown)
+             ('natbib, plain', '\\usepackage{natbib}\n', 'plain', ['[1, 2]', '(author?) [1]']),
+             ('[round], plain', '\\usepackage[round]{natbib}\n', 'plain', ['(1; 2)', '(author?) (1)'])]
     for label, pre, bst, want in cases:
         doc = D(body % bst, pre)
         load_doc(page, {'main.tex': doc, 'refs.bib': BIB})
@@ -1225,6 +1235,14 @@ def r6_natbib(page):
         if TEX:
             c = compile_doc(page, doc, {'refs.bib': BIB}); T = re.sub(r'\s+', ' ', c['text'])
             check('r6_natbib: ' + label + ': TeX prints the same', c['ok'] and all(w in T for w in want), (T[:200], c['log'][-300:]))
+    # (super: the numbers raised, as TeX sets them, the space before them taken)
+    doc = D(body % 'plainnat', '\\usepackage[super,sort&compress]{natbib}\n')
+    load_doc(page, {'main.tex': doc, 'refs.bib': BIB})
+    sup = page.evaluate("[...document.querySelectorAll('#pages .a-cite')].map((c) => [c.textContent, (c.querySelector('sup') || {}).textContent || null, c.classList.contains('cite-unskip')])")
+    check('r6_natbib: [super,sort&compress]: the page raises "1;2" with no space before it, and Knuth\'s 1 after his name', sup == [['1;2', '1;2', True], ['Knuth1', '1', False]], sup)
+    if TEX:
+        c = compile_doc(page, doc, {'refs.bib': BIB}); T = re.sub(r'\s+', ' ', c['text'])
+        check('r6_natbib: [super,sort&compress]: TeX prints the same numbers', c['ok'] and 'Words1;2 and Knuth' in T.replace(' 1;2', '1;2'), T[:160])
 
 
 R6_BIB = ('@article{smith20, author={Smith, John and Ng, Ann}, title={Rain and Shopping: {A} Study of {Lima}}, journal={Journal of Weather}, year={2020}, volume={3}, number={2}, pages={10--20}, doi={10.1/x}}\n'

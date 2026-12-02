@@ -2774,6 +2774,9 @@ html.pic-moving, html.pic-moving * { cursor: grabbing !important; }
 /* hyperref's colorlinks: references, citations and addresses in the colours TeX prints them (D1, R2) */
 .colorlinks .a-ref, .colorlinks .toc-l a { color: var(--lk-link); }
 .colorlinks .a-cite { color: var(--lk-cite); }
+/* natbib's super mode: its numbers raised as TeX's superscript, the space before them taken */
+.a-cite sup { font-size: .7em; line-height: 0; vertical-align: .45em; }
+.a-cite.cite-unskip { margin-left: -.333em; }
 .colorlinks .a-url, .colorlinks .y-link { color: var(--lk-url); }
 
 /* R4: the Thesaurus pane (src/ui/thespane.js) and grammar's marks (src/cmd/proofing.js) */

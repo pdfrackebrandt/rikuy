@@ -956,7 +956,10 @@ export class Renderer {
         else if (x.unclosed) { s.classList.add('has-err'); s.title = rec.err = 'Missing $ inserted: this $ has no closing $, so TeX reads the rest of the paragraph as a formula. Write \\$ for a dollar sign, or close the formula with $.'; }
         break;
       }
-      case 'cite': s.textContent = x.text; rec.keys = x.keys; rec.cmd = x.cmd; if (x.missing) s.classList.add('miss'); break;
+      case 'cite': s.textContent = x.text; rec.keys = x.keys; rec.cmd = x.cmd; if (x.missing) s.classList.add('miss');
+        // (natbib's super mode: the numbers raised, the space before them taken as TeX's \unskip does)
+        if (x.sup) { const u = document.createElement('sup'); u.textContent = x.sup; s.appendChild(u); if (x.unskip) s.classList.add('cite-unskip'); }
+        break;
       case 'ref':
         s.textContent = x.text; rec.key = x.key; rec.cmd = x.cmd; if (x.missing) s.classList.add('miss');
         // (\pageref: its page is written in after the layout, as an index's are: App.refPages)
