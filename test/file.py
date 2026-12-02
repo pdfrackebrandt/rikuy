@@ -12,7 +12,8 @@ under beamer, which loads hyperref itself; one undo each, back byte for byte; ha
 a skipped heading level, a table without a header row, no language; Tag the PDF writing
 \\DocumentMetadata once, or tagging=on into one already there, one undo; where dist/tex exists,
 what it writes compiled on pdfLaTeX, XeLaTeX and LuaLaTeX into a tagged PDF 2.0). Save a copy: Export as, with pandoc where dist/word exists
-(HTML, Markdown and plain text holding the document's words). Phones: the File tab's buttons 44 px
+(HTML, Markdown and plain text holding the document's words). Print PDF before any PDF, where
+dist/tex exists: it waits for TeX's run and prints its page (print_first). Phones: the File tab's buttons 44 px
 and its dialogs on the screen at 390 px.
 
 RIKUY_DIST names another dist/."""
@@ -397,6 +398,25 @@ def places(page):
     check('a bad value kept for the places never stops the text\'s copy as the page goes', kept is True, kept)
 
 
+def print_first(page):
+    """File, Print PDF on a document never compiled: opening the PDF pane starts TeX, and Print
+    waits for that run and prints its PDF. It used to say at once "No PDF to print yet: TeX stopped
+    at an error" while TeX was still loading, and nothing was printed."""
+    if not TEX:
+        print('  (print_first: no dist/tex, skipped)')
+        return
+    load_doc(page, {'main.tex': '\\documentclass{article}\n\\begin{document}\nPrinted words.\n\\end{document}\n'})
+    ev(page, '() => { const g = window.rikuy; g.lastPdf = null; g.lastPdfSig = null; if (document.body.classList.contains("pdf-on")) g.togglePdf(false); }')
+    ev(page, '''() => { window.__printed = 0; window.print = () => { window.__printed = document.querySelectorAll('#print-pdf img').length; window.dispatchEvent(new Event('beforeprint')); }; window.rikuy.noPrintFallback = true; window.rikuy.printImages = true; }''')
+    page.get_by_role('tab', name='File', exact=True).click(); settle(page, 300)
+    page.get_by_role('button', name='Print PDF', exact=True).click()
+    page.wait_for_function('() => window.__printed > 0 || /No PDF to print/.test((document.getElementById("toast") || {}).textContent || "")', timeout=180000)
+    toast = ev(page, '() => (document.getElementById("toast") || {}).textContent || ""')
+    check('Print PDF before any PDF: it waits for the run the PDF pane started and prints its page, with no word of an error',
+          ev(page, 'window.__printed') == 1 and 'No PDF to print' not in toast, (ev(page, 'window.__printed'), toast))
+    page.keyboard.press('Escape'); settle(page, 200)
+
+
 def phones(p):
     browser, page, errors = open_page(p, 390, 844, touch=True)
     ev(page, "window.rikuy.selectTab('file')"); settle(page, 300)
@@ -420,7 +440,7 @@ def phones(p):
 with sync_playwright() as p:
     want = sys.argv[1:]
     browser, page, errors = open_page(p, 1366, 800)
-    for name, fn in (('new_docs', new_docs), ('places', places), ('rename', rename), ('rename_atomic', rename_atomic), ('properties', properties), ('accessibility', accessibility), ('export', export)):
+    for name, fn in (('new_docs', new_docs), ('places', places), ('rename', rename), ('rename_atomic', rename_atomic), ('properties', properties), ('accessibility', accessibility), ('export', export), ('print_first', print_first)):
         if want and name not in want:
             continue
         try: fn(page)
