@@ -315,16 +315,17 @@ def one_save(page):
     Ctrl+S (Save) downloads nothing, from the page or the source pane, and says the document is kept."""
     load_doc(page, DOC)
     page.evaluate('(() => { const g = window.rikuy; g.assets.clear(); g.assetBlobs.clear(); g.extra.clear(); g.name = "paper"; g.persist(); })()')
+    # (the .tex downloads under the document's name, paper.tex: its main.tex was made here)
     got = []
     page.on('download', lambda d: got.append(d.suggested_filename))
 
     def count(do):
         got.clear(); do(); settle(page, 1200)
         return list(got)
-    check('one click on Download LaTeX saves one file', count(lambda: page.click('#b-save')) == ['main.tex'], got)
+    check('one click on Download LaTeX saves one file', count(lambda: page.click('#b-save')) == ['paper.tex'], got)
     page.set_viewport_size({'width': 390, 'height': 800}); settle(page, 300, full=True)
     page.click('#b-nav'); settle(page, 200)
-    check('Download LaTeX in the menu panel saves one file', count(lambda: page.click('#nav-acts [data-for=b-save]')) == ['main.tex'], got)
+    check('Download LaTeX in the menu panel saves one file', count(lambda: page.click('#nav-acts [data-for=b-save]')) == ['paper.tex'], got)
     page.set_viewport_size({'width': 1400, 'height': 1000}); settle(page, 300, full=True)
     page.evaluate('window.rikuy.toggleSource(true)'); settle(page, 600)
     page.click('#cmhost .CodeMirror-lines'); settle(page, 150)
@@ -333,7 +334,7 @@ def one_save(page):
     click_text(page, 'First paragraph', 3)
     check('Ctrl+S on the page downloads nothing either, and says so', count(lambda: page.keyboard.press('Control+s')) == [] and toast().startswith('Saved in this browser'), (got, toast()))
     click_text(page, 'First paragraph', 3)
-    check('F12 (Save As) on the page saves one file', count(lambda: page.keyboard.press('F12')) == ['main.tex'], got)
+    check('F12 (Save As) on the page saves one file', count(lambda: page.keyboard.press('F12')) == ['paper.tex'], got)
     page.evaluate('window.rikuy.toggleSource(false)')
 
 
@@ -503,7 +504,8 @@ def downloads_in_sight(page):
     got = []
     page.on('download', lambda d: got.append(d.suggested_filename))
     page.click('body > .pop.pop-dl button.nav-act >> nth=2'); settle(page, 1200)
-    check('and LaTeX there saves the file, once', got == ['main.tex'] and page.evaluate('document.querySelectorAll("body > .pop").length') == 0, got)
+    # (under the document's name, as Word's Save As suggests it: its main.tex was made here)
+    check('and LaTeX there saves the file, once, named after the document', got == ['paper.tex'] and page.evaluate('document.querySelectorAll("body > .pop").length') == 0, got)
     page.set_viewport_size({'width': 1400, 'height': 1000}); settle(page, 200, full=True)
     check('a wide screen shows the three buttons and no Download button', not page.is_visible('#rb-dl-menu') and page.is_visible('#rb-pdf') and page.is_visible('#b-save'))
 
