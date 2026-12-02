@@ -259,15 +259,18 @@ function zoomDialog(app) {
   const f = (name, el) => { const l = mk('label', 'tb-f'); l.append(mk('span', 'tb-l', name), el); return l; };
   let typed = false;
   pct.addEventListener('input', () => { typed = true; for (const i of inputs) i.checked = false; });
+  // (OK and Cancel close as Esc and the Close button do, giving the caret back: closed quietly, the
+  // focus fell to the page's body and the next keys typed nothing. The same in Equation Options
+  // and Signature Setup below)
   const ok = () => {
     const pick = inputs.find((i) => i.checked);
     const z = !pick || typed ? pct.get().value / 100 : pick.value;
-    app.closePop(true);
+    app.closePop();
     app.runCommand('zoom-dialog', { zoom: z, pages: +many.value });
   };
   const btns = mk('div', 'tb-btns'), o = mk('button', 'btn primary', 'OK'), c = mk('button', 'btn ghost', 'Cancel');
   o.type = c.type = 'button';
-  o.addEventListener('click', ok); c.addEventListener('click', () => app.closePop(true));
+  o.addEventListener('click', ok); c.addEventListener('click', () => app.closePop());
   btns.append(c, o);
   p.append(row('tb-sec', g), row('tb-sec', f('Many pages', many), f('Percent', pct)), btns);
   p.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input:not([type=radio]), select')) { e.preventDefault(); ok(); } });
@@ -527,8 +530,8 @@ function eqOptionsDialog(app) {
   const note = mk('p', 'tb-note', 'Alt+= in a sentence makes a formula in the line ($…$), as in Word.');
   const btns = mk('div', 'tb-btns'), o = mk('button', 'btn primary', 'OK'), c = mk('button', 'btn ghost', 'Cancel');
   o.type = c.type = 'button';
-  o.addEventListener('click', () => { const v = { newEnv: env.value(), format: fmt.value() }; app.closePop(true); app.runCommand('eq-options', v); });
-  c.addEventListener('click', () => app.closePop(true));
+  o.addEventListener('click', () => { const v = { newEnv: env.value(), format: fmt.value() }; app.closePop(); app.runCommand('eq-options', v); });
+  c.addEventListener('click', () => app.closePop());
   btns.append(c, o);
   const sec = (k) => { const d = mk('div', 'tb-sec'); d.append(k); return d; };
   p.append(sec(env), sec(fmt), note, btns);
@@ -569,7 +572,7 @@ function signatureDialog(app) {
     if (r && app.root.contains(r.startContainer)) { const g = getSelection(); g.removeAllRanges(); g.addRange(r); }
     app.runCommand('signature-line', v);
   };
-  o.addEventListener('click', ok); c.addEventListener('click', () => app.closePop(true));
+  o.addEventListener('click', ok); c.addEventListener('click', () => app.closePop());
   btns.append(c, o);
   const sec = mk('div', 'tb-sec'); sec.append(n, t, e, d);
   p.append(sec, mk('p', 'tb-note', 'LaTeX draws the line and the words; the PDF is signed afterwards in a PDF reader, as Word\'s line is.'), btns);

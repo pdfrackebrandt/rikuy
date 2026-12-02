@@ -71,6 +71,17 @@ def dialogs_give_the_caret_back(page, w):
     run_cmd(page, 'insert-table-dialog')
     page.locator('body > .pop button', has_text='OK').click(); settle(page, 300)
     check(f'Insert Table with OK: a table in the source, the caret on the page ({w})', '\\begin{tabular}' in src(page) and page.evaluate("document.activeElement.id") == 'pages', src(page)[-160:])
+    # Cancel, and OK where it changes no text, give the caret back as Esc does: the Zoom dialog,
+    # Signature Setup and Equation Options closed quietly, the focus fell to the page's body and
+    # the next keys typed nothing
+    for cmd, button in (('zoom-dialog', 'Cancel'), ('zoom-dialog', 'OK'), ('signature-line', 'Cancel'), ('eq-options', 'Cancel'), ('eq-options', 'OK')):
+        load_doc(page, DOC)
+        click_text(page, 'Second paragraph', 3)
+        run_cmd(page, cmd)
+        opened = dialog_open(page)
+        page.locator('body > .pop button', has_text=button).first.click(); settle(page, 300)
+        page.keyboard.type('Q'); settle(page, 250)
+        check(f'{cmd} closed with {button}: the next key types at the caret it opened on ({w})', opened and not dialog_open(page) and 'SecQond paragraph' in src(page), (page.evaluate("document.activeElement.id"), src(page)[-60:]))
     # A button of the title bar that opens nothing leaves the caret where it was, as the ribbon's
     # and the status bar's do: Word's Save keeps the document typing. After a click on Save the
     # next keys went to the button, and the words typed were lost.
