@@ -18,6 +18,17 @@ ok('the mark line: its placeholders; none in a plain document, an empty line, or
   assert.equal(readPlaceholders('% rikuy: placeholders   \n'), null);
   assert.equal(readPlaceholders('% see rikuy: placeholders Title\n'), null);
   assert.deepEqual(readPlaceholders('% rikuy: placeholders A | B\r\nx').nl, 2);
+  // (blanks at the line's end, CRLF: the last one typed over takes the whole line, its break too)
+  const crlf = '% rikuy: placeholders A  \r\nA\r\n', Q = readPlaceholders(crlf);
+  assert.deepEqual([Q.items, Q.e, Q.end, Q.nl], [['A'], 23, 25, 2]);
+  const r = typeOverEdits(crlf, placeholderIs(crlf, 27, 28, Q), 'B', Q);
+  assert.equal(apply(crlf, r.edits), 'B\r\n');
+  // a document's hostile line takes no time: a long run of blanks, thousands of placeholders
+  const t0 = Date.now();
+  readPlaceholders('% rikuy: placeholders ' + ' '.repeat(200000) + 'x\n');
+  const many = '% rikuy: placeholders ' + Array.from({ length: 5000 }, (_, i) => 'w' + i).join(' | ') + '\n' + 'w1 '.repeat(50000), M = readPlaceholders(many);
+  for (let k = 0; k < 1000; k++) placeholderAt(many, 40000 + k, M);
+  assert.ok(Date.now() - t0 < 1500 && M.items.length === 50, Date.now() - t0 + ' ms');
 });
 
 ok('the caret strictly inside a placeholder finds it; at its edges, in a longer word or in the mark line it does not', () => {
