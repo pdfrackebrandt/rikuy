@@ -52,6 +52,28 @@ def new_docs(page):
     ev(page, '(t) => window.rikuy.runCommand("new-template", t)', 'article'); settle(page, 900)
     page.keyboard.type('My paper'); settle(page, 300)
     check('a new template\'s first words (Title) are selected: what is typed replaces them', '\\title{My paper}\n' in src(page), src(page)[:120])
+    # its other placeholders as Word's: a click in one selects it whole, what is typed replaces it
+    # and takes it off the line that names them, one step; clicked into, "Your name" read
+    # "YoPedrour name". A plain document's same words are only words
+    def press_in(text, k):
+        at = """([t, k]) => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes(t)); const i = s.textContent.indexOf(t) + k, r = document.createRange();
+          r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 1); s.scrollIntoView({ block: 'center' }); const q = r.getBoundingClientRect(); return [q.left + 1, q.top + q.height / 2]; }"""
+        ev(page, at, [text, k]); settle(page, 150)
+        x, y = ev(page, at, [text, k])
+        page.mouse.click(x, y); settle(page, 300)
+        return ev(page, 'getSelection().toString()')
+    line = lambda: ([l for l in src(page).splitlines() if 'rikuy: placeholders' in l] + [''])[0]
+    check('the title typed over leaves the placeholders\' line without it', line() == '% rikuy: placeholders Your name | What the paper finds, in a few sentences. | Start writing here.', line())
+    got = press_in('Your name', 3)
+    page.keyboard.type('Ada'); settle(page, 300)
+    check('a click in "Your name" selects it whole; typed over, the name replaces it and leaves the line', got == 'Your name' and '\\author{Ada}\n' in src(page) and 'Your name' not in line(), (got, line(), src(page)[:200]))
+    page.keyboard.press('Control+z'); settle(page, 300)
+    check('one Undo gives back the placeholder and its place on the line', '\\author{Your name}\n' in src(page) and line().startswith('% rikuy: placeholders Your name |'), (line(), src(page)[:200]))
+    got = press_in('Start writing here.', 6)
+    check('a click in "Start writing here." selects the sentence', got == 'Start writing here.', got)
+    load_doc(page, '\\documentclass{article}\n\\author{Your name}\n\\begin{document}\nStart writing here.\n\\end{document}\n')
+    got = press_in('Start writing here.', 6)
+    check('a plain document\'s same words: a click puts the caret, nothing selected', got == '', got)
     for tid in ('article', 'report', 'book', 'letter', 'scrartcl', 'beamer', 'exam', 'cv'):
         ev(page, '(t) => window.rikuy.runCommand("new-template", t)', tid); settle(page, 900)
         s = src(page)

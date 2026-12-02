@@ -8,6 +8,7 @@ const TEX = String.raw`\documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath}
 \usepackage{rikuy}
+% rikuy: placeholders Your name
 
 \title{Learn Rikuy}
 \author{Your name}
