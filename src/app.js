@@ -693,6 +693,9 @@ class App {
     // (and the project's id: the copy's, or for a copy kept before ids, one every tab that reads
     // that copy makes alike)
     if (saved && saved.files) { this.pid = saved.pid || 'kept:' + saved.t + ':' + this.name; this.pidMap = this.files; this.nameT = saved.nameT || 0; }
+    // (a first visit's sample is stored at its first edit: a tab opened beside it finds nothing
+    // stored, and asks the open tabs which sample they show, so the two are one document)
+    this.listenTabs(!(saved && saved.files && saved.files.length));
     // (the stored copy this tab read, without an id when a version before ids wrote it: the id
     // every tab that reads it makes alike, so the first saves of two tabs merge, review N2)
     if (this.savedCopy && this.savedCopy.files && !this.savedCopy.pid && this.savedCopy.name === this.name && this.savedCopy.main === this.main) this.savedCopy = { ...this.savedCopy, pid: this.pid };
@@ -737,6 +740,26 @@ class App {
     if (__RIKUY_APP__ && APP.on) warmTeX(this);
   }
 
+  // The tabs of this browser on the sample no one has typed in say which one they show, over a
+  // BroadcastChannel: a tab that opens with no document stored (a first visit's sample is stored at
+  // its first edit) asks, and takes the id of the sample shown longest, as one document in two
+  // tabs, which then take in each other's words (round 4's two tabs). With no answer it keeps a
+  // sample of its own; nothing of a first visit changes, and only an untouched sample's id moves.
+  listenTabs(ask) {
+    if (typeof BroadcastChannel === 'undefined') return;
+    try { this.tabChan = new BroadcastChannel('rikuy-doc'); } catch (e) { return; }
+    this.bornT = Date.now();
+    const untouched = () => !this.hist.length && this.main === 'main.tex' && textSig(this.main, [...this.files.entries()]) === this.sampleSig();
+    this.tabChan.onmessage = (e) => {
+      const d = e.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.q === 'which') { if (untouched()) this.tabChan.postMessage({ a: 'sample', pid: this.projectId(), born: this.bornT }); return; }
+      // (the older sample's id, or between two of one age the smaller id: every tab comes to one)
+      if (d.a !== 'sample' || !this.tabAsked || typeof d.pid !== 'string' || !/^[0-9a-f]{24}$/.test(d.pid) || !Number.isFinite(d.born) || !untouched()) return;
+      if (d.born < this.bornT || (d.born === this.bornT && d.pid < this.projectId())) { this.pid = d.pid; this.pidMap = this.files; this.bornT = d.born; }
+    };
+    if (ask) { this.tabAsked = true; this.tabChan.postMessage({ q: 'which' }); }
+  }
   // the untouched sample's sig, as its versions have it: File, Recent leaves out copies of the
   // sample no one typed in (each load of it is a document of its own, with an id of its own)
   sampleSig() { return this.sampleSigV || (this.sampleSigV = textSig('main.tex', Object.entries(SAMPLE))); }
