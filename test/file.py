@@ -52,25 +52,33 @@ def new_docs(page):
     ev(page, '(t) => window.rikuy.runCommand("new-template", t)', 'article'); settle(page, 900)
     page.keyboard.type('My paper'); settle(page, 300)
     check('a new template\'s first words (Title) are selected: what is typed replaces them', '\\title{My paper}\n' in src(page), src(page)[:120])
-    # its other placeholders as Word's: a click in one selects it whole, what is typed replaces it
-    # and takes it off the line that names them, one step; clicked into, "Your name" read
-    # "YoPedrour name". A plain document's same words are only words
-    def press_in(text, k):
-        at = """([t, k]) => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes(t)); const i = s.textContent.indexOf(t) + k, r = document.createRange();
+    # its other placeholders as Word's, each marked where it stands: a click in one selects it whole,
+    # what is typed replaces it and takes its mark off in the same step (clicked into, "Your name"
+    # read "YoPedrour name"); pasted over or deleted, the mark goes too. Only that place is one: the
+    # same words written elsewhere are the person's own
+    def press_in(text, k, nth=0):
+        at = """([t, k, n]) => { const s = [...document.querySelectorAll('#pages span.t')].filter((x) => x.textContent.includes(t))[n]; const i = s.textContent.indexOf(t) + k, r = document.createRange();
           r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 1); s.scrollIntoView({ block: 'center' }); const q = r.getBoundingClientRect(); return [q.left + 1, q.top + q.height / 2]; }"""
-        ev(page, at, [text, k]); settle(page, 150)
-        x, y = ev(page, at, [text, k])
+        ev(page, at, [text, k, nth]); settle(page, 150)
+        x, y = ev(page, at, [text, k, nth])
         page.mouse.click(x, y); settle(page, 300)
         return ev(page, 'getSelection().toString()')
-    line = lambda: ([l for l in src(page).splitlines() if 'rikuy: placeholders' in l] + [''])[0]
-    check('the title typed over leaves the placeholders\' line without it', line() == '% rikuy: placeholders Your name | What the paper finds, in a few sentences. | Start writing here.', line())
+    mark = lambda x: '% rikuy: placeholder {' + x + '}'
+    check('the title typed over: its mark gone with it, one step', '\\title{My paper}\n' in src(page), src(page)[:160])
     got = press_in('Your name', 3)
     page.keyboard.type('Ada'); settle(page, 300)
-    check('a click in "Your name" selects it whole; typed over, the name replaces it and leaves the line', got == 'Your name' and '\\author{Ada}\n' in src(page) and 'Your name' not in line(), (got, line(), src(page)[:200]))
+    check('a click in "Your name" selects it whole; typed over, the name replaces it and its mark goes', got == 'Your name' and '\\author{Ada}\n' in src(page), (got, src(page)[:200]))
     page.keyboard.press('Control+z'); settle(page, 300)
-    check('one Undo gives back the placeholder and its place on the line', '\\author{Your name}\n' in src(page) and line().startswith('% rikuy: placeholders Your name |'), (line(), src(page)[:200]))
+    check('one Undo gives back the placeholder with its mark', '\\author{Your name}' + mark('Your name') + '\n' in src(page), src(page)[:200])
+    got = press_in('Your name', 3)
+    ev(page, """() => { const dt = new DataTransfer(); dt.setData('text/plain', 'Ada Lovelace'); document.getElementById('pages').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }""")
+    settle(page, 400)
+    check('pasted over, a placeholder\'s mark goes with it', got == 'Your name' and '\\author{Ada Lovelace}\n' in src(page), (got, src(page)[:200]))
+    page.keyboard.press('Control+z'); settle(page, 300)
     got = press_in('Start writing here.', 6)
     check('a click in "Start writing here." selects the sentence', got == 'Start writing here.', got)
+    page.keyboard.press('Backspace'); settle(page, 300)
+    check('deleted with Backspace, the sentence\'s mark goes with it', 'Start writing here.' not in src(page) and 'rikuy: placeholder {Start' not in src(page), src(page)[-160:])
     load_doc(page, '\\documentclass{article}\n\\author{Your name}\n\\begin{document}\nStart writing here.\n\\end{document}\n')
     got = press_in('Start writing here.', 6)
     check('a plain document\'s same words: a click puts the caret, nothing selected', got == '', got)
@@ -94,6 +102,12 @@ def new_docs(page):
     check('Recent documents lists the others, newest first, not the open one', items and items[0].startswith('Exam') and not any(i.startswith('CV') for i in items), items)
     page.get_by_role('menuitem', name='Report', exact=True).click(); settle(page, 900)
     check('a press opens it', ev(page, 'window.rikuy.name') == 'Report' and '\\documentclass[11pt]{report}' in src(page))
+    # (the Report template, open again: the person's own "Report" in a sentence is a word, the title stays a placeholder)
+    got = press_in('Start writing here.', 6)
+    page.keyboard.type('This Report covers wages.'); settle(page, 300)
+    got2 = press_in('Report covers', 3)
+    page.keyboard.type('s'); settle(page, 300)
+    check('a template\'s own words written again in a sentence are only words: a click there puts the caret, "Report" becomes "Repsort"', got2 == '' and 'This Repsort covers wages.' in src(page) and '\\title{Report}' + mark('Report') + '\n' in src(page), (got2, src(page)[:260]))
     # L6: Remove takes the document's pictures out of the browser too (Learn Rikuy has one)
     ev(page, "window.rikuy.runCommand('help-tour')"); settle(page, 1200)
     tour = ev(page, 'window.rikuy.name')

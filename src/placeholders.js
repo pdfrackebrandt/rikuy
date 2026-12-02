@@ -1,70 +1,75 @@
 // Placeholders: the words a template or Learn Rikuy asks to be typed over ("Title", "Your name",
 // "Start writing here."), which Word selects whole at one click so that what is typed replaces
-// them. They are named on one comment line of the document, the app's own mark as
-// "% rikuy: words" is, so TeX and every other editor see nothing:
+// them. Each is marked where it stands, by a comment at the end of its line, the app's own mark as
+// picfx's "% rikuy: from {...}" is, so TeX and every other editor see nothing:
 //
-//   % rikuy: placeholders Title | Your name | Start writing here.
+//   \author{Your name}% rikuy: placeholder {Your name}
 //
-// A plain document has no such line and nothing changes for it. Typed over, a placeholder leaves
-// the line, and the line goes with its last one (src/cmd/placeholders.js). Pure: strings in,
-// offsets and edits out.
+// The placeholder is those words on that line, the last time before the mark: a range of the text, which
+// edits move as they move the text, never words looked for anywhere (a person's own "Report" in a
+// sentence was taken for the Report template's title). Any edit that touches it, typed, pasted,
+// deleted, composed or merged, takes the mark off in the same step (src/cmd/placeholders.js); a
+// plain document has no mark and nothing changes for it. Pure: strings in, offsets and edits out.
 
-// (greedy, trimmed after: a lazy group before trailing blanks took a time growing as the square of
-// a long line of blanks, and the line is a document's, anyone's)
-const LINE = /^[ \t]*%[ \t]*rikuy:[ \t]*placeholders[ \t]+([^\r\n]*)$/m;
-const SEP = ' | ';
-const WORD = /[\p{L}\p{N}]/u;
+const MARK = 'rikuy: placeholder';
+const RE = /%[ \t]*rikuy:[ \t]*placeholder[ \t]*\{([^{}\r\n]{1,200})\}[ \t]*$/;
 
-// The mark line and its placeholders: { s, e (where its words end), end (the line's end, before
-// its line break), nl (the break's length), items }, or null where the text has none
-export function readPlaceholders(t) {
-  if (typeof t !== 'string' || !t.includes('rikuy:')) return null;
-  const m = LINE.exec(t);
-  if (!m) return null;
-  // (at most 50 of 200 characters: every caret move looks for each)
-  const items = m[1].split(SEP).map((x) => x.trim()).filter((x) => x && x.length <= 200).slice(0, 50);
-  if (!items.length) return null;
-  const s = m.index, end = s + m[0].length;
-  // (the line's blanks at its end left out by a loop: a pattern for them was as slow as the lazy group)
-  let e = end;
-  while (e > s && (t[e - 1] === ' ' || t[e - 1] === '\t' || t[e - 1] === '\r')) e--;
-  const nl = t.startsWith('\r\n', end) ? 2 : t[end] === '\n' ? 1 : 0;
-  return { s, e, end, nl, items };
+// where a line's comment starts: its first % not escaped by a backslash (an odd run of them)
+function commentAt(line) {
+  for (let j = line.indexOf('%'); j >= 0; j = line.indexOf('%', j + 1)) {
+    let k = j;
+    while (k > 0 && line[k - 1] === '\\') k--;
+    if ((j - k) % 2 === 0) return j;
+  }
+  return -1;
 }
 
-// (a placeholder stands as words of its own: not part of a longer word, nor the mark line itself)
-const alone = (t, s, e, P) => !(s > 0 && WORD.test(t[s - 1])) && !(e < t.length && WORD.test(t[e])) && !(s < P.end + P.nl && e > P.s);
+// The marked placeholders of a text, in its order: { s, e (its words), ms, me (the mark, from its
+// % to the line's end), text }. At most 100; a mark whose words are no longer on its line before
+// it, or that is inside a comment of the line, marks nothing.
+export function readPlaceholders(t) {
+  const out = [];
+  if (typeof t !== 'string' || !t.includes(MARK)) return out;
+  for (let k = t.indexOf(MARK); k >= 0 && out.length < 100; k = t.indexOf(MARK, k + MARK.length)) {
+    const ls = t.lastIndexOf('\n', k) + 1;
+    let le = t.indexOf('\n', k);
+    if (le < 0) le = t.length;
+    if (t[le - 1] === '\r') le--;
+    // (a line of 2000 characters at most: the pattern reads it once)
+    if (le - ls > 2000) continue;
+    const line = t.slice(ls, le), m = RE.exec(line);
+    if (!m || commentAt(line) !== m.index) continue;
+    const x = m[1], i = m.index >= x.length ? line.lastIndexOf(x, m.index - x.length) : -1;
+    if (i < 0) continue;
+    out.push({ s: ls + i, e: ls + i + x.length, ms: ls + m.index, me: le, text: x });
+  }
+  return out;
+}
 
 // The placeholder the caret at p stands inside (strictly: at its edges the caret is beside it, so
-// the arrows go past it), as { s, e, text }, or null
+// the arrows go past it), or null
 export function placeholderAt(t, p, P = readPlaceholders(t)) {
-  if (!P) return null;
-  for (const x of P.items) {
-    // (looked for in the few characters round p alone: through the whole text, a placeholder not
-    // there took a scan of it for every move of the caret)
-    const from = Math.max(0, p - x.length + 1), win = t.slice(from, p + x.length);
-    for (let j = win.indexOf(x); j >= 0 && from + j < p; j = win.indexOf(x, j + 1)) {
-      const i = from + j;
-      if (alone(t, i, i + x.length, P)) return { s: i, e: i + x.length, text: x };
-    }
+  return P.find((x) => p > x.s && p < x.e) || null;
+}
+
+// The placeholders some edits ([{ s, e, t }] of one text, as it stands before them) touch, over,
+// into or at an edge of the words, and for each the edit that takes its mark off and where the mark
+// then stands among the edits' result ({ edit, at, len }); none where an edit takes or cuts the
+// mark itself
+export function touched(P, edits) {
+  const out = [];
+  for (const x of P) {
+    if (!edits.some((d) => d.s <= x.e && d.e >= x.s)) continue;
+    if (edits.some((d) => d.s < x.me && d.e > x.ms)) continue;
+    const at = x.ms + edits.filter((d) => d.e <= x.ms).reduce((n, d) => n + d.t.length - (d.e - d.s), 0);
+    out.push({ edit: { s: x.ms, e: x.me, t: '' }, at, len: x.me - x.ms });
   }
-  return null;
+  return out;
 }
 
-// Whether [s, e) is a whole placeholder: { s, e, text } or null
-export function placeholderIs(t, s, e, P = readPlaceholders(t)) {
-  if (!P || e <= s) return null;
-  const x = t.slice(s, e);
-  return P.items.includes(x) && alone(t, s, e, P) ? { s, e, text: x } : null;
-}
-
-// The edits that type tex over the placeholder ph and drop it from the mark line (the line itself
-// with its last placeholder), in the text's order, and how far the placeholder moved with them
-export function typeOverEdits(t, ph, tex, P = readPlaceholders(t)) {
-  const rest = P.items.filter((x) => x !== ph.text);
-  const head = t.slice(P.s, P.e).replace(/placeholders[ \t]+[^\r\n]*$/, 'placeholders ');
-  const mark = rest.length ? { s: P.s, e: P.e, t: head + rest.join(SEP) } : { s: P.s, e: P.end + P.nl, t: '' };
-  const over = { s: ph.s, e: ph.e, t: tex };
-  const shift = mark.s < ph.s ? mark.t.length - (mark.e - mark.s) : 0;
-  return { edits: mark.s < ph.s ? [mark, over] : [over, mark], shift };
+// a position among the edits' result, once the marks are taken off too
+export function pastMarks(p, gone) {
+  let q = p;
+  for (const g of gone) if (p >= g.at + g.len) q -= g.len; else if (p > g.at) q -= p - g.at;
+  return q;
 }
