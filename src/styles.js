@@ -708,7 +708,12 @@ export function titlePartEdits(src, b, part, o = {}) {
     } else return { why: 'No such part of a title.' };
     edits.push({ s: cut.s, e: cut.e, t: '' });
   }
-  return { edits: edits.filter(Boolean), p: T.make ? T.make.s : b.ws };
+  // (the caret where it stood in the words, now in the command's argument: o.at, its place in the
+  // paragraph. It was put at \maketitle, which the page drew in the middle of the title)
+  const E = edits.filter(Boolean), W = edits[0], k = o.at == null || !W ? -1 : W.t.lastIndexOf(words);
+  let p = T.make ? T.make.s : b.ws;
+  if (k >= 0) { let d = 0; for (const x of E) if (x !== W && x.e <= W.s) d += x.t.length - (x.e - x.s); p = W.s + d + k + Math.max(0, Math.min(words.length, o.at - b.ws)); }
+  return { edits: E, p };
 }
 // The date \maketitle prints where the document sets none (today's, TeX's \today) made the
 // document's own with these words (LaTeX already): the edit that writes \date{words} beside the

@@ -676,7 +676,7 @@ export const methods = {
     if (cur.v === to || !cur.to.has(to)) return;
     // (R2) a part of the title block made a paragraph again; a paragraph made a part of it
     if (cur.titlePart) return this.titleStyleSet(titleNormalEdits(this.src(this.main), c.a));
-    if (to === 'title' || TITLE_PARTS[to]) return this.titleStyleSet(titlePartEdits(this.src(this.main), cur.b, to, { koma: !!(this.model && this.model.opts.koma) }));
+    if (to === 'title' || TITLE_PARTS[to]) return this.titleStyleSet(titlePartEdits(this.src(this.main), cur.b, to, { koma: !!(this.model && this.model.opts.koma), at: c.collapsed && c.f === this.main ? c.a : null }));
     this.closeGroup();
     if (c.ghost) {
       const g = this.ghost, needs = this.styleNeeds(to);

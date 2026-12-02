@@ -1667,9 +1667,24 @@ def r6_title_block(page):
     check('r6_title_block: Enter at the date\'s end starts the text below the title block', src(page) == T.replace('\\maketitle\n\n', '\\maketitle\n\nHi\n\n'), src(page)[40:])
 
 
+def r6_title_caret(page):
+    """(round 6) Title, or Author, on the paragraph the caret is in: the caret stays where it was in
+    those words, as Word's caret when a style is applied. It was put at \\maketitle, which the page
+    drew in the middle of the title, and what was typed next landed inside a word."""
+    B = '\\documentclass{article}\n\\begin{document}\n\nRain and Coffee Sales\n\n\\end{document}\n'
+    load_doc(page, B); click_text(page, 'Rain and Coffee Sales', 21)
+    run_cmd(page, 'style-title'); settle(page, 150)
+    page.keyboard.type(' Today'); settle(page, 200)
+    check('r6_title_caret: Title keeps the caret at the end of the words; what is typed goes on after them', '\\title{Rain and Coffee Sales Today}' in src(page) and '\\maketitle' in src(page), src(page)[:120])
+    load_doc(page, '\\documentclass{article}\n\\title{T}\n\\begin{document}\n\n\\maketitle\n\nAna Torres\n\n\\end{document}\n'); click_text(page, 'Ana Torres', 3)
+    run_cmd(page, 'style-author'); settle(page, 150)
+    page.keyboard.type('X'); settle(page, 200)
+    check('r6_title_caret: Author keeps it in the middle of the name', '\\author{AnaX Torres}' in src(page), src(page)[:120])
+
+
 def run():
     with sync_playwright() as p:
-        fns = (styles, gallery, gallery_widths, gallery_paging, gallery_keys, quote_style, headings, numbering, environments, many, autoformat, keys_and_boxes, modify, create_and_update, lazy_names, design, tile_menu, big, review, verify, compile_all, r2, r2_compile, r2_review, heading_enter, block_join, item_heading, style_why, review_joins, r2_heading_join, r3_fontspec, r3_beamer, r6_title_block)
+        fns = (styles, gallery, gallery_widths, gallery_paging, gallery_keys, quote_style, headings, numbering, environments, many, autoformat, keys_and_boxes, modify, create_and_update, lazy_names, design, tile_menu, big, review, verify, compile_all, r2, r2_compile, r2_review, heading_enter, block_join, item_heading, style_why, review_joins, r2_heading_join, r3_fontspec, r3_beamer, r6_title_block, r6_title_caret)
         # (the tests that read the tiles see all six: from 1600 px the gallery has room for them)
         wide = (styles, gallery, gallery_keys, quote_style)
         # (names given on the command line run those alone)
