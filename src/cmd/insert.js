@@ -292,8 +292,9 @@ export const methods = {
         if (!old && (this.extra.has(name) || this.files.has(name))) continue;
         const W = Math.round((box && box.getBoundingClientRect().width / k) || (mark && mark.W) || textWidthPx(this));
         // drawn again for another width, or for a description changed by hand (its hash)
-        // (and a PGF picture an earlier writer drew, PGF_REV)
-        if (old && Math.abs(mark.W - W) < 2 && (!mark.hash || mark.hash === specHash(spec)) && (png || mark.rev === PGF_REV)) continue;
+        // (and a PGF picture an earlier writer drew, PGF_REV; a later one's is left: two copies of
+        // Rikuy of different ages drew it back and forth)
+        if (old && Math.abs(mark.W - W) < 2 && (!mark.hash || mark.hash === specHash(spec)) && (png || mark.rev >= PGF_REV)) continue;
         try { this.setAsset(name, await pictureBlob(spec, W, u.path, !png)); n++; } catch (e) { /* this one stays as it was; the next is drawn */ }
       }
       // (no save of its own: a picture drawn again is derived, and a save here wrote this tab's text

@@ -484,7 +484,9 @@ def compiles(page):
         return
     have_ppm = shutil.which('pdftoppm') is not None
     page.set_default_timeout(600000)
-    for tid in ('supply-demand', 'ramsey', 'budget', 'clt'):
+    # (solow: a curve of a power below one, steep at its start, the kind whose PDF picture lost every
+    # point past its first bend, test/graphs.test.mjs)
+    for tid in ('supply-demand', 'ramsey', 'budget', 'clt', 'solow'):
         load_doc(page, DOC)
         open_dialog(page, tid)
         page.click('#gd-ok'); page.wait_for_function('!document.getElementById("gd-ok")', timeout=15000)
