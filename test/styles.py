@@ -1665,6 +1665,15 @@ def r6_title_block(page):
     check('r6_title_block: a triple click on the title selects the title alone; the author stays', src(page) == T.replace('Rain and Coffee Sales', 'New Title'), src(page)[:140])
     go('.ttl-au', 0.5, clicks=3); page.keyboard.press('Delete'); settle(page, 200)
     check('r6_title_block: a triple click on the author and Delete takes the author alone', '\\title{Rain and Coffee Sales}' in src(page) and '\\author{}' in src(page), src(page)[:140])
+    # (words composed there, an input method's or a phone keyboard's: in the date too; they went into
+    # the body's first paragraph)
+    cdp = page.context.new_cdp_session(page)
+    for steps, typed in ((['X', 'Xy'], 'Xy'), (['w', 'wo'], 'wo z')):
+        go('.ttl-d', 1.0, dx=8)
+        for t in steps: cdp.send('Input.imeSetComposition', {'text': t, 'selectionStart': len(t), 'selectionEnd': len(t)}); settle(page, 80)
+        cdp.send('Input.insertText', {'text': steps[-1]}); settle(page, 200)
+        if typed.endswith(' z'): cdp.send('Input.insertText', {'text': ' z'}); settle(page, 200)
+        check('r6_title_block: words composed at the date\'s end (%s) go in the date, none in the text' % '+'.join(steps), src(page) == T.replace('\\author{Ana Torres}\n', '\\author{Ana Torres}\n\\date{' + today + typed + '}\n'), src(page)[:160])
     go('.ttl-d', 1.0, dx=8); page.keyboard.press('Enter'); settle(page, 200); page.keyboard.type('Hi'); settle(page, 200)
     check('r6_title_block: Enter at the date\'s end starts the text below the title block', src(page) == T.replace('\\maketitle\n\n', '\\maketitle\n\nHi\n\n'), src(page)[40:])
 

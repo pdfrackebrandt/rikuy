@@ -2239,7 +2239,11 @@ class App {
     const t = e.inputType;
     if (this.armed && this.armed.kind === 'code' && /^insert/.test(t)) { e.preventDefault(); this.codeOpen(); return; }
     // (a composition's first change says what it replaces: onCompEnd)
-    if (t === 'insertCompositionText' && this.composing && this.compFrom === undefined) this.compFrom = this.compRange(e);
+    if (t === 'insertCompositionText' && this.composing && this.compFrom === undefined) {
+      // (in TeX's own date, the word the first change replaces, as offsets of the date's words)
+      if (this.compDate && e.getTargetRanges) { const tr = e.getTargetRanges()[0], o = tr && !tr.collapsed ? this.autoDateOffsets(tr) : null; if (o) this.compDate = o; }
+      this.compFrom = this.compRange(e);
+    }
     if (e.isComposing || t === 'insertCompositionText' || t === 'deleteCompositionText' || t === 'insertFromComposition') return;
     e.preventDefault();
     // (a composition whose text the page drew again, a command run in the middle of it: the
@@ -4153,6 +4157,8 @@ class App {
     this.compWhole = this.compCaret && !this.compCaret.ghost && !this.compCaret.collapsed ? this.wholeDoc() : null;
     const s = getSelection(), n = s.rangeCount ? s.focusNode : null;
     this.compNode = n ? { n, data: n.nodeType === 3 ? n.data : null } : null;
+    // (in TeX's own date: src/cmd/styles.js autoDateCompose)
+    this.compDate = this.autoDateOffsets && s.rangeCount ? this.autoDateOffsets(s.getRangeAt(0)) : null;
   }
   // The text a composition's first change replaces (its beforeinput's target range): the
   // selection, or the word an Android keyboard marked; in the source, with the page's text of it
@@ -4189,7 +4195,12 @@ class App {
     // A composition that never changed the text: Android's keyboard marks the word the caret was
     // put in as composing and ends that when the caret moves on, with the word as data. It went in
     // a second time at the caret ("here" became "heherere"); the page is as it was
-    if (F === undefined && c && !c.ghost && !(N && N.n.isConnected && N.data != null && N.n.data !== N.data)) { this.compTex = null; return; }
+    if (F === undefined && c && !c.ghost && !(N && N.n.isConnected && N.data != null && N.n.data !== N.data)) { this.compTex = null; this.compDate = null; return; }
+    // (composed in TeX's own date: written there, as typed keys are; it went into the body's first
+    // paragraph, where the caret's place in the source stood)
+    const AD = this.compDate;
+    this.compDate = null;
+    if (AD && this.autoDateCompose) { this.compTex = null; this.compWhole = null; this.autoDateCompose(AD, data); return; }
     if (!c) { this.forceRender = true; this.rebuild(); return; }
     const W = this.compWhole;
     this.compWhole = null;

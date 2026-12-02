@@ -802,6 +802,28 @@ export const methods = {
     this.closeGroup();
     return true;
   },
+  // Where a range lies in TeX's own date, as offsets of its words ({ a, b }), or null: a composition
+  // there (a phone's keyboard, an input method) is written by autoDateCompose
+  autoDateOffsets(r) {
+    if (!r) return null;
+    const el = (n) => (n && n.nodeType !== 1 ? n.parentElement : n), D = el(r.startContainer) && el(r.startContainer).closest('.ttl-d');
+    if (!D || D !== (el(r.endContainer) && el(r.endContainer).closest('.ttl-d')) || !D.querySelector('.ttl-auto') || !this.root.contains(D)) return null;
+    const at = (n, o) => { const q = document.createRange(); q.setStart(D, 0); q.setEnd(n, o); return q.toString().length; };
+    return { a: at(r.startContainer, r.startOffset), b: at(r.endContainer, r.endOffset) };
+  },
+  // A composition's words in TeX's own date (compositionend): the page drawn again as it was, the
+  // selection where the composition began or its first change said, and the words written as a key
+  // there writes them (autoDateInput). They went into the body's first paragraph.
+  autoDateCompose(o, data) {
+    this.forceRender = true;
+    this.rebuild();
+    const A = this.root.querySelector('.ttl-d .ttl-auto'), t = A && A.firstChild;
+    if (!t || t.nodeType !== 3) return;
+    const r = document.createRange(), s = getSelection();
+    r.setStart(t, Math.min(o.a, t.length)); r.setEnd(t, Math.min(Math.max(o.a, o.b), t.length));
+    s.removeAllRanges(); s.addRange(r);
+    if (data) this.autoDateInput('insertText', data);
+  },
   // A press beside TeX's own date, to the right of its last letter or the left of its first, as Word
   // users put the caret at a line's end: the caret at that end of the date. The browser put it at
   // the title block's start on some machines (CI's Chromium), and what was typed went into the title.
