@@ -71,6 +71,18 @@ export function snapAdd(v) {
     t.onabort = () => reject(t.error || new Error('aborted'));
   }));
 }
+// A version written over, under its own id: its list entry and its text in one transaction
+export function snapPut(v) {
+  const { files, ...meta } = v;
+  return db().then((d) => new Promise((resolve, reject) => {
+    const t = d.transaction(['snaps', 'vtext'], 'readwrite');
+    t.objectStore('snaps').put(meta);
+    t.objectStore('vtext').put(files, meta.id);
+    t.oncomplete = () => resolve(meta.id);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error('aborted'));
+  }));
+}
 export const snapAll = () => tx('snaps', 'readonly', (s) => s.getAll());
 export const snapFiles = (id) => tx('vtext', 'readonly', (s) => s.get(id));
 export function snapDel(id) {
@@ -87,7 +99,12 @@ export function snapDel(id) {
 // name some version or record has already is refused inside the transaction (two tabs renaming
 // two documents to one name), and any failure, full storage too, leaves everything as it was.
 // Resolves the number of versions renamed; rejects with 'taken' or the storage's error.
-export function projectRename(from, to, mains, prefixes) {
+// With o.pid, only the versions of that document (its id, or no id at all, from before ids) move,
+// a name being taken only by another document's version; a record moves where it carries that id
+// or none (o.strict: only where it carries that id), and never over another document's record.
+export function projectRename(from, to, mains, prefixes, o = null) {
+  const pid = o && o.pid;
+  const ours = (x) => !pid || !x || x.pid === pid || (!x.pid && !(o && o.strict));
   return db().then((d) => new Promise((resolve, reject) => {
     const t = d.transaction(['snaps', 'kv'], 'readwrite');
     const snaps = t.objectStore('snaps'), kv = t.objectStore('kv');
@@ -100,13 +117,17 @@ export function projectRename(from, to, mains, prefixes) {
         // the versions read: the records, each moved where none is
         for (const m of mains) for (const pre of prefixes) {
           const g = kv.get(pre + from + '|' + m), h = kv.get(pre + to + '|' + m);
-          h.onsuccess = () => { if (h.result !== undefined) stop('taken'); };
-          g.onsuccess = () => { if (g.result !== undefined && !why) { try { kv.put(g.result, pre + to + '|' + m); kv.delete(pre + from + '|' + m); } catch (e) { stop('storage'); } } };
+          // (h answers after g, asked after it: the move is decided once both are known)
+          h.onsuccess = () => {
+            if (h.result !== undefined && !pid) { stop('taken'); return; }
+            if (g.result === undefined || why || !ours(g.result) || (h.result !== undefined && !ours(h.result))) return;
+            try { kv.put(g.result, pre + to + '|' + m); kv.delete(pre + from + '|' + m); } catch (e) { stop('storage'); }
+          };
         }
         return;
       }
-      if (c.value && c.value.name === to) { stop('taken'); return; }
-      if (c.value && c.value.name === from) { try { c.update({ ...c.value, name: to }); n++; } catch (e) { stop('storage'); return; } }
+      if (c.value && c.value.name === to && (!pid || (c.value.pid && c.value.pid !== pid))) { stop('taken'); return; }
+      if (c.value && c.value.name === from && (!pid || c.value.pid === pid || (!c.value.pid && !o.strict))) { try { c.update({ ...c.value, name: to }); n++; } catch (e) { stop('storage'); return; } }
       c.continue();
     };
     t.oncomplete = () => resolve(n);
@@ -120,7 +141,8 @@ export async function snapPrune(keep) {
   // keep versions the user named and the newest version of every project (once another project
   // is opened, its versions are all that is left of it); drop the oldest automatic ones
   const newest = new Map();
-  for (const x of all) { const k = x.name + '|' + x.main; if (!newest.has(k) || newest.get(k).t < x.t) newest.set(k, x); }
+  // (a document by its id, an older version without one by its name)
+  for (const x of all) { const k = x.pid || x.name + '|' + x.main; if (!newest.has(k) || newest.get(k).t < x.t) newest.set(k, x); }
   const last = new Set([...newest.values()].map((x) => x.id));
   const auto = all.filter((x) => !x.named && !last.has(x.id)).sort((a, b) => a.t - b.t);
   const drop = auto.slice(0, all.length - keep);

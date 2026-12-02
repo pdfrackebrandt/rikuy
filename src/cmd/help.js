@@ -73,7 +73,7 @@ const WHATS_NEW = [
 ];
 
 export const methods = {
-  // the tour: a new document beside the others (the open one stays under Review, Versions)
+  // the tour: a new document beside the others (the open one stays in File, Recent)
   async openTour() {
     await this.snapshot('Before opening Learn Rikuy', { force: !this.lastSig });
     await this.stashBinary();
@@ -93,7 +93,7 @@ export const methods = {
     this.placeInitialCaret();
     const at = this.src('main.tex').indexOf('\\author{Your name}');
     if (at >= 0 && this.caretNow()) this.restoreCaret({ f: 'main.tex', selA: at + 8, selB: at + 17 });
-    this.toast('Learn Rikuy: a document of your own to try things in. The one you had is under Review, Versions.', 6000);
+    this.toast('Learn Rikuy: a document of your own to try things in. The one you had is in File, Recent.', 6000);
     return true;
   },
 

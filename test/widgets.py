@@ -227,6 +227,14 @@ try:
         check('the widget is a text file of the project, the fallback a figure', page.evaluate("typeof window.rikuy.files.get('widgets/clt.html') === 'string' && window.rikuy.assetBlobs.has('figures/clt.png') && !window.rikuy.extra.has('widgets/clt.html')"))
         g = page.evaluate("""() => { const s = document.querySelector('.w-live'); const i = s && s.querySelector('img'); return { gated: s.classList.contains('gated'), img: !!(i && i.complete && i.naturalWidth), frames: document.querySelectorAll('#wlayer iframe').length, run: document.querySelectorAll('#wlayer .w-run').length }; }""")
         check('from a .zip the widget waits: its fallback shows, with a Run button and no frame', g['gated'] and g['img'] and g['frames'] == 0 and g['run'] == 1, g)
+        # a width option sizes the waiting box as it sizes the running one and TeX's picture: the
+        # sample's graph (width=0.48\\linewidth) in a shared copy showed at the whole line's width
+        page.evaluate("(c) => { const g = window.rikuy; g.files.set('main.tex', g.files.get('main.tex').replace(c, c.replace('width=\\\\textwidth', 'width=0.5\\\\linewidth'))); g.forceRender = true; g.rebuild(); }", CMD)
+        settle(page, 300)
+        ratio = page.evaluate("() => { const s = document.querySelector('.w-live.gated'); return s ? s.getBoundingClientRect().width / s.parentElement.getBoundingClientRect().width : null; }")
+        check('a waiting live figure with width=0.5\\linewidth is half the line wide, as it is running and in the PDF', ratio and abs(ratio - 0.5) < 0.02, ratio)
+        page.evaluate("(c) => { const g = window.rikuy; g.files.set('main.tex', g.files.get('main.tex').replace(c.replace('width=\\\\textwidth', 'width=0.5\\\\linewidth'), c)); g.forceRender = true; g.rebuild(); }", CMD)
+        settle(page, 300)
         check('the pages hold that fallback at the height it is drawn, once it has loaded', measured(page), page.evaluate("window.rikuy.items.map((it) => [it.kind, Math.round(it.h), Math.round(it.el.getBoundingClientRect().height)])"))
         bb = page.locator('.w-live.gated img').bounding_box()
         page.mouse.click(bb['x'] + bb['width'] * 0.3, bb['y'] + bb['height'] * 0.3)
@@ -236,6 +244,10 @@ try:
         settle(page, 200)
         ran = run_widgets(page, 1)
         check('one click runs it, and it posts its height', ran, page.evaluate("[...window.rikuy.widgets.heights]"))
+        # (running, the figure takes the picture's place: the picture hidden, the frame shown)
+        sw = page.evaluate("""() => { const fb = document.querySelector('.w-live .wfb'), fr = document.querySelector('#wlayer iframe');
+          return { picture: fb ? getComputedStyle(fb).visibility : 'none', frame: fr ? getComputedStyle(fr).visibility : null }; }""")
+        check('once it runs, the frame shows and its picture does not', sw['frame'] == 'visible' and sw['picture'] in ('hidden', 'none'), sw)
         info = page.evaluate("""async () => { const f = document.querySelector('#wlayer iframe'); if (!f) return null;
           const shell = /\\/widget-[0-9a-f]{16}$/.test(f.src);
           return { sandbox: f.getAttribute('sandbox'), inPages: !!f.closest('#pages'), srcdoc: f.hasAttribute('srcdoc'), src: f.src, shell,
@@ -487,6 +499,12 @@ try:
           const b = new Blob([Uint8Array.from(atob(png), (ch) => ch.charCodeAt(0))], { type: 'image/png' }); g.assetBlobs.set('figures/clt.png', b); g.assets.set('figures/clt.png', URL.createObjectURL(b));
           g.main = 'main.tex'; g.forceRender = true; g.rebuild(); }""",
                       [MAIN, STY, CLT, base64.b64encode(PNG).decode()])
+        # its picture at once, not a blank box until the wait is over (offline, the sample's graph was
+        # blank for 8 s), the frame hidden until its figure runs
+        settle(page, 300)
+        st0 = page.evaluate("""() => { const fb = document.querySelector('.w-live .wfb'), fr = document.querySelector('#wlayer iframe');
+          return { picture: fb ? getComputedStyle(fb).visibility : null, frame: fr ? getComputedStyle(fr).visibility : null }; }""")
+        check('L1: a live figure whose frame has not loaded yet shows its picture at once, the frame hidden', st0 == {'picture': 'visible', 'frame': 'hidden'}, st0)
         # (the time is under test: a live figure whose frame never answers is called stalled after its
         # wait, SHELL_WAIT in src/widget.js, and shows its picture)
         page.wait_for_timeout(9500)

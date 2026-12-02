@@ -670,9 +670,15 @@ export const methods = {
     try {
       this.togglePdf(true);
       const fresh = () => this.lastPdf && this.lastPdfSig === this.pdfSigNow();
-      if (!fresh()) { try { await this.compilePdf(); } catch (e) { /* the PDF pane says why */ } }
+      // (opening the pane starts a run of its own, and compilePdf returns at once while one goes:
+      // Print waits for that run, as Download PDF does. It found no PDF yet and said TeX had
+      // stopped at an error while TeX was still loading, and printed nothing.)
+      const going = async () => { while (this.compiling && !stopped) await new Promise((r) => setTimeout(r, 150)); };
+      await going();
+      if (!stopped && !fresh()) { try { await this.compilePdf(); } catch (e) { /* the PDF pane says why */ } await going(); }
       if (stopped) return stop();
-      if (!this.lastPdf) { this.toast('No PDF to print yet: TeX stopped at an error, which the PDF pane shows. The page itself prints with the browser\'s Print (its menu).', 7000); return false; }
+      // (a run that ended at an error leaves the PDF before it: that is not the text to print)
+      if (!this.lastPdf || (this.lastCompile && !this.lastCompile.ok && !fresh())) { this.toast('No PDF to print yet: TeX stopped at an error, which the PDF pane shows. The page itself prints with the browser\'s Print (its menu).', 7000); return false; }
       return await this.printPdfImages(() => stopped, stop);
     } finally { window.removeEventListener('keydown', esc, true); }
   },

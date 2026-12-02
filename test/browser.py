@@ -1644,8 +1644,9 @@ def run():
         D.close()
         E = tab()
         check('a keystroke just before the page is hidden and killed is kept', 'VMathBBB' in src(E), src(E)[src(E).find('MathBBB') - 3:][:20])
-        # pruning keeps the newest version of every project
-        E.evaluate('''async () => { const g = window.rikuy; const n = g.name; g.name = 'Another project'; await g.snapshot('', {force: true}); g.name = n; for (let i = 0; i < 85; i++) { g.files.set('main.tex', g.files.get('main.tex') + ' '); await g.snapshot('', {force: true}); } await new Promise(r => setTimeout(r, 500)); g.snapList = null; }''')
+        # pruning keeps the newest version of every project (another project: another id, a
+        # document being its id, its name only a label; a name alone made it another project once)
+        E.evaluate('''async () => { const g = window.rikuy; const n = g.name, id = g.pid, m = g.pidMap; g.name = 'Another project'; g.pid = 'another-project'; g.pidMap = g.files; await g.snapshot('', {force: true}); g.name = n; g.pid = id; g.pidMap = m; for (let i = 0; i < 85; i++) { g.files.set('main.tex', g.files.get('main.tex') + ' '); await g.snapshot('', {force: true}); } await new Promise(r => setTimeout(r, 500)); g.snapList = null; }''')
         names = E.evaluate('window.rikuy.allSnaps().then(vs => vs.map(v => v.name))')
         check('pruning versions keeps the last one of a project no longer open', 'Another project' in names and len(names) <= 82, len(names))
         # an edit made just before a quick navigation away (a link followed, a bookmark)

@@ -228,7 +228,7 @@ export const collab = {
     // from a link, so it compiles restricted until they allow more)
     // (a guest's record kept under this name, from an earlier link, would make them a guest of
     // that sender in this document at the next start)
-    if (o.own) { kvDel('share:' + this.name + '|' + this.main).catch(() => {}); this.toast(apart ? 'The document from the link is open as a project of its own, ' + name + ': this browser keeps a document under that name, which stays as it was.' : 'The document from the link is open. The one you had is under Review, Versions.', 9000); return; }
+    if (o.own) { kvDel('share:' + this.name + '|' + this.main).catch(() => {}); this.toast(apart ? 'The document from the link is open as a project of its own, ' + name + ': this browser keeps a document under that name, which stays as it was.' : 'The document from the link is open. The one you had is in File, Recent.', 9000); return; }
     if (o.role === 'back') {
       this.toast(by + "'s copy is open" + (apart ? ' as a project of its own, ' + name + ', beside yours' : '') + '. This browser does not have the version you shared, so their edits cannot be marked; your earlier text is under Review, Versions.', 10000);
       return;
@@ -430,6 +430,8 @@ export const collab = {
       if (this.base) { await this.snapshot('Before opening a shared document', { force: !this.lastSig }); await this.stashBinary(); }
       await this.loadBinary(snap.name, snap.main);
       this.loadProject(new Map((await this.versionFiles(last)) || baseFiles), snap.main, snap.name, 'Opened', true);
+      // (that document again, under its own id: a document is its id, its name only a label)
+      if (last.pid) { this.pid = last.pid; this.pidMap = this.files; }
     }
     const mine = new Map(this.files);
     // (changes of your own waiting: kept, theirs come beside them, never into the base)
@@ -738,7 +740,8 @@ export const collab = {
 
   // ---- leaving ------------------------------------------------------------------------
   // one .tex when the project is one file, else a .zip; both exactly the source
-  exportLabel() { return this.singleFile() ? 'Download ' + this.main.split('/').pop() : 'Download .zip'; },
+  // (the name the download takes: the document's for a .tex made here, src/cmd/file.js texFileName)
+  exportLabel() { return this.singleFile() ? 'Download ' + this.texFileName() : 'Download .zip'; },
   singleFile() { return this.files.size === 1 && !this.assetBlobs.size && !this.extra.size; },
   exportText(t) { return this.prefs.stripComments ? stripComments(t) : t; },
 

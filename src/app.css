@@ -129,7 +129,15 @@ button { font: inherit; color: inherit; }
 .brand { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: none; padding: 0 6px; }
 .mark { font-family: var(--font-doc); font-style: italic; font-size: 18px; letter-spacing: .01em; color: var(--bar-ink); }
 /* the document's name, centred, with whether this browser has the latest edit */
-.docname { display: block; min-width: 0; max-width: 100%; color: var(--bar-ink); font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.docname { display: block; min-width: 0; max-width: 100%; color: var(--bar-ink); font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (a click on it renames the document, as on Word's title: it shows it can be pressed) */
+/* (no padding: the name keeps all of its room, cut at 900 px with it; the hover's shade reaches out
+   by a shadow, which takes no room) */
+.docname[role=button] { cursor: pointer; padding: 0; border-radius: 4px; line-height: 24px; }
+/* (a target of 24 px, 44 px to a finger: UI-PRINCIPLES) */
+@media (pointer: coarse) { .docname[role=button] { line-height: 44px; } }
+@media (hover: hover) { .docname[role=button]:hover { background: var(--bar-hover); box-shadow: 0 0 0 5px var(--bar-hover); } }
+.docname[role=button]:focus-visible { outline: 2px solid var(--bar-ink); outline-offset: 3px; }
 /* (as wide as its longest words, so Saving…, Saved and Not saved, changed at every edit, never move
    the search box beside them) */
 .savestate { flex: none; color: var(--bar-mute); font-size: 12px; font-weight: 400; white-space: nowrap; min-width: 6em; }
@@ -470,6 +478,9 @@ body.file-open #fr { display: none; }
   .rf-sheet i { display: block; height: 3px; border-radius: 2px; background: #C9D1DA; }
   .rf-sheet i:first-child { width: 60%; height: 5px; margin: 0 auto 6px; background: #8996A4; }
   .rf-tile.blank .rf-sheet i { visibility: hidden; }
+  /* (a template's first page as a picture, its own shape: a slide's is wider; the sheet's line round it) */
+  .rf-sheet.rf-shot { padding: 0; gap: 0; align-items: center; justify-content: flex-end; background: none; border: 0; box-shadow: none; }
+  .rf-shot img { display: block; box-sizing: border-box; max-width: 96px; max-height: 124px; background: #fff; border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(20, 32, 44, .14); }
   .rf-tile-n { min-height: 2.5em; text-align: center; line-height: 1.25; }
   .rf-recent-list { display: flex; flex-direction: column; max-width: 760px; border-top: 1px solid var(--line); }
   .rf-doc { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: 100%; min-height: 32px; box-sizing: border-box; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink-ui); font: 13px var(--font-ui); text-align: left; cursor: pointer; }
@@ -995,6 +1006,9 @@ tr.lt-rh, tr.lt-rf { display: none; } tr.lt-show { display: table-row; }
 /* a live figure whose frame did not load (src/widget.js SHELL_WAIT): its picture instead */
 .w-live.w-stalled .wfb { visibility: visible; }
 .wbox.w-stalled iframe { visibility: hidden; }
+/* and while its frame loads (src/widget.js): the picture, then the figure once it runs */
+.w-live.w-wait .wfb { visibility: visible; }
+.wbox.w-wait iframe { visibility: hidden; }
 .w-live.gated { aspect-ratio: auto; }
 .w-live.gated > img { display: block; width: 100%; height: auto; }
 .w-live.gated.img-missing { display: flex; width: 100%; aspect-ratio: 16 / 10; }

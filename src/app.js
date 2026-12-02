@@ -29,7 +29,7 @@ const PLACEHOLDER_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAAAAACRn/EaAAAACXBIWXM
 const PLACEHOLDER_EPS = '%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 320 240\n0.85 setgray 0 0 320 240 rectfill\n0.6 setgray 2 setlinewidth 1 1 318 238 rectstroke\nshowpage\n';
 import { texToPlain, shortAuthors, entryYear, parseBib } from './bib.js';
 import { mainLanguage, dictOf, languageSpans, langAt } from './spell/words.js';
-import { kvGet, kvPut, kvDel, kvSwap, decodeText, encodeText, snapAdd, snapAll, snapFiles, snapDel, snapPrune } from './store.js';
+import { kvGet, kvPut, kvDel, kvSwap, decodeText, encodeText, snapAdd, snapPut, snapAll, snapFiles, snapDel, snapPrune, projectRename } from './store.js';
 import { changes, spacingOnly, hunks } from './diff.js';
 import { TeXEngine, parseTeXLog, issueText } from './tex.js';
 import { PdfView } from './pdfview.js';
@@ -693,6 +693,9 @@ class App {
     // (and the project's id: the copy's, or for a copy kept before ids, one every tab that reads
     // that copy makes alike)
     if (saved && saved.files) { this.pid = saved.pid || 'kept:' + saved.t + ':' + this.name; this.pidMap = this.files; this.nameT = saved.nameT || 0; }
+    // (a first visit's sample is stored at its first edit: a tab opened beside it finds nothing
+    // stored, and asks the open tabs which sample they show, so the two are one document)
+    this.listenTabs(!(saved && saved.files && saved.files.length));
     // (the stored copy this tab read, without an id when a version before ids wrote it: the id
     // every tab that reads it makes alike, so the first saves of two tabs merge, review N2)
     if (this.savedCopy && this.savedCopy.files && !this.savedCopy.pid && this.savedCopy.name === this.name && this.savedCopy.main === this.main) this.savedCopy = { ...this.savedCopy, pid: this.pid };
@@ -737,6 +740,29 @@ class App {
     if (__RIKUY_APP__ && APP.on) warmTeX(this);
   }
 
+  // The tabs of this browser on the sample no one has typed in say which one they show, over a
+  // BroadcastChannel: a tab that opens with no document stored (a first visit's sample is stored at
+  // its first edit) asks, and takes the id of the sample shown longest, as one document in two
+  // tabs, which then take in each other's words (round 4's two tabs). With no answer it keeps a
+  // sample of its own; nothing of a first visit changes, and only an untouched sample's id moves.
+  listenTabs(ask) {
+    if (typeof BroadcastChannel === 'undefined') return;
+    try { this.tabChan = new BroadcastChannel('rikuy-doc'); } catch (e) { return; }
+    this.bornT = Date.now();
+    const untouched = () => !this.hist.length && this.main === 'main.tex' && textSig(this.main, [...this.files.entries()]) === this.sampleSig();
+    this.tabChan.onmessage = (e) => {
+      const d = e.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.q === 'which') { if (untouched()) this.tabChan.postMessage({ a: 'sample', pid: this.projectId(), born: this.bornT }); return; }
+      // (the older sample's id, or between two of one age the smaller id: every tab comes to one)
+      if (d.a !== 'sample' || !this.tabAsked || typeof d.pid !== 'string' || !/^[0-9a-f]{24}$/.test(d.pid) || !Number.isFinite(d.born) || !untouched()) return;
+      if (d.born < this.bornT || (d.born === this.bornT && d.pid < this.projectId())) { this.pid = d.pid; this.pidMap = this.files; this.bornT = d.born; }
+    };
+    if (ask) { this.tabAsked = true; this.tabChan.postMessage({ q: 'which' }); }
+  }
+  // the untouched sample's sig, as its versions have it: File, Recent leaves out copies of the
+  // sample no one typed in (each load of it is a document of its own, with an id of its own)
+  sampleSig() { return this.sampleSigV || (this.sampleSigV = textSig('main.tex', Object.entries(SAMPLE))); }
   loadSample() {
     this.files = new Map(Object.entries(SAMPLE));
     this.main = 'main.tex';
@@ -1891,6 +1917,12 @@ class App {
     D.addEventListener('scroll', () => { if (this.pop) this.positionPop(); if (!this._bubbleHold) this.hideBubble(); }, { passive: true });
 
     $('#b-open').addEventListener('click', () => $('#fileinput').click());
+    // the name at the top renames the document, as Word's title does; it was only words, and a
+    // click there took the caret off the page and did nothing (Enter and Space by the keys)
+    // (a press keeps the page's caret, as the bar's buttons do, so it is there again once the name is given)
+    $('#docname').addEventListener('mousedown', (e) => e.preventDefault());
+    $('#docname').addEventListener('click', () => this.runCommand('recent', { rename: this.name }));
+    $('#docname').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.runCommand('recent', { rename: this.name }); } });
     $('#fileinput').addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) this.openFiles(fs); });
     // (b-save is the ribbon's LaTeX download: src/ribbon.js answers its click)
     $('#b-copy').addEventListener('click', () => this.copySource());
@@ -1940,6 +1972,13 @@ class App {
     quiet();
     // a click on the word count opens Word Count, as in Word
     $('#st-words').addEventListener('click', () => this.runCommand('word-count'));
+    // A press on a blank part of the status bar or the title bar leaves the page its caret, as
+    // Word's and the ribbon's blank do: it took the focus to the page's body, the next keys went
+    // nowhere and Ctrl+A selected every word of the interface. (Only while the page has the
+    // focus: from the search box, a press there still closes it.)
+    const blank = (e) => { if (this.root.contains(document.activeElement) && !e.target.closest('button, input, select, textarea, a, [role=button], [tabindex]')) e.preventDefault(); };
+    $('#status').addEventListener('mousedown', blank);
+    $('#bar').addEventListener('mousedown', blank);
     // One rule for the buttons round the page (SHELL: the title bar, the status bar, a note's,
     // the side panel's tabs and close, the PDF's bar), as for the ribbon's (src/ribbon/tabs.js): a
     // press leaves the focus where it was, so the caret types on where it stood, as Word's never take
@@ -7539,6 +7578,8 @@ class App {
     for (const u of this.assets.values()) URL.revokeObjectURL(u);
     this.assets.clear(); this.assetBlobs.clear();
     this.files = texts; this.orig = orig; this.extra = extra;
+    // (a pull or a branch is the same document: its id stays; a clone, origin set, is a new one)
+    if (!origin) this.pidMap = this.files;
     for (const [n, b] of blobs) this.addAsset(n, b);
     this.main = main;
     // a cloned repository is someone else's content: its shell escape is restricted until the
@@ -8019,6 +8060,8 @@ class App {
       for (const n of texts.keys()) if (this.files.has(n) && !replaced.includes(n)) replaced.push(n);
       for (const [n, t] of texts) this.files.set(n, t);
       if (overText.size) { this.record(overText, 'open', null, null); this.closeGroup(); }
+      // (that step, which the message's Undo takes back while it is still the last one)
+      const opened = overText.size ? this.hist[this.hist.length - 1] : null;
       // (an opened file: no last selection of the one it replaced)
       this.rbLast = null;
       for (const [n, o] of orig) this.orig.set(n, o);
@@ -8049,8 +8092,61 @@ class App {
       // a few names, then a count: a .zip of fifty pictures filled the screen with their names
       const said = (replaced.length ? few(replaced) + ' replaced' + (placed && !added.length ? ' and placed in the text' : '') + '.' + (added.length ? ' ' : '') : '')
         + (added.length ? 'Added ' + few(added) + ' to the project' + asFig + (placed ? ' and placed ' + (added.length === 1 ? 'it' : 'them') + ' in the text' : '') + '.' : '');
-      this.toast(said + use + bibNote + heldNote + markNote + skipNote, skipNote || use || bibNote || heldNote || markNote ? 9000 : undefined);
+      // A file of the project's written over by one opened under its name (a .bib, a chapter): the
+      // message says it was replaced and offers Undo, as Word's does after a paste over a
+      // selection; "refs.bib replaced." alone left the way back to be guessed (Ctrl+Z).
+      const undo = opened && !placed ? { label: 'Undo', fn: () => { if (this.hist[this.hist.length - 1] === opened) this.undo(); else this.toast('Other edits came after it: use Undo\'s list (beside Undo) to take it back.', 6000); } } : undefined;
+      this.toast(said + use + bibNote + heldNote + markNote + skipNote, skipNote || use || bibNote || heldNote || markNote || undo ? 9000 : undefined, undo);
       return;
+    }
+    // A file of one's own opened again under the name of a document this browser keeps (a .tex
+    // chosen once more from the computer, as a Word user opens a document again): the edits made
+    // here are never put out of sight. The file this document was opened from, or its text as it
+    // is now, leaves the document as it is, as Word goes to a document already open; other text
+    // under that name opens beside it under a name of its own. It was read in over the edits, and
+    // "Opened notes.tex" said nothing of them (a version under Review alone held them).
+    let apart = false;
+    if (!from && !zipCode() && !gitFiles.has('.git/HEAD')) {
+      const next = pickMain(texts, await latexmkrcText(extra)) || onlyTex[0];
+      const want = cleanProjectName(zipName || next.replace(/\.tex$/i, '').split('/').pop());
+      // (a picture or a data file the same only byte for byte: a figure drawn again on the computer
+      // and opened with its .tex was dropped without a word, the old one kept, review of R6 #1)
+      const sameBytes = async (have, b) => {
+        if (!have || have.size !== b.size) return false;
+        const [x, y] = await Promise.all([have.arrayBuffer(), b.arrayBuffer()]).then((r) => r.map((u) => new Uint8Array(u)));
+        for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+        return true;
+      };
+      const binsAs = async (has) => { for (const [n, b] of [...blobs, ...extra]) if (!(await sameBytes(has(n), b))) return false; return true; };
+      if (want === this.name && this.base && !sample) {
+        const asOpened = (n) => this.orig.get(n) && this.orig.get(n).text;
+        const edits = [...this.files].some(([n, t]) => asOpened(n) !== t);
+        if (next === this.main && [...texts].every(([n, t]) => this.files.get(n) === t || asOpened(n) === t) && await binsAs((n) => this.assetBlobs.get(n) || this.extra.get(n))) {
+          this.toast(next + ' is open already' + (edits ? ', with the edits made here since it was opened.' : '.'), 6000);
+          return;
+        }
+        // (nothing changed here since it was opened: read in again, it loses nothing)
+        apart = edits;
+      } else if (want !== this.name) {
+        const v = (await this.allSnaps()).find((x) => x.name === want && x.main === next);
+        const kept = v ? await this.versionFiles(v) : null;
+        if (kept) {
+          // A document of File, Recent whose file is opened again as it was opened then (or as it
+          // is now): that document, with its edits, as Recent opens it, not a copy beside it
+          // without them (review of R6 #2). Its files as they came in are kept beside its versions.
+          const k = new Map(kept);
+          let bin = null;
+          try { bin = this.noIdb ? null : await kvGet('bin:' + want + '|' + next); } catch (e) { bin = null; }
+          const came = new Map(((bin && bin.orig) || []).map(([n, o]) => [n, o && o.bytes ? decodeText(o.bytes).text : null]));
+          const held = new Map([...((bin && bin.assets) || []), ...((bin && bin.extra) || [])]);
+          if ([...texts].every(([n, t]) => k.get(n) === t || came.get(n) === t) && await binsAs((n) => held.get(n))) {
+            const edits = [...k].some(([n, t]) => came.get(n) !== t);
+            await this.runCommand('recent', { open: want, pid: v.pid });
+            if (v.pid ? this.projectId() === v.pid : this.name === want) { this.toast(next + ' is open already' + (edits ? ', with the edits made here since it was opened.' : '.'), 6000); return; }
+          }
+          apart = [...texts].some(([n, t]) => k.get(n) !== t);
+        }
+      }
     }
     // the project open until now stays in this browser; the toast says where, so nobody thinks it gone
     const prev = this.base && !sample ? this.name : null;
@@ -8076,7 +8172,7 @@ class App {
     // its versions, and the marks kept per name and main file met the user's own there.
     // (no | in it: a .zip named thesis|talk.zip read as another split of the same key)
     const want = cleanProjectName(zipName || this.main.replace(/\.tex$/i, '').split('/').pop());
-    const name = theirs ? await this.freeProjectName(want) : want;
+    const name = theirs || apart ? await this.freeProjectName(want) : want;
     this.name = name;
     const renamed = name !== want ? ' This browser keeps a project named ' + want + ', so this one is ' + name + '.' : '';
     if (theirs) this.markFromLink('', this.name, this.main, from || (gitFiles.has('.git/HEAD') ? 'git' : 'zip'));
@@ -8105,7 +8201,7 @@ class App {
         }
       } catch (e) { gitNote = ' Its .git folder could not be read: ' + e.message + '.'; }
     }
-    this.toast('Opened ' + this.main + (texts.size > 1 ? ' and ' + (texts.size - 1) + ' more file' + (texts.size > 2 ? 's' : '') : '') + '.' + renamed + (missing.length ? ' Not found: ' + missing.join(', ') + '.' : '') + gitNote + (prev && prev !== this.name ? ' ' + prev + ' is kept under Review, Versions.' : '') + skipNote, skipNote ? 10000 : 7000);
+    this.toast('Opened ' + this.main + (texts.size > 1 ? ' and ' + (texts.size - 1) + ' more file' + (texts.size > 2 ? 's' : '') : '') + '.' + renamed + (missing.length ? ' Not found: ' + missing.join(', ') + '.' : '') + gitNote + (prev && prev !== this.name ? ' The document you had, ' + prev + ', is in File, Recent.' : '') + skipNote, skipNote ? 10000 : 7000);
   }
 
   // Where a block of its own (a picture, a table) goes: after the paragraph, list or table the
@@ -8230,7 +8326,6 @@ class App {
         this.toast((!ok ? 'This browser is not keeping your work: its storage is full or turned off here.' : 'This browser keeps the text but not the figures: its storage is full or turned off here.') + ' Save ' + out + ' before you close the page.', 12000);
       }
       document.body.classList.toggle('zip-dirty', !!this.zipDirty);
-      const what = this.singleFile() ? this.main.split('/').pop() : 'the project as .zip';
       this.saveTitle();
       this.noteSaveState(ok && !partial);
     };
@@ -8295,9 +8390,33 @@ class App {
   async keepOtherTab(cur, said) {
     const sig = textSig(cur.main, cur.files);
     if (sig === textSig(this.main, [...this.files.entries()])) return;
-    try { await snapAdd({ t: Date.now(), label: 'From another tab', named: true, name: cur.name || cur.main, main: cur.main, sig, files: cur.files }); } catch (e) { return; }
+    // Another document in the other tab (two windows on two documents): its copy is kept as that
+    // document's own newest version, one, written over at each save while it is the newest, and
+    // automatic, so the versions that document makes later take its place. A named version was
+    // added at every save of either tab, and never pruned. (This document's own words from
+    // another tab stay a named version: those are words this tab did not take in.)
+    // (another document by its id, never its name, review of R6 V1: after a rename in one tab and
+    // a new document there under the freed name, two documents had one name; a copy without an
+    // id, from an older Rikuy, by its name)
+    const another = cur.pid ? cur.pid !== this.projectId() : !!cur.name && cur.name !== this.name;
+    const other = !said && another ? cur.name || cur.main : null;
+    try {
+      const last = other ? (await this.allSnaps()).find((x) => (cur.pid ? x.pid === cur.pid : x.name === other) && x.main === cur.main) : null;
+      if (last && last.sig === sig) return;
+      const v = { t: Date.now(), label: 'From another tab', named: !other, name: cur.name || cur.main, main: cur.main, pid: cur.pid, sig, files: cur.files };
+      if (last && last.label === 'From another tab' && !last.named && typeof last.id === 'number') await snapPut({ ...v, id: last.id });
+      else await snapAdd(v);
+    } catch (e) { return; }
     this.snapList = null;
-    this.toast(said || 'This document is open in another tab too. What that tab saved is kept under Review, Versions, as “From another tab”.', 9000);
+    // (another document in the other tab, as two Word windows on two documents: each is kept under
+    // its own name, and that is said once a session. "This document is open in another tab too"
+    // was wrong there, and came again at every save of either tab.)
+    if (other) {
+      if (!this.otherTabsSaid) this.otherTabsSaid = new Set();
+      if (this.otherTabsSaid.has(other)) return;
+      this.otherTabsSaid.add(other);
+    }
+    this.toast(said || (other ? other + ' is open in another tab. Each document is kept under its own name, in File, Recent.' : 'This document is open in another tab too. What that tab saved is kept under Review, Versions, as “From another tab”.'), 9000);
   }
 
   // The copy to write when another tab of this browser saved this project (cur) since this tab
@@ -8360,6 +8479,30 @@ class App {
     return !!cur.pid && cur.pid === this.projectId() && typeof cur.name === 'string' && !!cur.name && cur.name !== name && (cur.nameT || 0) > (nameT || 0);
   }
   // This tab takes the name another tab gave the project (its records there were moved already)
+  // A rename of this document made in another tab while this one still held it under the old name
+  // (that tab renamed it, then left it, so no copy of it under the new name came here): taken from
+  // the record Rename leaves (renamed:<id>), before this tab writes anything more under the old
+  // name, which another document may have taken since (New takes a freed name). The versions this
+  // tab wrote under the old name go to the new one, by this document's id alone; a name another
+  // document took meanwhile gives a free one, "Thesis (2)". Two documents shared a name, and a
+  // switch kept this one's pictures under the other's (verification 2 of R6).
+  async learnRename() {
+    if (this.noIdb) return false;
+    const pid = this.projectId();
+    let r = null;
+    try { r = await kvGet('renamed:' + pid); } catch (e) { return false; }
+    if (!r || !r.to || r.to === this.name || (r.t || 0) <= (this.nameT || 0)) return false;
+    this.snapList = null;
+    const all = await this.allSnaps();
+    let to = r.to;
+    const theirs = (n) => all.some((v) => v.name === n && v.pid && v.pid !== pid);
+    if (theirs(to)) { const base = to; for (let k = 2; theirs(to) || all.some((v) => v.name === to && !v.pid); k++) to = base + ' (' + k + ')'; }
+    try { await projectRename(this.name, to, [this.main], ['bin:'], { pid, strict: true }); } catch (e) { return false; }
+    if (to !== r.to) { try { await projectRename(r.to, to, [this.main], ['bin:'], { pid, strict: true }); } catch (e) { /* the versions under the old name moved */ } }
+    this.snapList = null;
+    this.renamedHere(to, r.t);
+    return true;
+  }
   renamedHere(to, nameT) {
     const from = this.name, main = this.main;
     this.name = to;
@@ -8443,7 +8586,7 @@ class App {
     while (k >= 0 && H[k].kind === 'other-tab') k--;
     const keep = () => {
       const files = [...this.files.entries()];
-      snapAdd({ t: Date.now(), label: 'From another tab', named: true, name: this.name, main: this.main, sig: textSig(this.main, files), files }).then(() => { this.snapList = null; }).catch(() => {});
+      snapAdd({ t: Date.now(), label: 'From another tab', named: true, name: this.name, main: this.main, pid: this.projectId(), sig: textSig(this.main, files), files }).then(() => { this.snapList = null; }).catch(() => {});
       this.toast('Undone: what another tab typed. Its text is kept under Review, Versions, as “From another tab”.', 7000);
       return false;
     };
@@ -8505,16 +8648,19 @@ class App {
     // (Track Changes' base another tab stored, its switch or an Accept, with or without new text)
     if (!this.noIdb && this.rvCheckBase) this.rvCheckBase();
     if (this.noIdb || this.unsaved || !this.model) return;
+    await this.learnRename();
     let cur = null;
     try { cur = await kvGet('project'); } catch (e) { return; }
     if (!cur || !cur.files || cur.t === this.savedT || this.unsaved) return;
     // (renamed there: the same project, which this tab now shows under its new name)
     if (cur.main === this.main && this.renamedThere(cur, this.name, this.nameT)) this.renamedHere(cur.name, cur.nameT);
-    if (cur.name !== this.name || cur.main !== this.main) return;
+    // (the same document by its id, not only its name: another document that took this one's name
+    // in the other tab, after a rename there, came in over it, review of R6 V2)
+    if ((cur.pid && cur.pid !== this.projectId()) || cur.name !== this.name || cur.main !== this.main) return;
     // (that tab may have marked the project a stranger's since this one read its mark, as an
     // archive dropped there does: read again before its text is drawn and compiled here, V2)
     await this.freshMark();
-    if (cur.name !== this.name || cur.main !== this.main || this.unsaved) return;
+    if ((cur.pid && cur.pid !== this.projectId()) || cur.name !== this.name || cur.main !== this.main || this.unsaved) return;
     this.syncEngineMenu();
     const edits = [];
     for (const [n, t] of cur.files) { const was = this.files.get(n); if (was !== t) edits.push({ f: n, s: 0, e: was == null ? 0 : was.length, t }); }
@@ -8570,7 +8716,7 @@ class App {
     out = out.replace(/[\s.]+$/, '').replace(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?=\.|$)/i, '$1_');
     return out || 'paper';
   }
-  // a blank article to type into; the open project stays under Review, Versions
+  // a blank article to type into; the open project stays in File, Recent (and Review, Versions)
   async newDocument() {
     await this.snapshot('Before starting a new document', { force: !this.lastSig });
     await this.stashBinary();
@@ -8583,13 +8729,19 @@ class App {
     // ready to type: the button kept the focus, so the first words went nowhere and a space
     // pressed it again
     if (this.ghost && this.ghost.sticky) this.caretToGhost();
-    this.toast('A new document. The one you had is under Review, Versions.', 5000);
+    this.toast('A new document. The one you had is in File, Recent.', 5000);
   }
 
   async doReset() {
     await this.snapshot('Before loading the sample', { force: !this.lastSig });
     await this.stashBinary();
+    // (a name of its own where another copy of the sample, typed into, holds its name: that copy's
+    // pictures are kept under its name, and this load's next switch wrote over them; "Editing in
+    // Print (2)", as a stale rename takes. An untouched copy holds nothing and leaves it free.)
+    const all = await this.allSnaps(), untouched = this.sampleSig();
+    const taken = (n) => all.some((v) => v.name === n && v.sig !== untouched);
     this.loadSample();
+    for (let k = 2, base = this.name; taken(this.name); k++) this.name = base + ' (' + k + ')';
     this.clearLink();
     this.hist = []; this.redoStack = []; this.updateUndoUI();
     this.forceRender = true;
@@ -8651,7 +8803,8 @@ class App {
         const o = this.orig.get(this.main);
         const out = this.exportText(this.src(this.main));
         blob = new Blob([o && o.text === out ? o.bytes : encodeText(out, o ? o.enc : 'utf-8', o ? o.bom : false)], { type: 'application/x-tex' });
-        fname = this.main.split('/').pop();
+        // (the document's name for one made here, the file's own for one from the computer: src/cmd/file.js)
+        fname = this.texFileName();
       } else {
         blob = await this.zipBlob();
         withGit = blob.withGit;

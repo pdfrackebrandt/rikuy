@@ -903,6 +903,28 @@ def caret_back(page, w):
             page.keyboard.press('Escape'); settle(page, 300)
         lands(name, 'Q')
         page.evaluate("window.rikuy.toggleNav && window.rikuy.toggleNav(false)"); page.evaluate("document.querySelectorAll('#sp-pane, .th-pane').forEach((d) => d.hidden = true)")
+    # a press on a blank part of the title bar or of the status bar, as Word's leaves the caret where
+    # it is: it took the focus to the page's body, the next keys went nowhere and Ctrl+A selected
+    # every word of the interface
+    BLANK = """(sel) => { const b = document.querySelector(sel).getBoundingClientRect(), y = Math.round(b.top + b.height / 2);
+      for (let x = Math.round(b.right) - 4; x > b.left; x -= 3) { const e = document.elementFromPoint(x, y); if (e && e.closest(sel) && !e.closest('button, input, select, textarea, a, [role=button], [tabindex], .zoom, label')) return [x, y]; }
+      return null; }"""
+    for name, sel in (('a press on the title bar where no control is', '#bar'), ('a press on the status bar where no control is', '#status')):
+        at = page.evaluate(BLANK, sel)
+        click_text(page, 'Words of part 4', 15)
+        if not at:
+            check(f'{name}: a blank place found ({w})', False)
+            continue
+        page.mouse.click(at[0], at[1]); settle(page, 200)
+        page.keyboard.type('Q'); settle(page, 250)
+        t = src(page)
+        check(f'{name}: the next key lands at the caret ({w})', 'Words of part 4Q' in t or 'Words of part Q4' in t, [l for l in t.split('\n') if 'Q' in l][:2])
+        page.keyboard.press('Control+z'); settle(page, 150)
+        page.mouse.click(at[0], at[1]); settle(page, 200)
+        page.keyboard.press('Control+a'); settle(page, 200)
+        check(f'{name}, then Ctrl+A: the document\'s text is selected, no word of the interface ({w})',
+              page.evaluate("(() => { const s = getSelection(); return s.rangeCount > 0 && document.getElementById('pages').contains(s.getRangeAt(0).commonAncestorContainer) && s.toString().length > 0; })()"))
+        page.keyboard.press('ArrowRight'); settle(page, 150)
     # a pane docked on a long document: the caret's line stays on the screen
     click_text(page, 'Words of part 40', 5)
     page.evaluate("(() => { const s = getSelection().getRangeAt(0).getBoundingClientRect(); document.getElementById('desk').scrollTop += s.top - 300; })()")

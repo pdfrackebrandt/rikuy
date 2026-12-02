@@ -455,9 +455,28 @@ def r4_tabs():
         # another project in the other window: nothing of it comes in
         pa.evaluate("() => { window.rikuy.loadProject(new Map([['main.tex', '\\\\documentclass{article}\\n\\\\begin{document}\\nOther project.\\n\\\\end{document}\\n']]), 'main.tex', 'other', 'Opened'); window.rikuy.persist(); }")
         written(pa)
+        pb.evaluate(SAID)
         click_text(pb, 'First', 0); pb.keyboard.type('Z'); written(pb)
         kept = pb.evaluate('async () => { for (const v of await window.rikuy.allSnaps()) { const f = new Map(await window.rikuy.versionFiles(v) || []); if (v.label === "From another tab" && v.name === "other" && (f.get("main.tex") || "").includes("Other project")) return true; } return false; }')
+        # (the other window holds another document: "This document is open in another tab too" was
+        # wrong there, and it came again at every save of either window)
+        said = pb.evaluate('() => window.rikuy.__said')
+        check('tabs: another document in the other window is named as such, and where both are kept', said == ['other is open in another tab. Each document is kept under its own name, in File, Recent.'], said)
         check('tabs: another project saved in the other window does not come in, and is kept under Versions', 'Other project' not in src(pb) and 'ZFirst' in src(pb) and pa.evaluate(STORED)[0] == 'two' and kept, (src(pb)[:120], pa.evaluate(STORED), kept))
+        pa.evaluate("() => { const g = window.rikuy; g.files.set('main.tex', g.files.get('main.tex').replace('Other project.', 'Other project again.')); g.persist(); }")
+        written(pa)
+        pb.evaluate(SAID)
+        click_text(pb, 'ZFirst', 1); pb.keyboard.type('Y'); written(pb)
+        check('tabs: and said once, not again at every save', pb.evaluate('() => window.rikuy.__said') == [], pb.evaluate('() => window.rikuy.__said'))
+        # (and kept once: that document's own newest version, written over at each save while it is
+        # the newest, automatic, so the versions it makes later take its place. Every save of either
+        # window added another named "From another tab" version of the other's document, never pruned)
+        for k in range(3):
+            pa.evaluate("(k) => { const g = window.rikuy; g.files.set('main.tex', g.files.get('main.tex').replace(/Other project[^.]*\\./, 'Other project round ' + k + '.')); g.persist(); }", k)
+            written(pa)
+            click_text(pb, 'ZYFirst', 1); pb.keyboard.type('W'); written(pb)
+        others = pb.evaluate('async () => { const g = window.rikuy; g.snapList = null; const out = []; for (const v of await g.allSnaps()) if (v.name === "other" && v.label === "From another tab") { const f = new Map(await g.versionFiles(v) || []); out.push([v.named, (f.get("main.tex") || "").includes("Other project round 2.")]); } return out; }')
+        check('tabs: the other window\'s document is kept once, its newest text, an automatic version', others == [[False, True]], others)
         # a stranger's archive dropped in the other window marks the project there: this window,
         # bringing its files in at a save, compiles restricted too (as adoptOtherTab does, V2)
         PAPER = '\\documentclass{article}\n\\usepackage{defs}\n\\begin{document}\nMine here.\n\\end{document}\n'
@@ -594,6 +613,239 @@ def r4_tabs():
         browser.close()
 
 
+def reopen():
+    """A .tex opened again from the computer after editing it here (as a Word user opens a document
+    again from File, Open): the edits stay. The same file goes back to the document as it is, with
+    its edits, as Word goes to a document already open; a file of that name with other text opens
+    beside it under a name of its own. It was read in over the edits, and "Opened notes.tex" said
+    nothing of them (only a version under Review held them)."""
+    path = os.path.join(TMP, 'notes.tex')
+    first = '\\documentclass{article}\n\\begin{document}\nThe Solow model in one line.\n\\end{document}\n'
+    with open(path, 'w') as f: f.write(first)
+    LAST = "(n) => (async () => { const g = window.rikuy, v = (await g.allSnaps()).find((x) => x.name === n); const f = v && await g.versionFiles(v); return f ? Object.fromEntries(f) : null; })()"
+    with sync_playwright() as p:
+        browser, page, errors = open_page(p)
+        page.evaluate(SAID)
+        page.set_input_files('#fileinput', path)
+        page.wait_for_function("window.rikuy.name === 'notes'", timeout=10000)
+        settle(page, 300)
+        click_text(page, 'The Solow model', 4)
+        page.keyboard.type('EDITED ')
+        settle(page, 400)
+        edited = src(page, 'notes.tex')
+        check('reopen: typed into the opened notes.tex', 'The EDITED Solow' in edited, edited)
+        page.evaluate(SAID)
+        page.set_input_files('#fileinput', path)
+        until(page, '() => window.rikuy.__said.length > 0')
+        said = page.evaluate('window.rikuy.__said.join(" | ")')
+        check('reopen: the same file opened again leaves the document with its edits, and says so',
+              page.evaluate('window.rikuy.name') == 'notes' and src(page, 'notes.tex') == edited and 'open already' in said, (page.evaluate('window.rikuy.name'), said))
+        check('reopen: one undo still takes back the typing', page.evaluate('window.rikuy.hist.length') > 0)
+        # the file changed on the computer meanwhile: both stay, under two names
+        with open(path, 'w') as f: f.write(first.replace('in one line', 'in two lines'))
+        page.evaluate(SAID)
+        page.set_input_files('#fileinput', path)
+        until(page, '() => window.rikuy.__said.length > 0')
+        said = page.evaluate('window.rikuy.__said.join(" | ")')
+        name = page.evaluate('window.rikuy.name')
+        kept = page.evaluate(LAST, 'notes')
+        check('reopen: a changed file of that name opens beside it, under a name of its own', name != 'notes' and 'in two lines' in (src(page, 'notes.tex') or '') and name in said, (name, said))
+        check('reopen: the document with the edits keeps its name and its text', kept is not None and kept.get('notes.tex') == edited, kept)
+        # a .bib under the name of the project's own: replaced, as an upload to Overleaf replaces it,
+        # and the message says so with Undo (it said "refs.bib replaced." alone)
+        page.evaluate("(t) => { const g = window.rikuy; g.files.set('refs.bib', t); g.persist(); }", '@book{solow, title={Growth}, year={1956}}\n')
+        bib = os.path.join(TMP, 'refs.bib')
+        with open(bib, 'w') as f: f.write('@book{romer, title={Advanced Macroeconomics}, year={2018}}\n')
+        page.set_input_files('#fileinput', bib)
+        until(page, "() => (window.rikuy.files.get('refs.bib') || '').includes('romer')")
+        settle(page, 300)
+        btn = page.locator('#toast button', has_text='Undo')
+        said = page.inner_text('#toast')
+        check('reopen: a .bib over the project\'s own says it replaced it, with Undo', 'replaced' in said and btn.count() == 1, said)
+        if btn.count():
+            btn.click(); settle(page, 300)
+        check('reopen: Undo in the message puts the project\'s .bib back', 'solow' in (src(page, 'refs.bib') or '') and 'romer' not in (src(page, 'refs.bib') or ''), src(page, 'refs.bib'))
+        # a figure drawn again on the computer, opened with its .tex: never "open already" with the old
+        # figure kept; the files open beside the edited document (review of R6, #1)
+        import struct, zlib
+        def png(w, rgb):
+            ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+            raw = b''.join(b'\x00' + bytes(rgb) * w for _ in range(w))
+            return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, w, 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw)) + ch(b'IEND', b'')
+        plot, fig = os.path.join(TMP, 'plot.tex'), os.path.join(TMP, 'fig.png')
+        with open(plot, 'w') as f: f.write('\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\nA plot below.\n\n\\includegraphics{fig.png}\n\\end{document}\n')
+        with open(fig, 'wb') as f: f.write(png(2, (200, 0, 0)))
+        page.set_input_files('#fileinput', [plot, fig])
+        page.wait_for_function("window.rikuy.name === 'plot'", timeout=10000); settle(page, 300)
+        click_text(page, 'A plot below.', 1); page.keyboard.type('EDIT '); settle(page, 400)
+        new_fig = png(40, (0, 0, 200))
+        with open(fig, 'wb') as f: f.write(new_fig)
+        page.evaluate(SAID)
+        page.set_input_files('#fileinput', [plot, fig])
+        until(page, '() => window.rikuy.__said.length > 0')
+        said = page.evaluate('window.rikuy.__said.join(" | ")')
+        size = page.evaluate("() => (window.rikuy.assetBlobs.get('fig.png') || {}).size")
+        check('reopen: a figure drawn again and opened with its .tex comes in (beside the edited document), never "open already" with the old one',
+              'open already' not in said and size == len(new_fig) and page.evaluate('window.rikuy.name') != 'plot', (said, size, len(new_fig), page.evaluate('window.rikuy.name')))
+        # a document of File, Recent whose file is opened again, unchanged: that document with its
+        # edits, as Recent opens it, not a copy without them (review of R6, #2)
+        memo = os.path.join(TMP, 'memo.tex')
+        with open(memo, 'w') as f: f.write('\\documentclass{article}\n\\begin{document}\nMemo words.\n\\end{document}\n')
+        page.set_input_files('#fileinput', memo)
+        page.wait_for_function("window.rikuy.name === 'memo'", timeout=10000); settle(page, 300)
+        click_text(page, 'Memo words.', 5); page.keyboard.type('KEPT '); settle(page, 400)
+        page.evaluate('() => window.rikuy.runCommand("new-document")'); settle(page, 900)
+        page.evaluate(SAID)
+        page.set_input_files('#fileinput', memo)
+        until(page, '() => window.rikuy.__said.some((x) => /open already|Opened/.test(x))')
+        said = page.evaluate('window.rikuy.__said.join(" | ")')
+        check('reopen: the unchanged file of a document in File, Recent opens that document, with its edits',
+              page.evaluate('window.rikuy.name') == 'memo' and 'Memo KEPT words.' in src(page, 'memo.tex') and 'open already' in said, (page.evaluate('window.rikuy.name'), said))
+        check('reopen: no page errors', not errors, errors[:3])
+        browser.close()
+
+
+def recent_tabs():
+    """One document in two windows, one of which went to another document and came back by File,
+    Recent: the two still go on as one document, each save taking in the other's words. It came back
+    under a new id, so from then on each window filed the other's words away as a named version at
+    every save, and the two texts drifted apart."""
+    from browser import saved as written, ready
+    DOC = '\\documentclass{article}\n\\begin{document}\nFirst paragraph here.\n\nSecond paragraph here.\n\\end{document}\n'
+    with sync_playwright() as p:
+        browser, pa, errors = open_page(p)
+        pa.evaluate('(t) => { window.rikuy.loadProject(new Map([["main.tex", t]]), "main.tex", "X", "Opened"); window.rikuy.persist(); }', DOC)
+        written(pa)
+        pb = pa.context.new_page()
+        pb.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
+        pb.goto('https://rikuy.test/'); ready(pb)
+        click_text(pb, 'Second', 0); pb.keyboard.type('B0 '); written(pb)
+        pa.evaluate('() => window.rikuy.runCommand("new-template", "letter")'); settle(pa, 900); written(pa)
+        click_text(pb, 'Second', 0); pb.keyboard.type('B1 '); written(pb)
+        pa.evaluate('() => window.rikuy.runCommand("recent", { open: "X" })'); settle(pa, 900)
+        check('recent tabs: back by File, Recent, the document as the other window saved it last', 'B0 B1 Second' in src(pa), src(pa))
+        for k in range(2):
+            click_text(pa, 'First', 0); pa.keyboard.type('A%d ' % k); written(pa)
+            click_text(pb, 'Second', 0); pb.keyboard.type('B%d ' % (k + 2)); written(pb)
+        written(pa)
+        n = pb.evaluate('async () => { const g = window.rikuy; g.snapList = null; return (await g.allSnaps()).filter((v) => v.name === "X" && v.label === "From another tab" && v.named).length; }')
+        # (the one automatic version, X as the other window had it while this one held the letter, may be there)
+        check('recent tabs: each save takes in the other window\'s words, none filed away as a version', 'A0 A1 First' in src(pb) and 'B0 B1 B2 B3 Second' in src(pb) and n == 0, (src(pb), n))
+        check('recent tabs: no page errors', not errors, errors[:3])
+        browser.close()
+
+
+def ids():
+    """A document is its project id, never its name (review of R6, V1 and V2). Window A's thesis,
+    named Untitled, open in B too; A renames it Thesis (B, which saved nothing since, still calls it
+    Untitled), then makes a new document, which takes the free name Untitled, and types a shopping
+    list. Two windows: B shown again (adoptOtherTab) took the shopping list over its thesis, the
+    name being the same. Three windows: C opening "Untitled" from File, Recent got the shopping
+    list's text under the thesis's id, and B's next save merged it over the thesis."""
+    from browser import saved as written, ready
+    THESIS = '\\documentclass{article}\n\\begin{document}\nThesis chapter one.\n\nThesis chapter two.\n\\end{document}\n'
+    def start(p):
+        browser, pa, errors = open_page(p)
+        pa.evaluate('(t) => { window.rikuy.loadProject(new Map([["main.tex", t]]), "main.tex", "Untitled", "Opened"); window.rikuy.persist(); }', THESIS)
+        written(pa)
+        pb = pa.context.new_page(); pb.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
+        pb.goto('https://rikuy.test/'); ready(pb)
+        p1 = pb.evaluate('window.rikuy.projectId()')
+        check('ids: two windows on the thesis share its id', pa.evaluate('window.rikuy.projectId()') == p1 and 'Thesis chapter one' in src(pb))
+        return browser, pa, pb, errors, p1
+    def shopping(pa, p1):
+        pa.evaluate('() => window.rikuy.runCommand("recent", { rename: "Untitled", to: "Thesis" })'); settle(pa, 600); written(pa)
+        pa.evaluate('() => window.rikuy.runCommand("new-document")'); settle(pa, 900)
+        name = pa.evaluate('window.rikuy.name')
+        pa.keyboard.type('My shopping list.'); written(pa)
+        check('ids: the new document took the free name Untitled, under another id', name == 'Untitled' and pa.evaluate('window.rikuy.projectId()') != p1, (name,))
+    with sync_playwright() as p:
+        # two windows: B shown again takes in nothing of another document of its name
+        browser, pa, pb, errors, p1 = start(p)
+        shopping(pa, p1)
+        pb.evaluate('() => window.rikuy.adoptOtherTab()'); settle(pb, 400)
+        check('ids, two windows: B, shown again, keeps its thesis: another document of the same name is not taken in', 'Thesis chapter one' in src(pb) and 'shopping' not in src(pb) and pb.evaluate('window.rikuy.projectId()') == p1, src(pb)[:160])
+        check('ids, two windows: no page errors', not errors, errors[:3])
+        browser.close()
+    with sync_playwright() as p:
+        # three windows: B types; C opens Untitled from Recent; C and B type again
+        browser, pa, pb, errors, p1 = start(p)
+        pc = pa.context.new_page(); pc.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
+        pc.goto('https://rikuy.test/'); ready(pc)
+        pc.evaluate('() => window.rikuy.runCommand("new-template", "letter")'); settle(pc, 900); written(pc)
+        shopping(pa, p1)
+        click_text(pb, 'Thesis chapter two', 0); pb.keyboard.type('B1 '); written(pb)
+        pc.evaluate('() => window.rikuy.runCommand("recent", { open: "Untitled" })'); settle(pc, 900)
+        ctext, cpid = src(pc), pc.evaluate('window.rikuy.projectId()')
+        check('ids, three windows: C opens a document of File, Recent under that document\'s own id', ('shopping' in ctext and 'Thesis chapter' not in ctext and cpid != p1) or ('Thesis chapter' in ctext and 'shopping' not in ctext and cpid == p1), (ctext[:120], cpid == p1))
+        click_text(pc, 'My shopping' if 'shopping' in ctext else 'Thesis chapter one', 0); pc.keyboard.type('C1 '); written(pc)
+        click_text(pb, 'B1 Thesis', 0); pb.keyboard.type('B2 '); written(pb)
+        check('ids, three windows: B\'s next save keeps the thesis, nothing of the shopping list merged in', 'shopping' not in src(pb) and 'Thesis chapter one' in src(pb) and 'B2 B1 Thesis chapter two' in src(pb), src(pb)[:200])
+        n = pb.evaluate('async () => { const g = window.rikuy; g.snapList = null; return (await g.allSnaps()).filter((v) => v.pid).length; }')
+        check('ids: versions carry their document\'s id', n > 0, n)
+        check('ids, three windows: no page errors', not errors, errors[:3])
+        browser.close()
+    DOCS = "async () => { const g = window.rikuy; g.snapList = null; return g.recentDocs(await g.allSnaps()).map((v) => [v.name, v.pid]); }"
+    with sync_playwright() as p:
+        # the sample is a new document at each load (verification 2, V3): a newcomer types into it and
+        # names it My paper; after Load the sample, Recent hid My paper (both had the id "sample"),
+        # and removing the new sample from Recent took My paper's versions with it
+        browser, page, errors = open_page(p)
+        click_text(page, 'Rikuy', 2); page.keyboard.type('Mine '); written(page)
+        page.evaluate('() => window.rikuy.runCommand("recent", { rename: "Editing in Print", to: "My paper" })'); settle(page, 600); written(page)
+        mine = page.evaluate('window.rikuy.projectId()')
+        page.evaluate('() => window.rikuy.doReset()'); settle(page, 900); written(page)
+        check('ids, sample: Load the sample is a new document, My paper in File, Recent', page.evaluate('window.rikuy.projectId()') != mine and ['My paper', mine] in page.evaluate(DOCS), page.evaluate(DOCS))
+        page.evaluate('() => window.rikuy.runCommand("new-document")'); settle(page, 900); written(page)
+        docs = page.evaluate(DOCS)
+        sample = [d for d in docs if d[0] == 'Editing in Print']
+        if sample:
+            page.evaluate('(pid) => window.rikuy.runCommand("recent", { remove: "Editing in Print", pid })', sample[0][1]); settle(page, 300)
+            page.click('#toast button'); settle(page, 800)
+        n = page.evaluate('(pid) => (async () => { const g = window.rikuy; g.snapList = null; return (await g.allSnaps()).filter((v) => v.pid === pid).length; })()', mine)
+        check('ids, sample: removing the sample from Recent leaves My paper and its versions', n > 0 and ['My paper', mine] in page.evaluate(DOCS), (n, page.evaluate(DOCS)))
+        # a picture in the edited sample, then Load the sample again: the new copy takes a name of its
+        # own, "Editing in Print (2)", so the first copy's picture, kept under its name, stays its own
+        # (the second copy took the name, and its switch wrote over the first's pictures)
+        page.evaluate('() => window.rikuy.doReset()'); settle(page, 900); written(page)
+        click_text(page, 'Rikuy', 2); page.keyboard.type('Pic '); written(page)
+        first = page.evaluate('window.rikuy.projectId()')
+        page.evaluate("(b) => { const g = window.rikuy; g.addAsset('fig.png', new Blob([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], { type: 'image/png' })); g.binaryDirty = true; g.persist(); }", __import__('base64').b64encode(PNG).decode())
+        written(page)
+        page.evaluate('() => window.rikuy.doReset()'); settle(page, 900); written(page)
+        name2 = page.evaluate('window.rikuy.name')
+        page.evaluate('() => window.rikuy.runCommand("new-document")'); settle(page, 900); written(page)
+        page.evaluate('(pid) => window.rikuy.runCommand("recent", { open: "Editing in Print", pid })', first); settle(page, 900)
+        check('ids, sample: Load the sample again names the new copy Editing in Print (2); the first keeps its name and its picture',
+              name2 == 'Editing in Print (2)' and page.evaluate('window.rikuy.projectId()') == first and page.evaluate("window.rikuy.assetBlobs.has('fig.png')"),
+              (name2, page.evaluate('window.rikuy.name'), page.evaluate("[...window.rikuy.assetBlobs.keys()]")))
+        check('ids, sample: no page errors', not errors, errors[:3])
+        browser.close()
+    with sync_playwright() as p:
+        # a stale name (verification 2): A renames the thesis to Thesis while B, idle, still calls it
+        # Untitled; A's New takes the freed name Untitled. B learns the rename before it writes under
+        # the old name: its thesis, with its figure, stays Thesis, and the new Untitled has no figure
+        browser, pa, pb, errors, p1 = start(p)
+        pa.evaluate("(b) => { const g = window.rikuy; g.addAsset('fig.png', new Blob([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], { type: 'image/png' })); g.binaryDirty = true; g.persist(); }", __import__('base64').b64encode(PNG).decode())
+        written(pa)
+        pb.reload(); ready(pb)
+        check('ids, stale name: B holds the thesis with its figure', pb.evaluate("window.rikuy.assetBlobs.has('fig.png')") and pb.evaluate('window.rikuy.projectId()') == p1)
+        shopping(pa, p1)
+        # (both windows then go to other documents, each switch keeping its pictures under its name)
+        click_text(pb, 'Thesis chapter two', 0); pb.keyboard.type('B1 '); written(pb)
+        pb.evaluate('() => window.rikuy.runCommand("new-document")'); settle(pb, 900); written(pb)
+        pa.evaluate('() => window.rikuy.runCommand("new-template", "letter")'); settle(pa, 900); written(pa)
+        docs = pb.evaluate(DOCS)
+        check('ids, stale name: the thesis is in Recent under its new name only, Thesis (or a free one), never the other document\'s Untitled',
+              any(d[1] == p1 and d[0].startswith('Thesis') for d in docs) and not any(d[1] == p1 and d[0] == 'Untitled' for d in docs), docs)
+        thesis = [d for d in docs if d[1] == p1]
+        if thesis:
+            pb.evaluate('([n, pid]) => window.rikuy.runCommand("recent", { open: n, pid })', thesis[0]); settle(pb, 900)
+        check('ids, stale name: the thesis opens with its figure', pb.evaluate('window.rikuy.projectId()') == p1 and pb.evaluate("window.rikuy.assetBlobs.has('fig.png')") and 'Thesis chapter one' in src(pb), (pb.evaluate('window.rikuy.name'), pb.evaluate("[...window.rikuy.assetBlobs.keys()]")))
+        check('ids, stale name: no page errors', not errors, errors[:3])
+        browser.close()
+
+
 if sys.argv[1:] == ['cross']:
     try: cross_files()
     except Exception as e:
@@ -605,6 +857,33 @@ if sys.argv[1:] == ['cross']:
 
 if sys.argv[1:] == ['r4tabs']:
     try: r4_tabs()
+    except Exception as e:
+        traceback.print_exc()
+        check('the run reaches its end', False, e)
+    bad = [r for r in results if not r[1]]
+    print('\n%d passed, %d failed' % (len(results) - len(bad), len(bad)))
+    sys.exit(1 if bad else 0)
+
+if sys.argv[1:] == ['recent_tabs']:
+    try: recent_tabs()
+    except Exception as e:
+        traceback.print_exc()
+        check('the run reaches its end', False, e)
+    bad = [r for r in results if not r[1]]
+    print('\n%d passed, %d failed' % (len(results) - len(bad), len(bad)))
+    sys.exit(1 if bad else 0)
+
+if sys.argv[1:] == ['ids']:
+    try: ids()
+    except Exception as e:
+        traceback.print_exc()
+        check('the run reaches its end', False, e)
+    bad = [r for r in results if not r[1]]
+    print('\n%d passed, %d failed' % (len(results) - len(bad), len(bad)))
+    sys.exit(1 if bad else 0)
+
+if sys.argv[1:] == ['reopen']:
+    try: reopen()
     except Exception as e:
         traceback.print_exc()
         check('the run reaches its end', False, e)
@@ -689,7 +968,9 @@ try:
         names = sorted(page.evaluate('[...window.rikuy.files.keys(), ...window.rikuy.extra.keys()]'))
         check('no name from a zip leaves the project', names == ['abs/inside.tex', 'escape.tex', 'main.tex', 'win/path.tex'], names)
         check('and the user is told what was left out', 'Left out 1 file' in page.inner_text('#toast'), page.inner_text('#toast')[:160])
-        check('and where the project open before is kept', 'proj is kept under Review, Versions.' in page.inner_text('#toast'), page.inner_text('#toast')[:200])
+        # (in File, Recent, where a Word user looks for it, in a sentence of its own: "proj is kept under
+        # Review, Versions" began a sentence with a small letter and sent them to Review)
+        check('and where the project open before is kept', 'The document you had, proj, is in File, Recent.' in page.inner_text('#toast'), page.inner_text('#toast')[:200])
         print('errors:', errors[:5])
         check('no page errors', not errors, errors[:5])
         browser.close()
@@ -1009,6 +1290,9 @@ try:
     marks()
     cross_files()
     r4_tabs()
+    reopen()
+    recent_tabs()
+    ids()
 except Exception as e:
     # a run that stops part way has failed, whatever the checks before it said
     traceback.print_exc()

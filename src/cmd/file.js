@@ -97,7 +97,7 @@ register(
     synonyms: ['Save a copy', 'Download', 'Export LaTeX'], when: always, run: (app) => app.runCommand('download-latex') },
   { id: 'open', name: 'Open', el: 'b-open', static: true, place: 'bar', title: 'Open .tex, .bib, images, an Overleaf .zip or a Word .docx (Ctrl+O)', keysElsewhere: ['Ctrl+O'], keys: ['Ctrl+F12', 'Ctrl+Alt+F2'], keyScope: 'app', synonyms: ['Open a file', 'Import'], when: always, run: () => $('#fileinput').click() },
   { id: 'share', name: 'Share', el: 'b-share', static: true, place: 'bar', title: 'Share a link anyone can open and type in, or send a copy to Overleaf', synonyms: ['Share link', 'Overleaf'], when: always, run: (app) => app.openSharePanel() },
-  { id: 'new-document', name: 'New document', el: 'b-new', static: true, place: 'status', title: 'New document: a blank article; this one stays under Review, Versions', synonyms: ['New', 'Blank document'], when: always, run: (app) => app.newDocument() },
+  { id: 'new-document', name: 'New document', el: 'b-new', static: true, place: 'status', title: 'New document: a blank article; this one stays in File, Recent', synonyms: ['New', 'Blank document'], when: always, run: (app) => app.newDocument() },
   { id: 'load-sample', name: 'Load the sample', el: 'b-sample', static: true, place: 'status', title: 'Load the sample: the document Rikuy opens with, in place of this one (it asks first)', synonyms: ['Sample document', 'Example'], when: always, run: (app) => app.resetToSample() },
 
   // ---- File ▸ New
@@ -105,7 +105,7 @@ register(
     tab: 'file', group: 'new', el: 'rf-blank', label: 'Blank document', icon: I.blank, when: always, run: (app) => app.newFromText(app.defaultPreambleDoc(), 'Untitled', 'New document') },
   { id: 'new-template', name: 'New from template', order: 20, title: 'A new document from a template: article, report, book or thesis, letter, KOMA-Script, slides, exam, CV', synonyms: ['Templates', 'Letter', 'Thesis', 'Slides', 'Beamer', 'Exam', 'CV', 'Report', 'Resume'],
     tab: 'file', group: 'new', el: 'rf-template', label: 'Templates', icon: I.tpl, kind: 'menu', when: always,
-    menuItems: (app) => TEMPLATES.map(([id, name, d]) => ({ name, title: d, run: () => app.runCommand('new-template', id) })),
+    menuItems: (app) => TEMPLATES.map(([id, name, d]) => ({ name, title: d, tid: id, run: () => app.runCommand('new-template', id) })),
     run: (app, args) => (typeof args === 'string' ? app.newFromTemplate(args) : app.fileMenu('rf-template', 'New from template', TEMPLATES.map(([id, name, d]) => ({ name, title: d, run: () => app.runCommand('new-template', id) })))) },
   // ---- File ▸ Open
   { id: 'browse', name: 'Browse', order: 10, title: 'Open .tex, .bib, images, an Overleaf .zip or a Word .docx from your computer (Ctrl+O)', synonyms: ['Open file', 'Open from computer'],
@@ -222,12 +222,20 @@ export const methods = {
       git ? { label: 'Git', fn: () => this.toggleNav(true, 'git') } : { label: 'Save As', fn: () => this.runCommand('download-latex') });
     return true;
   },
+  // The name a one file document's .tex downloads under: the document's, as Word's Save As
+  // suggests it and as the PDF and the Word file are named, when its file is the main.tex made
+  // here; a file from the computer or a link keeps its own name (notes.tex, an Overleaf main.tex).
+  // Every document made here came down as main.tex, a renamed one too.
+  texFileName() {
+    const own = this.main.split('/').pop();
+    return own === 'main.tex' && !this.orig.has(this.main) ? this.fileBase() + '.tex' : own;
+  },
   // the LaTeX download's title: what it gives, whether there are changes since, and that it
   // alone keeps live graphs live (the button then carries a mark)
   saveTitle() {
     const b = $('#b-save');
     if (!b) return;
-    const live = this.hasLive(), what = this.singleFile() ? this.main.split('/').pop() : 'the project as .zip';
+    const live = this.hasLive(), what = this.singleFile() ? this.texFileName() : 'the project as .zip';
     b.classList.toggle('live', live);
     // (written where it changes: the model is new at every keystroke, and this with it)
     const t = (this.zipDirty ? 'Changes since you last downloaded it. ' : '') + 'Download the LaTeX source, ' + what + (live ? ': keeps the live graphs' : '') + ' (F12)';
@@ -326,7 +334,7 @@ export const methods = {
   },
 
   // ---- New -----------------------------------------------------------------------------------
-  // a new project of this text (the open one stays under Review, Versions), named base, base 2, ...
+  // a new project of this text (the open one stays in File, Recent), named base, base 2, ...
   async newFromText(text, base, label) {
     await this.snapshot('Before starting a new document', { force: !this.lastSig });
     await this.stashBinary();
@@ -337,7 +345,7 @@ export const methods = {
     this.loadProject(new Map([['main.tex', text]]), 'main.tex', name, label);
     if (this.view && this.view !== 'page') this.setView('page');
     if (this.ghost && this.ghost.sticky) this.caretToGhost();
-    this.toast('A new document. The one you had is under Review, Versions.', 5000);
+    this.toast('A new document. The one you had is in File, Recent.', 5000);
     return true;
   },
   async newFromTemplate(id) {
@@ -389,20 +397,61 @@ export const methods = {
   // ---- Recent documents -----------------------------------------------------------------------
   // The documents kept in this browser, newest first, the open one left out: each opens; Remove
   // takes all of its versions away after a second press of the toast's button.
+  // The documents kept here, each the newest of its versions, newest first, the open one left out.
+  // A document is its id (pid), its name only a label: after a rename in one tab and a new
+  // document there under the freed name, two documents had one name, and Recent gave one of them
+  // the other's id (review of R6 V1). A version from before ids by its name, under the document of
+  // that name that has an id, if one does.
+  recentDocs(all) {
+    const byName = new Map();
+    for (const v of all) if (v.pid && v.name && !byName.has(v.name + '|' + v.main)) byName.set(v.name + '|' + v.main, v.pid);
+    const me = this.projectId(), seen = new Map();
+    const untouched = this.sampleSig ? this.sampleSig() : null;
+    for (const v of all) {
+      if (!v.name) continue;
+      const key = v.pid || byName.get(v.name + '|' + v.main) || 'name:' + v.name;
+      // (a copy of the sample no one typed in, its newest version the sample as it comes: each
+      // load of the sample is a document of its own, and they filled the list)
+      if (!seen.has(key) && untouched && v.sig === untouched) { seen.set(key, null); continue; }
+      if (key === me || (!v.pid && !byName.has(v.name + '|' + v.main) && v.name === this.name)) continue;
+      if (!seen.has(key)) seen.set(key, v);
+    }
+    return [...seen.values()].filter(Boolean);
+  },
   async openRecent(args) {
-    const all = await this.allSnaps(), seen = new Map();
-    for (const v of all) if (v.name && v.name !== this.name && !seen.has(v.name)) seen.set(v.name, v);
-    const list = [...seen.values()].slice(0, 15);
-    if (args && typeof args === 'object' && args.open) { const v = seen.get(args.open); if (!v) return false; const files = await this.versionFiles(v); if (!files) return false; await this.openVersion(v, files); return true; }
-    if (args && typeof args === 'object' && args.remove) return this.removeRecent(args.remove, all);
+    const all = await this.allSnaps();
+    const docs = this.recentDocs(all);
+    const list = docs.slice(0, 15);
+    if (args && typeof args === 'object' && args.open) {
+      // (by its id where the caller names one, else the newest document of that name)
+      const v = docs.find((x) => (args.pid ? x.pid === args.pid : x.name === args.open)); if (!v) return false; const files = await this.versionFiles(v); if (!files) return false;
+      // (the caret and the view where the document was left, as a reload brings them back, Word's
+      // "pick up where you left off": kept for the one being left (stashBinary), taken for this one.
+      // It opened at its first line, and the next key typed into its title.)
+      // (the copy another tab saved last, where that tab has this document open: its newer text and
+      // its id, so the two tabs go on as one document, each save taking in the other's words. It
+      // came back under a new id, and from then on each tab filed the other's words away as a
+      // named version at every save, the two texts drifting apart.)
+      let kept = null;
+      // (that copy by the document's id alone, never its name, and taken whole: the id and the text
+      // of two documents were put together, and a thesis became a shopping list, review of R6 V1)
+      if (!this.noIdb && v.pid) try { const { kvGet } = await import('../store.js'); const cur = await kvGet('project'); if (cur && cur.files && cur.pid === v.pid && cur.main === v.main) kept = cur; } catch (e) { kept = null; }
+      await this.openVersion(v, kept ? kept.files : files, kept);
+      // (the caret the File view gave back, at the first line, makes way for it)
+      this.placeTaken = false;
+      getSelection().removeAllRanges();
+      this.placeInitialCaret();
+      return true;
+    }
+    if (args && typeof args === 'object' && args.remove) return this.removeRecent(args.remove, all, args.pid);
     // (Rename: { rename, to } renames at once, as an agent or a test asks; { rename } alone asks for the name)
     if (args && typeof args === 'object' && args.rename) return args.to != null ? this.renameRecent(args.rename, args.to) : this.renameAsk(args.rename);
     const when = (t) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
     const items = list.length ? list.flatMap((v) => [
-      { name: v.name, title: 'Open it, as it was ' + when(v.t), run: () => this.runCommand('recent', { open: v.name }) }
+      { name: v.name, title: 'Open it, as it was ' + when(v.t), run: () => this.runCommand('recent', { open: v.name, pid: v.pid }) }
     ]) : [{ name: 'No other documents yet', disabled: true }];
     items.push(null, { name: 'Rename a document…', title: 'Give a document kept here another name: all of its versions, its pictures and its settings go with it', run: () => this.fileMenu('rf-recent', 'Rename a document', [this.name, ...list.map((v) => v.name)].map((n, i) => ({ name: 'Rename ' + n + (i ? '' : ' (open)'), run: () => this.runCommand('recent', { rename: n }) }))) });
-    if (list.length) items.push({ name: 'Remove a document…', title: 'Take a document and all of its versions out of this browser', run: () => this.fileMenu('rf-recent', 'Remove a document', list.map((v) => ({ name: 'Remove ' + v.name, run: () => this.runCommand('recent', { remove: v.name }) }))) });
+    if (list.length) items.push({ name: 'Remove a document…', title: 'Take a document and all of its versions out of this browser', run: () => this.fileMenu('rf-recent', 'Remove a document', list.map((v) => ({ name: 'Remove ' + v.name, run: () => this.runCommand('recent', { remove: v.name, pid: v.pid }) }))) });
     return this.fileMenu('rf-recent', 'Recent documents', items);
   },
   // Rename a document: asked in a small dialog, its field holding the name now
@@ -420,9 +469,11 @@ export const methods = {
     ok.setAttribute('aria-label', 'Rename'); no.setAttribute('aria-label', 'Cancel');
     row.append(mk('span', 'grow'), no, ok);
     p.append(l, why, row);
-    const go = async () => { const to = i.value; this.closePop(true); await this.renameRecent(from, to); };
+    // (closed as Escape closes it, the caret given back to the page it was on: from the name at
+    // the top, closed quietly, it went nowhere and what was typed next was lost)
+    const go = async () => { const to = i.value; this.closePop(); await this.renameRecent(from, to); };
     ok.addEventListener('click', go);
-    no.addEventListener('click', () => this.closePop(true));
+    no.addEventListener('click', () => this.closePop());
     i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
     this.positionPop && this.positionPop();
     setTimeout(() => { i.focus(); i.select(); }, 0);
@@ -445,8 +496,15 @@ export const methods = {
     if (!this.noIdb) {
       // (all or nothing: the versions and every record beside them in one transaction, the new
       // name checked free inside it)
-      const { projectRename } = await import('../store.js');
-      try { await projectRename(from, to, [...mains], ['bin:', 'link:', 'share:', 'scripts:']); } catch (e) {
+      const { projectRename, kvPut } = await import('../store.js');
+      // (by the document's id where its versions have one: another document of the same name,
+      // which a rename in a tab left stale can make, keeps its own)
+      const pid = from === this.name ? this.projectId() : (all.find((v) => v.name === from && v.pid) || {}).pid;
+      try {
+        await projectRename(from, to, [...mains], ['bin:', 'link:', 'share:', 'scripts:'], pid ? { pid } : null);
+        // (what another tab holding it under the old name reads to take the new one: learnRename)
+        if (pid) await kvPut('renamed:' + pid, { to, t: Date.now() }).catch(() => {});
+      } catch (e) {
         this.snapList = null;
         this.toast(e && e.message === 'taken' ? 'A document called ' + to + ' is kept here already: choose another name.' : 'This browser\'s storage refused the change: nothing was renamed.');
         return false;
@@ -477,9 +535,10 @@ export const methods = {
     this.toast('Renamed ' + from + ' to ' + to + '.');
     return true;
   },
-  async removeRecent(name, all) {
-    if (name === this.name) return false;
-    const vs = all.filter((v) => v.name === name);
+  async removeRecent(name, all, pid) {
+    // (by its id where one is named: another document of the same name stays)
+    if (pid ? pid === this.projectId() : name === this.name) return false;
+    const vs = all.filter((v) => (pid ? v.pid === pid || (!v.pid && v.name === name && !all.some((x) => x.pid && x.pid !== pid && x.name === name)) : v.name === name));
     if (!vs.length) return false;
     this.toast('Remove ' + name + ' and its ' + vs.length + (vs.length === 1 ? ' version' : ' versions') + ' from this browser?', 8000, { label: 'Remove', fn: async () => {
       const { snapDel, kvDel } = await import('../store.js');

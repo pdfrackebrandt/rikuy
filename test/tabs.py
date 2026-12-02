@@ -775,7 +775,11 @@ def no_caret(p):
     selection stays a selection; reading it moves no selection, so an idle page refreshes nothing.
     (Review of PR 86, H1, H2, M1: each of these failed before.)"""
     browser, page, errors = open_page(p, width=1366, height=900)
-    out = lambda: page.mouse.click(*page.evaluate("(() => { const b = document.getElementById('st-save').getBoundingClientRect(); return [b.left + 4, b.top + b.height / 2]; })()"))
+    # (the focus taken outside the page. A press on the status bar's words did that once; it now
+    # leaves the page its caret, as Word's status bar does (ux.py caret_back), so the press is
+    # followed by what it did then: no selection on the page, the focus off it)
+    out = lambda: (page.mouse.click(*page.evaluate("(() => { const b = document.getElementById('st-save').getBoundingClientRect(); return [b.left + 4, b.top + b.height / 2]; })()")),
+                   page.evaluate("() => { getSelection().removeAllRanges(); if (document.activeElement) document.activeElement.blur(); }"))
     # H1: the caret after "The " in the last paragraph; 29 characters typed in the source pane
     # before the table; a press outside the page: the table's commands cannot run, Page break goes
     # after "The"

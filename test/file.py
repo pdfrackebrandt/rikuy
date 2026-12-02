@@ -1,7 +1,7 @@
 """The File tab (src/cmd/file.js), in Chromium.
 
-New: Blank document from the default preamble (Set as default, and Forget the default), each of
-New from template's eight skeletons opened as a document of its own and, where dist/tex exists,
+New: Blank document from the default preamble (Set as default, and Forget the default), each
+template's tile a picture of its own first page, each of New from template's eight skeletons opened as a document of its own and, where dist/tex exists,
 compiled in the page without an error. Open: Recent documents lists the documents kept in this
 browser and opens one; Rename a document gives one another name, its versions, its pictures and
 the open one's record with it (a taken or an empty name refused). Info: Properties as round trips (a title replaced in place, one added
@@ -12,7 +12,8 @@ under beamer, which loads hyperref itself; one undo each, back byte for byte; ha
 a skipped heading level, a table without a header row, no language; Tag the PDF writing
 \\DocumentMetadata once, or tagging=on into one already there, one undo; where dist/tex exists,
 what it writes compiled on pdfLaTeX, XeLaTeX and LuaLaTeX into a tagged PDF 2.0). Save a copy: Export as, with pandoc where dist/word exists
-(HTML, Markdown and plain text holding the document's words). Phones: the File tab's buttons 44 px
+(HTML, Markdown and plain text holding the document's words). Print PDF before any PDF, where
+dist/tex exists: it waits for TeX's run and prints its page (print_first). Phones: the File tab's buttons 44 px
 and its dialogs on the screen at 390 px.
 
 RIKUY_DIST names another dist/."""
@@ -43,6 +44,14 @@ def new_docs(page):
     for n in ('Blank document', 'New from template', 'Browse', 'Recent documents', 'Properties', 'Check accessibility', 'Export as', 'Print PDF', 'Set as default'):
         check('File has ' + n, page.get_by_role('button', name=n, exact=True).count() == 1)
     page.screenshot(path=os.path.join(SHOTS, 'file-tab-1366.png'))
+    # each template's tile a picture of its first page, Word's way (all eight drew the same four grey
+    # lines); the blank document's an empty sheet
+    th = ev(page, """() => [...document.querySelectorAll('#rf-home .rf-tile')].map((b) => { const i = b.querySelector('.rf-shot img'), r = i && i.getBoundingClientRect();
+      return [b.getAttribute('aria-label'), i ? i.src : '', i ? i.complete && i.naturalWidth > 0 : false, r ? [Math.round(r.width), Math.round(r.height)] : null]; })""")
+    pics = [t for t in th if t[0] != 'New blank document']
+    check('each template\'s tile shows a picture of its own first page, the blank one an empty sheet',
+          len(pics) == 8 and all(t[2] and t[3][0] <= 96 and t[3][1] <= 124 for t in pics) and len({t[1] for t in pics}) == 8 and [t for t in th if t[0] == 'New blank document'][0][1] == '',
+          [(t[0], len(t[1]), t[2], t[3]) for t in th])
     page.get_by_role('button', name='New from template', exact=True).click(); settle(page, 300)
     items = page.get_by_role('menuitem').all_inner_texts()
     check('New from template lists eight templates', [i.split('\n')[0] for i in items] == ['Article', 'Report', 'Book or thesis', 'Letter', 'KOMA-Script article', 'Slides', 'Exam', 'CV'], items)
@@ -52,6 +61,9 @@ def new_docs(page):
     ev(page, '(t) => window.rikuy.runCommand("new-template", t)', 'article'); settle(page, 900)
     page.keyboard.type('My paper'); settle(page, 300)
     check('a new template\'s first words (Title) are selected: what is typed replaces them', '\\title{My paper}\n' in src(page), src(page)[:120])
+    # (where the one before went: File, Recent lists it, where a Word user looks; Review, Versions it said)
+    check('a new document says the one you had is in File, Recent', ev(page, '() => document.getElementById("toast").textContent') == 'A new document. The one you had is in File, Recent.',
+          ev(page, '() => document.getElementById("toast").textContent'))
     # its other placeholders as Word's, each marked where it stands: a click in one selects it whole,
     # what is typed replaces it and takes its mark off in the same step (clicked into, "Your name"
     # read "YoPedrour name"); pasted over or deleted, the mark goes too. Only that place is one: the
@@ -203,6 +215,42 @@ def rename(page):
     check('an empty name is refused', ev(page, '() => window.rikuy.runCommand("recent", { rename: "My letter", to: "   " })') is False and 'My letter' in names())
     ev(page, '() => window.rikuy.runCommand("recent", { open: "My letter" })'); settle(page, 900)
     check('the renamed document opens under its name, its text as it was', ev(page, 'window.rikuy.name') == 'My letter' and '\\documentclass' in src(page) and 'letter' in src(page)[:60], src(page)[:60])
+
+
+def title_rename(page):
+    """The document's name at the top renames it, as Word's title does: a click (or Tab to it and
+    Enter) opens Rename a document with the name in its field, Enter renames, the caret goes back
+    to the page. It was only words: the click did nothing and took the caret off the page."""
+    ev(page, '() => window.rikuy.runCommand("new-template", "article")'); settle(page, 900)
+    was = ev(page, 'window.rikuy.name')
+    page.locator('#docname').click(); settle(page, 300)
+    dlg = page.get_by_role('dialog', name='Rename a document')
+    field = dlg.get_by_role('textbox', name='New name')
+    check('a click on the name at the top opens Rename a document, the name in its field, selected', dlg.count() == 1 and field.input_value() == was
+          and ev(page, '() => { const a = document.activeElement; return a.tagName === "INPUT" && a.selectionStart === 0 && a.selectionEnd === a.value.length; }'), (dlg.count(), was))
+    page.screenshot(path=os.path.join(SHOTS, 'file-title-rename-1366.png'))
+    page.keyboard.type('Growth notes'); page.keyboard.press('Enter'); settle(page, 900)
+    check('Enter renames it: the bar says the new name', ev(page, 'window.rikuy.name') == 'Growth notes' and ev(page, "document.getElementById('docname').textContent") == 'Growth notes',
+          ev(page, 'window.rikuy.name'))
+    page.keyboard.type('X'); settle(page, 300)
+    check('the caret is back on the page: what is typed next goes into the document', 'X' in src(page) and dlg.count() == 0, src(page)[:120])
+    page.keyboard.press('Control+z'); settle(page, 300)
+    # (the LaTeX downloads under the document's name, as Word's Save As suggests it, as the PDF and
+    # Word files do: every document made here came down as main.tex)
+    with page.expect_download() as d:
+        page.locator('#b-save').click()
+    check('Download LaTeX names the .tex after the document', d.value.suggested_filename == 'Growth notes.tex' and 'Growth notes.tex' in ev(page, '() => document.getElementById("b-save").title'),
+          (d.value.suggested_filename, ev(page, '() => document.getElementById("b-save").title')))
+    # (and the Share panel's download names the same file: it said "Download main.tex")
+    page.get_by_role('button', name='Share', exact=True).first.click(); settle(page, 400)
+    names = ev(page, '() => [...document.querySelectorAll(".pop button")].map((b) => b.textContent.trim()).filter((t) => t.startsWith("Download"))')
+    check('the Share panel\'s download names the same file', 'Download Growth notes.tex' in names, names)
+    page.keyboard.press('Escape'); settle(page, 200)
+    # by the keys: the name is a button in the bar's order
+    page.locator('#docname').focus(); page.keyboard.press('Enter'); settle(page, 300)
+    check('the name takes the focus and Enter opens the same dialog', dlg.count() == 1 and field.input_value() == 'Growth notes')
+    page.keyboard.press('Escape'); settle(page, 300)
+    check('Escape closes it, the name unchanged', dlg.count() == 0 and ev(page, 'window.rikuy.name') == 'Growth notes')
 
 
 def rename_atomic(page):
@@ -457,6 +505,61 @@ def places(page):
     check('a bad value kept for the places never stops the text\'s copy as the page goes', kept is True, kept)
 
 
+def print_first(page):
+    """File, Print PDF on a document never compiled: opening the PDF pane starts TeX, and Print
+    waits for that run and prints its PDF. It used to say at once "No PDF to print yet: TeX stopped
+    at an error" while TeX was still loading, and nothing was printed."""
+    if not TEX:
+        print('  (print_first: no dist/tex, skipped)')
+        return
+    load_doc(page, {'main.tex': '\\documentclass{article}\n\\begin{document}\nPrinted words.\n\\end{document}\n'})
+    ev(page, '() => { const g = window.rikuy; g.lastPdf = null; g.lastPdfSig = null; if (document.body.classList.contains("pdf-on")) g.togglePdf(false); }')
+    ev(page, '''() => { window.__printed = 0; window.print = () => { window.__printed = document.querySelectorAll('#print-pdf img').length; window.dispatchEvent(new Event('beforeprint')); }; window.rikuy.noPrintFallback = true; window.rikuy.printImages = true; }''')
+    page.get_by_role('tab', name='File', exact=True).click(); settle(page, 300)
+    page.get_by_role('button', name='Print PDF', exact=True).click()
+    page.wait_for_function('() => window.__printed > 0 || /No PDF to print/.test((document.getElementById("toast") || {}).textContent || "")', timeout=180000)
+    toast = ev(page, '() => (document.getElementById("toast") || {}).textContent || ""')
+    check('Print PDF before any PDF: it waits for the run the PDF pane started and prints its page, with no word of an error',
+          ev(page, 'window.__printed') == 1 and 'No PDF to print' not in toast, (ev(page, 'window.__printed'), toast))
+    page.keyboard.press('Escape'); settle(page, 200)
+
+
+def recent_place(page):
+    """File, Recent back to a document: the caret and the view where it was left, as a reload brings
+    them back (Word's "pick up where you left off"). It opened at its first line, and the next key
+    typed into its title."""
+    long = DOC.replace('Some words here.', '\n\n'.join('Paragraph %d has some words in it to fill the page.' % i for i in range(1, 80)))
+    load_doc(page, {'main.tex': long})
+    ev(page, '() => { const g = window.rikuy; g.name = "Long paper"; g.persist(); }')
+    click_text(page, 'Paragraph 60 has', 9)
+    page.keyboard.type('Z'); settle(page, 300)
+    ev(page, '() => window.rikuy.runCommand("new-template", "letter")'); settle(page, 900)
+    page.keyboard.type('Dear Ana'); settle(page, 300)
+    page.get_by_role('tab', name='File', exact=True).click(); settle(page, 400)
+    page.locator('.rf-doc', has_text='Long paper').first.click(); settle(page, 900)
+    check('File, Recent opens the document', ev(page, 'window.rikuy.name') == 'Long paper', ev(page, 'window.rikuy.name'))
+    page.keyboard.type('Y'); settle(page, 300)
+    t = src(page)
+    check('the next key lands where the caret was left, not in the title', 'ParagraphZY 60 has' in t and '\\title{Y' not in t, [l for l in t.split('\n') if 'Y' in l][:2])
+    vis = ev(page, "(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(), d = document.getElementById('desk').getBoundingClientRect(); return r.top >= d.top && r.bottom <= d.bottom; })()")
+    check('and that place is in view', vis)
+    page.keyboard.press('Control+z'); settle(page, 200)
+    # left by File, Open (another .tex from the computer), not New: the same (review of R6, #4)
+    import tempfile
+    other = os.path.join(tempfile.mkdtemp(prefix='rikuy-file-'), 'other.tex')
+    with open(other, 'w') as f: f.write('\\documentclass{article}\n\\begin{document}\nOther words.\n\\end{document}\n')
+    click_text(page, 'Paragraph 30 has', 9)
+    page.keyboard.type('Q'); settle(page, 300)
+    page.set_input_files('#fileinput', other)
+    page.wait_for_function("window.rikuy.name === 'other'", timeout=10000); settle(page, 300)
+    page.get_by_role('tab', name='File', exact=True).click(); settle(page, 400)
+    page.locator('.rf-doc', has_text='Long paper').first.click(); settle(page, 900)
+    page.keyboard.type('R'); settle(page, 300)
+    t = src(page)
+    check('left by File, Open: back by Recent, the next key lands where the caret was left', 'ParagraphQR 30 has' in t, [l for l in t.split('\n') if 'R' in l and 'Paragraph' in l][:2])
+    page.keyboard.press('Control+z'); settle(page, 200)
+
+
 def phones(p):
     browser, page, errors = open_page(p, 390, 844, touch=True)
     ev(page, "window.rikuy.selectTab('file')"); settle(page, 300)
@@ -480,7 +583,7 @@ def phones(p):
 with sync_playwright() as p:
     want = sys.argv[1:]
     browser, page, errors = open_page(p, 1366, 800)
-    for name, fn in (('new_docs', new_docs), ('places', places), ('rename', rename), ('rename_atomic', rename_atomic), ('properties', properties), ('accessibility', accessibility), ('export', export)):
+    for name, fn in (('new_docs', new_docs), ('places', places), ('rename', rename), ('title_rename', title_rename), ('rename_atomic', rename_atomic), ('properties', properties), ('accessibility', accessibility), ('export', export), ('print_first', print_first), ('recent_place', recent_place)):
         if want and name not in want:
             continue
         try: fn(page)
