@@ -651,6 +651,20 @@ def reopen():
         kept = page.evaluate(LAST, 'notes')
         check('reopen: a changed file of that name opens beside it, under a name of its own', name != 'notes' and 'in two lines' in (src(page, 'notes.tex') or '') and name in said, (name, said))
         check('reopen: the document with the edits keeps its name and its text', kept is not None and kept.get('notes.tex') == edited, kept)
+        # a .bib under the name of the project's own: replaced, as an upload to Overleaf replaces it,
+        # and the message says so with Undo (it said "refs.bib replaced." alone)
+        page.evaluate("(t) => { const g = window.rikuy; g.files.set('refs.bib', t); g.persist(); }", '@book{solow, title={Growth}, year={1956}}\n')
+        bib = os.path.join(TMP, 'refs.bib')
+        with open(bib, 'w') as f: f.write('@book{romer, title={Advanced Macroeconomics}, year={2018}}\n')
+        page.set_input_files('#fileinput', bib)
+        until(page, "() => (window.rikuy.files.get('refs.bib') || '').includes('romer')")
+        settle(page, 300)
+        btn = page.locator('#toast button', has_text='Undo')
+        said = page.inner_text('#toast')
+        check('reopen: a .bib over the project\'s own says it replaced it, with Undo', 'replaced' in said and btn.count() == 1, said)
+        if btn.count():
+            btn.click(); settle(page, 300)
+        check('reopen: Undo in the message puts the project\'s .bib back', 'solow' in (src(page, 'refs.bib') or '') and 'romer' not in (src(page, 'refs.bib') or ''), src(page, 'refs.bib'))
         check('reopen: no page errors', not errors, errors[:3])
         browser.close()
 

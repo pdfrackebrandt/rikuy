@@ -7803,6 +7803,8 @@ class App {
       for (const n of texts.keys()) if (this.files.has(n) && !replaced.includes(n)) replaced.push(n);
       for (const [n, t] of texts) this.files.set(n, t);
       if (overText.size) { this.record(overText, 'open', null, null); this.closeGroup(); }
+      // (that step, which the message's Undo takes back while it is still the last one)
+      const opened = overText.size ? this.hist[this.hist.length - 1] : null;
       // (an opened file: no last selection of the one it replaced)
       this.rbLast = null;
       for (const [n, o] of orig) this.orig.set(n, o);
@@ -7833,7 +7835,11 @@ class App {
       // a few names, then a count: a .zip of fifty pictures filled the screen with their names
       const said = (replaced.length ? few(replaced) + ' replaced' + (placed && !added.length ? ' and placed in the text' : '') + '.' + (added.length ? ' ' : '') : '')
         + (added.length ? 'Added ' + few(added) + ' to the project' + asFig + (placed ? ' and placed ' + (added.length === 1 ? 'it' : 'them') + ' in the text' : '') + '.' : '');
-      this.toast(said + use + bibNote + heldNote + markNote + skipNote, skipNote || use || bibNote || heldNote || markNote ? 9000 : undefined);
+      // A file of the project's written over by one opened under its name (a .bib, a chapter): the
+      // message says it was replaced and offers Undo, as Word's does after a paste over a
+      // selection; "refs.bib replaced." alone left the way back to be guessed (Ctrl+Z).
+      const undo = opened && !placed ? { label: 'Undo', fn: () => { if (this.hist[this.hist.length - 1] === opened) this.undo(); else this.toast('Other edits came after it: use Undo\'s list (beside Undo) to take it back.', 6000); } } : undefined;
+      this.toast(said + use + bibNote + heldNote + markNote + skipNote, skipNote || use || bibNote || heldNote || markNote || undo ? 9000 : undefined, undo);
       return;
     }
     // A file of one's own opened again under the name of a document this browser keeps (a .tex
