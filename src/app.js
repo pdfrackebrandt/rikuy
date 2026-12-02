@@ -2042,6 +2042,9 @@ class App {
       // collapses to the top of the page: Ctrl+A then Ctrl+C copied nothing and Delete did nothing
       if (k === 'a' && !e.shiftKey) { e.preventDefault(); this.selectAllText(); return; }
       if (e.key === 'End' && this.textEnd(e.shiftKey)) { e.preventDefault(); return; }
+      // (Ctrl+Home shows the first page from its top, as Word's: the browser scrolled only as far
+      // as the caret, the title's first line against the ribbon, the page's top out of sight)
+      if (e.key === 'Home') setTimeout(() => { const pg = this.root.querySelector('.page'), s = getSelection(); if (pg && s.rangeCount && pg.contains(s.focusNode)) this.desk.scrollTop = 0; }, 0);
     }
     // (Home and End in the mark of an empty format, Ctrl+B's \textbf{} waiting for words: the mark
     // is a box of its own, and the browser's Home and End stayed in it or stopped beside it; from

@@ -686,12 +686,26 @@ def shots(p):
             browser.close()
 
 
+def r6_ctrl_home(page):
+    """(round 6, a new paper of two pages) Ctrl+Home shows the first page from its top, as Word's: the
+    browser scrolled only as far as the caret, the title's first line against the ribbon and the top
+    of the page out of sight."""
+    long = '\\documentclass{article}\n\\title{A Title}\n\\begin{document}\n\\maketitle\n\n' + '\n\n'.join('Paragraph %d of words that fill the page, one line after another.' % i for i in range(60)) + '\n\\end{document}\n'
+    load_doc(page, long); click_text(page, 'Paragraph 59', 3); key(page, 'Control+End', 200)
+    down = page.evaluate("document.getElementById('desk').scrollTop")
+    key(page, 'Control+Home', 200)
+    top = page.evaluate("document.getElementById('desk').scrollTop")
+    check('r6_ctrl_home: Ctrl+Home from the second page scrolls to the top of the first page', down > 500 and top == 0, (down, top))
+    page.keyboard.type('Q'); settle(page, 200)
+    check('r6_ctrl_home: and the caret is at the text\'s start', '\\title{QA Title}' in src(page), src(page)[:80])
+
+
 def run():
     only = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         until(page, FONTS); settle(page, 200, full=True)
-        for f in (paragraphs, references, finding, views, typing, fields, headings, tables, files, caret_keys, paste_format, source_pane, access_keys, lows):
+        for f in (paragraphs, references, finding, views, typing, fields, headings, tables, files, caret_keys, paste_format, source_pane, access_keys, lows, r6_ctrl_home):
             if only and f.__name__ not in only: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:300])
