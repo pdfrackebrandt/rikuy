@@ -183,7 +183,8 @@ def downloads(page):
     check('Download has three buttons with their names: PDF, Word, LaTeX', labels == ['PDF', 'Word', 'LaTeX'] and page.inner_text('.rb-lab') == 'Download', labels)
     with page.expect_download(timeout=15000) as d:
         press(page, 'b-save')
-    check('Download LaTeX gives the .tex of a one file document, byte for byte', d.value.suggested_filename == 'main.tex' and open(d.value.path(), encoding='utf8').read() == DOC, d.value.suggested_filename)
+    # (named after the document, as Word's Save As suggests it; its main.tex was made here)
+    check('Download LaTeX gives the .tex of a one file document, byte for byte, named after the document', d.value.suggested_filename == 'paper.tex' and open(d.value.path(), encoding='utf8').read() == DOC, d.value.suggested_filename)
     page.evaluate('window.rikuy.files.set("refs.bib", "@misc{x, title={X}}\\n")')
     with page.expect_download(timeout=15000) as d:
         press(page, 'b-save')

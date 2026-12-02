@@ -8464,7 +8464,8 @@ class App {
         const o = this.orig.get(this.main);
         const out = this.exportText(this.src(this.main));
         blob = new Blob([o && o.text === out ? o.bytes : encodeText(out, o ? o.enc : 'utf-8', o ? o.bom : false)], { type: 'application/x-tex' });
-        fname = this.main.split('/').pop();
+        // (the document's name for one made here, the file's own for one from the computer: src/cmd/file.js)
+        fname = this.texFileName();
       } else {
         blob = await this.zipBlob();
         withGit = blob.withGit;

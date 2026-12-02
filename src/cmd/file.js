@@ -197,12 +197,20 @@ export const methods = {
       git ? { label: 'Git', fn: () => this.toggleNav(true, 'git') } : { label: 'Save As', fn: () => this.runCommand('download-latex') });
     return true;
   },
+  // The name a one file document's .tex downloads under: the document's, as Word's Save As
+  // suggests it and as the PDF and the Word file are named, when its file is the main.tex made
+  // here; a file from the computer or a link keeps its own name (notes.tex, an Overleaf main.tex).
+  // Every document made here came down as main.tex, a renamed one too.
+  texFileName() {
+    const own = this.main.split('/').pop();
+    return own === 'main.tex' && !this.orig.has(this.main) ? this.fileBase() + '.tex' : own;
+  },
   // the LaTeX download's title: what it gives, whether there are changes since, and that it
   // alone keeps live graphs live (the button then carries a mark)
   saveTitle() {
     const b = $('#b-save');
     if (!b) return;
-    const live = this.hasLive(), what = this.singleFile() ? this.main.split('/').pop() : 'the project as .zip';
+    const live = this.hasLive(), what = this.singleFile() ? this.texFileName() : 'the project as .zip';
     b.classList.toggle('live', live);
     // (written where it changes: the model is new at every keystroke, and this with it)
     const t = (this.zipDirty ? 'Changes since you last downloaded it. ' : '') + 'Download the LaTeX source, ' + what + (live ? ': keeps the live graphs' : '') + ' (F12)';

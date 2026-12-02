@@ -167,6 +167,12 @@ def title_rename(page):
     page.keyboard.type('X'); settle(page, 300)
     check('the caret is back on the page: what is typed next goes into the document', 'X' in src(page) and dlg.count() == 0, src(page)[:120])
     page.keyboard.press('Control+z'); settle(page, 300)
+    # (the LaTeX downloads under the document's name, as Word's Save As suggests it, as the PDF and
+    # Word files do: every document made here came down as main.tex)
+    with page.expect_download() as d:
+        page.locator('#b-save').click()
+    check('Download LaTeX names the .tex after the document', d.value.suggested_filename == 'Growth notes.tex' and 'Growth notes.tex' in ev(page, '() => document.getElementById("b-save").title'),
+          (d.value.suggested_filename, ev(page, '() => document.getElementById("b-save").title')))
     # by the keys: the name is a button in the bar's order
     page.locator('#docname').focus(); page.keyboard.press('Enter'); settle(page, 300)
     check('the name takes the focus and Enter opens the same dialog', dlg.count() == 1 and field.input_value() == 'Growth notes')
