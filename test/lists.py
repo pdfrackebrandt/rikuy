@@ -874,6 +874,27 @@ def empty_items(page):
     check('empty_items: Enter twice at a list\'s end before a line of text: what is typed is a paragraph of its own', 'Para\n\nAfter.' in src(page) and '\\item Two\n\\end{enumerate}' in src(page), src(page)[40:])
 
 
+def r6_blank_list(page):
+    """(round 6, a new paper typed from a blank document) Enter after a paragraph, then Bulleted list
+    or Numbered list pressed on the empty paragraph: the list starts there, its first item that
+    paragraph, as Word's buttons do. They were greyed out on it, right where a person starts a list."""
+    D = WRAP('\nWe use three sources:\n')
+    def blank(page):
+        load_doc(page, D); click_text(page, 'sources:', 8); key(page, 'Enter')
+    blank(page)
+    check('r6_blank_list: Bulleted list is pressable on the empty paragraph Enter showed', page.evaluate("!document.getElementById('rb-ul').disabled && !document.getElementById('rb-ol').disabled"))
+    h0 = hist(page)
+    page.click('#rb-ul'); settle(page, 200)
+    check('r6_blank_list: a press starts a list of one empty item there', src(page) == WRAP('\nWe use three sources:\n\n\\begin{itemize}\n  \\item \n\\end{itemize}\n'), src(page)[40:])
+    check('r6_blank_list: one step', hist(page) == h0 + 1, hist(page) - h0)
+    page.keyboard.type('One'); key(page, 'Enter'); page.keyboard.type('Two'); settle(page, 200)
+    check('r6_blank_list: what is typed is its items', '\\begin{itemize}\n  \\item One\n  \\item Two\n\\end{itemize}' in src(page) and labels(page) == ['•', '•'], src(page)[40:])
+    blank(page); page.click('#rb-ol'); settle(page, 200); page.keyboard.type('First'); settle(page, 200)
+    check('r6_blank_list: Numbered list there too', '\\begin{enumerate}\n  \\item First\n\\end{enumerate}' in src(page) and labels(page) == ['1.'], src(page)[40:])
+    blank(page); key(page, 'Control+Shift+L'); page.keyboard.type('K'); settle(page, 200)
+    check('r6_blank_list: and Ctrl+Shift+L', '\\begin{itemize}\n  \\item K\n\\end{itemize}' in src(page), src(page)[40:])
+
+
 def item_spans(page):
     """(bugs 2026-11-22) A selection from one item's words into another's: Delete, typing over it or
     Enter joins the two items, as Word joins the paragraphs a selection runs over. Only its visible
@@ -1676,7 +1697,7 @@ def run_all():
     want = lambda n: not only or n in only
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested, r5_pifont, r5_pifont2, r5_split, r5_edges, r5_fuzz):
+        for f in (levels, toggles, libraries, numbering, multilevel, sorting, autolists, menus, review, pdf_check, r2, r2_pdf, label_caret, item_edges, empty_items, item_spans, join_after_list, item_paste, review_edges, r2_selections, r2_nested, r5_pifont, r5_pifont2, r5_split, r5_edges, r6_blank_list, r5_fuzz):
             if not want(f.__name__) or (f is r5_fuzz and 'r5_fuzz' not in only): continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])
