@@ -266,10 +266,12 @@ def sources(page):
     h0 = hist(page)
     add(page)
     t, b = src(page), src(page, 'refs.bib')
-    check('Add New Source on a document with none: natbib, plainnat, \\bibliography{refs} and the citation, one step',
-          t == D('Words to\\cite{knuth1984texbook} cite.\n\\bibliographystyle{plainnat}\n\\bibliography{refs}', '\\usepackage{natbib}\n') and hist(page) == h0 + 1, t)
+    # (the citation is natbib's \citep, (Author, Year) as Word's, the first its menu offers from then on: \cite,
+    # natbib's textual \citet, read "toKnuth [1984]")
+    check('Add New Source on a document with none: natbib, plainnat, \\bibliography{refs} and the citation as \\citep, one step',
+          t == D('Words to\\citep{knuth1984texbook} cite.\n\\bibliographystyle{plainnat}\n\\bibliography{refs}', '\\usepackage{natbib}\n') and hist(page) == h0 + 1, t)
     check('refs.bib made with the entry, its & escaped', b == '@book{knuth1984texbook,\n  author    = {Knuth, Donald},\n  title     = {The TeXbook \\& co},\n  year      = 1984,\n  publisher = {Addison-Wesley}\n}\n', b)
-    check('the page draws the citation and the reference list from it', texts(page, '.a-cite') == ['Knuth (1984)'] and any('The TeXbook & co' in x for x in texts(page, '.it.ref')), (texts(page, '.a-cite'), texts(page, '.it.ref')))
+    check('the page draws the citation and the reference list from it', texts(page, '.a-cite') == ['[Knuth, 1984]'] and any('The TeXbook & co' in x for x in texts(page, '.it.ref')), (texts(page, '.a-cite'), texts(page, '.it.ref')))
     page.evaluate('rikuy.undo()'); settle(page, 200)
     check('one undo: the text as it was and no refs.bib', src(page) == doc and not page.evaluate('rikuy.files.has("refs.bib")'))
     # the form, by its fields
@@ -730,7 +732,7 @@ def compiled(page):
     select_text(page, 'Words'); cmd(page, 'link', {'url': 'https://ctan.org/#top', 'kind': 'web'})
     click_text(page, 'Last', 1); cmd(page, 'bookmark', {'add': 'last'})
     t, bib = src(page), src(page, 'refs.bib')
-    check('everything written, in the source', all(x in t for x in ('\\tableofcontents', '\\listoffigures', '\\caption{A cat \\& dog}', '\\ref{fig:cat}', '\\endnote{An endnote 50\\%.}', '\\printendnotes', '\\citet{doe2020dna}' if '\\citet{' in t else '\\cite{doe2020dna}', '\\index{alpha|textbf}', '\\printindex', '\\href{https://ctan.org/\\#top}{Words}', '\\label{last}')), t)
+    check('everything written, in the source', all(x in t for x in ('\\tableofcontents', '\\listoffigures', '\\caption{A cat \\& dog}', '\\ref{fig:cat}', '\\endnote{An endnote 50\\%.}', '\\printendnotes', '\\citep{doe2020dna}', '\\index{alpha|textbf}', '\\printindex', '\\href{https://ctan.org/\\#top}{Words}', '\\label{last}')), t)
     for engine in ('pdflatex', 'xelatex', 'lualatex'):
         text = t if engine == 'pdflatex' else '% !TeX program = ' + engine + '\n' + t
         c = compile_doc(page, text, {'refs.bib': bib})
@@ -1203,7 +1205,123 @@ def r5_fnpct(page):
         check('R5: and TeX\'s PDF (%s) prints %s' % (eng, want), c['ok'] and flat.startswith(want), flat[:40])
 
 
-SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2, 'r5_fnpct': r5_fnpct}
+def r6_natbib(page):
+    """(round 6, a new paper's citation against its PDF) natbib's brackets and the mark between
+    citations as TeX prints them: its own styles (plainnat, as Add New Source writes) set them
+    through \\bibliographystyle, square with commas, "Knuth [1984]", "[Knuth, 1984, Lamport, 1994]",
+    unless an option, \\setcitestyle or \\bibpunct set them first; any other style keeps natbib's
+    round ones with semicolons. The page drew round brackets for all of them, so the PDF of every
+    natbib and plainnat paper (the opening sample's too) read otherwise than the page. Where
+    dist/tex holds a TeX tree, each is compiled and TeX's text holds the page's."""
+    body = 'Words \\citep{knuth84,lamport94} and \\citet{knuth84} here.\n\n\\bibliographystyle{%s}\n\\bibliography{refs}'
+    cases = [('natbib, plainnat', '\\usepackage{natbib}\n', 'plainnat', ['[Knuth, 1984, Lamport, 1994]', 'Knuth [1984]']),
+             ('natbib[round], plainnat', '\\usepackage[round]{natbib}\n', 'plainnat', ['(Knuth, 1984; Lamport, 1994)', 'Knuth (1984)']),
+             ('\\setcitestyle{round}, plainnat', '\\usepackage{natbib}\n\\setcitestyle{round}\n', 'plainnat', ['(Knuth, 1984; Lamport, 1994)', 'Knuth (1984)']),
+             ('natbib, apalike', '\\usepackage{natbib}\n', 'apalike', ['(Knuth, 1984; Lamport, 1994)', 'Knuth (1984)']),
+             # (review B1: natbib runs its options in its own order, authoryear's round and semicolon
+             # before round's or comma's; \setcitestyle{authoryear} switches the mode alone)
+             ('[round,authoryear], plainnat', '\\usepackage[round,authoryear]{natbib}\n', 'plainnat', ['(Knuth, 1984; Lamport, 1994)', 'Knuth (1984)']),
+             ('[comma,authoryear], plainnat', '\\usepackage[comma,authoryear]{natbib}\n', 'plainnat', ['(Knuth, 1984, Lamport, 1994)', 'Knuth (1984)']),
+             ('[square] and \\setcitestyle{authoryear}, plainnat', '\\usepackage[square]{natbib}\n\\setcitestyle{authoryear}\n', 'plainnat', ['[Knuth, 1984; Lamport, 1994]', 'Knuth [1984]']),
+             ('[round,numbers,sort&compress], plainnat', '\\usepackage[round,numbers,sort&compress]{natbib}\n', 'plainnat', ['(1, 2)', 'Knuth (1)']),
+             ('[angle,colon,numbers], plainnat', '\\usepackage[angle,colon,numbers]{natbib}\n', 'plainnat', ['<1; 2>', 'Knuth <1>']),
+             # (review N2: plain's .bbl gives natbib no author or year: numbers, \citet's author unknown)
+             ('natbib, plain', '\\usepackage{natbib}\n', 'plain', ['[1, 2]', '(author?) [1]']),
+             ('[round], plain', '\\usepackage[round]{natbib}\n', 'plain', ['(1; 2)', '(author?) (1)'])]
+    for label, pre, bst, want in cases:
+        doc = D(body % bst, pre)
+        load_doc(page, {'main.tex': doc, 'refs.bib': BIB})
+        check('r6_natbib: ' + label + ': the page draws ' + ' and '.join(want), texts(page, '.a-cite') == want, texts(page, '.a-cite'))
+        if TEX:
+            c = compile_doc(page, doc, {'refs.bib': BIB}); T = re.sub(r'\s+', ' ', c['text'])
+            check('r6_natbib: ' + label + ': TeX prints the same', c['ok'] and all(w in T for w in want), (T[:200], c['log'][-300:]))
+    # (super: the numbers raised, as TeX sets them, the space before them taken)
+    doc = D(body % 'plainnat', '\\usepackage[super,sort&compress]{natbib}\n')
+    load_doc(page, {'main.tex': doc, 'refs.bib': BIB})
+    sup = page.evaluate("[...document.querySelectorAll('#pages .a-cite')].map((c) => [c.textContent, (c.querySelector('sup') || {}).textContent || null, c.classList.contains('cite-unskip')])")
+    check('r6_natbib: [super,sort&compress]: the page raises "1;2" with no space before it, and Knuth\'s 1 after his name', sup == [['1;2', '1;2', True], ['Knuth1', '1', False]], sup)
+    if TEX:
+        c = compile_doc(page, doc, {'refs.bib': BIB}); T = re.sub(r'\s+', ' ', c['text'])
+        check('r6_natbib: [super,sort&compress]: TeX prints the same numbers', c['ok'] and 'Words1;2 and Knuth' in T.replace(' 1;2', '1;2'), T[:160])
+
+
+R6_BIB = ('@article{smith20, author={Smith, John and Ng, Ann}, title={Rain and Shopping: {A} Study of {Lima}}, journal={Journal of Weather}, year={2020}, volume={3}, number={2}, pages={10--20}, doi={10.1/x}}\n'
+          '@book{lee94, author={Lee, Ann}, title={A Book of Things}, publisher={Pub}, address={City}, edition={2nd}, year={1994}}\n'
+          '@inproceedings{wen18, author={Wen, Elliott and Weber, Gerald and Poe, P.}, title={Editing on the Web}, booktitle={Proceedings of DocEng}, year={2018}, pages={1--9}}\n'
+          '@incollection{ho17, author={Ho, Cy}, title={Chapter Title}, booktitle={The Book}, editor={Itor, Ed}, publisher={Pub}, address={City}, year={2017}, pages={1--9}}\n'
+          '@phdthesis{kim18, author={Kim, Bo}, title={Thesis Title}, school={Oxford}, year={2018}}\n'
+          '@techreport{tr19, author={Lee, Ann}, title={A Report}, institution={MIT}, number={7}, year={2019}}\n'
+          '@misc{web21, author={Doe, J.}, title={A Page}, howpublished={Online}, year={2021}, url={https://e.com/p}}\n'
+          # (review N1: the kinds plain.bst sets otherwise)
+          '@inbook{big01, author={Big, Al}, title={Big Book}, chapter={4}, pages={10--20}, publisher={Pub}, year={2001}}\n'
+          '@manual{man04, title={The Manual}, organization={Org}, year={2004}}\n'
+          '@book{ed03, editor={Ed, Ann}, title={Edited Volume}, volume={3}, series={Lecture Notes}, publisher={P}, year={2003}}\n'
+          '@misc{just05, author={Just, Jo}, title={Just a title}, year={2005}}\n'
+          '@article{art09, author={Art, Al}, title={Art}, journal={J}, year={2009}, isbn={123}, note={A note}, url={https://x.y}}\n')
+
+
+def r6_reflist(page):
+    """(round 6, a new paper's references against its PDF) The reference list under plain.bst's
+    family as BibTeX writes it: plainnat (what Add New Source writes), plain, abbrv. The page wrote
+    every entry in a form of its own, "Smith, John. 2020. “Rain and shopping.” Journal of Weather.",
+    where the PDF reads "John Smith. Rain and shopping. Journal of Weather, 2020." Where dist/tex
+    holds a TeX tree, each list is compiled and TeX's text holds every entry the page draws."""
+    body = 'Words \\nocite{*}here.\n\n\\bibliographystyle{%s}\n\\bibliography{refs}'
+    want = {'plainnat': ['John Smith and Ann Ng. Rain and shopping: A study of Lima. Journal of Weather, 3(2):10–20, 2020. doi: 10.1/x.',
+                         'Ann Lee. A Book of Things. Pub, City, 2nd edition, 1994.',
+                         'Elliott Wen, Gerald Weber, and P. Poe. Editing on the web. In Proceedings of DocEng, pages 1–9, 2018.',
+                         'Cy Ho. Chapter title. In Ed Itor, editor, The Book, pages 1–9. Pub, City, 2017.',
+                         'Bo Kim. Thesis Title. PhD thesis, Oxford, 2018.',
+                         'Ann Lee. A report. Technical Report 7, MIT, 2019.',
+                         'J. Doe. A page. Online, 2021. URL https://e.com/p.',
+                         'Al Big. Big Book, chapter 4, pages 10–20. Pub, 2001.', 'The Manual. Org, 2004.', 'Ann Ed, editor. Edited Volume, volume 3 of Lecture Notes. P, 2003.',
+                         'Jo Just. Just a title, 2005.', 'Al Art. Art. J, 2009. URL https://x.y. A note.'],
+            'plain': ['John Smith and Ann Ng. Rain and shopping: A study of Lima. Journal of Weather, 3(2):10–20, 2020.', 'J. Doe. A page. Online, 2021.',
+                      'Al Big. Big Book, chapter 4, pages 10–20. Pub, 2001.', 'Org. The Manual, 2004.', 'Jo Just. Just a title, 2005.', 'Al Art. Art. J, 2009. A note.'],
+            'abbrv': ['J. Smith and A. Ng. Rain and shopping: A study of Lima. Journal of Weather, 3(2):10–20, 2020.', 'J. Doe. A page. Online, 2021.',
+                      'A. Big. Big Book, chapter 4, pages 10–20. Pub, 2001.', 'Org. The Manual, 2004.', 'A. Ed, editor. Edited Volume, volume 3 of Lecture Notes. P, 2003.', 'J. Just. Just a title, 2005.']}
+    for bst, pre in (('plainnat', '\\usepackage{natbib}\n'), ('plain', ''), ('abbrv', '')):
+        doc = D(body % bst, pre)
+        load_doc(page, {'main.tex': doc, 'refs.bib': R6_BIB})
+        got = [re.sub(r'^\[\d+\]\s*', '', x).strip() for x in texts(page, '.it.ref')]
+        exp = want.get(bst) or [w.replace(' doi: 10.1/x.', '').replace(' URL https://e.com/p.', '') for w in want['plainnat']]
+        check('r6_reflist: ' + bst + ': the page writes each entry as BibTeX does', all(w in got for w in exp), [g for g in got if g not in exp][:3])
+        # (each style compiled in turn: bibtex runs again when the style changes, r6_style_pdf)
+        if TEX:
+            c = compile_doc(page, doc, {'refs.bib': R6_BIB}); T = re.sub(r'\s+', ' ', c['text'])
+            check('r6_reflist: ' + bst + ': TeX prints every entry the page draws', c['ok'] and all(g in T for g in got), ([g for g in got if g not in T][:3], T[:300]))
+
+
+def r6_style_pdf(page):
+    """(round 6) References > Style from Author–year to Author–year, abbreviated (plainnat to abbrvnat),
+    then the PDF again: TeX's list in the new style. bibtex ran again only when the citations or a
+    .bib file changed, not the style, and the PDF kept the old list ("John Smith") while the page
+    drew the new one ("J. Smith")."""
+    if not TEX:
+        print('SKIP r6_style_pdf: no TeX tree in %s' % DIST); return
+    doc = D('Words \\citep{smith20} here.\n\n\\bibliographystyle{plainnat}\n\\bibliography{refs}', '\\usepackage{natbib}\n')
+    load_doc(page, {'main.tex': doc, 'refs.bib': R6_BIB})
+    c = compile_doc(page, src(page), {'refs.bib': R6_BIB}); T = re.sub(r'\s+', ' ', c['text'])
+    check('r6_style_pdf: plainnat: TeX prints "John Smith and Ann Ng"', c['ok'] and 'John Smith and Ann Ng' in T, T[:200])
+    click_text(page, 'here', 1); cmd(page, 'citation-style', {'style': 'abbrvnat'})
+    check('r6_style_pdf: the style is abbrvnat now', '\\bibliographystyle{abbrvnat}' in src(page), src(page)[-120:])
+    c = compile_doc(page, src(page), {'refs.bib': R6_BIB}); T = re.sub(r'\s+', ' ', c['text'])
+    check('r6_style_pdf: abbrvnat: TeX prints the list again in the new style, "J. Smith and A. Ng"',
+          c['ok'] and 'J. Smith and A. Ng' in T and 'John Smith' not in T, T[:240])
+
+
+def r6_source_form(page):
+    """(round 6) Create Source's fields in one column beside their labels, as Word's: each field began
+    where its label ended, a ragged edge down the form."""
+    load_doc(page, D('Words to cite.')); click_text(page, 'to cite', 2)
+    page.evaluate('rikuy.selectTab("references")'); settle(page, 200)
+    page.click('#rc-add-source'); settle(page, 300)
+    xs = page.evaluate("[...document.querySelectorAll('.pop-src .ps-row')].filter((r) => r.offsetParent).map((r) => { const c = r.querySelector(':scope > :not(.ps-l)'); return c ? Math.round(c.getBoundingClientRect().left) : null; })")
+    check('r6_source_form: every field of Create Source starts at one x', len(xs) >= 5 and len(set(xs)) == 1, xs)
+    page.keyboard.press('Escape'); settle(page, 200)
+
+
+SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2, 'r5_fnpct': r5_fnpct, 'r6_natbib': r6_natbib, 'r6_reflist': r6_reflist, 'r6_style_pdf': r6_style_pdf, 'r6_source_form': r6_source_form}
 
 def main():
     want = sys.argv[1:]

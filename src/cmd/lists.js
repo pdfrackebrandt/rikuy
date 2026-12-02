@@ -235,7 +235,12 @@ export const methods = {
   // labelled }; or the plain paragraphs the selection covers: { L: null, f, paras }; or null.
   listAt(at) {
     const { c, it, B } = at;
-    if (!c || c.ghost || !it || !B || at.cell) return null;
+    // The empty paragraph Enter showed (a ghost, not yet in the source): Bulleted list and Numbered
+    // list there start a list whose first item is that paragraph, as Word's buttons on an empty
+    // paragraph do. They were greyed out there, right where a person starts a list.
+    // (not a LaTeX paragraph's line to come, whose text is written as typed)
+    if (c && c.ghost) { const g = this.ghost; return g && !g.tex && g.style !== 'latex' && !at.cell ? { L: null, f: g.f, paras: [], ghost: g } : null; }
+    if (!c || !it || !B || at.cell) return null;
     const src = this.src(B.f);
     if (it.dataset.li) {
       const lists = readLists(src, B.s, B.e, this.model && this.model.userSigs);
@@ -279,6 +284,21 @@ export const methods = {
       paras.push(p);
     }
     return paras.length ? { L: null, f: A.B.f, paras: paras.sort((x, y) => x.s - y.s) } : null;
+  },
+  // A list of one empty item where the empty paragraph Enter showed stands ({ edits, p }, as
+  // listFrom's): blank lines round it as the paragraph would have had them (one after a display, a
+  // line of its paragraph), inside the environment a blank paragraph set to Quote is; the caret
+  // after \item. The empty paragraph goes: the list's item is the place now.
+  ghostList(g, env, open) {
+    const src = this.src(g.f);
+    let nlB = 0; for (let k = g.pos - 1; k >= 0 && /\s/.test(src[k]); k--) if (src[k] === '\n') nlB++;
+    let nlA = 0; for (let k = g.pos; k < src.length && /\s/.test(src[k]); k++) if (src[k] === '\n') nlA++;
+    const pre = g.pos === 0 ? '' : '\n'.repeat(Math.max(0, (g.line ? 1 : 2) - nlB)), post = g.pos >= src.length ? '' : '\n'.repeat(Math.max(0, 2 - nlA));
+    const env0 = isEnvStyle(g.style) ? g.style.replace(/^env:/, '') : '';
+    const head = crlf(src, pre + (env0 ? '\\begin{' + env0 + '}\n' : '') + '\\begin{' + env + '}' + open + '\n  \\item ');
+    const t = head + crlf(src, '\n\\end{' + env + '}' + (env0 ? '\n\\end{' + env0 + '}' : '') + post);
+    this.removeGhost();
+    return { edits: [{ s: g.pos, e: g.pos, t }], p: g.pos + head.length };
   },
   // what the preamble says of lists (the model reads it once a build)
   listCfg() {
@@ -788,7 +808,7 @@ export const methods = {
       const src = this.src(I.f);
       // ([label=...], or a \renewcommand line where the document labels lists without enumitem)
       const { open, pkgs } = this.openFor(env, opts.label) || { open: '', pkgs: [] };
-      const { edits, p } = listFrom(src, I.paras, env, open, c.a);
+      const { edits, p } = I.ghost ? this.ghostList(I.ghost, env, open) : listFrom(src, I.paras, env, open, c.a);
       return this.listCommit(I.f, edits.reverse(), [...pkgs, ...(opts.pkgs || [])], { f: I.f, p, bias: -1 });
     }
     const { L, src } = I;
@@ -920,7 +940,7 @@ export const methods = {
     if (!I.L) {
       const h = this.openFor(env, o.label, o.start);
       if (!h) return false;
-      const { edits, p } = listFrom(this.src(I.f), I.paras, env, h.open, at.c.a);
+      const { edits, p } = I.ghost ? this.ghostList(I.ghost, env, h.open) : listFrom(this.src(I.f), I.paras, env, h.open, at.c.a);
       return this.listCommit(I.f, edits.reverse(), h.pkgs, { f: I.f, p, bias: -1 });
     }
     if (!I.L.editable) return false;
@@ -1061,7 +1081,7 @@ export const methods = {
       }
       caret = { f: I.f, a: at.c.a, b: at.c.b };
     } else if (I && I.paras && preset) {
-      const { edits, p } = listFrom(this.src(I.f), I.paras, env, '', at.c.a);
+      const { edits, p } = I.ghost ? this.ghostList(I.ghost, env, '') : listFrom(this.src(I.f), I.paras, env, '', at.c.a);
       body.push(...edits);
       caret = { f: I.f, a: p, b: p, after: true };
     } else if (at && at.c && !at.c.ghost) caret = { f: at.c.f, a: at.c.a, b: at.c.b };

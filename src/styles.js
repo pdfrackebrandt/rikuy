@@ -708,7 +708,24 @@ export function titlePartEdits(src, b, part, o = {}) {
     } else return { why: 'No such part of a title.' };
     edits.push({ s: cut.s, e: cut.e, t: '' });
   }
-  return { edits: edits.filter(Boolean), p: T.make ? T.make.s : b.ws };
+  // (the caret where it stood in the words, now in the command's argument: o.at, its place in the
+  // paragraph. It was put at \maketitle, which the page drew in the middle of the title)
+  const E = edits.filter(Boolean), W = edits[0], k = o.at == null || !W ? -1 : W.t.lastIndexOf(words);
+  let p = T.make ? T.make.s : b.ws;
+  if (k >= 0) { let d = 0; for (const x of E) if (x !== W && x.e <= W.s) d += x.t.length - (x.e - x.s); p = W.s + d + k + Math.max(0, Math.min(words.length, o.at - b.ws)); }
+  return { edits: E, p };
+}
+// The date \maketitle prints where the document sets none (today's, TeX's \today) made the
+// document's own with these words (LaTeX already): the edit that writes \date{words} beside the
+// title where that stands in the body, else on a line of its own before \begin{document}, and
+// where the words start in the text after it. null where the document sets a date (one before
+// \maketitle) or has no title block in this text.
+export function autoDateEdit(src, words) {
+  const T = titleInfo(src);
+  if (!T || T.date || !T.make || !(T.title || T.author)) return null;
+  const nl = eolAt(src, 0), cmd = '\\date{', t = cmd + words + '}';
+  const L = T.title && T.title.s > T.end ? ownLineAfter(src, T.title, t, nl) : { s: lineStart(src, T.end), e: lineStart(src, T.end), t: t + nl };
+  return { edit: L, at: L.s + L.t.indexOf(cmd) + cmd.length };
 }
 // words that can stand in a command's argument: no comment, braces that close in them
 function argSafe(t) {

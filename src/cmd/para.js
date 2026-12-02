@@ -26,6 +26,8 @@ import { segOfSpan, charRange } from '../editor.js';
 
 // ---- where the caret is, once for each look at the ribbon ---------------------------------------
 // (at.memo is shared by every batch: keys of this one start with b2)
+// (the word standing in for an empty paragraph's words while its settings are made: ghostPara)
+const STAND = 'RikuyEmptyParagraphWords';
 const paraOf = (app, at) => { if (!at) return null; const m = at.memo || (at.memo = {}); if (!('b2para' in m)) m.b2para = app.paraUnits(at); return m.b2para; };
 const canAlign = (app, at) => { const p = paraOf(app, at); return !!p && !p.why; };
 const can = (app, at) => { const p = paraOf(app, at); return !!p && !p.why && !p.float; };
@@ -258,7 +260,7 @@ export const methods = {
     if (!at || !at.c) return null;
     const c = at.c, M = this.model;
     if (!M) return null;
-    if (c.ghost) return { why: 'Type the paragraph first: its settings go around its words.' };
+    if (c.ghost) return this.ghostPara(at);
     if (at.cell) return { why: 'In a table, a cell\'s alignment is its column\'s (Table Layout).' };
     const ctx = at.ctx || (at.it && at.it.dataset.ctx) || '';
     if (ctx === 'li') return { why: 'Not for one item of a list: LaTeX sets a list as a whole.', list: true };
@@ -337,6 +339,57 @@ export const methods = {
     return { f, src, units };
   },
 
+  // The empty paragraph Enter showed (a ghost, not yet in the source) is a paragraph for every
+  // paragraph setting, as Word's empty paragraph is: Center, the spacing, the indents, the borders
+  // there apply to the words typed next. Its settings are made on a copy of the text with a word
+  // standing in for the paragraph (ghostShell), kept on the ghost, and written with the first words
+  // (ghostShellInsert, src/app.js ghostInsert). They were greyed out there: "Type the paragraph first".
+  ghostPara(at) {
+    const g = this.ghost;
+    if (!g || g.tex || g.style === 'latex' || at.cell) return { why: 'Type the paragraph first: its settings go around its words.' };
+    const S = this.ghostShell(g), text = S.out.get(g.f), s = text.indexOf(STAND), e = s + STAND.length;
+    // (what is parsed: the block of the page it stands in, else its own lines; the whole text was
+    // parsed again at every look of the ribbon)
+    const B = this.model && this.model.blocks.find((x) => x.f === g.f && x.s < g.pos && g.pos < x.e), d = text.length - this.src(g.f).length;
+    const lo = B ? B.s : g.pos, hi = B ? B.e + d : Math.min(text.length, g.pos + d);
+    const U = s < 0 ? null : P.unitOf(text, s, e, lo, hi);
+    if (!U || U.inArg) return { why: 'Type the paragraph first: its settings go around its words.' };
+    return { f: g.f, src: text, ghost: g, units: [{ U, it: { align: null }, its: [{ pe: e, ve: null }], ps: s, vs: null, lo, hi, plain: U.levels.length === 1 && !U.group }] };
+  },
+  // the texts with the stand-in word where the empty paragraph's words will go, its settings round
+  // it: those given so far, or the paragraph as ghostInsert writes one (a Quote's environment too)
+  ghostShell(g) {
+    const S = g.shell;
+    if (S && [...S.base].every(([f, t]) => this.src(f) === t)) return S;
+    const src = this.src(g.f);
+    let nlB = 0; for (let k = g.pos - 1; k >= 0 && /\s/.test(src[k]); k--) if (src[k] === '\n') nlB++;
+    let nlA = 0; for (let k = g.pos; k < src.length && /\s/.test(src[k]); k++) if (src[k] === '\n') nlA++;
+    const pre = g.pos === 0 ? '' : '\n'.repeat(Math.max(0, (g.line ? 1 : 2) - nlB)), post = g.pos >= src.length ? '' : '\n'.repeat(Math.max(0, 2 - nlA));
+    const env = g.style && g.style !== 'latex' ? g.style.replace(/^env:/, '') : '';
+    const t = pre + (env ? '\\begin{' + env + '}\n' : '') + STAND + (env ? '\n\\end{' + env + '}' : '') + post;
+    return { base: new Map([[g.f, src]]), out: new Map([[g.f, src.slice(0, g.pos) + t + src.slice(g.pos)]]) };
+  },
+  // The first words typed or put in such an empty paragraph: the settings' texts with the words in
+  // the stand-in's place, and extra (a paste's packages, edits of the texts as they are) moved
+  // through them. true where written.
+  ghostShellInsert(g, tex, extra = [], back = 0) {
+    const S = g.shell;
+    if (!S || ![...S.base].every(([f, t]) => this.src(f) === t)) return false;
+    const all = [];
+    let caret = null;
+    for (const [f, base] of S.base) {
+      let out = S.out.get(f), k = out.indexOf(STAND);
+      if (k >= 0) out = out.slice(0, k) + tex + out.slice(k + STAND.length);
+      const ed = diffEdits(base, out), ex = extra.filter((x) => x.f === f).map((x) => ({ s: mapPos(ed, x.s, 1), e: mapPos(ed, x.e, 1), t: x.t }));
+      if (k >= 0) { k += tex.length - back; for (const x of ex) if (x.s <= k) k += x.t.length - (x.e - x.s); caret = { f, p: k, bias: -1 }; }
+      for (const x of diffEdits(base, applyEdits(out, ex))) all.push({ f, ...x });
+    }
+    for (const x of extra) if (!S.base.has(x.f)) all.push(x);
+    this.removeGhost();
+    this.commit(all, caret, 'type');
+    return true;
+  },
+
   // The edits of every unit made one after another on the text, each unit read again in the text
   // the ones before it left (an environment one of them split or joined is the one the next sees),
   // then everything as one step of history, the caret and the selection mapped through each edit.
@@ -347,6 +400,9 @@ export const methods = {
   // (the dialog had the focus).
   paraRun(p, ops, fileOps = [], kind = 'para', caret0 = null) {
     const texts = new Map(), get = (f) => (texts.has(f) ? texts.get(f) : this.src(f));
+    // (an empty paragraph's settings, made on its texts with the stand-in word: ghostPara)
+    const G = p && p.ghost ? this.ghostShell(p.ghost) : null;
+    if (G) for (const [f, t] of G.out) texts.set(f, t);
     const c = caret0 || this.caretNow(), car = c && !c.ghost ? { f: c.f, a: c.a, b: c.collapsed ? c.a : c.b, one: !!c.collapsed } : null;
     const wrote = [];
     const pf = p && !p.why && !p.float ? p.f : null;
@@ -382,6 +438,15 @@ export const methods = {
     // (the packages what was written needs, in the main file's text)
     const need = this.paraNeeds(wrote.join('\n'), get(this.main));
     if (need.length && !step(this.main, need.map(({ s, e, t }) => ({ s, e, t })))) return false;
+    if (G) {
+      // (kept on the empty paragraph, to be written with its words; its look follows the alignment)
+      const base = new Map(G.base);
+      for (const f of texts.keys()) if (!base.has(f)) base.set(f, this.src(f));
+      p.ghost.shell = { base, out: texts };
+      this.ghostShellLook(p.ghost);
+      this.ribbonSoon();
+      return true;
+    }
     const all = [];
     for (const [f, t] of texts) for (const x of diffEdits(this.src(f), t)) all.push({ f, ...x });
     if (!all.length) return false;
@@ -390,6 +455,14 @@ export const methods = {
     this.commit(all, caret, kind);
     this.closeGroup();
     return true;
+  },
+
+  // the empty paragraph drawn as its settings would set its words: its alignment (the caret where
+  // the first letter will stand)
+  ghostShellLook(g) {
+    const p = g && g.el && g.el.isConnected ? this.ghostPara({ c: { ghost: true } }) : null;
+    const v = p && !p.why ? P.alignOf(p.src, p.units[0].U, null).v : null;
+    g.el.style.textAlign = v === 'center' ? 'center' : v === 'right' ? 'right' : '';
   },
 
   // The packages what is written needs, in the main file, in the same commit: changepage for

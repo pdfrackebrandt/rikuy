@@ -59,7 +59,7 @@ try:
         check('project named after zip', page.evaluate('window.rikuy.name') == 'project', page.evaluate('window.rikuy.name'))
         check('included file rendered', page.evaluate('[...document.querySelectorAll("#pages span.t")].some(s => s.textContent.includes("lives in an included file"))'))
         check('figure image displayed', page.evaluate('!!document.querySelector(".a-img img")'))
-        check('citation from bib in zip', page.evaluate('[...document.querySelectorAll(".a-cite")].some(e => e.textContent === "Smith (2020)")'), page.evaluate('[...document.querySelectorAll(".a-cite")].map(e=>e.textContent)'))
+        check('citation from bib in zip', page.evaluate('[...document.querySelectorAll(".a-cite")].some(e => e.textContent === "Smith [2020]")'), page.evaluate('[...document.querySelectorAll(".a-cite")].map(e=>e.textContent)'))
         check('figure ref resolves', page.evaluate('[...document.querySelectorAll(".a-ref")].some(e => e.textContent === "1")'))
         # edit inside included file
         click_text(page, 'lives in an included file', 6)
@@ -214,7 +214,8 @@ try:
         page.click('#b-new')
         page.wait_for_function("() => window.rikuy.name.startsWith('Untitled')", timeout=5000)
         settle(page, 400)
-        check('New document opens a blank article', page.evaluate("() => window.rikuy.files.get('main.tex')") == '\\documentclass{article}\n\\usepackage{amsmath}\n\n\\begin{document}\n\n\\end{document}\n')
+        # (its paper said, letter for this browser's en-US, with graphicx: file.py r6_paper)
+        check('New document opens a blank article', page.evaluate("() => window.rikuy.files.get('main.tex')") == '\\documentclass[letterpaper]{article}\n\\usepackage{amsmath}\n\\usepackage{graphicx}\n\n\\begin{document}\n\n\\end{document}\n')
         kept = page.evaluate('async (n) => (await window.rikuy.allSnaps()).some((v) => v.name === n)', before)
         check('and the document before it stays under Versions', kept, before)
         page.click('#pages .page')
