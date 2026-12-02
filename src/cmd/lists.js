@@ -257,12 +257,23 @@ export const methods = {
       if (X.f !== A.B.f || X.s < A.B.s || X.e > Z.B.e) continue;
       const item = X.items[0];
       let p = item && this.plainPara(X, item.el);
-      // (in one block, a paragraph of an abstract, a definition, a proof or a quote: the one the
-      // caret is in, as "- " typed there finds it. Word bullets a paragraph wherever it stands;
-      // the buttons were greyed there, the sample's first caret, in its abstract, among them)
+      // (in one block, the paragraphs of an abstract, a definition, a proof or a quote the caret
+      // or the selection is in, as "- " typed there finds one. Word bullets a paragraph wherever it
+      // stands; the buttons were greyed there, the sample's first caret, in its abstract, among
+      // them. Each paragraph from the selection's start to its end, or none where one of them is
+      // not plain words)
       if (!p && A.B === Z.B && c && c.f === X.f) {
-        const e1 = envPara(this, X, c.a), e2 = c.b !== c.a ? envPara(this, X, c.b) : e1;
-        if (e1 && e2 && e1.s === e2.s) p = e1;
+        const t = this.src(X.f), end = Math.max(c.a, c.b), all = [];
+        for (let q = envPara(this, X, Math.min(c.a, c.b)); q;) {
+          all.push(q);
+          let n = q.e;
+          while (n < t.length && /\s/.test(t[n])) n++;
+          if (n > end) break;
+          const nx = envPara(this, X, n);
+          if (!nx || nx.s <= q.s) { all.length = 0; break; }
+          q = nx;
+        }
+        if (all.length) { paras.push(...all); continue; }
       }
       if (!p) return null;
       paras.push(p);

@@ -28,7 +28,7 @@ space at once, an autocorrected dash, an IME's composition).
 RIKUY_DIST names another dist/."""
 import os, sys, base64, io, re, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from browser import settle, until, open_page, check, results, src, load_doc, click_text, select_text, roundtrip
+from browser import settle, until, open_page, check, results, src, load_doc, click_text, select_text, roundtrip, place
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -159,6 +159,12 @@ def toggles(page):
         st = (state(page, 'bullets'), state(page, 'numbering'))
         check('Bulleted list and Numbered list can be pressed in ' + where, st[0][0] is True and st[1][0] is True, st)
         roundtrip(page, doc, at, 'bullets', want, label='Bulleted list on ' + where)
+    # both paragraphs of an abstract selected: both items, as Word bullets every paragraph selected
+    two = WRAP('\\begin{abstract}\nFirst words.\n\nSecond words.\n\\end{abstract}')
+    load_doc(page, two); place(page, ('First', 'Second'))
+    st = state(page, 'bullets')
+    check('Bulleted list can be pressed with two paragraphs of an abstract selected', st[0] is True, st)
+    roundtrip(page, two, ('First', 'Second'), 'bullets', WRAP('\\begin{abstract}\n\\begin{itemize}\n  \\item First words.\n\n  \\item Second words.\n\\end{itemize}\n\\end{abstract}'), label='Bulleted list on two paragraphs of an abstract')
     # a nested item made a paragraph of the item above, and back (PLAN task 29's labelled item too)
     load_doc(page, WRAP('\\begin{itemize}\n  \\item One\n    \\begin{itemize}\n      \\item Two\n      \\item Three\n    \\end{itemize}\n\\end{itemize}')); click_text(page, 'Two', 1)
     run(page, 'bullets')
