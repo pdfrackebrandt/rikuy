@@ -990,6 +990,9 @@ tr.lt-rh, tr.lt-rf { display: none; } tr.lt-show { display: table-row; }
 /* a live figure whose frame did not load (src/widget.js SHELL_WAIT): its picture instead */
 .w-live.w-stalled .wfb { visibility: visible; }
 .wbox.w-stalled iframe { visibility: hidden; }
+/* and while its frame loads (src/widget.js): the picture, then the figure once it runs */
+.w-live.w-wait .wfb { visibility: visible; }
+.wbox.w-wait iframe { visibility: hidden; }
 .w-live.gated { aspect-ratio: auto; }
 .w-live.gated > img { display: block; width: 100%; height: auto; }
 .w-live.gated.img-missing { display: flex; width: 100%; aspect-ratio: 16 / 10; }

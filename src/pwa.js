@@ -8,6 +8,7 @@
 // <meta name="rikuy-app"> (rikuy.html, wrapped by a host, as the artifact host and the test
 // servers do) never starts it either.
 
+import { warmShell } from './widget.js';
 export const APP = { on: false, v: '', tree: '', reg: null, updating: false };
 
 export function appInit() {
@@ -297,6 +298,10 @@ export async function keepOffline(app) {
     keep.textContent = 'Compiling this document once…';
     const plan = new Set(res.plan || []);
     const doc = await app.compileForOffline();
+    // (and last, the live figures' own document, which only the browser's HTTP cache keeps: the
+    // 100 MB fetched above pushed it out, and offline the figures had nothing to run in)
+    keep.textContent = 'Keeping live figures…';
+    await warmShell();
     app.offlineKept = { packs: res.packs, total: res.total, doc };
     app.offlineExtra = doc ? [...new Set(doc.read.filter(([n]) => !plan.has(n)).map(([, f, first]) => f + ' (the pack from ' + first + ')'))] : null;
     if (APP.tree) { app.prefs.offlineTree = APP.tree; app.savePrefs(); }

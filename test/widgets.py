@@ -244,6 +244,10 @@ try:
         settle(page, 200)
         ran = run_widgets(page, 1)
         check('one click runs it, and it posts its height', ran, page.evaluate("[...window.rikuy.widgets.heights]"))
+        # (running, the figure takes the picture's place: the picture hidden, the frame shown)
+        sw = page.evaluate("""() => { const fb = document.querySelector('.w-live .wfb'), fr = document.querySelector('#wlayer iframe');
+          return { picture: fb ? getComputedStyle(fb).visibility : 'none', frame: fr ? getComputedStyle(fr).visibility : null }; }""")
+        check('once it runs, the frame shows and its picture does not', sw['frame'] == 'visible' and sw['picture'] in ('hidden', 'none'), sw)
         info = page.evaluate("""async () => { const f = document.querySelector('#wlayer iframe'); if (!f) return null;
           const shell = /\\/widget-[0-9a-f]{16}$/.test(f.src);
           return { sandbox: f.getAttribute('sandbox'), inPages: !!f.closest('#pages'), srcdoc: f.hasAttribute('srcdoc'), src: f.src, shell,
@@ -495,6 +499,12 @@ try:
           const b = new Blob([Uint8Array.from(atob(png), (ch) => ch.charCodeAt(0))], { type: 'image/png' }); g.assetBlobs.set('figures/clt.png', b); g.assets.set('figures/clt.png', URL.createObjectURL(b));
           g.main = 'main.tex'; g.forceRender = true; g.rebuild(); }""",
                       [MAIN, STY, CLT, base64.b64encode(PNG).decode()])
+        # its picture at once, not a blank box until the wait is over (offline, the sample's graph was
+        # blank for 8 s), the frame hidden until its figure runs
+        settle(page, 300)
+        st0 = page.evaluate("""() => { const fb = document.querySelector('.w-live .wfb'), fr = document.querySelector('#wlayer iframe');
+          return { picture: fb ? getComputedStyle(fb).visibility : null, frame: fr ? getComputedStyle(fr).visibility : null }; }""")
+        check('L1: a live figure whose frame has not loaded yet shows its picture at once, the frame hidden', st0 == {'picture': 'visible', 'frame': 'hidden'}, st0)
         # (the time is under test: a live figure whose frame never answers is called stalled after its
         # wait, SHELL_WAIT in src/widget.js, and shows its picture)
         page.wait_for_timeout(9500)

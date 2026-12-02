@@ -56,6 +56,28 @@ const shells = new WeakMap();
 // of the shell gone) is told to the page (WidgetLayer: the figure's picture and a note instead)
 const asked = new WeakSet();
 export const SHELL_WAIT = 8000;
+// The widget document loaded once by a frame of its own, as a live figure's frame loads it, so the
+// browser's HTTP cache, the only place that keeps it (no service worker sees a sandboxed frame's
+// requests), has it as its newest entry. Make available offline does this last (src/pwa.js): the
+// TeX packs and pandoc it fetched before, over 100 MB, pushed the figure's page out of that cache,
+// and offline the live figures then had no document to run in.
+export function warmShell() {
+  if (!SHELL || typeof document === 'undefined') return Promise.resolve(false);
+  return new Promise((done) => {
+    const fr = document.createElement('iframe');
+    fr.setAttribute('sandbox', 'allow-scripts');
+    fr.setAttribute('referrerpolicy', 'no-referrer');
+    fr.setAttribute('aria-hidden', 'true');
+    fr.tabIndex = -1;
+    fr.hidden = true;
+    let t = 0;
+    const end = (ok) => { clearTimeout(t); fr.remove(); done(ok); };
+    t = setTimeout(() => end(false), 15000);
+    fr.addEventListener('load', () => end(true));
+    fr.src = new URL(SHELL, location.href).href;
+    document.body.appendChild(fr);
+  });
+}
 let shellsHeard = false;
 function answerShell(e) {
   if (!e.data || e.data.rikuy !== 'shell' || !e.source) return;
@@ -329,6 +351,7 @@ export class WidgetLayer {
       F.ph = ph;
       // (a box drawn again keeps showing the picture of a figure whose frame did not load)
       if (F.box.classList.contains('w-stalled') !== ph.classList.contains('w-stalled')) ph.classList.toggle('w-stalled', F.box.classList.contains('w-stalled'));
+      if (F.box.classList.contains('w-wait') !== ph.classList.contains('w-wait')) ph.classList.toggle('w-wait', F.box.classList.contains('w-wait'));
       F.box.classList.toggle('sel', ph.classList.contains('sel'));
       const r = ph.getBoundingClientRect();
       if (!r.width || !r.height) { F.box.hidden = true; continue; }
@@ -379,7 +402,13 @@ export class WidgetLayer {
     // says why (and runs it after all if the shell comes late)
     if (SHELL) {
       const stall = (on) => { F.box.classList.toggle('w-stalled', on); if (F.ph) F.ph.classList.toggle('w-stalled', on); };
-      fr.addEventListener('rikuy-shell', () => stall(false));
+      // (its picture at once, the frame taking its place once the figure runs: its first word, or
+      // a moment after its document asked for it; a frame still loading showed a blank box, and
+      // offline, its document gone from the browser's cache, for the whole wait)
+      const wait = (on) => { F.box.classList.toggle('w-wait', on); if (F.ph) F.ph.classList.toggle('w-wait', on); };
+      wait(true);
+      F.ready = () => { clearTimeout(F.readyT); wait(false); };
+      fr.addEventListener('rikuy-shell', () => { stall(false); clearTimeout(F.readyT); F.readyT = setTimeout(F.ready, 800); });
       setTimeout(() => { if (fr.isConnected && !asked.has(fr)) { stall(true); if (this.host.stalled) this.host.stalled(F); } }, SHELL_WAIT);
     }
     return F;
@@ -409,6 +438,8 @@ export class WidgetLayer {
     let F = null;
     for (const x of this.frames.values()) if (x.frame && x.frame.contentWindow === e.source) { F = x; break; }
     if (!F) return;
+    // (a word from the figure: it runs, and takes its picture's place)
+    if (F.ready) F.ready();
     if (d.rikuy === 'fonts') { F.fonts = (F.fonts || 0) + 1; if (F.fonts <= 4) sendFaces(e.source, darkPage(), this.host.scale()); return; }
     if (d.rikuy === 'touch') {
       F.box.classList.add('wtouch');

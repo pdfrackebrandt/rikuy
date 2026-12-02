@@ -542,9 +542,17 @@ def main():
             page.goto(URL)
             ready(page)
             wait_sw(page)
+            n0 = len(srv.hits)
             page.click('#b-offline')
             page.wait_for_function('document.getElementById("b-offline").textContent === "Available offline"', timeout=600000)
             print('kept for offline:', page.inner_text('#toast'), page.evaluate('window.rikuy.offlineKept'))
+            # the live figures' document, which only the browser's HTTP cache keeps, read again after
+            # the packs and pandoc (over 100 MB through that cache): offline, the sample's graph found
+            # it gone and stayed blank, then showed its picture after 8 s
+            hits = srv.hits[n0:]
+            wi = [i for i, h in enumerate(hits) if re.match(r'^/widget-[0-9a-f]{16}$', h)]
+            big = [i for i, h in enumerate(hits) if h.startswith('/tex/') or h.startswith('/word/')]
+            check('Make available offline reads the live figures\' document last, after the packs and pandoc', bool(wi) and (not big or wi[-1] > big[-1]), (wi[-1:] if wi else None, big[-1:] if big else None, len(hits)))
             # the folders src/pwa.js lists are meant to cover a typical paper; the sample is one
             extra = page.evaluate('window.rikuy.offlineExtra')
             doc = page.evaluate('window.rikuy.offlineKept.doc')
