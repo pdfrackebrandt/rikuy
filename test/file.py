@@ -53,6 +53,9 @@ def new_docs(page):
     ev(page, '(t) => window.rikuy.runCommand("new-template", t)', 'article'); settle(page, 900)
     page.keyboard.type('My paper'); settle(page, 300)
     check('a new template\'s first words (Title) are selected: what is typed replaces them', '\\title{My paper}\n' in src(page), src(page)[:120])
+    # (where the one before went: File, Recent lists it, where a Word user looks; Review, Versions it said)
+    check('a new document says the one you had is in File, Recent', ev(page, '() => document.getElementById("toast").textContent') == 'A new document. The one you had is in File, Recent.',
+          ev(page, '() => document.getElementById("toast").textContent'))
     for tid in ('article', 'report', 'book', 'letter', 'scrartcl', 'beamer', 'exam', 'cv'):
         ev(page, '(t) => window.rikuy.runCommand("new-template", t)', tid); settle(page, 900)
         s = src(page)

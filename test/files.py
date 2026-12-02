@@ -740,7 +740,9 @@ try:
         names = sorted(page.evaluate('[...window.rikuy.files.keys(), ...window.rikuy.extra.keys()]'))
         check('no name from a zip leaves the project', names == ['abs/inside.tex', 'escape.tex', 'main.tex', 'win/path.tex'], names)
         check('and the user is told what was left out', 'Left out 1 file' in page.inner_text('#toast'), page.inner_text('#toast')[:160])
-        check('and where the project open before is kept', 'proj is kept under Review, Versions.' in page.inner_text('#toast'), page.inner_text('#toast')[:200])
+        # (in File, Recent, where a Word user looks for it, in a sentence of its own: "proj is kept under
+        # Review, Versions" began a sentence with a small letter and sent them to Review)
+        check('and where the project open before is kept', 'The document you had, proj, is in File, Recent.' in page.inner_text('#toast'), page.inner_text('#toast')[:200])
         print('errors:', errors[:5])
         check('no page errors', not errors, errors[:5])
         browser.close()

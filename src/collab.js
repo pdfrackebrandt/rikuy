@@ -228,7 +228,7 @@ export const collab = {
     // from a link, so it compiles restricted until they allow more)
     // (a guest's record kept under this name, from an earlier link, would make them a guest of
     // that sender in this document at the next start)
-    if (o.own) { kvDel('share:' + this.name + '|' + this.main).catch(() => {}); this.toast(apart ? 'The document from the link is open as a project of its own, ' + name + ': this browser keeps a document under that name, which stays as it was.' : 'The document from the link is open. The one you had is under Review, Versions.', 9000); return; }
+    if (o.own) { kvDel('share:' + this.name + '|' + this.main).catch(() => {}); this.toast(apart ? 'The document from the link is open as a project of its own, ' + name + ': this browser keeps a document under that name, which stays as it was.' : 'The document from the link is open. The one you had is in File, Recent.', 9000); return; }
     if (o.role === 'back') {
       this.toast(by + "'s copy is open" + (apart ? ' as a project of its own, ' + name + ', beside yours' : '') + '. This browser does not have the version you shared, so their edits cannot be marked; your earlier text is under Review, Versions.', 10000);
       return;

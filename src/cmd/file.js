@@ -72,7 +72,7 @@ register(
     synonyms: ['Save a copy', 'Download', 'Export LaTeX'], when: always, run: (app) => app.runCommand('download-latex') },
   { id: 'open', name: 'Open', el: 'b-open', static: true, place: 'bar', title: 'Open .tex, .bib, images, an Overleaf .zip or a Word .docx (Ctrl+O)', keysElsewhere: ['Ctrl+O'], keys: ['Ctrl+F12', 'Ctrl+Alt+F2'], keyScope: 'app', synonyms: ['Open a file', 'Import'], when: always, run: () => $('#fileinput').click() },
   { id: 'share', name: 'Share', el: 'b-share', static: true, place: 'bar', title: 'Share a link anyone can open and type in, or send a copy to Overleaf', synonyms: ['Share link', 'Overleaf'], when: always, run: (app) => app.openSharePanel() },
-  { id: 'new-document', name: 'New document', el: 'b-new', static: true, place: 'status', title: 'New document: a blank article; this one stays under Review, Versions', synonyms: ['New', 'Blank document'], when: always, run: (app) => app.newDocument() },
+  { id: 'new-document', name: 'New document', el: 'b-new', static: true, place: 'status', title: 'New document: a blank article; this one stays in File, Recent', synonyms: ['New', 'Blank document'], when: always, run: (app) => app.newDocument() },
   { id: 'load-sample', name: 'Load the sample', el: 'b-sample', static: true, place: 'status', title: 'Load the sample: the document Rikuy opens with, in place of this one (it asks first)', synonyms: ['Sample document', 'Example'], when: always, run: (app) => app.resetToSample() },
 
   // ---- File ▸ New
@@ -301,7 +301,7 @@ export const methods = {
   },
 
   // ---- New -----------------------------------------------------------------------------------
-  // a new project of this text (the open one stays under Review, Versions), named base, base 2, ...
+  // a new project of this text (the open one stays in File, Recent), named base, base 2, ...
   async newFromText(text, base, label) {
     await this.snapshot('Before starting a new document', { force: !this.lastSig });
     await this.stashBinary();
@@ -312,7 +312,7 @@ export const methods = {
     this.loadProject(new Map([['main.tex', text]]), 'main.tex', name, label);
     if (this.view && this.view !== 'page') this.setView('page');
     if (this.ghost && this.ghost.sticky) this.caretToGhost();
-    this.toast('A new document. The one you had is under Review, Versions.', 5000);
+    this.toast('A new document. The one you had is in File, Recent.', 5000);
     return true;
   },
   async newFromTemplate(id) {

@@ -73,7 +73,7 @@ const WHATS_NEW = [
 ];
 
 export const methods = {
-  // the tour: a new document beside the others (the open one stays under Review, Versions)
+  // the tour: a new document beside the others (the open one stays in File, Recent)
   async openTour() {
     await this.snapshot('Before opening Learn Rikuy', { force: !this.lastSig });
     await this.stashBinary();
@@ -86,7 +86,7 @@ export const methods = {
     this.assetBlobs.set('figures/wave.pdf', new Blob([tourPdf()], { type: 'application/pdf' }));
     this.loadProject(new Map([['main.tex', tourTex(!!command('insert-interactive-graph'))], ['rikuy.sty', TOUR_STY], ['widgets/wave.html', TOUR_WIDGET]]), 'main.tex', name, 'Learn Rikuy', true);
     if (this.view && this.view !== 'page') this.setView('page');
-    this.toast('Learn Rikuy: a document of your own to try things in. The one you had is under Review, Versions.', 6000);
+    this.toast('Learn Rikuy: a document of your own to try things in. The one you had is in File, Recent.', 6000);
     return true;
   },
 

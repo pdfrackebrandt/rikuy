@@ -786,7 +786,7 @@ def links(p):
         hist: r.hist.length, snaps: (await r.allSnaps()).map((x) => x.name), shell: document.getElementById('pdf-shell').checked, toast: document.getElementById('toast').hidden }; }''')
     check('a #tex= link opens its LaTeX as a document of one file, main.tex', src(page) == hostile and s['name'] == 'main.tex' and s['main'] == 'main.tex' and s['files'] == ['main.tex'] and s['hist'] == 0, (s['name'], s['files']))
     check('as one\'s own: no guest bar, nobody to send it back to', s['guest'] is False and s['bar'] is True, s)
-    check('and the page says that a link\'s document is open and where the one before went', toast(page) == 'The document from the link is open. The one you had is under Review, Versions.', toast(page))
+    check('and the page says that a link\'s document is open and where the one before went', toast(page) == 'The document from the link is open. The one you had is in File, Recent.', toast(page))
     check('marked as from a link, so it compiles with restricted shell escape until allowed', s['mark'] == ['', False, 'link'] and s['shell'] is False, s['mark'])
     check('markup in it is text on the page: no element, no script run', s['hit'] is None and s['els'] == 0 and '<img src=x onerror=' in s['text'] and '<script>' in s['text'], s['text'][:120])
     check('nothing is compiled by opening it, and the address loses the document', s['compiling'] is False and s['pdf'] is False and s['href'] == HOME, s['href'])

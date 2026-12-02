@@ -7908,7 +7908,7 @@ class App {
         }
       } catch (e) { gitNote = ' Its .git folder could not be read: ' + e.message + '.'; }
     }
-    this.toast('Opened ' + this.main + (texts.size > 1 ? ' and ' + (texts.size - 1) + ' more file' + (texts.size > 2 ? 's' : '') : '') + '.' + renamed + (missing.length ? ' Not found: ' + missing.join(', ') + '.' : '') + gitNote + (prev && prev !== this.name ? ' ' + prev + ' is kept under Review, Versions.' : '') + skipNote, skipNote ? 10000 : 7000);
+    this.toast('Opened ' + this.main + (texts.size > 1 ? ' and ' + (texts.size - 1) + ' more file' + (texts.size > 2 ? 's' : '') : '') + '.' + renamed + (missing.length ? ' Not found: ' + missing.join(', ') + '.' : '') + gitNote + (prev && prev !== this.name ? ' The document you had, ' + prev + ', is in File, Recent.' : '') + skipNote, skipNote ? 10000 : 7000);
   }
 
   // Where a block of its own (a picture, a table) goes: after the paragraph, list or table the
@@ -8373,7 +8373,7 @@ class App {
     out = out.replace(/[\s.]+$/, '').replace(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?=\.|$)/i, '$1_');
     return out || 'paper';
   }
-  // a blank article to type into; the open project stays under Review, Versions
+  // a blank article to type into; the open project stays in File, Recent (and Review, Versions)
   async newDocument() {
     await this.snapshot('Before starting a new document', { force: !this.lastSig });
     await this.stashBinary();
@@ -8385,7 +8385,7 @@ class App {
     // ready to type: the button kept the focus, so the first words went nowhere and a space
     // pressed it again
     if (this.ghost && this.ghost.sticky) this.caretToGhost();
-    this.toast('A new document. The one you had is under Review, Versions.', 5000);
+    this.toast('A new document. The one you had is in File, Recent.', 5000);
   }
 
   async doReset() {
