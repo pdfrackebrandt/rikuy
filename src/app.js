@@ -1251,14 +1251,17 @@ class App {
     this.ribbonSoon();
   }
 
-  // the words beside the document's name: Saved once this browser has the edit, Not saved while it waits
+  // the words beside the document's name: Saved once this browser has the edit, Saving… while it
+  // waits, Not saved where it could not keep it
   noteSaveState(kept) {
     const el = $('#savestate');
     if (!el) return;
     el.hidden = false;
     // (each written where it changed: the same words written at every keystroke were the title
     // bar's text laid out and painted again)
-    const t = kept === false || this.unsaved ? 'Not saved' : 'Saved';
+    // (Saving… while an edit waits its turn, as Word's AutoSave says: "Not saved" at every keystroke
+    // read as a failure; it is said only where this browser could not keep the text)
+    const t = kept === false ? 'Not saved' : this.unsaved ? 'Saving…' : 'Saved';
     const ti = kept === false ? 'This browser could not keep it: File, Save a copy, or a Download, keeps a copy' : this.unsaved ? 'Being kept in this browser' : 'Saved in this browser: it is here at your next visit';
     if (el.textContent !== t) el.textContent = t;
     if (el.title !== ti) el.title = ti;

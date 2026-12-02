@@ -130,7 +130,9 @@ button { font: inherit; color: inherit; }
 .mark { font-family: var(--font-doc); font-style: italic; font-size: 18px; letter-spacing: .01em; color: var(--bar-ink); }
 /* the document's name, centred, with whether this browser has the latest edit */
 .docname { display: block; min-width: 0; max-width: 100%; color: var(--bar-ink); font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.savestate { flex: none; color: var(--bar-mute); font-size: 12px; font-weight: 400; white-space: nowrap; }
+/* (as wide as its longest words, so Saving…, Saved and Not saved, changed at every edit, never move
+   the search box beside them) */
+.savestate { flex: none; color: var(--bar-mute); font-size: 12px; font-weight: 400; white-space: nowrap; min-width: 6em; }
 .savestate::before { content: "\2014\00a0"; }
 /* the bar's buttons: one size, the ribbon's names (12 px, regular) and its 16 px icons */
 #bar .btn { height: 28px; padding: 0 8px; gap: 6px; border-radius: 4px; font-size: 12px; font-weight: 400; line-height: 16px; }
