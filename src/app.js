@@ -806,6 +806,9 @@ class App {
     if (zv.textContent !== zt) zv.textContent = zt;
     // (its name stays "Fit width", what a press does; the zoom it shows is its description)
     if (zv.getAttribute('aria-description') !== 'Zoom: ' + zt) zv.setAttribute('aria-description', 'Zoom: ' + zt);
+    // (and the status bar's, from the same number: written by the zoom commands alone, it still
+    // said 62 % beside the bar's 97 % after a phone was turned or a pane narrowed the page)
+    if (this.zoomShow) this.zoomShow();
     // with the text block as wide as the screen, the view starts at the text, not at the margin
     if (this.textFit && changed) requestAnimationFrame(() => { if (this.textFit) this.desk.scrollLeft = Math.max(0, P.ml * px - 6); });
     else if (web && changed) requestAnimationFrame(() => { if (!this.textFit) this.desk.scrollLeft = 0; });

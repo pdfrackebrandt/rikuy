@@ -767,9 +767,11 @@ def place_relayout(page, w):
     vp = page.viewport_size
     page.set_viewport_size({'width': vp['height'], 'height': vp['width']}); settle(page, 700, full=True)
     land = page.evaluate(SEEN)
+    zooms = page.evaluate("[document.getElementById('zoomv').textContent, document.getElementById('st-zoomv').textContent]")
     page.set_viewport_size(vp); settle(page, 700, full=True)
     back = page.evaluate(SEEN)
     check(f'turned to landscape and back, the section read stays in the window ({w})', land[0] and back[0], (land, back))
+    check(f'turned to landscape, the status bar\'s zoom says the bar\'s ({w})', zooms[0] == zooms[1], zooms)
 
 
 def verify_lows(page, w):
