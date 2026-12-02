@@ -741,6 +741,9 @@ class App {
     this.files = new Map(Object.entries(SAMPLE));
     this.main = 'main.tex';
     this.name = 'Editing in Print';
+    // (one id for the sample whenever it is loaded: a document is its id, and every load of the
+    // untouched sample listed itself in File, Recent as another "Editing in Print")
+    this.pid = 'sample'; this.pidMap = this.files; this.nameT = 0;
     this.assets.clear();
     this.assetBlobs.clear();
     this.extra.clear();
@@ -7442,6 +7445,8 @@ class App {
     for (const u of this.assets.values()) URL.revokeObjectURL(u);
     this.assets.clear(); this.assetBlobs.clear();
     this.files = texts; this.orig = orig; this.extra = extra;
+    // (a pull or a branch is the same document: its id stays; a clone, origin set, is a new one)
+    if (!origin) this.pidMap = this.files;
     for (const [n, b] of blobs) this.addAsset(n, b);
     this.main = main;
     // a cloned repository is someone else's content: its shell escape is restricted until the

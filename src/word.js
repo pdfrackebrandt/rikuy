@@ -311,7 +311,8 @@ export const word = {
       if (this.base) { await this.snapshot('Before opening a Word file', { force: !this.lastSig }); await this.stashBinary(); }
       const last = (await this.allSnaps()).find((v) => v.name === data.name && v.main === data.main);
       const files = last ? await this.versionFiles(last) : null;
-      if (last && files) { await this.loadBinary(data.name, data.main); this.loadProject(new Map(files), data.main, data.name, 'Opened', true); }
+      // (that document again, under its own id: a document is its id, its name only a label)
+      if (last && files) { await this.loadBinary(data.name, data.main); this.loadProject(new Map(files), data.main, data.name, 'Opened', true); if (last.pid) { this.pid = last.pid; this.pidMap = this.files; } }
       else { this.markFromLink(who, data.name, data.main, 'word'); this.loadProject(new Map(data.files), data.main, data.name, 'As exported to Word'); }
     }
     const mine = new Map(this.files);

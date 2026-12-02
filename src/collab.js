@@ -430,6 +430,8 @@ export const collab = {
       if (this.base) { await this.snapshot('Before opening a shared document', { force: !this.lastSig }); await this.stashBinary(); }
       await this.loadBinary(snap.name, snap.main);
       this.loadProject(new Map((await this.versionFiles(last)) || baseFiles), snap.main, snap.name, 'Opened', true);
+      // (that document again, under its own id: a document is its id, its name only a label)
+      if (last.pid) { this.pid = last.pid; this.pidMap = this.files; }
     }
     const mine = new Map(this.files);
     // (changes of your own waiting: kept, theirs come beside them, never into the base)

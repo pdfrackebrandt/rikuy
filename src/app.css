@@ -134,7 +134,7 @@ button { font: inherit; color: inherit; }
 .docname[role=button] { cursor: pointer; padding: 0 6px; border-radius: 4px; line-height: 24px; }
 /* (a target of 24 px, 44 px to a finger: UI-PRINCIPLES) */
 @media (pointer: coarse) { .docname[role=button] { line-height: 44px; } }
-.docname[role=button]:hover { background: var(--bar-hover); }
+@media (hover: hover) { .docname[role=button]:hover { background: var(--bar-hover); } }
 .docname[role=button]:focus-visible { outline: 2px solid var(--bar-ink); outline-offset: 0; }
 .savestate { flex: none; color: var(--bar-mute); font-size: 12px; font-weight: 400; white-space: nowrap; }
 .savestate::before { content: "\2014\00a0"; }
