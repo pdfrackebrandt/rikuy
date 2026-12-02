@@ -269,7 +269,7 @@ def sources(page):
     check('Add New Source on a document with none: natbib, plainnat, \\bibliography{refs} and the citation, one step',
           t == D('Words to\\cite{knuth1984texbook} cite.\n\\bibliographystyle{plainnat}\n\\bibliography{refs}', '\\usepackage{natbib}\n') and hist(page) == h0 + 1, t)
     check('refs.bib made with the entry, its & escaped', b == '@book{knuth1984texbook,\n  author    = {Knuth, Donald},\n  title     = {The TeXbook \\& co},\n  year      = 1984,\n  publisher = {Addison-Wesley}\n}\n', b)
-    check('the page draws the citation and the reference list from it', texts(page, '.a-cite') == ['Knuth (1984)'] and any('The TeXbook & co' in x for x in texts(page, '.it.ref')), (texts(page, '.a-cite'), texts(page, '.it.ref')))
+    check('the page draws the citation and the reference list from it', texts(page, '.a-cite') == ['Knuth [1984]'] and any('The TeXbook & co' in x for x in texts(page, '.it.ref')), (texts(page, '.a-cite'), texts(page, '.it.ref')))
     page.evaluate('rikuy.undo()'); settle(page, 200)
     check('one undo: the text as it was and no refs.bib', src(page) == doc and not page.evaluate('rikuy.files.has("refs.bib")'))
     # the form, by its fields
@@ -1203,7 +1203,29 @@ def r5_fnpct(page):
         check('R5: and TeX\'s PDF (%s) prints %s' % (eng, want), c['ok'] and flat.startswith(want), flat[:40])
 
 
-SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2, 'r5_fnpct': r5_fnpct}
+def r6_natbib(page):
+    """(round 6, a new paper's citation against its PDF) natbib's brackets and the mark between
+    citations as TeX prints them: its own styles (plainnat, as Add New Source writes) set them
+    through \\bibliographystyle, square with commas, "Knuth [1984]", "[Knuth, 1984, Lamport, 1994]",
+    unless an option, \\setcitestyle or \\bibpunct set them first; any other style keeps natbib's
+    round ones with semicolons. The page drew round brackets for all of them, so the PDF of every
+    natbib and plainnat paper (the opening sample's too) read otherwise than the page. Where
+    dist/tex holds a TeX tree, each is compiled and TeX's text holds the page's."""
+    body = 'Words \\citep{knuth84,lamport94} and \\citet{knuth84} here.\n\n\\bibliographystyle{%s}\n\\bibliography{refs}'
+    cases = [('natbib, plainnat', '\\usepackage{natbib}\n', 'plainnat', ['[Knuth, 1984, Lamport, 1994]', 'Knuth [1984]']),
+             ('natbib[round], plainnat', '\\usepackage[round]{natbib}\n', 'plainnat', ['(Knuth, 1984; Lamport, 1994)', 'Knuth (1984)']),
+             ('\\setcitestyle{round}, plainnat', '\\usepackage{natbib}\n\\setcitestyle{round}\n', 'plainnat', ['(Knuth, 1984; Lamport, 1994)', 'Knuth (1984)']),
+             ('natbib, apalike', '\\usepackage{natbib}\n', 'apalike', ['(Knuth, 1984; Lamport, 1994)', 'Knuth (1984)'])]
+    for label, pre, bst, want in cases:
+        doc = D(body % bst, pre)
+        load_doc(page, {'main.tex': doc, 'refs.bib': BIB})
+        check('r6_natbib: ' + label + ': the page draws ' + ' and '.join(want), texts(page, '.a-cite') == want, texts(page, '.a-cite'))
+        if TEX:
+            c = compile_doc(page, doc, {'refs.bib': BIB}); T = re.sub(r'\s+', ' ', c['text'])
+            check('r6_natbib: ' + label + ': TeX prints the same', c['ok'] and all(w in T for w in want), (T[:200], c['log'][-300:]))
+
+
+SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2, 'r5_fnpct': r5_fnpct, 'r6_natbib': r6_natbib}
 
 def main():
     want = sys.argv[1:]

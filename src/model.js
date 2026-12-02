@@ -487,6 +487,30 @@ const PURE_CMDS = new Set(['textbf', 'textit', 'emph', 'texttt', 'textsc', 'text
 export const OFFSET_KEYS = new Set(['s', 'e', 'is', 'ie', 'itemS', 'itemE', 'listS', 'listE', 'cmdE', 'ps', 'pe', 'vs', 've']);
 // .bst files that number references in the order they are cited (review E6: IEEEtran and the
 // others numbered by author on the page and in Word, by citation order in the PDF)
+// The punctuation natbib's \bibstyle@<style> sets for its own styles: open, close, the mark between
+// citations, the one between an author and a year (natbib.sty)
+const NAT_BST = {
+  plainnat: ['[', ']', ',', ','], abbrvnat: ['[', ']', ',', ','], unsrtnat: ['[', ']', ',', ','], named: ['[', ']', ';', ','], agu: ['[', ']', ';', ','],
+  chicago: ['(', ')', ';', ','], copernicus: ['(', ')', ';', ','], egu: ['(', ')', ';', ','], egs: ['(', ')', ';', ','], pass: ['(', ')', ';', ','], anngeo: ['(', ')', ';', ','], nlinproc: ['(', ')', ';', ','],
+  agsm: ['(', ')', ',', ''], kluwer: ['(', ')', ',', ''], dcu: ['(', ')', ';', ';'], aa: ['(', ')', ';', '']
+};
+// natbib's options, or \setcitestyle's keywords (set: the latter, which leaves \bibliographystyle
+// no say), in their order, on its brackets and the mark between citations
+function natOptions(O, words, set) {
+  for (const w of words) {
+    const x = w.trim(), kv = /^(open|close|citesep)\s*=\s*\{?([^{}]*)\}?$/.exec(x);
+    if (x === 'round' || x === 'authoryear') { O.natOpen = '('; O.natClose = ')'; }
+    else if (x === 'square' || x === 'numbers') { O.natOpen = '['; O.natClose = ']'; }
+    else if (x === 'curly') { O.natOpen = '{'; O.natClose = '}'; }
+    else if (x === 'angle') { O.natOpen = '<'; O.natClose = '>'; }
+    if (x === 'comma' || (x === 'numbers' && !set)) O.natSep = ',';
+    else if (x === 'semicolon' || x === 'colon' || (x === 'authoryear' && !set)) O.natSep = ';';
+    if (kv) O[{ open: 'natOpen', close: 'natClose', citesep: 'natSep' }[kv[1]]] = kv[2].trim();
+    if (/^(?:numbers|super|round|square|angle|curly|comma|semicolon|colon|nobibstyle)$/.test(x)) O.natBst = false;
+    else if (!set && (x === 'authoryear' || x === 'bibstyle')) O.natBst = true;
+  }
+  if (set) O.natBst = false;
+}
 const UNSORTED_BST = new Set(['unsrt', 'unsrtnat', 'ieeetr', 'unsrt_abbrv', 'IEEEtran', 'IEEEtranN', 'IEEEtranSN', 'elsarticle-num', 'vancouver', 'naturemag', 'nature', 'achemso', 'JHEP', 'utphys', 'apsrev4-2', 'apsrev4-1', 'aipnum4-2', 'unsrturl', 'ieeetr_url', 'plainnat_unsrt', 'abbrvnat_unsrt']);
 // The first \bibliographystyle of a text that is not in a comment, a verbatim block or \iffalse
 function bibStyleIn(t) {
@@ -981,7 +1005,10 @@ class Builder {
     this.opts = {
       cls: 'article', paper: 'letter', pt: 10, margins: null, spread: 1, parskip: 0, parindent: null,
       lastpage: false, lang: 'en', citeStyle: 'numeric', natbib: false, biblatex: false, bibstyle: 'plain', numberSecs: true,
-      secnumdepth: 3, cleveref: false, twocolumn: false, titlepage: false, sort: true, aysep: ','
+      secnumdepth: 3, cleveref: false, twocolumn: false, titlepage: false, sort: true, aysep: ',',
+      // natbib's brackets and the mark between citations (NAT@open, NAT@close, NAT@sep); natBst:
+      // whether \bibliographystyle may still set them (natOptions)
+      natOpen: '(', natClose: ')', natSep: ';', natBst: true
     };
     this.included = new Set();
     // the way text runs where the builder is: 'rtl' or 'ltr'. The main language sets it (run),
@@ -1127,6 +1154,10 @@ class Builder {
     // page numbered by author and the PDF by citation order.)
     const bst = bibStyleIn(ctx.src) || filesRead(this.files, ctx.f).filter((n) => n !== ctx.f).map((n) => this.files.get(n)).filter((t) => typeof t === 'string').map((t) => bibStyleIn(t)).find(Boolean);
     if (bst) O.bibstyle = bst;
+    // (natbib's own styles set its brackets through \bibliographystyle unless an option, \setcitestyle
+    // or \bibpunct set them first: plainnat prints [2020], not (2020))
+    const NB = O.natbib && O.natBst && NAT_BST[O.bibstyle];
+    if (NB) { O.natOpen = NB[0]; O.natClose = NB[1]; O.natSep = NB[2]; O.aysep = NB[3]; }
     if (UNSORTED_BST.has(O.bibstyle) || (O.biblatex && O.bibUnsorted)) O.sort = false;
     if (O.natbib && ['plain', 'unsrt', 'abbrv', 'alpha', 'ieeetr', 'siam', 'acm', 'amsplain', 'unsrtnat_num'].includes(O.bibstyle) && !O.forceAY) O.citeStyle = O.forceNumeric ? 'numeric' : O.citeStyle;
   }
@@ -1248,6 +1279,7 @@ class Builder {
             O.natbib = true;
             if (/numbers/.test(op)) O.forceNumeric = true;
             if (/authoryear/.test(op)) O.forceAY = true;
+            natOptions(O, op.split(','));
           }
           if (p === 'biblatex') {
             O.biblatex = true;
@@ -1319,7 +1351,15 @@ class Builder {
         break;
       }
       case 'bibliographystyle': O.bibstyle = A(0).trim(); break;
-      case 'setcitestyle': if (/numbers/.test(A(0))) O.forceNumeric = true; if (/authoryear/.test(A(0))) O.forceAY = true; if (/aysep=\{\}/.test(A(0))) O.aysep = ''; break;
+      case 'setcitestyle': if (/numbers/.test(A(0))) O.forceNumeric = true; if (/authoryear/.test(A(0))) O.forceAY = true; if (/aysep=\{\}/.test(A(0))) O.aysep = ''; natOptions(O, A(0).split(','), true); break;
+      // (natbib's \bibpunct[note]{open}{close}{sep}{mode}{aysep}{yysep}: the parser reads its first
+      // two arguments, the rest follow it in the text)
+      case 'bibpunct': {
+        const m = /^\s*\{([^{}]*)\}\s*\{([^{}]*)\}\s*\{[^{}]*\}\s*\{([^{}]*)\}/.exec(ctx.src.slice(nd.e, nd.e + 300));
+        if (m) { O.natOpen = A(1).trim(); O.natClose = m[1].trim(); O.natSep = m[2].trim() || ';'; O.aysep = m[3].trim(); }
+        O.natBst = false;
+        break;
+      }
       case 'addbibresource': this.bibFiles.push(A(1).trim()); break;
       // (R1: their TeX, as a running head's \thetitle, \theauthor and \thedate print it)
       case 'title': this.meta.title = { nd, ctx, a: nd.args[1] }; O.docInfo = { ...O.docInfo, title: A(1).slice(0, 300) }; break;
@@ -4847,7 +4887,9 @@ class Builder {
     const missing = infos.some((x) => !x.ok);
     const cap = /^[A-Z]/.test(cmd);
     const c = cmd.toLowerCase();
-    const sep = O.aysep === '' ? ' ' : ', ';
+    const sep = O.aysep === '' ? ' ' : O.aysep + ' ';
+    // (natbib's brackets and the mark between citations, as its options or style set them)
+    const [op, cl, cs] = O.natbib && !O.biblatex ? [O.natOpen, O.natClose, O.natSep + ' '] : ['(', ')', '; '];
     const A = (x) => (x.ok ? x.author : x.k + '?');
     const Y = (x) => (x.ok ? x.year : '?');
     let text;
@@ -4862,17 +4904,17 @@ class Builder {
     } else {
       switch (c) {
         case 'citet': case 'cite': case 'textcite':
-          text = infos.map((x, i) => A(x) + ' (' + Y(x) + (i === infos.length - 1 ? Q(post) : '') + ')').join('; ');
+          text = infos.map((x, i) => A(x) + ' ' + op + Y(x) + (i === infos.length - 1 ? Q(post) : '') + cl).join(cs);
           break;
         case 'citep': case 'parencite': case 'autocite': case 'footcite': case 'smartcite':
-          text = '(' + P(pre) + infos.map((x) => A(x) + sep + Y(x)).join('; ') + Q(post) + ')';
+          text = op + P(pre) + infos.map((x) => A(x) + sep + Y(x)).join(cs) + Q(post) + cl;
           break;
-        case 'citealt': text = P(pre) + infos.map((x) => A(x) + ' ' + Y(x)).join('; ') + Q(post); break;
-        case 'citealp': text = P(pre) + infos.map((x) => A(x) + sep + Y(x)).join('; ') + Q(post); break;
-        case 'citeauthor': text = infos.map(A).join('; '); break;
-        case 'citeyear': text = infos.map(Y).join('; '); break;
-        case 'citeyearpar': text = '(' + infos.map(Y).join('; ') + ')'; break;
-        default: text = '(' + infos.map((x) => A(x) + sep + Y(x)).join('; ') + ')';
+        case 'citealt': text = P(pre) + infos.map((x) => A(x) + ' ' + Y(x)).join(cs) + Q(post); break;
+        case 'citealp': text = P(pre) + infos.map((x) => A(x) + sep + Y(x)).join(cs) + Q(post); break;
+        case 'citeauthor': text = infos.map(A).join(cs); break;
+        case 'citeyear': text = infos.map(Y).join(cs); break;
+        case 'citeyearpar': text = op + infos.map(Y).join(cs) + cl; break;
+        default: text = op + infos.map((x) => A(x) + sep + Y(x)).join(cs) + cl;
       }
     }
     if (cap) text = text.charAt(0).toUpperCase() + text.slice(1);

@@ -59,7 +59,7 @@ try:
         check('project named after zip', page.evaluate('window.rikuy.name') == 'project', page.evaluate('window.rikuy.name'))
         check('included file rendered', page.evaluate('[...document.querySelectorAll("#pages span.t")].some(s => s.textContent.includes("lives in an included file"))'))
         check('figure image displayed', page.evaluate('!!document.querySelector(".a-img img")'))
-        check('citation from bib in zip', page.evaluate('[...document.querySelectorAll(".a-cite")].some(e => e.textContent === "Smith (2020)")'), page.evaluate('[...document.querySelectorAll(".a-cite")].map(e=>e.textContent)'))
+        check('citation from bib in zip', page.evaluate('[...document.querySelectorAll(".a-cite")].some(e => e.textContent === "Smith [2020]")'), page.evaluate('[...document.querySelectorAll(".a-cite")].map(e=>e.textContent)'))
         check('figure ref resolves', page.evaluate('[...document.querySelectorAll(".a-ref")].some(e => e.textContent === "1")'))
         # edit inside included file
         click_text(page, 'lives in an included file', 6)
