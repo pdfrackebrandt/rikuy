@@ -266,10 +266,12 @@ def sources(page):
     h0 = hist(page)
     add(page)
     t, b = src(page), src(page, 'refs.bib')
-    check('Add New Source on a document with none: natbib, plainnat, \\bibliography{refs} and the citation, one step',
-          t == D('Words to\\cite{knuth1984texbook} cite.\n\\bibliographystyle{plainnat}\n\\bibliography{refs}', '\\usepackage{natbib}\n') and hist(page) == h0 + 1, t)
+    # (the citation is natbib's \citep, (Author, Year) as Word's, the first its menu offers from then on: \cite,
+    # natbib's textual \citet, read "toKnuth [1984]")
+    check('Add New Source on a document with none: natbib, plainnat, \\bibliography{refs} and the citation as \\citep, one step',
+          t == D('Words to\\citep{knuth1984texbook} cite.\n\\bibliographystyle{plainnat}\n\\bibliography{refs}', '\\usepackage{natbib}\n') and hist(page) == h0 + 1, t)
     check('refs.bib made with the entry, its & escaped', b == '@book{knuth1984texbook,\n  author    = {Knuth, Donald},\n  title     = {The TeXbook \\& co},\n  year      = 1984,\n  publisher = {Addison-Wesley}\n}\n', b)
-    check('the page draws the citation and the reference list from it', texts(page, '.a-cite') == ['Knuth [1984]'] and any('The TeXbook & co' in x for x in texts(page, '.it.ref')), (texts(page, '.a-cite'), texts(page, '.it.ref')))
+    check('the page draws the citation and the reference list from it', texts(page, '.a-cite') == ['[Knuth, 1984]'] and any('The TeXbook & co' in x for x in texts(page, '.it.ref')), (texts(page, '.a-cite'), texts(page, '.it.ref')))
     page.evaluate('rikuy.undo()'); settle(page, 200)
     check('one undo: the text as it was and no refs.bib', src(page) == doc and not page.evaluate('rikuy.files.has("refs.bib")'))
     # the form, by its fields

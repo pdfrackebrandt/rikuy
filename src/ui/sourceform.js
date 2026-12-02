@@ -73,13 +73,17 @@ export function addSource(app, o, at) {
   const citeAt = o.cite !== false && at && !at.cell && /^(p|h|fn|cap|li|)$/.test(at.ctx || '') ? app.refsSpot(at) : null;
   const m = citeAt ? w.mark(citeAt.f, citeAt.p, -1) : null;
   // (no bibliography yet: its lines first, natbib's with refs.bib, so the entry is cited from it)
+  // (natbib set up in this same step: the citation is its \citep, the first of the commands its
+  // menu offers from then on, (Author, Year) as Word's; the model, which has not read the new lines
+  // yet, offered \cite, natbib's textual \citet, "ownersSmith [2020]")
+  const nat = !app.bibAt() && !B.biblatex && !B.natbib && !B.style;
   if (!app.bibAt()) app.bibInsert(null, w, 'end');
   const file = had.length ? had[0].name : 'refs.bib';
   w.apply(file, [bibAppendEdit(w.src(file), bibEntryText(type, key, fields, /\r\n/.test(w.src(file).slice(0, 4000)) ? '\r\n' : '\n'))]);
   if (fields.url && /[#%]/.test(fields.url)) urlPackage(app, w);
   let caret = null;
   if (citeAt) {
-    const cmd = app.citeChoices()[0][0], t = citeAt.pre + '\\' + cmd + '{' + key + '}';
+    const cmd = nat ? 'citep' : app.citeChoices()[0][0], t = citeAt.pre + '\\' + cmd + '{' + key + '}';
     w.apply(citeAt.f, [{ s: m.p, e: m.p, t }]);
     caret = { f: citeAt.f, p: m.p + t.length, bias: 1 };
   }
