@@ -537,7 +537,7 @@ export const review = {
     this.toast('Restored the version from ' + when(v.t) + '.', 6000, { label: 'Undo', fn: () => this.undo() });
   },
 
-  async openVersion(v, files) {
+  async openVersion(v, files, kept) {
     await this.snapshot('Before opening ' + v.name, { force: !this.lastSig });
     await this.stashBinary();
     await this.loadBinary(v.name, v.main);
@@ -548,6 +548,9 @@ export const review = {
     this.files = new Map(files);
     this.main = v.main;
     this.name = v.name;
+    // (this document as another tab saved it, src/cmd/file.js openRecent: its id and the copy this
+    // tab's next save starts from, so the two merge as one document's)
+    if (kept) { this.pid = kept.pid; this.pidMap = this.files; this.nameT = kept.nameT || 0; this.savedT = kept.t; this.savedCopy = kept; this.savedMap = this.files; }
     this.hist = []; this.redoStack = []; this.updateUndoUI();
     this.binaryDirty = true; this.zipDirty = true; this.forceRender = true;
     this.srcFile = this.main;

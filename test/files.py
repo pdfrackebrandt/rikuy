@@ -468,6 +468,15 @@ def r4_tabs():
         pb.evaluate(SAID)
         click_text(pb, 'ZFirst', 1); pb.keyboard.type('Y'); written(pb)
         check('tabs: and said once, not again at every save', pb.evaluate('() => window.rikuy.__said') == [], pb.evaluate('() => window.rikuy.__said'))
+        # (and kept once: that document's own newest version, written over at each save while it is
+        # the newest, automatic, so the versions it makes later take its place. Every save of either
+        # window added another named "From another tab" version of the other's document, never pruned)
+        for k in range(3):
+            pa.evaluate("(k) => { const g = window.rikuy; g.files.set('main.tex', g.files.get('main.tex').replace(/Other project[^.]*\\./, 'Other project round ' + k + '.')); g.persist(); }", k)
+            written(pa)
+            click_text(pb, 'ZYFirst', 1); pb.keyboard.type('W'); written(pb)
+        others = pb.evaluate('async () => { const g = window.rikuy; g.snapList = null; const out = []; for (const v of await g.allSnaps()) if (v.name === "other" && v.label === "From another tab") { const f = new Map(await g.versionFiles(v) || []); out.push([v.named, (f.get("main.tex") || "").includes("Other project round 2.")]); } return out; }')
+        check('tabs: the other window\'s document is kept once, its newest text, an automatic version', others == [[False, True]], others)
         # a stranger's archive dropped in the other window marks the project there: this window,
         # bringing its files in at a save, compiles restricted too (as adoptOtherTab does, V2)
         PAPER = '\\documentclass{article}\n\\usepackage{defs}\n\\begin{document}\nMine here.\n\\end{document}\n'
@@ -646,6 +655,36 @@ def reopen():
         browser.close()
 
 
+def recent_tabs():
+    """One document in two windows, one of which went to another document and came back by File,
+    Recent: the two still go on as one document, each save taking in the other's words. It came back
+    under a new id, so from then on each window filed the other's words away as a named version at
+    every save, and the two texts drifted apart."""
+    from browser import saved as written, ready
+    DOC = '\\documentclass{article}\n\\begin{document}\nFirst paragraph here.\n\nSecond paragraph here.\n\\end{document}\n'
+    with sync_playwright() as p:
+        browser, pa, errors = open_page(p)
+        pa.evaluate('(t) => { window.rikuy.loadProject(new Map([["main.tex", t]]), "main.tex", "X", "Opened"); window.rikuy.persist(); }', DOC)
+        written(pa)
+        pb = pa.context.new_page()
+        pb.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
+        pb.goto('https://rikuy.test/'); ready(pb)
+        click_text(pb, 'Second', 0); pb.keyboard.type('B0 '); written(pb)
+        pa.evaluate('() => window.rikuy.runCommand("new-template", "letter")'); settle(pa, 900); written(pa)
+        click_text(pb, 'Second', 0); pb.keyboard.type('B1 '); written(pb)
+        pa.evaluate('() => window.rikuy.runCommand("recent", { open: "X" })'); settle(pa, 900)
+        check('recent tabs: back by File, Recent, the document as the other window saved it last', 'B0 B1 Second' in src(pa), src(pa))
+        for k in range(2):
+            click_text(pa, 'First', 0); pa.keyboard.type('A%d ' % k); written(pa)
+            click_text(pb, 'Second', 0); pb.keyboard.type('B%d ' % (k + 2)); written(pb)
+        written(pa)
+        n = pb.evaluate('async () => { const g = window.rikuy; g.snapList = null; return (await g.allSnaps()).filter((v) => v.name === "X" && v.label === "From another tab" && v.named).length; }')
+        # (the one automatic version, X as the other window had it while this one held the letter, may be there)
+        check('recent tabs: each save takes in the other window\'s words, none filed away as a version', 'A0 A1 First' in src(pb) and 'B0 B1 B2 B3 Second' in src(pb) and n == 0, (src(pb), n))
+        check('recent tabs: no page errors', not errors, errors[:3])
+        browser.close()
+
+
 if sys.argv[1:] == ['cross']:
     try: cross_files()
     except Exception as e:
@@ -657,6 +696,15 @@ if sys.argv[1:] == ['cross']:
 
 if sys.argv[1:] == ['r4tabs']:
     try: r4_tabs()
+    except Exception as e:
+        traceback.print_exc()
+        check('the run reaches its end', False, e)
+    bad = [r for r in results if not r[1]]
+    print('\n%d passed, %d failed' % (len(results) - len(bad), len(bad)))
+    sys.exit(1 if bad else 0)
+
+if sys.argv[1:] == ['recent_tabs']:
+    try: recent_tabs()
     except Exception as e:
         traceback.print_exc()
         check('the run reaches its end', False, e)
@@ -1073,6 +1121,7 @@ try:
     cross_files()
     r4_tabs()
     reopen()
+    recent_tabs()
 except Exception as e:
     # a run that stops part way has failed, whatever the checks before it said
     traceback.print_exc()

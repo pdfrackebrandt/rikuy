@@ -29,7 +29,7 @@ const PLACEHOLDER_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAAAAACRn/EaAAAACXBIWXM
 const PLACEHOLDER_EPS = '%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 320 240\n0.85 setgray 0 0 320 240 rectfill\n0.6 setgray 2 setlinewidth 1 1 318 238 rectstroke\nshowpage\n';
 import { texToPlain, shortAuthors, entryYear, parseBib } from './bib.js';
 import { mainLanguage, dictOf, languageSpans, langAt } from './spell/words.js';
-import { kvGet, kvPut, kvDel, kvSwap, decodeText, encodeText, snapAdd, snapAll, snapFiles, snapDel, snapPrune } from './store.js';
+import { kvGet, kvPut, kvDel, kvSwap, decodeText, encodeText, snapAdd, snapPut, snapAll, snapFiles, snapDel, snapPrune } from './store.js';
 import { changes, spacingOnly, hunks } from './diff.js';
 import { TeXEngine, parseTeXLog, issueText } from './tex.js';
 import { PdfView } from './pdfview.js';
@@ -8105,12 +8105,23 @@ class App {
   async keepOtherTab(cur, said) {
     const sig = textSig(cur.main, cur.files);
     if (sig === textSig(this.main, [...this.files.entries()])) return;
-    try { await snapAdd({ t: Date.now(), label: 'From another tab', named: true, name: cur.name || cur.main, main: cur.main, sig, files: cur.files }); } catch (e) { return; }
+    // Another document in the other tab (two windows on two documents): its copy is kept as that
+    // document's own newest version, one, written over at each save while it is the newest, and
+    // automatic, so the versions that document makes later take its place. A named version was
+    // added at every save of either tab, and never pruned. (This document's own words from
+    // another tab stay a named version: those are words this tab did not take in.)
+    const other = !said && cur.name && cur.name !== this.name ? cur.name : null;
+    try {
+      const last = other ? (await this.allSnaps()).find((x) => x.name === other && x.main === cur.main) : null;
+      if (last && last.sig === sig) return;
+      const v = { t: Date.now(), label: 'From another tab', named: !other, name: cur.name || cur.main, main: cur.main, sig, files: cur.files };
+      if (last && last.label === 'From another tab' && !last.named && typeof last.id === 'number') await snapPut({ ...v, id: last.id });
+      else await snapAdd(v);
+    } catch (e) { return; }
     this.snapList = null;
     // (another document in the other tab, as two Word windows on two documents: each is kept under
     // its own name, and that is said once a session. "This document is open in another tab too"
     // was wrong there, and came again at every save of either tab.)
-    const other = !said && cur.name && cur.name !== this.name ? cur.name : null;
     if (other) {
       if (!this.otherTabsSaid) this.otherTabsSaid = new Set();
       if (this.otherTabsSaid.has(other)) return;

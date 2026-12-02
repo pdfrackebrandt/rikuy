@@ -71,6 +71,18 @@ export function snapAdd(v) {
     t.onabort = () => reject(t.error || new Error('aborted'));
   }));
 }
+// A version written over, under its own id: its list entry and its text in one transaction
+export function snapPut(v) {
+  const { files, ...meta } = v;
+  return db().then((d) => new Promise((resolve, reject) => {
+    const t = d.transaction(['snaps', 'vtext'], 'readwrite');
+    t.objectStore('snaps').put(meta);
+    t.objectStore('vtext').put(files, meta.id);
+    t.oncomplete = () => resolve(meta.id);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error('aborted'));
+  }));
+}
 export const snapAll = () => tx('snaps', 'readonly', (s) => s.getAll());
 export const snapFiles = (id) => tx('vtext', 'readonly', (s) => s.get(id));
 export function snapDel(id) {

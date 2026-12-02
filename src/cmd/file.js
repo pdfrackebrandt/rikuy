@@ -382,7 +382,13 @@ export const methods = {
       // "pick up where you left off": kept for the one being left (leaving()), taken for this one.
       // It opened at its first line, and the next key typed into its title.)
       this.leaving();
-      await this.openVersion(v, files);
+      // (the copy another tab saved last, where that tab has this document open: its newer text and
+      // its id, so the two tabs go on as one document, each save taking in the other's words. It
+      // came back under a new id, and from then on each tab filed the other's words away as a
+      // named version at every save, the two texts drifting apart.)
+      let kept = null;
+      if (!this.noIdb) try { const { kvGet } = await import('../store.js'); const cur = await kvGet('project'); if (cur && cur.files && cur.pid && cur.name === v.name && cur.main === v.main) kept = cur; } catch (e) { kept = null; }
+      await this.openVersion(v, kept && kept.t > v.t ? kept.files : files, kept);
       // (the caret the File view gave back, at the first line, makes way for it)
       this.placeTaken = false;
       getSelection().removeAllRanges();
