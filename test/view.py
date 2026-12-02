@@ -514,6 +514,21 @@ def ruler(page):
     page.get_by_role('button', name='Ruler', exact=True).click(); settle(page, 400, full=True)
     names = ev(page, "[...document.querySelectorAll('#ruler [role=slider], #vruler [role=slider]')].map((e) => e.getAttribute('aria-label'))")
     check('View › Ruler shows the rulers, its markers sliders by name', not ev(page, "document.getElementById('ruler').hidden") and names == ['First Line Indent', 'Hanging Indent', 'Left Indent', 'Right Indent', 'Left margin', 'Right margin', 'Top margin', 'Bottom margin'], names)
+    # its numbers never run into each other: at Side to Side's small zoom they did (and the quarter
+    # centimetres made a grey band); Word's ruler thins them as it shrinks
+    LAB = """(() => { const o = []; for (const id of ['ruler', 'vruler']) { const v = id === 'vruler', b = [...document.querySelectorAll('#' + id + ' .ru-ticks text')].map((t) => t.getBoundingClientRect()).filter((r) => r.width);
+      b.sort((p, q) => v ? p.top - q.top : p.left - q.left); let n = 0; for (let i = 1; i < b.length; i++) if (v ? b[i].top < b[i - 1].bottom + 2 : b[i].left < b[i - 1].right + 2) n++; o.push(n, b.length); } return o; })()"""
+    # (on a smaller window, where Side to Side's zoom is a third of the page's)
+    size = page.viewport_size
+    page.set_viewport_size({'width': 1000, 'height': 600}); settle(page, 400, full=True)
+    page.get_by_role('button', name='Side to Side', exact=True).click(); settle(page, 600, full=True)
+    r, z = ev(page, LAB), ev(page, 'window.rikuy.layout.px')
+    check('Side to Side with the ruler: its numbers apart, none running into the next', r[0] == 0 and r[2] == 0 and r[1] >= 2 and z < 0.5, (r, z))
+    page.get_by_role('button', name='Side to Side', exact=True).click(); settle(page, 600, full=True)
+    page.set_viewport_size(size); settle(page, 400, full=True)
+    r = ev(page, LAB)
+    check('and back at the page\'s zoom: a number at every centimetre, apart', r[0] == 0 and r[2] == 0 and r[1] >= 10, r)
+    click_text(page, 'Second', 2); settle(page, 200, full=True)
     check('the paragraph\'s first line at LaTeX\'s \\parindent, its indents at 0', marker(page, 'first')['v'] == '0.53 cm' and marker(page, 'left')['v'] == '0 cm' and marker(page, 'right')['v'] == '0 cm', [marker(page, k)['v'] for k in ('first', 'left', 'right')])
     sel = ('Second', 2)
     roundtrip(page, RDOC, sel, ruler_drag('left', 1), CP.replace('\nSecond paragraph here.', '\n\\begin{adjustwidth}{1cm}{}\nSecond paragraph here.\n\\end{adjustwidth}'), off=CP,
