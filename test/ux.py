@@ -88,6 +88,36 @@ def phone_dialogs(page, w):
     check(f'on a phone, a dialog opened with the keyboard down leaves it down ({w})', page.evaluate("document.activeElement.id") != 'pages')
 
 
+# every rule of the page's own styles (src/app.css) with a :hover that is not inside @media (hover: hover)
+LOOSE_HOVER = """() => { const out = [];
+  const walk = (rules, hov) => { for (const r of rules) {
+    if (r.cssRules && r.conditionText !== undefined) walk(r.cssRules, hov || /\\(hover:\\s*hover\\)/.test(r.conditionText));
+    else if (r.selectorText && /:hover/.test(r.selectorText.replace(/:not\\(:hover\\)/g, '')) && !hov) out.push(r.selectorText); } };
+  for (const s of document.styleSheets) if (s.ownerNode && s.ownerNode.textContent.includes('.rb-tab')) walk(s.cssRules, false);
+  return out; }"""
+
+
+def sticky_hover(page, w):
+    """A finger has no hover, but a phone's browser keeps :hover on what was tapped last until
+    another tap: a hover style stayed drawn after the tap, so Bold tapped off still looked on, and
+    Undo greyed out kept a grey square. Every :hover style is for a pointer that hovers alone."""
+    loose = page.evaluate(LOOSE_HOVER)
+    check(f'every :hover style of the page is inside @media (hover: hover) ({w})', not loose, loose[:6])
+    load_doc(page, DOC); settle(page, 300)
+    select_text(page, 'bold word'); settle(page, 200)
+    bg = "getComputedStyle(document.getElementById('rb-b')).backgroundColor"
+    off = page.evaluate(bg)
+    tap(page, page.locator('#rb-b'), 250)
+    on = page.evaluate(bg)
+    tap(page, page.locator('#rb-b'), 250)
+    again = page.evaluate(bg)
+    check(f'Bold tapped on and off again: the button looks off again, as before the first tap ({w})', '\\textbf{' not in src(page) and on != off and again == off, (off, on, again, src(page)[-80:]))
+    tap(page, page.locator('#b-undo'), 250)
+    tap(page, page.locator('#b-undo'), 250)
+    g = page.evaluate("[document.getElementById('b-undo').disabled, getComputedStyle(document.getElementById('b-undo')).backgroundColor]")
+    check(f'Undo tapped until there is nothing to undo: greyed out, no square left drawn round it ({w})', g[0] and g[1] == 'rgba(0, 0, 0, 0)', g)
+
+
 def first_visit(page, w):
     """Word opens a document with the caret at its start: the first key a newcomer types lands,
     with no click first. Not on a phone, where focusing the page brings up the keyboard unasked."""
@@ -1637,6 +1667,7 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'first_visit': (first_visit, [(1366, False), (1920, True), (390, False), (360, True)]),
          'dialogs': (dialogs_give_the_caret_back, [(1400, False), (1400, True)]),
          'phone_dialogs': (phone_dialogs, [(390, False), (360, True)]),
+         'sticky_hover': (sticky_hover, [(390, False), (360, True)]),
          'tab_picker': (tab_picker, [(390, False), (360, True)]),
          'ios_autocorrect': (ios_autocorrect, [(390, False)]),
          'box_tab': (box_tab, [(1366, False)]),
