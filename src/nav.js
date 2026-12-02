@@ -765,6 +765,8 @@ export const nav = {
     }
     if (on && this.nv) { const b = this.nv.view.querySelector('.nav-item.cur') || this.nv.view.querySelector('.nav-item, .nv-txt'); if (b) b.focus({ preventScroll: true }); }
     this.ribbonSync && this.ribbonSync();
+    // (the status bar's views too: none pressed in the Outline view)
+    this.viewSync && this.viewSync();
   },
 
   // ---- Pages: each page drawn small, the one in view marked; a click goes there ---------------

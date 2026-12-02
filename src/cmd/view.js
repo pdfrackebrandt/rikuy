@@ -35,6 +35,10 @@ const ICON = {
 // the views a person switches between, each across the window
 const VIEWS = ['page', 'latex', 'pdf'];
 const viewIs = (v) => (app) => (app.view || 'page') === v;
+// Word's views are one at a time: another chosen leaves the Outline view (the side panel's, beside
+// the page), as Print Layout chosen from Outline does in Word. Print Layout did nothing there, and
+// both buttons stayed pressed
+const leaveOutline = (app) => { if (app.outlineView) app.setOutlineView(false); };
 
 register(
   // (Word's Ctrl+F2 is Print Preview: here the PDF as TeX makes it)
@@ -46,33 +50,33 @@ register(
 
   // ---- the status bar: Page · LaTeX · PDF, and the zoom slider (Word's view buttons and slider)
   { id: 'view-page', name: 'Page view', el: 'sv-page', static: true, place: 'status', kind: 'toggle', title: 'Page: the typeset page you type on, at the same place', synonyms: ['Print Layout', 'Typeset page', 'Editing view'],
-    when: always, on: viewIs('page'), run: (app) => app.setView('page'), sync: (app) => app.viewSync() },
+    when: always, on: (app) => viewIs('page')(app) && !app.outlineView, run: (app) => { leaveOutline(app); app.setView('page'); }, sync: (app) => app.viewSync() },
   { id: 'view-latex', name: 'LaTeX view', el: 'sv-latex', static: true, place: 'status', kind: 'toggle', title: 'LaTeX: the source across the window, the caret at the same place', synonyms: ['Source view', 'Code view', 'LaTeX Mode'],
-    when: always, on: viewIs('latex'), run: (app) => app.setView('latex') },
+    when: always, on: viewIs('latex'), run: (app) => { leaveOutline(app); app.setView('latex'); } },
   { id: 'view-pdf', name: 'PDF view', el: 'sv-pdf', static: true, place: 'status', kind: 'toggle', title: 'PDF: TeX\'s PDF across the window, at the same place', synonyms: ['Read Mode', 'Reading view', 'PDF preview'],
-    when: always, on: viewIs('pdf'), run: (app) => app.setView('pdf') },
+    when: always, on: viewIs('pdf'), run: (app) => { leaveOutline(app); app.setView('pdf'); } },
   // Mobile View, as Word's phone app has it: Web Layout's reflowed text at a size to read, the
   // default on a window under 700 px; off is Print Layout, TeX's pages. One tap in the status bar,
   // remembered on this device (prefs.narrowWeb, apart from a wide window's Web Layout)
   { id: 'mobile-view', name: 'Mobile View', el: 'sv-mobile', static: true, place: 'status', only: 'narrow', kind: 'toggle',
     title: 'Mobile View: the text at a size to read, its lines as wide as the screen (Web Layout). Off: the pages as TeX sets them (Print Layout)', synonyms: ['Web Layout', 'Print Layout', 'Reflow', 'Phone view', 'Reading size'],
-    when: always, on: (app) => viewIs('page')(app) && app.webOn(), run: (app) => { const on = !(viewIs('page')(app) && app.webOn()); app.setView('page'); app.setWeb(on); } },
+    when: always, on: (app) => viewIs('page')(app) && app.webOn(), run: (app) => { const on = !(viewIs('page')(app) && app.webOn()); if (on) leaveOutline(app); app.setView('page'); app.setWeb(on); } },
   { id: 'zoom-slider', name: 'Zoom', el: 'st-zoom', role: 'slider', static: true, place: 'status', only: 'wide', title: 'Zoom: drag, or Ctrl and + or -', synonyms: ['Zoom slider', 'Magnification'],
     when: always, run: (app, args) => app.zoomTo((+args || 100) / 100, null) },
   { id: 'zoom-level', name: 'Zoom level', el: 'st-zoomv', static: true, place: 'status', only: 'wide', title: 'Show the page at its actual size; the button says the zoom (Ctrl+0)', when: always, run: (app) => app.zoomTo(1, null) },
 
   // ---- View ▸ Views
   { id: 'read-mode', name: 'Read Mode', order: 10, title: 'Read Mode: TeX\'s PDF across the window, to read (the status bar\'s PDF)', synonyms: ['Reading view', 'PDF view', 'Full screen reading'],
-    tab: 'view', group: 'views', el: 'rw-read', label: 'Read Mode', kind: 'toggle', icon: ICON.read, when: always, on: viewIs('pdf'), run: (app) => app.setView(app.view === 'pdf' ? 'page' : 'pdf') },
+    tab: 'view', group: 'views', el: 'rw-read', label: 'Read Mode', kind: 'toggle', icon: ICON.read, when: always, on: viewIs('pdf'), run: (app) => { if (app.view !== 'pdf') leaveOutline(app); app.setView(app.view === 'pdf' ? 'page' : 'pdf'); } },
   { id: 'print-layout', name: 'Print Layout', order: 20, title: 'Print Layout (Ctrl+Alt+P): the typeset page you type on (the status bar\'s Page)', synonyms: ['Page view', 'Normal view'], keys: ['Ctrl+Alt+P'], keyScope: 'app',
-    tab: 'view', group: 'views', el: 'rw-print', label: 'Print Layout', kind: 'toggle', icon: ICON.print, when: always, on: (app) => viewIs('page')(app) && !app.draftOn() && !app.webOn(), run: (app) => { app.setDraft(false); app.setWeb(false); app.setView('page'); } },
+    tab: 'view', group: 'views', el: 'rw-print', label: 'Print Layout', kind: 'toggle', icon: ICON.print, when: always, on: (app) => viewIs('page')(app) && !app.draftOn() && !app.webOn() && !app.outlineView, run: (app) => { leaveOutline(app); app.setDraft(false); app.setWeb(false); app.setView('page'); } },
   { id: 'web-layout', name: 'Web Layout', order: 22, title: 'Web Layout: the text as wide as the window, no pages; its lines break where the window does, not where TeX does (the PDF is TeX\'s)', synonyms: ['Web view', 'Reflow', 'No pages', 'Wrap to window'],
-    tab: 'view', group: 'views', el: 'rw-web', label: 'Web Layout', kind: 'toggle', icon: ICON.web, when: always, on: (app) => viewIs('page')(app) && app.webOn(), run: (app) => { const on = !(viewIs('page')(app) && app.webOn()); app.setView('page'); app.setWeb(on); } },
+    tab: 'view', group: 'views', el: 'rw-web', label: 'Web Layout', kind: 'toggle', icon: ICON.web, when: always, on: (app) => viewIs('page')(app) && app.webOn(), run: (app) => { const on = !(viewIs('page')(app) && app.webOn()); if (on) leaveOutline(app); app.setView('page'); app.setWeb(on); } },
   // (Word's Alt+F9 shows every field's code: here the whole document as its LaTeX)
   { id: 'latex-mode', name: 'LaTeX Mode', order: 25, title: 'LaTeX Mode (Alt+F9): the source across the window, the caret at the same place (the status bar\'s LaTeX)', synonyms: ['LaTeX view', 'Source view', 'Code', 'Toggle all field codes'], keys: ['Alt+F9'], keyScope: 'app',
-    tab: 'view', group: 'views', el: 'rw-latex', label: 'LaTeX Mode', kind: 'toggle', icon: ICON.latex, when: always, on: viewIs('latex'), run: (app) => app.setView(app.view === 'latex' ? 'page' : 'latex') },
+    tab: 'view', group: 'views', el: 'rw-latex', label: 'LaTeX Mode', kind: 'toggle', icon: ICON.latex, when: always, on: viewIs('latex'), run: (app) => { if (app.view !== 'latex') leaveOutline(app); app.setView(app.view === 'latex' ? 'page' : 'latex'); } },
   { id: 'draft', name: 'Draft', order: 30, title: 'Draft (Ctrl+Alt+N): the pages run on, one under the other, a dotted line where TeX turns the page', synonyms: ['Continuous', 'Draft view', 'No page breaks'], keys: ['Ctrl+Alt+N'], keyScope: 'app',
-    tab: 'view', group: 'views', el: 'rw-draft', label: 'Draft', kind: 'toggle', icon: ICON.draft, when: always, on: (app) => app.draftOn(), run: (app) => { app.setView('page'); app.setDraft(!app.draftOn()); } },
+    tab: 'view', group: 'views', el: 'rw-draft', label: 'Draft', kind: 'toggle', icon: ICON.draft, when: always, on: (app) => app.draftOn(), run: (app) => { if (!app.draftOn()) leaveOutline(app); app.setView('page'); app.setDraft(!app.draftOn()); } },
 
   // ---- Show LaTeX: a block of the page as its source, where it stands (Word's equation Linear)
   { id: 'show-latex', name: 'Show LaTeX', title: 'Show this paragraph or equation as its LaTeX, where it stands, to edit; again or Esc shows it typeset (Shift+F9; Ctrl+Shift+= in an equation)', synonyms: ['Linear', 'Professional', 'Toggle field codes', 'Edit LaTeX', 'Show source here', 'Raw LaTeX'],
@@ -190,6 +194,9 @@ export const methods = {
     }
     this.viewSync();
     this.ribbonSync();
+    // (the page's focus as the view leaves it: let go under the PDF view, the caret back where the
+    // page shows again with the focus nowhere; src/app.js pageFocusRule)
+    if (this.pageFocusRule) this.pageFocusRule();
     return true;
   },
 
@@ -208,7 +215,8 @@ export const methods = {
 
   viewSync() {
     const v = this.view || 'page';
-    for (const k of VIEWS) { const b = $('#sv-' + k); if (b) setAttr(b, 'aria-pressed', k === v ? 'true' : 'false'); }
+    // (in the Outline view no view of the status bar is pressed, as in Word's)
+    for (const k of VIEWS) { const b = $('#sv-' + k); if (b) setAttr(b, 'aria-pressed', k === v && !(k === 'page' && this.outlineView) ? 'true' : 'false'); }
     const m = $('#sv-mobile');
     if (m) setAttr(m, 'aria-pressed', v === 'page' && this.webOn() ? 'true' : 'false');
     this.zoomShow();
@@ -671,11 +679,11 @@ onInstall((app) => {
     clearTimeout(sideT); sideT = setTimeout(() => { if (cls().contains('pg-side')) app.fitSide(true); }, 120);
   }).observe(app.desk);
   const mv = $('#sv-mobile');
-  if (mv) { mv.addEventListener('mousedown', (e) => e.preventDefault()); mv.addEventListener('click', () => app.runCommand('mobile-view')); }
+  // (a press on these leaves the caret where it was: the status bar's rule, src/app.js SHELL)
+  if (mv) mv.addEventListener('click', () => app.runCommand('mobile-view'));
   for (const k of VIEWS) {
     const b = $('#sv-' + k);
     if (!b) continue;
-    b.addEventListener('mousedown', (e) => e.preventDefault());
     b.addEventListener('click', () => app.runCommand('view-' + k));
     // the arrows move between the three, as in a set of tabs
     b.addEventListener('keydown', (e) => {
@@ -688,10 +696,18 @@ onInstall((app) => {
   const s = $('#st-zoom');
   if (s) {
     s.addEventListener('input', () => { $('#st-zoomv').textContent = s.value + '%'; app.zoomSlide = s.value; clearTimeout(app.zoomSlideT); app.zoomSlideT = setTimeout(() => app.runCommand('zoom-slider', +app.zoomSlide), 60); });
+    // pressed or dragged with the mouse, it gives the caret back once let go, as Word's zoom slider
+    // never takes it: the keys typed next went to the slider, and the arrows zoomed instead of
+    // moving the caret. (From the keyboard it keeps the focus, for the next arrow: a press that
+    // moved nothing armed the give back for the next key's change)
+    s.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      addEventListener('pointerup', () => setTimeout(() => { if (document.activeElement === s) app.ribbonBack(); }, 0), { once: true, capture: true });
+    });
     $('#st-zoomv').addEventListener('click', () => app.runCommand('zoom-level'));
   }
   const ux = $('#b-undo-x');
-  if (ux) { ux.addEventListener('mousedown', (e) => e.preventDefault()); ux.addEventListener('click', () => app.runCommand('undo-options')); }
+  if (ux) ux.addEventListener('click', () => app.runCommand('undo-options'));
   const fx = $('#focus-x');
   if (fx) fx.addEventListener('click', () => app.runCommand('focus'));
   // Esc: out of a block shown as LaTeX (the caret's), else out of Focus

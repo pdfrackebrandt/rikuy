@@ -257,11 +257,17 @@ function tickSvg(len, zero, px, vert) {
   svg.setAttribute('width', String(vert ? H : w)); svg.setAttribute('height', String(vert ? w : H));
   const q = CM / 4;
   const k0 = Math.ceil(-zero / q), k1 = Math.floor((len - zero) / q);
+  // (thinned as the zoom shrinks, as Word's ruler is: a number every 1, 2, 5 or 10 cm, 18 px apart
+  // at least, a centimetre left unnumbered a tick; the quarters and halves only where their ticks
+  // stand 4 px apart. At Side to Side's small zoom the numbers ran into each other and the
+  // quarters made a grey band)
+  const cm = CM * px, every = [1, 2, 5, 10, 20].find((n) => n * cm >= 18) || 50, fine = q * px >= 4 ? 1 : 2 * q * px >= 4 ? 2 : 4;
   let d = '';
   const labels = [];
   for (let k = k0; k <= k1; k++) {
     const x = (zero + k * q) * px;
-    if (k % 4 === 0) { if (k) labels.push([x, Math.abs(k / 4)]); continue; }
+    if (k % 4 === 0 && k && Math.abs(k / 4) % every === 0) { labels.push([x, Math.abs(k / 4)]); continue; }
+    if (!k || k % fine) continue;
     const h = k % 2 === 0 ? 6 : 3, a = (H - h) / 2;
     d += vert ? 'M' + a + ' ' + x.toFixed(1) + 'h' + h : 'M' + x.toFixed(1) + ' ' + a + 'v' + h;
   }

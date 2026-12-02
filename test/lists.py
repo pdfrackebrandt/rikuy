@@ -28,7 +28,7 @@ space at once, an autocorrected dash, an IME's composition).
 RIKUY_DIST names another dist/."""
 import os, sys, base64, io, re, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from browser import settle, until, open_page, check, results, src, load_doc, click_text, select_text, roundtrip
+from browser import settle, until, open_page, check, results, src, load_doc, click_text, select_text, roundtrip, place
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -146,6 +146,27 @@ def toggles(page):
     para = WRAP('First words.\n\nSecond words.')
     roundtrip(page, para, ('Second', 2), 'bullets', WRAP('First words.\n\n\\begin{itemize}\n  \\item Second words.\n\\end{itemize}'), label='Bulleted list on a paragraph')
     roundtrip(page, para, ('Second', 2), 'description-list', WRAP('First words.\n\n\\begin{description}\n  \\item Second words.\n\\end{description}'), label='Description list on a paragraph')
+    # Word bullets a paragraph wherever it stands: one of an abstract (the sample's first caret is
+    # there), a definition's or a proof's words. Bulleted list and Numbered list were greyed there;
+    # only "- " typed made a list (envPara)
+    TH = '\\newtheorem{definition}{Definition}\n'
+    for where, doc, at, want in (
+            ('the second paragraph of an abstract', WRAP('\\begin{abstract}\nFirst words.\n\nSecond words.\n\\end{abstract}'), ('Second', 2),
+             WRAP('\\begin{abstract}\nFirst words.\n\n\\begin{itemize}\n  \\item Second words.\n\\end{itemize}\n\\end{abstract}')),
+            ('a definition', WRAP('\\begin{definition}\nA map of words.\n\\end{definition}', TH), ('map', 1),
+             WRAP('\\begin{definition}\n\\begin{itemize}\n  \\item A map of words.\n\\end{itemize}\n\\end{definition}', TH)),
+            ('a proof', WRAP('\\begin{proof}\nIt holds.\n\\end{proof}', '\\usepackage{amsthm}\n'), ('holds', 1),
+             WRAP('\\begin{proof}\n\\begin{itemize}\n  \\item It holds.\n\\end{itemize}\n\\end{proof}', '\\usepackage{amsthm}\n'))):
+        load_doc(page, doc); click_text(page, *at)
+        st = (state(page, 'bullets'), state(page, 'numbering'))
+        check('Bulleted list and Numbered list can be pressed in ' + where, st[0][0] is True and st[1][0] is True, st)
+        roundtrip(page, doc, at, 'bullets', want, label='Bulleted list on ' + where)
+    # both paragraphs of an abstract selected: both items, as Word bullets every paragraph selected
+    two = WRAP('\\begin{abstract}\nFirst words.\n\nSecond words.\n\\end{abstract}')
+    load_doc(page, two); place(page, ('First', 'Second'))
+    st = state(page, 'bullets')
+    check('Bulleted list can be pressed with two paragraphs of an abstract selected', st[0] is True, st)
+    roundtrip(page, two, ('First', 'Second'), 'bullets', WRAP('\\begin{abstract}\n\\begin{itemize}\n  \\item First words.\n\n  \\item Second words.\n\\end{itemize}\n\\end{abstract}'), label='Bulleted list on two paragraphs of an abstract')
     # a nested item made a paragraph of the item above, and back (PLAN task 29's labelled item too)
     load_doc(page, WRAP('\\begin{itemize}\n  \\item One\n    \\begin{itemize}\n      \\item Two\n      \\item Three\n    \\end{itemize}\n\\end{itemize}')); click_text(page, 'Two', 1)
     run(page, 'bullets')

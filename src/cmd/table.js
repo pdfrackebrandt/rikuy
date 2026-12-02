@@ -466,13 +466,15 @@ export const methods = {
 
   // ---- inserting a table --------------------------------------------------------------------
   // A table of r rows and c columns after the block the caret is in (two by two from the button),
-  // booktabs' rules and a header row, in a table float with a caption under it, the caret in its
-  // first cell. o: { fit, width, caption, header }
+  // booktabs' rules and a header row, in a table float, the caret in its first cell. No caption
+  // unless asked for (o.caption true, Insert Table's box): Word inserts a plain table, and an empty
+  // \caption{} printed "Table 1:" with nothing after it. References › Insert Caption adds one
+  // under it. o: { fit, width, caption, header }
   insertTable(rows, cols, o = {}) {
     const { f, p, pre, post } = this.afterBlockPos();
     const r = rows || 2, c = cols || 2;
     const nl = /\r\n/.test(this.src(f).slice(0, 4000)) ? '\r\n' : '\n';
-    const text = X.newTableText(r, c, { fit: o.fit, width: o.width, caption: o.caption, header: o.header, eol: nl });
+    const text = X.newTableText(r, c, { fit: o.fit, width: o.width, caption: o.caption === true, header: o.header, eol: nl });
     const pk = this.tablePackages(['booktabs', ...(o.fit === 'window' ? ['tabularx'] : [])]);
     const first = text.indexOf('\\toprule') + 8 + nl.length;
     let at = p + pre.length + first;
@@ -536,7 +538,8 @@ export const methods = {
     const name = clean.replace(/[{}\\%#]/g, '');
     // (respect all: a value's _ % & $ # are its own characters, as the page shows them, not TeX's)
     const cmd = (o.booktabs === false ? '\\csvautotabular' : '\\csvautobooktabular') + '[respect all' + (o.sep && o.sep !== ',' ? ',separator=' + { ';': 'semicolon', '\t': 'tab', ' ': 'space' }[o.sep] : '') + ']{' + name + '}';
-    const text = ['\\begin{table}[h]', '\\centering', cmd, '\\caption{}', '\\end{table}'].join(nl);
+    // (no caption, as Insert Table's: References › Insert Caption adds one)
+    const text = ['\\begin{table}[h]', '\\centering', cmd, '\\end{table}'].join(nl);
     // (respect all prints a value's _ { } \\ ~ ^ as the characters themselves: in LaTeX's first
     // encoding, OT1, those places hold other glyphs (_ is a dot accent), so T1 comes where the
     // document names no encoding and no fontspec)

@@ -150,7 +150,12 @@ export const methods = {
     if (W) row.style.width = Math.max(...starts.map((k) => list.slice(k, k + n).reduce((sum, s) => sum + (W[s] || 0), 0))) + 2 * (n - 1) + 'px';
     // the arrows only where there is more than one page
     const paged = starts.length > 1;
-    if (gal.classList.contains('paged') !== paged) { gal.classList.toggle('paged', paged); if (!this.rbFitting) requestAnimationFrame(() => this.ribbonFit()); }
+    // (and the row fitted again when a style comes or goes, Heading 4 once a Heading 3 is in use:
+    // the arrows' room had taken a tile, and with the style gone again the six tiles stayed on two
+    // pages, Quote behind the arrows, though all six fitted without them)
+    const changed = this.rbListN != null && this.rbListN !== list.length;
+    this.rbListN = list.length;
+    if (gal.classList.contains('paged') !== paged || changed) { gal.classList.toggle('paged', paged); if (!this.rbFitting) requestAnimationFrame(() => this.ribbonFit()); }
     setProp($('#rb-st-up'), 'disabled', !paged || start === starts[0]);
     setProp($('#rb-st-down'), 'disabled', !paged || start === starts[starts.length - 1]);
   },

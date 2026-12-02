@@ -99,7 +99,7 @@ def graph_insert(page):
     html = src(page, G + '.html')
     check('graph: its file is a graph Rikuy reads back, with no request out', html.startswith('<!doctype html>') and 'id="rikuy-graph"' in html and not re.search(r'\b(src|href)\s*=', html.split('</script>', 1)[1]), html[:200])
     pgf = base64.b64decode(blob_b64(page, G + '.pgf') or '').decode()
-    check('graph: the picture is PGF TeX draws (task 70), marked with its graph, its description\'s hash and its width', pgf.startswith('% rikuy-graph: ' + G + '.html ') and '\\begin{pgfpicture}' in pgf and re.match(r'% rikuy-graph: \S+ [0-9a-f]{8} \d+\n', pgf), pgf[:120])
+    check('graph: the picture is PGF TeX draws (task 70), marked with its graph, its description\'s hash and its width', pgf.startswith('% rikuy-graph: ' + G + '.html ') and '\\begin{pgfpicture}' in pgf and re.match(r'% rikuy-graph: \S+ [0-9a-f]{8} \d+ r\d+\n', pgf), pgf[:120])
     check('graph: rikuy.sty v1.1, which inputs a .pgf picture', '\\rikuy@figure' in src(page, 'rikuy.sty'))
     page.wait_for_function('document.querySelectorAll("#wlayer iframe.rk-widget").length === 1', timeout=8000)
     check('graph: it runs on the page in a frame sandboxed to scripts alone', page.evaluate('document.querySelector("#wlayer iframe.rk-widget").getAttribute("sandbox")') == 'allow-scripts')

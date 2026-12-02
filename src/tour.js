@@ -10,7 +10,7 @@ const TEX = String.raw`\documentclass[11pt]{article}
 \usepackage{rikuy}
 
 \title{Learn Rikuy}
-\author{Click here and type your name}
+\author{Your name}% rikuy: placeholder {Your name}
 \date{}
 
 % rikuy: words Rikuy LaTeX Ctrl Esc
