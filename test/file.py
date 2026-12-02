@@ -451,6 +451,28 @@ def print_first(page):
     page.keyboard.press('Escape'); settle(page, 200)
 
 
+def recent_place(page):
+    """File, Recent back to a document: the caret and the view where it was left, as a reload brings
+    them back (Word's "pick up where you left off"). It opened at its first line, and the next key
+    typed into its title."""
+    long = DOC.replace('Some words here.', '\n\n'.join('Paragraph %d has some words in it to fill the page.' % i for i in range(1, 80)))
+    load_doc(page, {'main.tex': long})
+    ev(page, '() => { const g = window.rikuy; g.name = "Long paper"; g.persist(); }')
+    click_text(page, 'Paragraph 60 has', 9)
+    page.keyboard.type('Z'); settle(page, 300)
+    ev(page, '() => window.rikuy.runCommand("new-template", "letter")'); settle(page, 900)
+    page.keyboard.type('Dear Ana'); settle(page, 300)
+    page.get_by_role('tab', name='File', exact=True).click(); settle(page, 400)
+    page.locator('.rf-doc', has_text='Long paper').first.click(); settle(page, 900)
+    check('File, Recent opens the document', ev(page, 'window.rikuy.name') == 'Long paper', ev(page, 'window.rikuy.name'))
+    page.keyboard.type('Y'); settle(page, 300)
+    t = src(page)
+    check('the next key lands where the caret was left, not in the title', 'ParagraphZY 60 has' in t and '\\title{Y' not in t, [l for l in t.split('\n') if 'Y' in l][:2])
+    vis = ev(page, "(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(), d = document.getElementById('desk').getBoundingClientRect(); return r.top >= d.top && r.bottom <= d.bottom; })()")
+    check('and that place is in view', vis)
+    page.keyboard.press('Control+z'); settle(page, 200)
+
+
 def phones(p):
     browser, page, errors = open_page(p, 390, 844, touch=True)
     ev(page, "window.rikuy.selectTab('file')"); settle(page, 300)
@@ -474,7 +496,7 @@ def phones(p):
 with sync_playwright() as p:
     want = sys.argv[1:]
     browser, page, errors = open_page(p, 1366, 800)
-    for name, fn in (('new_docs', new_docs), ('places', places), ('rename', rename), ('title_rename', title_rename), ('rename_atomic', rename_atomic), ('properties', properties), ('accessibility', accessibility), ('export', export), ('print_first', print_first)):
+    for name, fn in (('new_docs', new_docs), ('places', places), ('rename', rename), ('title_rename', title_rename), ('rename_atomic', rename_atomic), ('properties', properties), ('accessibility', accessibility), ('export', export), ('print_first', print_first), ('recent_place', recent_place)):
         if want and name not in want:
             continue
         try: fn(page)

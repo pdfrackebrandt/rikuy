@@ -8391,6 +8391,8 @@ class App {
   }
   // a blank article to type into; the open project stays in File, Recent (and Review, Versions)
   async newDocument() {
+    // (where the caret was in the one left, for File, Recent to bring it back there)
+    this.leaving();
     await this.snapshot('Before starting a new document', { force: !this.lastSig });
     await this.stashBinary();
     const taken = new Set((await this.allSnaps()).map((v) => v.name));

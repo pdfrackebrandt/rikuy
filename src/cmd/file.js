@@ -311,6 +311,8 @@ export const methods = {
   // ---- New -----------------------------------------------------------------------------------
   // a new project of this text (the open one stays in File, Recent), named base, base 2, ...
   async newFromText(text, base, label) {
+    // (where the caret was in the one left, for File, Recent to bring it back there)
+    this.leaving();
     await this.snapshot('Before starting a new document', { force: !this.lastSig });
     await this.stashBinary();
     const taken = new Set((await this.allSnaps()).map((v) => v.name));
@@ -374,7 +376,19 @@ export const methods = {
     const all = await this.allSnaps(), seen = new Map();
     for (const v of all) if (v.name && v.name !== this.name && !seen.has(v.name)) seen.set(v.name, v);
     const list = [...seen.values()].slice(0, 15);
-    if (args && typeof args === 'object' && args.open) { const v = seen.get(args.open); if (!v) return false; const files = await this.versionFiles(v); if (!files) return false; await this.openVersion(v, files); return true; }
+    if (args && typeof args === 'object' && args.open) {
+      const v = seen.get(args.open); if (!v) return false; const files = await this.versionFiles(v); if (!files) return false;
+      // (the caret and the view where the document was left, as a reload brings them back, Word's
+      // "pick up where you left off": kept for the one being left (leaving()), taken for this one.
+      // It opened at its first line, and the next key typed into its title.)
+      this.leaving();
+      await this.openVersion(v, files);
+      // (the caret the File view gave back, at the first line, makes way for it)
+      this.placeTaken = false;
+      getSelection().removeAllRanges();
+      this.placeInitialCaret();
+      return true;
+    }
     if (args && typeof args === 'object' && args.remove) return this.removeRecent(args.remove, all);
     // (Rename: { rename, to } renames at once, as an agent or a test asks; { rename } alone asks for the name)
     if (args && typeof args === 'object' && args.rename) return args.to != null ? this.renameRecent(args.rename, args.to) : this.renameAsk(args.rename);
