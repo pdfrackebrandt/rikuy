@@ -223,6 +223,17 @@ def nav_drawer(page, w):
     g = page.evaluate(f"[{on}, document.activeElement.tagName]")
     check(f'Search tapped with the panel open: the panel closes and the search box has the keys ({w})', not g[0] and g[1] == 'INPUT', g)
     page.keyboard.press('Escape'); settle(page, 200)
+    # the panel's own toggles on the ribbon open it and close it again, as Word's do
+    for tab, el in (('view', '#rw-nav'), ('review', '#rv-pane')):
+        page.select_option('#rb-tabsel', tab); settle(page, 300)
+        b = page.locator(el)
+        b.evaluate("(e) => e.scrollIntoView({ inline: 'center', block: 'nearest' })"); settle(page, 150)
+        tap(page, b, 300)
+        o1 = page.evaluate(f"[{on}, document.querySelector('{el}').getAttribute('aria-pressed')]")
+        tap(page, b, 300)
+        o2 = page.evaluate(f"[{on}, document.querySelector('{el}').getAttribute('aria-pressed')]")
+        check(f'{el} tapped twice: the panel opens, then closes, the button pressed and then not ({w})', o1 == [True, 'true'] and o2 == [False, 'false'], (o1, o2))
+    page.select_option('#rb-tabsel', 'home'); settle(page, 300)
 
 
 def first_visit(page, w):

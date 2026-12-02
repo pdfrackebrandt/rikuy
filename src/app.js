@@ -1908,9 +1908,12 @@ class App {
     // Where the panel lies over the page (a window under 860 px, a phone) a press outside it closes
     // it, as a drawer does: a tap on the page beside it put the caret under the panel, and Search,
     // Share or the PDF opened with the panel left open beneath them. Docked beside the page, it stays.
+    // (the controls that open and close it themselves are not outside it: View's Navigation pane and
+    // Outline, Review's Reviewing pane, and the search box's list, whose commands do the same.
+    // Closed by the press, the panel was opened again by the button's click)
     document.addEventListener('pointerdown', (e) => {
       const t = e.target;
-      if (!this.navOpen() || !t.closest || t.closest('#nav, #b-nav, .pop, #fr, #toast') || getComputedStyle($('#nav')).position !== 'absolute') return;
+      if (!this.navOpen() || !t.closest || t.closest('#nav, #b-nav, #rw-nav, #rw-outline, #rv-pane, #rk-search-list, .pop, #fr, #toast') || getComputedStyle($('#nav')).position !== 'absolute') return;
       this.toggleNav(false);
     }, true);
     // Where the bar shows icons alone (a phone hides Help and the zoom steps too), the menu
