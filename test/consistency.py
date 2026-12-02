@@ -122,7 +122,7 @@ MEASURE = r"""(arg) => {
   const wide = matchMedia('(min-width: 900px) and (pointer: fine)').matches;
   const rb = document.getElementById('ribbon');
   const dl = scope === 'ribbon' ? document.querySelector('.rb-dl') : null;
-  const all = [...root.querySelectorAll('button, input, select, [role=combobox]')].concat(dl ? [...dl.querySelectorAll('button')] : []).filter((e, i, a) => a.indexOf(e) === i);
+  const all = [...root.querySelectorAll('button, input, select, [role=combobox], [role=button]')].concat(dl ? [...dl.querySelectorAll('button')] : []).filter((e, i, a) => a.indexOf(e) === i);
   for (const e of all) {
     if (!vis(e) || e.closest('[role=menu], .pop, .srch-list')) continue;
     // (a field's target is its box, the font box's line round its words and its arrow)
