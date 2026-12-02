@@ -66,7 +66,9 @@ def inserting(page):
     plain = WRAP('First paragraph here.\n\nSecond paragraph here.', '')
     load_doc(page, plain); click_text(page, 'First paragraph', 3)
     run_cmd(page, 'table'); settle(page, 200)
-    want = '\\begin{table}[h]\n\\centering\n\\begin{tabular}{ll}\n\\toprule\n &  \\\\\n\\midrule\n &  \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{}\n\\end{table}'
+    # (no caption: Word inserts a plain table, and an empty \\caption{} printed "Table 1:" alone;
+    # References › Insert Caption adds one)
+    want = '\\begin{table}[h]\n\\centering\n\\begin{tabular}{ll}\n\\toprule\n &  \\\\\n\\midrule\n &  \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}'
     s = src(page)
     check('Table: a two by two table in booktabs after the paragraph, \\usepackage{booktabs} added once, one step', want in s and s.count('\\usepackage{booktabs}') == 1 and s.index('First paragraph here.') < s.index(want) < s.index('Second'), s[:400])
     page.keyboard.type('Name'); settle(page, 150)
@@ -111,6 +113,20 @@ def inserting(page):
     dlg.get_by_role('button', name='OK', exact=True).click(); settle(page, 250)
     s = src(page)
     check('Insert Table…: 3 columns, 4 rows, fit to window: tabularx with X columns, tabularx loaded', '\\begin{tabularx}{\\linewidth}{XXX}' in s and s.count(' &  &  \\\\') == 4 and '\\usepackage{tabularx}' in s and s.count('\\end{tabularx}') == 1, s[:500])
+    check('Insert Table…: no caption unless its Caption box is ticked (off at first)', '\\caption' not in s, s[:500])
+    load_doc(page, plain); click_text(page, 'Second paragraph', 3)
+    run_cmd(page, 'insert-table-dialog'); settle(page, 200)
+    dlg = page.get_by_role('dialog', name='Insert Table', exact=True)
+    box = dlg.get_by_role('checkbox', name='Caption', exact=True)
+    was = box.is_checked(); box.check()
+    dlg.get_by_role('button', name='OK', exact=True).click(); settle(page, 250)
+    check('Insert Table… with Caption ticked: the caption under the table', not was and '\\end{tabular}\n\\caption{}\n\\end{table}' in src(page), src(page)[:500])
+    # References › Insert Caption on the table Insert made: the caption under it, the caret in it
+    load_doc(page, plain); click_text(page, 'First paragraph', 3)
+    run_cmd(page, 'table'); settle(page, 200)
+    run_cmd(page, 'table-caption'); settle(page, 200)
+    page.keyboard.type('Results'); settle(page, 200)
+    check('Insert Caption on an inserted table: \\caption{Results} under it, in its float', '\\end{tabular}\n\\caption{Results}\n\\end{table}' in src(page), src(page)[:500])
     # Convert Text to Table
     csv = WRAP('Name, Age, City\n\nAda, 36, London\n\nAlan, 41, Wilmslow\n\nAfter.', '')
     load_doc(page, csv)

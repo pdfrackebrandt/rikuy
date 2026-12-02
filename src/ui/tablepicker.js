@@ -179,7 +179,7 @@ export function insertTableDialog(app) {
   const cols = int(app.lastTableSize ? app.lastTableSize.c : 2, 1, 63), rows = int(app.lastTableSize ? app.lastTableSize.r : 2, 1, 200);
   const fit = radios('AutoFit behavior', [['fixed', 'Fixed column width'], ['contents', 'AutoFit to contents'], ['window', 'AutoFit to window']], 'contents');
   const width = numberField({ id: 'tb-colw', name: 'Column width', value: { value: 3, unit: 'cm' }, units: ['cm', 'mm', 'in', 'pt'], step: 0.5, min: 0.2, max: 40 });
-  const head = check('Header row', true), cap = check('Caption', true), remember = check('Remember dimensions for new tables', !!app.lastTableSize);
+  const head = check('Header row', true), cap = check('Caption', false), remember = check('Remember dimensions for new tables', !!app.lastTableSize);
   const ok = () => {
     const r = Math.max(1, Math.min(200, parseInt(rows.value, 10) || 2)), c = Math.max(1, Math.min(63, parseInt(cols.value, 10) || 2));
     const f = fit.value(), w = width.get();
