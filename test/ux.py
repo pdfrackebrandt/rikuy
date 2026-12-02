@@ -716,6 +716,33 @@ def place_kept(page, w):
         run_cmd(page, 'web-layout')
 
 
+def place_relayout(page, w):
+    """Whatever lays the pages out again leaves the reader's place where it was: a font that comes
+    late, and a phone turned to landscape and back. The pass takes the pages away and builds them
+    again, and the browser cut the view's scroll to what was built: the opening document, read at
+    section 2 in Print Layout, went back to the abstract."""
+    PARA = """() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('The page and the source')), d = document.getElementById('desk').getBoundingClientRect();
+      return s ? Math.round(s.getBoundingClientRect().top - d.top) : null; }"""
+    page.evaluate("(() => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes('The page and the source')); const d = document.getElementById('desk'); d.scrollTop += s.getBoundingClientRect().top - d.getBoundingClientRect().top - 30; })()")
+    settle(page, 300)
+    y0 = page.evaluate(PARA)
+    # (a font arriving: the browser's own event, as the hosted page's fonts come after it)
+    page.evaluate("document.fonts.dispatchEvent(new Event('loadingdone'))")
+    settle(page, 300, full=True)
+    y1 = page.evaluate(PARA)
+    check(f'a font that comes late leaves the paragraph read where it was ({w})', y0 == 30 and y1 is not None and abs(y1 - y0) <= 2, (y0, y1))
+    # (turned: the section read, its heading or its first lines, still in the window; the pages
+    # break elsewhere at landscape's zoom, so the heading can end a page there)
+    SEEN = """() => { const d = document.getElementById('desk').getBoundingClientRect(), r = [...document.querySelectorAll('#pages span.t')].filter((x) => /The round trip|The page and the source/.test(x.textContent)).map((x) => x.getBoundingClientRect());
+      return [r.some((q) => q.top >= d.top && q.bottom <= d.bottom), ...r.map((q) => Math.round(q.top - d.top)), Math.round(d.height)]; }"""
+    vp = page.viewport_size
+    page.set_viewport_size({'width': vp['height'], 'height': vp['width']}); settle(page, 700, full=True)
+    land = page.evaluate(SEEN)
+    page.set_viewport_size(vp); settle(page, 700, full=True)
+    back = page.evaluate(SEEN)
+    check(f'turned to landscape and back, the section read stays in the window ({w})', land[0] and back[0], (land, back))
+
+
 def verify_lows(page, w):
     """The verification's lows: the top bar's zoom says the status bar's percentage (Word shows the
     percentage; Fit width is what a press does); Help narrowed below 1000 px becomes a sheet; a
@@ -1651,6 +1678,7 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'dialog_kinds': (dialog_kinds, [(1366, False), (1920, True), (390, False), (360, True)]),
          'verify_lows': (verify_lows, [(1366, False), (1920, True)]), 'widen': (widen, None),
          'place_kept': (place_kept, [(1366, False), (390, False)]),
+         'place_relayout': (place_relayout, [(390, False), (360, True)]),
          'lows': (lows, [(390, False), (768, False), (1024, True)]),
          'pane_room': (pane_room, [(1024, False), (1920, True)]),
          'caret_back': (caret_back, [(1366, False), (1100, True)]),

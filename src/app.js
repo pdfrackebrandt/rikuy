@@ -1095,7 +1095,7 @@ class App {
     }
     return null;
   }
-  toReaderSpot(sp) {
+  toReaderSpot(sp, once) {
     if (!sp) return;
     const x = this.index.find(sp.f, sp.p, 1);
     if (!x || !x.node) return;
@@ -1108,8 +1108,9 @@ class App {
     };
     go();
     // (pages out of view are drawn when they come into it, at their real height: the place is
-    // looked up again once they are)
-    requestAnimationFrame(() => requestAnimationFrame(() => { if (x.node.isConnected) go(); }));
+    // looked up again once they are; not for relayout's own keeping, once: whoever called it may
+    // scroll after it, as a pinch keeps the point under the fingers)
+    if (!once) requestAnimationFrame(() => requestAnimationFrame(() => { if (x.node.isConnected) go(); }));
   }
 
   // The page's width changed (the window, a pane docked or closed): laid out again at the new fit,
@@ -1139,7 +1140,13 @@ class App {
     const fe = document.activeElement, field = fe && /^(INPUT|TEXTAREA|SELECT)$/.test(fe.tagName) && fe.closest('.pop');
     const RA = field && this.rbRange && this.root.contains(this.rbRange.startContainer) ? posFromDom(this.rbRange.startContainer, this.rbRange.startOffset, this.root) : null;
     const RB = RA && posFromDom(this.rbRange.endContainer, this.rbRange.endOffset, this.root);
+    // (the reader's place, put back after the pass: the pass takes the pages away and measures as
+    // it builds them again, and the browser cut the view's scroll to what was built by then. A font
+    // that came after a phone was turned, a live figure's new height or a picture that loaded sent
+    // the reader from section 2 back to the abstract)
+    const sp = this.readerSpot();
     this.layoutPass(force);
+    this.toReaderSpot(sp, true);
     if (RA && RB && !RA.ghost && !RB.ghost && RA.f === RB.f) {
       const x = this.index.find(RA.f, RA.p, 1), y = this.index.find(RB.f, RB.p, -1);
       if (x && x.node && y && y.node) { const r = document.createRange(); r.setStart(x.node, x.offset); r.setEnd(y.node, y.offset); this.rbRange = r; }
