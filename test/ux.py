@@ -6,7 +6,7 @@ $RIKUY_SHOTS (default /tmp/ux-shots).
 Run: cd test && python3 ux.py [part ...]   (no part: all of them)"""
 import os, sys, base64
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from browser import TIMERS, frame, settle, tap, until, open_page, load_doc, click_text, select_text, src, check, results
+from browser import TIMERS, frame, settle, tap, until, ready, open_page, load_doc, click_text, select_text, src, check, results
 from playwright.sync_api import sync_playwright
 
 SHOTS = os.environ.get('RIKUY_SHOTS', '/tmp/ux-shots')
@@ -113,6 +113,18 @@ def first_visit(page, w):
     """Word opens a document with the caret at its start: the first key a newcomer types lands,
     with no click first. Not on a phone, where focusing the page brings up the keyboard unasked."""
     touch = page.evaluate("matchMedia('(pointer: coarse)').matches")
+    if not touch:
+        # on a window 768 px tall the first paragraph began under the status bar's edge: the caret
+        # there could not be seen. Its line comes into sight, the view moved no further than that
+        size = page.viewport_size
+        page.set_viewport_size({'width': size['width'], 'height': 768})
+        page.evaluate('localStorage.clear()'); page.reload(); ready(page); settle(page, 300)
+        g = page.evaluate("""(() => { const s = getSelection(), r = s.rangeCount ? s.getRangeAt(0).getBoundingClientRect() : null, st = document.getElementById('status').getBoundingClientRect(), d = document.getElementById('desk');
+          return { caret: r && [Math.round(r.top), Math.round(r.bottom)], status: Math.round(st.top), top: Math.round(d.scrollTop), focus: document.activeElement.id }; })()""")
+        check(f'a first visit on a window 768 px tall: the caret\'s line in sight above the status bar, the view moved less than a screen ({w})',
+              g['focus'] == 'pages' and g['caret'] and g['caret'][0] > 0 and g['caret'][1] <= g['status'] and g['top'] < 200, g)
+        # (then the first visit again at the suite's height, for the checks below)
+        page.set_viewport_size(size); page.evaluate('localStorage.clear()'); page.reload(); ready(page); settle(page, 300)
     shot(page, f'first-visit-{w.replace(" ", "").replace(",", "-")}')
     top = page.evaluate("document.getElementById('desk').scrollTop")
     before = src(page)

@@ -1506,6 +1506,11 @@ class App {
     }
     this.root.focus({ preventScroll: true });
     getSelection().collapse(first.firstChild, 0);
+    // its line in sight, the view moved no further than that: on a window 768 px tall the
+    // sample's first paragraph began under the status bar's edge, and the caret could not be seen
+    const r = first.getClientRects()[0], D = this.desk.getBoundingClientRect(), st = $('#status');
+    const foot = Math.min(D.bottom, st && st.offsetParent ? st.getBoundingClientRect().top : D.bottom);
+    if (r && r.bottom > foot - 8) this.desk.scrollTop += r.bottom - foot + r.height + 8;
   }
 
   // ---- edits & history ----------------------------------------------------------
