@@ -268,6 +268,21 @@ def gallery_paging(page):
     page.click('#rb-st-section', force=True); settle(page, 150)
     check('a heading cannot hold a footnote: Heading 1 is marked so, its tooltip says why, and a click on it changes nothing', info[0] == 'true' and info[1] != 'none' and 'footnote' in info[2] and src(page) == before, info)
     page.set_viewport_size({'width': 1400, 'height': 1000}); settle(page, 300, full=True)
+    # A style that comes and goes (Heading 4, once a Heading 3 is in use) leaves the strip fitted to
+    # what it holds then: after Undo the six tiles stayed on two pages, Quote behind the arrows,
+    # though all six had fitted without them before
+    # (at 1366 px: there the paged strip has room for five tiles beside its arrows)
+    page.set_viewport_size({'width': 1366, 'height': 900}); settle(page, 300, full=True)
+    load_doc(page, WRAP('Text here.\n\nMore text.')); click_text(page, 'More text', 2); state(page)
+    T = '() => [[...document.querySelectorAll("#rb-gallery [data-style]")].filter((b) => !b.hidden).map((b) => b.dataset.style), !!document.getElementById("rb-st-up").offsetParent]'
+    t0 = page.evaluate(T)
+    page.click('#rb-st-subsubsection'); settle(page, 300, full=True)
+    t1 = page.evaluate(T)
+    page.keyboard.press('Control+z'); settle(page, 300, full=True)
+    click_text(page, 'More text', 2); state(page)
+    t2 = page.evaluate(T)
+    check('Heading 3 applied (Heading 4 joins the strip, which pages), then undone: the strip as it was, its six tiles with no arrows', t0 == [['p', 'section', 'subsection', 'subsubsection', 'latex', 'quote'], False] and t1[1] and t2 == t0, (t0, t1, t2))
+    page.set_viewport_size({'width': 1400, 'height': 1000}); settle(page, 300, full=True)
 
 
 
