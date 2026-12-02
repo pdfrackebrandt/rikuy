@@ -710,11 +710,6 @@ class App {
     await this.linkInfo();
     this.rebuild();
     $('#boot').hidden = true;
-    // (the sample a first visit loads is a document from now on, and is written so: a second tab
-    // opened next reads it and is that document, with its id, as round 4's two tabs on one
-    // document are. Unwritten, the second tab loaded a sample of its own, another document by its
-    // id, and the two tabs no longer took in each other's words.)
-    if (!(saved && saved.files && saved.files.length)) this.persist();
     document.fonts && document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', debounce(() => this.relayout(true), 200));
     new ResizeObserver(debounce(() => this.refit(), 150)).observe(this.desk);
     this.initCaps();
