@@ -1263,7 +1263,25 @@ def r6_reflist(page):
             check('r6_reflist: ' + bst + ': TeX prints every entry the page draws', c['ok'] and all(g in T for g in got), ([g for g in got if g not in T][:3], T[:300]))
 
 
-SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2, 'r5_fnpct': r5_fnpct, 'r6_natbib': r6_natbib, 'r6_reflist': r6_reflist}
+def r6_style_pdf(page):
+    """(round 6) References > Style from Author–year to Author–year, abbreviated (plainnat to abbrvnat),
+    then the PDF again: TeX's list in the new style. bibtex ran again only when the citations or a
+    .bib file changed, not the style, and the PDF kept the old list ("John Smith") while the page
+    drew the new one ("J. Smith")."""
+    if not TEX:
+        print('SKIP r6_style_pdf: no TeX tree in %s' % DIST); return
+    doc = D('Words \\citep{smith20} here.\n\n\\bibliographystyle{plainnat}\n\\bibliography{refs}', '\\usepackage{natbib}\n')
+    load_doc(page, {'main.tex': doc, 'refs.bib': R6_BIB})
+    c = compile_doc(page, src(page), {'refs.bib': R6_BIB}); T = re.sub(r'\s+', ' ', c['text'])
+    check('r6_style_pdf: plainnat: TeX prints "John Smith and Ann Ng"', c['ok'] and 'John Smith and Ann Ng' in T, T[:200])
+    click_text(page, 'here', 1); cmd(page, 'citation-style', {'style': 'abbrvnat'})
+    check('r6_style_pdf: the style is abbrvnat now', '\\bibliographystyle{abbrvnat}' in src(page), src(page)[-120:])
+    c = compile_doc(page, src(page), {'refs.bib': R6_BIB}); T = re.sub(r'\s+', ' ', c['text'])
+    check('r6_style_pdf: abbrvnat: TeX prints the list again in the new style, "J. Smith and A. Ng"',
+          c['ok'] and 'J. Smith and A. Ng' in T and 'John Smith' not in T, T[:240])
+
+
+SECTIONS = {'review': review, 'verify': verify, 'cached': cached, 'toc': toc, 'notes': notes, 'sources': sources, 'captions': captions, 'xrefs': xrefs, 'index': index, 'links': links, 'r4': r4refs, 'caret_kept': caret_kept, 'r5_pageref': r5_pageref, 'r5_footmarks': r5_footmarks, 'r5_pageref2': r5_pageref2, 'r5_fnpct': r5_fnpct, 'r6_natbib': r6_natbib, 'r6_reflist': r6_reflist, 'r6_style_pdf': r6_style_pdf}
 
 def main():
     want = sys.argv[1:]

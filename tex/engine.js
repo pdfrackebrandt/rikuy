@@ -1131,6 +1131,12 @@ function betterBbl(own, made, aux, ownOnTie) {
 }
 
 // Citations recorded by a run: the main .aux and the .aux files it pulls in (\include).
+// The bibliography's style and files as the .aux names them (\bibstyle, \bibdata): a style changed
+// (References > Style, plainnat to abbrv) with the same citations and .bib files is a .bbl to make
+// again. bibtex was not run, and the PDF kept the old style's list.
+function bibSetupIn(auxPath) {
+  return (readText(auxPath).match(/\\(?:bibstyle|bibdata)\{[^}]*\}/g) || []).join();
+}
 function citesIn(auxPath, seen = new Set()) {
   if (seen.has(auxPath)) return '';
   seen.add(auxPath);
@@ -1977,7 +1983,7 @@ async function compile(job) {
     return x;
   };
 
-  const citesBefore = citesIn(base + '.aux');
+  const citesBefore = citesIn(base + '.aux'), setupBefore = bibSetupIn(base + '.aux');
   job.lastBcf = readText(base + '.bcf');
   // a kept .bcf would make the next run look like biblatex even after the document left it,
   // and a kept .bbl written for the other bibliography system would break the first pass
@@ -2015,7 +2021,7 @@ async function compile(job) {
   if (!fatal(r) && wantsBib) {
     const bcf = exists(base + '.bcf') && /backend=biber|<bcf:controlfile/.test(readText(base + '.bcf'));
     const citesNow = citesIn(base + '.aux');
-    const changed = bibStale || citesNow !== citesBefore || !exists(base + '.bbl');
+    const changed = bibStale || citesNow !== citesBefore || bibSetupIn(base + '.aux') !== setupBefore || !exists(base + '.bbl');
     if (bcf) {
       if (changed || readText(base + '.bcf') !== job.lastBcf) {
         status('biber');
