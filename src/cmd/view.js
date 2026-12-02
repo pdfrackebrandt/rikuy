@@ -688,6 +688,12 @@ onInstall((app) => {
   const s = $('#st-zoom');
   if (s) {
     s.addEventListener('input', () => { $('#st-zoomv').textContent = s.value + '%'; app.zoomSlide = s.value; clearTimeout(app.zoomSlideT); app.zoomSlideT = setTimeout(() => app.runCommand('zoom-slider', +app.zoomSlide), 60); });
+    // dragged with the mouse, it gives the caret back once let go, as Word's zoom slider never
+    // takes it: the keys typed next went to the slider, and the arrows zoomed instead of moving
+    // the caret. (From the keyboard it keeps the focus, for the next arrow.)
+    let dragged = false;
+    s.addEventListener('pointerdown', (e) => { dragged = e.pointerType === 'mouse'; });
+    s.addEventListener('change', () => { if (dragged && document.activeElement === s) { dragged = false; app.ribbonBack(); } });
     $('#st-zoomv').addEventListener('click', () => app.runCommand('zoom-level'));
   }
   const ux = $('#b-undo-x');

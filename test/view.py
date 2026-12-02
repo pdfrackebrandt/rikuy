@@ -288,6 +288,16 @@ def view_tab(page):
     check('the zoom slider: 150 shows the page at 150%', abs(ev(page, 'window.rikuy.px') / (96 / 72.27) - 1.5) < 0.01 and ev(page, "document.getElementById('st-zoomv').textContent") == '150%')
     page.get_by_role('button', name='Zoom level', exact=True).click(); settle(page, 400, full=True)
     check('the zoom level: a press gives actual size', ev(page, "document.getElementById('st-zoomv').textContent") == '100%')
+    # dragged with the mouse, the slider gives the caret back once let go, as Word's never takes it:
+    # the keys typed next went to the slider (and the arrows zoomed)
+    click_text(page, 'Paragraph 3', 3)
+    b = page.locator('#st-zoom').bounding_box()
+    page.mouse.move(b['x'] + b['width'] * 0.3, b['y'] + b['height'] / 2); page.mouse.down()
+    page.mouse.move(b['x'] + b['width'] * 0.4, b['y'] + b['height'] / 2, steps=5); page.mouse.up(); settle(page, 500, full=True)
+    before = src(page)
+    page.keyboard.type('Q'); settle(page, 300)
+    check('the zoom slider dragged by the mouse: the next key types at the caret', 'ParQagraph 3' in src(page) and len(src(page)) == len(before) + 1, (ev(page, 'document.activeElement.id'), [l for l in src(page).splitlines() if 'Q' in l][:1]))
+    page.keyboard.press('Control+z'); settle(page, 200)
     page.get_by_role('button', name='Page width', exact=True).click()
 
 
