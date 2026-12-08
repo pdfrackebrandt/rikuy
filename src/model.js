@@ -484,7 +484,7 @@ const PURE_CMDS = new Set(['textbf', 'textit', 'emph', 'texttt', 'textsc', 'text
   'underline', 'uline', 'uuline', 'uwave', 'sout', 'xout', 'textsuperscript', 'textsubscript', 'mbox', 'fbox']);
 // the names an offset is kept under in a model's units (every numeric field the corpus's models move
 // when text is typed before them; test/incremental.test.mjs finds a missed one)
-export const OFFSET_KEYS = new Set(['s', 'e', 'is', 'ie', 'itemS', 'itemE', 'listS', 'listE', 'cmdE', 'ps', 'pe', 'vs', 've']);
+export const OFFSET_KEYS = new Set(['s', 'e', 'is', 'ie', 'itemS', 'itemE', 'listS', 'listE', 'cmdE', 'ps', 'pe', 'vs', 've', 'rs', 're']);
 // .bst files that number references in the order they are cited (review E6: IEEEtran and the
 // others numbered by author on the page and in Word, by citation order in the PDF)
 // The punctuation natbib's \bibstyle@<style> sets for its own styles (\bibpunct): open, close, the
@@ -3893,6 +3893,12 @@ class Builder {
     {
       row.rulesAbove = pendingRules;
       const empty = row.cells.every((c) => c.every((n) => n.t === 'comment' || (n.t === 'text' && !ctx.src.slice(n.s, n.e).trim())));
+      // (the last row often has no \\: its end is the last node, so a tracked row still has a span)
+      if (row.e == null) {
+        let e = row.s || at;
+        for (const c of row.cells) for (const n of c) if (n && n.e > e) e = n.e;
+        row.e = e;
+      }
       if (!empty || pendingRules.length) rows.push({ ...row, empty });
     }
     let order = rows.map((r, i) => i), rep = null;
@@ -3928,13 +3934,15 @@ class Builder {
       // (capKey: the list of tables finds the page of the caption it lists by it, App.refPages)
       return { inl: c.star ? kids : [{ k: 'chr', text: 'Table ' + ltNum + ': ', cls: 'caplab' }, ...kids], span: cols.length, align: 'c', bg: null, rowbg: null, cap: true, ...(capKey ? { capKey } : {}) };
     };
+    // (the row's source span: Track Changes marks an inserted or deleted row as a row)
+    const rowSpan = (r) => (r.s != null && r.e != null && r.e > r.s ? { rs: r.s, re: r.e } : {});
     const rowOut = (i) => {
       const r = rows[i];
       const cap = capRow(r);
-      if (cap) return { rules: r.rulesAbove, empty: false, cells: [cap] };
+      if (cap) return { rules: r.rulesAbove, empty: false, cells: [cap], ...rowSpan(r) };
       // (each cell knows its column, for the column's own bold, colour and alignment)
       let col = 0;
-      return { rules: r.rulesAbove, empty: r.empty, cells: r.empty ? [] : r.cells.map((c) => { const x = this.tableCell(c, ctx, fns, col, cols); col += x.span; return x; }) };
+      return { rules: r.rulesAbove, empty: r.empty, cells: r.empty ? [] : r.cells.map((c) => { const x = this.tableCell(c, ctx, fns, col, cols); col += x.span; return x; }), ...rowSpan(r) };
     };
     const outRows = order.filter((i) => !rows[i].killed).map(rowOut);
     // (the repeated rows' notes are the shown rows' own: drawn again, numbered once)

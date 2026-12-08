@@ -416,7 +416,7 @@ export class Renderer {
         A11Y.displayMath(el, it);
         if (r.err) { el.classList.add('has-err'); el.title = r.err; }
         const idx = B.atoms.length;
-        B.atoms.push({ kind: 'math', display: true, f: it.f, s: this.rel(it.s), e: this.rel(it.e), is: this.rel(it.is), ie: this.rel(it.ie), env: it.env, err: r.err });
+        B.atoms.push({ kind: 'math', display: true, tex: it.tex, f: it.f, s: this.rel(it.s), e: this.rel(it.e), is: this.rel(it.is), ie: this.rel(it.ie), env: it.env, err: r.err });
         el.dataset.a = B.id + '.' + idx;
         item.sbEm = 0.9;
         el.classList.add('pad-math');
@@ -713,6 +713,7 @@ export class Renderer {
       let rowNo = 0;
       const drawRow = (r, ri) => {
         const tr = document.createElement('tr');
+        if (r.rs != null && r.re != null) { tr.dataset.rs = String(r.rs); tr.dataset.re = String(r.re); }
         // (a longtable's head and foot for the pages it runs on to: drawn hidden, put on those pages
         // by the layout, src/layout.js pieces; seen there, never edited there)
         if (r.rep) { tr.classList.add(r.rep); tr.inert = true; }
@@ -951,6 +952,7 @@ export class Renderer {
         s.classList.add('m');
         const r = this.katex(x.tex, false);
         s.innerHTML = r.html;
+        rec.tex = x.tex;
         if (r.err) { s.classList.add('has-err'); s.title = r.err; rec.err = r.err; }
         // (a $ never closed: TeX's error, the formula it reads to the paragraph's end: src/model.js)
         else if (x.unclosed) { s.classList.add('has-err'); s.title = rec.err = 'Missing $ inserted: this $ has no closing $, so TeX reads the rest of the paragraph as a formula. Write \\$ for a dollar sign, or close the formula with $.'; }
