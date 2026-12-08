@@ -659,6 +659,31 @@ await ok('from Word: the highlighter keeps its colour (pandoc reads the highligh
   assert.equal(col('navy words'), '#000080');
 });
 
+await ok('from Word: a highlight in the title, the author and the abstract keeps its colour, and two adjacent colours stay two (OOXML w:highlight; R2 L4)', () => {
+  // ECMA-376 17.18.40: w:highlight's value is one of Word's sixteen names (green, cyan, yellow, ...).
+  // Pandoc reads the highlight and not the colour, and lifts Title, Author and Abstract into the
+  // metadata, which the body rewrite never saw.
+  const run = (v, t) => '<w:r><w:rPr><w:highlight w:val="' + v + '"/></w:rPr><w:t xml:space="preserve">' + t + '</w:t></w:r>';
+  const para = (style, inner) => '<w:p><w:pPr><w:pStyle w:val="' + style + '"/></w:pPr>' + inner + '</w:p>';
+  const styles = '<?xml version="1.0"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+    + '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/></w:style>'
+    + '<w:style w:type="paragraph" w:styleId="Author"><w:name w:val="Author"/></w:style>'
+    + '<w:style w:type="paragraph" w:styleId="Abstract"><w:name w:val="Abstract"/></w:style>'
+    + '<w:style w:type="paragraph" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>';
+  const body = para('Title', run('green', 'Green title'))
+    + para('Author', run('cyan', 'Cyan author'))
+    + para('Abstract', run('yellow', 'Yellow abstract'))
+    + para('Normal', run('green', 'green part') + run('cyan', 'cyan part') + '<w:r><w:t xml:space="preserve"> after.</w:t></w:r>');
+  const rels = '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  const r = docxToLatex(P, new Uint8Array(tiny(body, { 'word/styles.xml': styles, 'word/_rels/document.xml.rels': rels })), 'x.docx');
+  assert.ok(r.tex.includes('\\title{\\hl[green]{Green title}}'), r.tex);
+  assert.ok(r.tex.includes('\\author{\\hl[cyan]{Cyan author}}'), r.tex);
+  assert.ok(/\\begin\{abstract\}\n\\hl\{Yellow abstract\}/.test(r.tex), r.tex);
+  assert.ok(r.tex.includes('\\hl[green]{green part}') && r.tex.includes('\\hl[cyan]{cyan part}'), r.tex);
+  assert.ok(!/\\hl\[green\]\{green part cyan part\}/.test(r.tex), r.tex);
+  assert.ok(!/[\uE000-\uE01F]/.test(r.tex), 'no mark left');
+});
+
 await ok('a Word file of what pandoc alone loses: nothing goes without a word, and every command has its package', () => {
   // test/word_fixture.py's make_rich()
   const r = open(fs.readFileSync(new URL('./fixtures/word-rich.docx', import.meta.url)));
