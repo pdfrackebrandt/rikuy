@@ -2097,6 +2097,20 @@ class Builder {
           }
           continue;
         }
+        // Beamer's \only<2>{text}, \uncover and \alert: the parser stops at the <, so the page
+        // was drawing "<" and "2>" beside the text. The overlay is not a second page here; the
+        // text is.
+        if ((name === 'only' || name === 'uncover' || name === 'alert') && /^\\(?:only|uncover|alert)(?![A-Za-z@])\s*</.test(ctx.src.slice(nd.s, nd.s + 12))) {
+          const spec = /^\\(?:only|uncover|alert)(?![A-Za-z@])\s*<[^>]*>/.exec(ctx.src.slice(nd.s, nd.s + 200));
+          if (spec && nd.s + spec[0].length > nd.e) {
+            const end = nd.s + spec[0].length;
+            let i = k + 1;
+            while (i < nodes.length && nodes[i].s < end && nodes[i].e <= end) i++;
+            if (i < nodes.length && nodes[i].s < end) { over = over || new Map(); over.set(i, { ...nodes[i], s: end }); }
+            k = Math.max(k, i - 1);
+            continue;
+          }
+        }
         if (name in SECTIONS) {
           flushPara();
           if (SECTIONS[name] <= 0 && this.opts.chapters) units.push({ f: ctx.f, s: nd.s, e: nd.s, items: [{ type: 'pagebreak', odd: !!this.opts.openright, chapter: true }], fns: [], sig: 'cb' });

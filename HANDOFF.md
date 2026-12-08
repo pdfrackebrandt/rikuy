@@ -61,7 +61,7 @@ UI and agents first, in this order:
 3. **DOGFOOD-LATEX leftovers** (`docs/reviews/DOGFOOD-LATEX.md`):
    - a pull that changes only a picture keeps the Allow;
    - there is no file tree to create, rename or delete project files;
-   - beamer overlay syntax (`\only<2>`, `\uncover`, `\alert<2>`) in `parser.js` and `parse.cc`;
+   - beamer overlays (`\only<2>`, `\uncover`, `\alert<2>`): the parser still stops at `<`; the page skips that specification and draws the text (`src/model.js`, `test/edge.test.mjs`);
    - code listings on the page.
 4. **PLAN task 71, marks per version** (DOGFOOD-LATEX): versions should carry the mark's id, for
    another tab's text kept as a "From another tab" version and for the residual from before the fix.
