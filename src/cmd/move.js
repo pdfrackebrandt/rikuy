@@ -126,10 +126,18 @@ Object.assign(methods, {
     const gapped = moveGap(src, at, t);
     const lead = gapped.startsWith(' ') && !t.startsWith(' ') ? ' ' : '';
     const tail = gapped.endsWith(' ') && !t.endsWith(' ') ? ' ' : '';
+    // (a paragraph dropped inside \texttt or \textbf: the command cannot hold a blank line,
+    // "File ended while scanning use of \texttt". Close it before the drop and open it again
+    // for whatever of its words stay after the caret)
+    let pre = '', post = '';
+    if (/\n[ \t]*\r?\n/.test(lead + t + tail) && this.wrapBreak) {
+      const w = this.wrapBreak(null, M.f, at);
+      if (w && w.close && !w.refuse && w.p === at) { pre = w.close; post = w.open; }
+    }
     const before = del.filter((d) => d.e <= at).reduce((n, d) => n + (d.e - d.s) - d.t.length, 0);
-    const s = at - before + lead.length;
+    const s = at - before + pre.length + lead.length;
     this.closeGroup();
-    this.commit([...del, { f: M.f, s: at, e: at, t: lead + t + tail }], { f: M.f, p: s + t.length, selA: s, selB: s + t.length }, copy ? 'paste' : 'move');
+    this.commit([...del, { f: M.f, s: at, e: at, t: pre + lead + t + tail + post }], { f: M.f, p: s + t.length, selA: s, selB: s + t.length }, copy ? 'paste' : 'move');
     this.closeGroup();
     return true;
   },

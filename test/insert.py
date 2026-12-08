@@ -1273,6 +1273,43 @@ def code_ok(body, prose=False):
     return depth == 0
 
 
+def code_drag_para(page):
+    """A selection that holds a blank line, dragged into \\texttt (seed 3520247949, step 38: the
+    selection starts at the first letter of \\lstinline[language=R] and the drop is inside
+    \\texttt{tt w}). The command cannot hold a paragraph, so the drop closes it and opens it
+    again for the words that stay after the caret. Before, the blank line landed inside
+    \\texttt and TeX scanned to the end of the file."""
+    body = ('Use \\lstinline|ab cd| here and \\verb|x_y| too, then \\lstinline{gh ij}\n\n'
+            'Then \\mintinline{py}|f(x)| and \\texttt{tt w} end \\lstinline[language=R]{df %>% q}\n\n'
+            'Also \\mintinline{c}{p{q}r} last \\verb+k%l+ words.')
+    load_doc(page, '\\documentclass{article}\n\\usepackage{listings}\n\\usepackage{minted}\n\\begin{document}\n' + body + '\n\\end{document}\n')
+    page.evaluate("""(r) => { const ts = []; const w = document.createTreeWalker(document.querySelector('#pages .flow'), NodeFilter.SHOW_TEXT);
+      for (let t; (t = w.nextNode());) if (t.parentElement.closest('span.t') && !t.parentElement.closest('.gh') && t.data.length) ts.push(t);
+      const pick = (x) => { const t = ts[Math.floor(x[0] * ts.length) % ts.length]; return [t, Math.floor(x[1] * (t.data.length + 1))]; };
+      const [a, ao] = pick(r[0]), [b, bo] = pick(r[1]); document.getElementById('pages').focus();
+      const s = getSelection(); s.removeAllRanges(); s.collapse(a, ao); s.extend(b, bo); return true; }""",
+                 [[0.7073557733423119, 0.10734354584521733], [0.9505529173979635, 0.20522277433142844]])
+    settle(page, 60)
+    page.evaluate("""(r) => { const g = window.rikuy, c = g.caretNow(); const latex = g.selectionLatex(c);
+      const M = { f: c.f, a: c.a, b: c.b, latex, src: g.src(c.f), wraps: [] };
+      const ts = [...document.querySelectorAll('#pages .flow span.t')].filter((x) => x.firstChild && x.firstChild.nodeType === 3);
+      const t = ts[Math.floor(r[0] * ts.length) % ts.length].firstChild;
+      getSelection().collapse(t, Math.floor(r[1] * (t.data.length + 1))); const d = g.caretNow();
+      g.moveSource(M, { f: d.f, p: d.a }); return true; }""", [0.5454316743138063, 0.6048427972189133])
+    settle(page, 150)
+    got = src(page)
+    open_tt = False
+    i = 0
+    while True:
+        j = got.find('\\texttt{', i)
+        if j < 0: break
+        k = got.find('}', j)
+        open_tt = open_tt or k < 0 or '\n\n' in got[j:k]
+        i = j + 7
+    check('a paragraph dragged into \\texttt closes the command before the blank line and opens it again after',
+          '\\texttt{tt' in got and '\\texttt{w}' in got and not open_tt and code_ok(got), got[got.find('\\texttt'):got.find('\\texttt') + 140])
+
+
 def code_fuzz(page):
     """(review of round 4) inline code's syntax under random edits: random selections and carets over
     paragraphs holding \lstinline, \mintinline, \verb and \texttt runs, then typing, Delete,
@@ -1287,6 +1324,7 @@ def code_fuzz(page):
     whose Shift+End and paste from the code's start wrote p_q raw into the paragraph, and 432233,
     whose paste over a selection from a run's start into the next paragraph cut the run's opening
     and left its code's % in the prose (the guard's two edits overlapping)."""
+    code_drag_para(page)
     seeds = [int(os.environ['CODE_FUZZ_SEED'])] if os.environ.get('CODE_FUZZ_SEED') else [153620966, 432233, int((os.environ.get('GITHUB_SHA') or '4')[:8], 16)]
     for seed in seeds:
         code_fuzz_seed(page, seed)
@@ -1344,6 +1382,8 @@ def code_fuzz_seed(page, seed):
             for _ in range(2): page.keyboard.press('Backspace'); settle(page, 80)
         got = src(page)
         what = 'seed %d, %d: %s %s%s' % (seed, k, ' '.join(steps) or ('selection' if sel else 'caret'), act, ', X and two Backspaces' if more else '')
+        if '\\texttt{' in got and got.find('}', got.find('\\texttt{')) < 0 or ('\\texttt{' in got and '\n' in got[got.find('\\texttt{'):got.find('\\texttt{')+80] and '}' not in got[got.find('\\texttt{'):got.find('\\texttt{')+40]):
+            print('HIT', what, repr(got[got.find('\\texttt'):got.find('\\texttt')+90]), flush=True)
         if not code_ok(got[got.find('{document}') + 10:got.rfind('\\end{document}')], prose=True):
             bad.append((what, got[got.find('{document}') + 11:got.rfind('\\end{document}')]))
         elif got != D and got not in seen:
