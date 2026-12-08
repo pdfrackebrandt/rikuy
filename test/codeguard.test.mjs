@@ -23,6 +23,16 @@ const cmd = (src, edits) => { const files = new Map([['m', src]]); const r = kee
 ok('a command\'s markup goes beside the code: Ctrl+B over "cd here" bolds " here"', () => assert.equal(cmd(S, [[at('cd|'), at('cd|'), '\\textbf{'], [at('.'), at('.'), '}']]).text, 'Use \\lstinline|abcd|\\textbf{ here}.'));
 ok('and over "Use ab" bolds "Use "', () => assert.equal(cmd(S, [[0, 0, '\\textbf{'], [at('cd|'), at('cd|'), '}']]).text, '\\textbf{Use }\\lstinline|abcd| here.'));
 ok('inside the code alone: nothing, said why', () => { const r = cmd(S, [[at('bc'), at('bc'), '\\textbf{'], [at('d|'), at('d|'), '}']]); assert.equal(r.text, S); assert.ok(r.why); });
+ok('bold at a run\'s backslash stays out of the code', () => {
+  // (diffEdit shares the command's \ with \textbf's, so the insertion is textbf{}\ one character
+  // in; moved to the code's first letter it closed the run at that } and left %>% in the prose)
+  const T = 'end \\lstinline[language=R]{df %>% q}';
+  const p = T.indexOf('\\lstinline[language');
+  const r = cmd(T, [[p + 1, p + 1, 'textbf{}\\']]);
+  assert.equal(r.text, T);
+  assert.ok(r.why);
+  assert.equal(cmd(T, [[p, p, '\\textbf{}']]).text, 'end \\textbf{}\\lstinline[language=R]{df %>% q}');
+});
 ok('plain words a command writes into the code go in', () => assert.equal(cmd(S, [[at('cd|'), at('cd|'), 'zz']]).text, 'Use \\lstinline|abzzcd| here.'));
 ok('a command\'s deletion of the closer alone takes the last letter', () => assert.equal(cmd(S, [[at('| here'), at('| here') + 1, '']]).text, 'Use \\lstinline|abc| here.'));
 ok('a { typed in minted\'s braced code goes in (its } comes with a later key)', () => assert.equal(run('a \\mintinline{c}{xy} b', 18, 18, '{').text, 'a \\mintinline{c}{x{y} b'));

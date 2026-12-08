@@ -8,7 +8,10 @@
 // a new heading's edit; and a person's own pattern bounded in time.
 import assert from 'node:assert/strict';
 import { compile, expand, caseLike, hitsIn, runsWith, context, hitsInSource, joinRanges, labelsIn, labelPreview, gapKind, hasParaMark, SEP, PARA, PMARK, FMT } from '../src/find.js';
-import { headingAt, sectionRange, under, promoteEdits, swapEdit, moveEdits, newHeading, eolOf, foldItems, matchFold, foldEntry } from '../src/outline.js';
+import { headingAt, sectionRange, under, promoteEdits, swapEdit, moveEdits, newHeading, eolOf, foldItems, matchFold, foldEntry, keepVisible } from '../src/outline.js';
+import { breakAt } from '../src/pagesrc.js';
+import { resolvedWrap } from '../src/layout.js';
+import { buildModel } from '../src/model.js';
 import { applyEdits } from '../src/styles.js';
 
 let n = 0;
@@ -424,4 +427,32 @@ ok('Round 3: Arabic and Hebrew as Word finds them: marks, kashida and alef hamza
   assert.deepEqual(all('abc'), ['abc']);
 });
 
+ok('a selection across a collapsed heading keeps the hidden text', () => {
+  assert.deepEqual(keepVisible(0, 100, [[20, 80]]), [[0, 20], [80, 100]]);
+  assert.deepEqual(keepVisible(0, 30, [[40, 50]]), [[0, 30]]);
+  assert.deepEqual(keepVisible(10, 20, [[0, 100]]), []);
+});
+ok('a break at the first word of {\\bfseries ...} stays inside the group', () => {
+  const src = 'Before {\\bfseries inside words} after\n\n';
+  const p = src.indexOf('inside');
+  const r = breakAt(src, 0, p, p, 'X', src.length);
+  assert.ok(r.edits && r.edits[0].t.includes('{\\bfseries'), JSON.stringify(r));
+  assert.ok(r.edits[0].s > src.indexOf('{'));
+});
+ok('wrapfigure i is left on an odd page and right on an even one', () => {
+  assert.equal(resolvedWrap('i', true, false), 'l');
+  assert.equal(resolvedWrap('o', true, false), 'r');
+  assert.equal(resolvedWrap('i', true, true), 'l');
+  assert.equal(resolvedWrap('i', false, true), 'r');
+  assert.equal(resolvedWrap('o', false, true), 'l');
+  assert.equal(resolvedWrap('r', false, true), 'r');
+});
+ok('link colours set in a file the preamble inputs are drawn', () => {
+  const files = new Map([
+    ['main.tex', '\\documentclass{article}\n\\usepackage{hyperref}\n\\input{pre}\n\\begin{document}\nSee \\url{https://x.test}.\n\\end{document}\n'],
+    ['pre.tex', '\\hypersetup{colorlinks=true,urlcolor=blue}\n']
+  ]);
+  const M = buildModel({ files, main: 'main.tex' });
+  assert.ok(M.opts.links && M.opts.links.url, JSON.stringify(M.opts.links));
+});
 console.log('find: ' + n + ' groups of checks passed');

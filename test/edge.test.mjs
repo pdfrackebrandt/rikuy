@@ -137,3 +137,16 @@ for (const [s, a, b, want] of [
   if (bad) process.exitCode = 1;
   console.log('undo diff from the edits:', n - bad, 'of', n, 'the same (' + outside + ' files changed between commits)');
 }
+
+{
+  const src = '\\documentclass{beamer}\n\\begin{document}\n\\only<2>{On slide two} always\n\\uncover<1-2>{Shown}\n\\alert<3>{Careful}\n\\end{document}\n';
+  const M = buildModel({ files: new Map([['m.tex', src]]), main: 'm.tex' });
+  const segs = [];
+  const walk = (o) => { if (!o || typeof o !== 'object') return; if (o.k === 'seg' && o.t) segs.push(o.t); for (const v of Object.values(o)) walk(v); };
+  walk(M.blocks);
+  const text = segs.join('|');
+  if (text.includes('<') || text.includes('2>') || !text.includes('On slide two') || !text.includes('Shown') || !text.includes('Careful') || !text.includes('always')) {
+    console.log('FAIL beamer overlay', text);
+    process.exitCode = 1;
+  } else console.log('beamer overlay: the text, not the <2>');
+}

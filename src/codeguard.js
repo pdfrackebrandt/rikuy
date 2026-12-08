@@ -168,7 +168,13 @@ export function keepCodeSyntax(files, edits, o = {}) {
       const src = files.get(ed.f);
       if (src == null || ed.s == null || !MARKUP.test(ed.t || '')) return [ed];
       for (const R of codeRuns(src, ed.s, ed.e)) {
-        if (ed.e < R.is || ed.s > R.ie || (ed.s <= R.S && ed.e >= R.E)) continue;
+        // An insertion in the opening syntax (the command, its options, the delimiter) is not in
+        // the code yet. The guard below would move it to the code's first letter. A diff that
+        // borrowed the command's backslash (\textbf{} before \lstinline is textbf{}\ after that
+        // backslash) then lands inside the code, and the } closes the run (%> in the prose).
+        if (ed.e < R.is || ed.s > R.ie || (ed.s <= R.S && ed.e >= R.E)) {
+          if (!(ed.s === ed.e && ed.s > R.S && ed.s < R.is && MARKUP.test(ed.t || ''))) continue;
+        }
         if (ed.s !== ed.e) { why = FMT; return []; }
         const others = edits.filter((x) => x !== ed && x.f === ed.f);
         if (others.some((x) => x.s >= R.E)) return [{ ...ed, s: R.E, e: R.E }];

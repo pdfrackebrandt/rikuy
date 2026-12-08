@@ -38,6 +38,7 @@ import { collab, installCollab, cleanProjectName } from './collab.js';
 import { word, installWord, isDocx } from './word.js';
 import { ribbon } from './ribbon.js';
 import { nav } from './nav.js';
+import { keepVisible } from './outline.js';
 import { review } from './review.js';
 import { $, mk, mkBtn, store, load, PREFS, textSig, when } from './ui/dom.js';
 // the command registry and everything drawn from it: the ribbon's tabs, the keys, the search box,
@@ -2564,6 +2565,17 @@ class App {
   // on the page (typed over, deleted, cut, pasted over), not what one key takes at the caret.
   deletionEdits(f, a, b, sel) {
     if (a >= b) return [];
+    // (text under a collapsed heading is not on the page: a selection across it keeps that text)
+    if (sel && this.fold && this.fold.hidden && this.fold.hidden.size && !this._foldCut) {
+      const holes = [];
+      for (const it of this.fold.hidden) if (it && it.f === f && it.s != null && it.e != null && it.e > it.s) holes.push([it.s, it.e]);
+      const spans = keepVisible(a, b, holes);
+      if (spans.length !== 1 || spans[0][0] !== a || spans[0][1] !== b) {
+        this._foldCut = true;
+        try { return spans.flatMap(([s, e]) => this.deletionEdits(f, s, e, sel)); }
+        finally { this._foldCut = false; }
+      }
+    }
     const src = this.src(f);
     const slice = src.slice(a, b);
     // a selection over several cells of a table: their words go and the cells stay, as Word

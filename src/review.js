@@ -9,6 +9,7 @@ import { changes, spacingOnly, hunks, wordDiff } from './diff.js';
 import { commentOnly } from './share.js';
 import { kvGet, kvPut, decodeText, snapAdd, snapAll, snapFiles, snapDel, snapPrune } from './store.js';
 import { authorEdit, editSpans, layerStep } from './authors.js';
+import { mathMarkMode, underlineTerms, rowFlags } from './reviewpaint.js';
 
 export { authorEdit, editSpans };
 
@@ -219,15 +220,24 @@ export const review = {
     if (h && h.who == null) h.who = this.rvWho(h.kind);
     const who = h ? h.who : this.rvWho('');
     const fine = !!(h && /^(merge|word|other-tab|restore|reject)$/.test(h.kind || ''));
+    const jobs = [];
     for (const [f, cur] of this.files) {
       const p = prev.get(f);
       if (p === cur || p == null) continue;
-      // (in one pass over the layer, not one per edit: Reject All of a Word file's 3000 changes held
-      // the page 1.5 s; review N3)
-      this.authors.set(f, layerStep(this.authors.get(f) || [], p, cur, who, fine));
+      jobs.push([f, p, cur]);
     }
-    for (const f of [...this.authors.keys()]) if (!this.files.has(f)) this.authors.delete(f);
-    if (h) h.seg1 = new Map(this.authors);
+    // (a reject or a merge of a long file used to freeze the page for the whole walk. The walk
+    // stays the same function; a long one runs after the edit has painted, file by file.)
+    const heavy = fine && jobs.some(([, p, cur]) => Math.abs(cur.length - p.length) > 8000 || cur.length > 40000);
+    const apply = () => {
+      if (h && this.hist && !this.hist.includes(h) && !(this.redoStack && this.redoStack.includes(h))) return;
+      for (const [f, p, cur] of jobs) this.authors.set(f, layerStep(this.authors.get(f) || [], p, cur, who, fine));
+      for (const f of [...this.authors.keys()]) if (!this.files.has(f)) this.authors.delete(f);
+      if (h) h.seg1 = new Map(this.authors);
+      if (heavy && this.marksSoon) this.marksSoon();
+    };
+    if (heavy && typeof requestAnimationFrame === 'function') { requestAnimationFrame(apply); return; }
+    apply();
   },
   rvAuthorsFrom(r) {
     this.authors = new Map();
@@ -718,8 +728,29 @@ export const review = {
       const A = atomOfEl(el);
       if (!A || A.s == null || A.e == null) continue;
       const rs = insOf.get(A.f) || [];
+      const tex = A.a && A.a.tex;
+      // (a change inside the formula underlines its terms; one that touches a $ stays an outline)
+      if (A.a && A.a.kind === 'math' && tex && A.is != null && mathMarkMode(A, rs) === 'inner') {
+        const raw = this.src(A.f).slice(A.is, A.ie).replace(/\\label\s*\{[^}]*\}/g, '');
+        const marked = raw === tex ? underlineTerms(tex, rs.map(([a, b]) => [a - A.is, b - A.is])) : null;
+        if (marked && this.renderer) {
+          el.innerHTML = this.renderer.katex(marked, !!A.a.display).html;
+          el.classList.add('chg-math');
+          atomHit.push(A);
+          continue;
+        }
+      }
       const hit = rs.some(([s, e]) => s < A.e && e > A.s) || dels.some((d) => d.f === A.f && d.p > A.s && d.p < A.e);
       if (hit && !el.parentElement.closest('.chg-atom')) { el.classList.add('chg-atom'); atomHit.push(A); }
+    }
+    // (an inserted row, or the row after a deleted one: the words inside stay marked too)
+    for (const tr of this.root.querySelectorAll('tr[data-rs]')) {
+      const tab = tr.closest('table');
+      const f = tab && tab.dataset.tab ? tab.dataset.tab.split(':')[0] : '';
+      const ins = (insOf.get(f) || []).map(([s, e]) => ({ s, e }));
+      const flags = rowFlags(+tr.dataset.rs, +tr.dataset.re, ins, dels.filter((d) => d.f === f));
+      if (flags.insert) tr.classList.add('chg-row');
+      if (flags.afterDelete) tr.classList.add('chg-row-del');
     }
     if (HL && window.Highlight && all) byTone.forEach((R, k) => { if (R.length) HL.set(k ? 'g-ins' + (k + 1) : 'g-ins', new window.Highlight(...R)); });
     // (Simple Markup: the outline of a changed equation goes, its bar stays)
@@ -749,7 +780,7 @@ export const review = {
       if (!q || !q.height || !page) continue;
       const P = page.getBoundingClientRect();
       if (!all) { bar(page, q); continue; }
-      const m = mk('span', 'del-mk' + (d.k ? ' a' + (d.k + 1) : ''));
+      const m = mk('span', 'del-mk' + (d.k ? ' a' + (d.k + 1) : '') + (/\\\\/.test(d.text) ? ' del-row' : ''));
       m.style.left = (q.left - P.left) + 'px'; m.style.top = (q.top - P.top) + 'px'; m.style.height = q.height + 'px';
       m.title = 'Deleted by ' + d.who + ': ' + (d.text.length > 300 ? d.text.slice(0, 300) + '…' : d.text);
       layer(page).append(m);

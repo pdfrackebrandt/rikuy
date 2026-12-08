@@ -523,7 +523,11 @@ export function breakAt(src, s, p, q, text, e) {
     const g = stack[stack.length - 1];
     // (its words start after the brace, or after a bare group's leading declarations)
     const cs = g.name ? g.o + 1 : g.o + (g.lead || 1);
-    if (!/\S/.test(src.slice(Math.min(cs, a), a))) { a = b = g.s; stack.pop(); continue; }
+    // (nothing but space before the caret in a named command: the break goes before it, so
+    // \textbf{bold} does not leave an empty \textbf{}. A bare group {\bfseries ...} keeps the
+    // break at its first word, and the group is closed and opened again.)
+    const gap = src.slice(Math.min(cs, a), a);
+    if (a < cs || (g.name && !/\S/.test(gap))) { a = b = g.s; stack.pop(); continue; }
     // (its end looked for only past the caret: each group's text once)
     const z = groupEnd(src, g.o, Math.min(40000, b - g.o + 8000));
     if (z > 0 && !/\S/.test(src.slice(b, z - 1))) { a = b = z; stack.pop(); continue; }

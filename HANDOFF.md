@@ -61,16 +61,16 @@ UI and agents first, in this order:
 3. **DOGFOOD-LATEX leftovers** (`docs/reviews/DOGFOOD-LATEX.md`):
    - a pull that changes only a picture keeps the Allow;
    - there is no file tree to create, rename or delete project files;
-   - beamer overlay syntax (`\only<2>`, `\uncover`, `\alert<2>`) in `parser.js` and `parse.cc`;
+   - beamer overlays (`\only<2>`, `\uncover`, `\alert<2>`): the parser still stops at `<`; the page skips that specification and draws the text (`src/model.js`, `test/edge.test.mjs`);
    - code listings on the page.
 4. **PLAN task 71, marks per version** (DOGFOOD-LATEX): versions should carry the mark's id, for
    another tab's text kept as a "From another tab" version and for the residual from before the fix.
 5. **AGENTS-MOTION**: the typing latency check is flaky on loaded machines (its L5 and H2 notes
    give the numbers); typing on long documents wants its own task, and `LAZY` could count pages as
    well as elements.
-6. **power.py's "keytips: F10, H, 1 makes the selection bold"** fails only with the full TeX tree
-   after earlier parts: after F10, H drops the page's selection. Not reproduced alone; CI runs
-   power.py without the tree.
+6. **power.py's "keytips: F10, H, 1 makes the selection bold"** failed only with the full TeX tree
+   after earlier parts: after F10, H dropped the page's selection. Pull request 153 keeps the
+   selection. On the live site after that deploy, F10, H, 1 made the selected word bold.
 7. **Watch main's Deploy runs after every merge.** A skipped deploy job is not a deploy; PR 81 to
    PR 99 deployed nothing that worked and no one saw it.
 8. **Rust, not C++** (`docs/handoff/RUST-PLAN.md`). B1 the source scanner is in this change. Next
@@ -130,14 +130,19 @@ The `wip/round3-r2-styles`, `wip/round3-r3-objects` and `wip/round3-r4-review` s
 - `test/widgets.py` failed four checks once in CI on a docs only change (PR 71) and passed on the
   rerun of the same job.
 
-## Lows accepted in reviews, open
+## Lows accepted in reviews
 
-R1: L4 (landscape pages with a footnote and an `[h]` float break differently from TeX). R2: L4
-(highlight colour in a .docx title, author or abstract), L5 (link colours set in an `\input`
-preamble not drawn). R3: L7 (wrapfigure's `i` and `o` in two sided documents), L2 for text
-dropped from another page (glued to the next word). R5: L1 (a break inside `{\bfseries ..}` not
-offered as a mark), L5 (deleting across a collapsed heading takes its hidden text, as Word
-does), L6 (ruler markers mouse only). Each is a line in PLAN.md.
+Fixed in the review-lows change: R2 L5 (link colours in an `\input` preamble are drawn), R3 L7
+(wrapfigure `i` and `o` follow the page, inside on the left of an odd page), R3 L2 (a drop that
+ends in a control symbol keeps a space before the next word), R5 L1 (a break at the first word
+of `{\bfseries ...}` stays inside the group), R5 L5 (a deletion across a collapsed heading keeps
+the hidden text), R5 L6 (ruler markers are 44 px on a touch screen, and the ruler shows on a
+wide touch screen; the arrows already moved them).
+
+Still open, because each needs a trace against TeX or Word before a change: R1 L4 (landscape
+pages with a footnote and an `[h]` float break differently from TeX; the review did not trace
+it). R2 L4 (a highlight colour in a `.docx` title, author or abstract, and two adjacent colour
+runs that pandoc joins into one span).
 
 ## Background an agent needs
 
