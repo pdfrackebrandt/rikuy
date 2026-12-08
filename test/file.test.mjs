@@ -2,6 +2,7 @@
 // L4, L5) and the round trips of file.py, without a browser.
 import assert from 'node:assert/strict';
 import { readProperties, propertyEdits, escapeTyped, paired, fieldEdits, contextAt } from '../src/props.js';
+import { safePath, fileRows, createFileEdits, stripInputs, renameInText, renameFileEdits, deleteFileEdits } from '../src/filesrc.js';
 
 let n = 0;
 const ok = (name, f) => { try { f(); n++; } catch (e) { console.error('FAIL', name); throw e; } };
@@ -98,5 +99,29 @@ ok('V7: an unknown class gets hidelinks only where hyperref is new to the docume
   const d = '\\documentclass{lipics-v2021}\n\\begin{document}x\\end{document}\n';
   const out = set(d, { subject: 'U' });
   assert.ok(out.includes('\\IfPackageLoadedTF{hyperref}{}{\\PassOptionsToPackage{hidelinks}{hyperref}}') && !/hypersetup\{hidelinks/.test(out), out);
+});
+ok('a new file is an \\input before \\end{document}, and a bad name is refused', () => {
+  assert.equal(safePath('../x.tex'), null);
+  assert.equal(safePath('chap/one.tex'), 'chap/one.tex');
+  const main = '\\documentclass{article}\n\\begin{document}\nHi\n\\end{document}\n';
+  const c = createFileEdits(main, 'main.tex', 'chap/one.tex');
+  assert.ok(c.edits.some((e) => e.f === 'main.tex' && e.t === '\\input{chap/one}\n'));
+  assert.ok(c.edits.some((e) => e.f === 'chap/one.tex' && e.t === '\n'));
+  assert.ok(createFileEdits(main, 'main.tex', '../no.tex').error);
+});
+ok('rename rewrites \\input and delete takes that line out; the main file is kept', () => {
+  const files = new Map([['main.tex', 'See \\input{chap/one}.\n\\input{chap/one}\n'], ['chap/one.tex', 'Body\n']]);
+  assert.equal(renameInText(files.get('main.tex'), 'chap/one.tex', 'chap/two.tex'), 'See \\input{chap/two}.\n\\input{chap/two}\n');
+  const r = renameFileEdits(files, 'main.tex', 'chap/one.tex', 'chap/two.tex');
+  assert.equal(r.drop, 'chap/one.tex');
+  assert.ok(r.edits.some((e) => e.f === 'chap/two.tex' && e.t === 'Body\n'));
+  assert.ok(renameFileEdits(files, 'main.tex', 'main.tex', 'other.tex').error);
+  const d = deleteFileEdits(files, 'main.tex', 'chap/one.tex');
+  const main = d.edits.find((e) => e.f === 'main.tex').t;
+  assert.equal(stripInputs(files.get('main.tex'), 'chap/one.tex').removed, 1);
+  assert.ok(main.includes('\\input{chap/one}.'));
+  assert.ok(!/^\s*\\input\{chap\/one\}\s*$/m.test(main));
+  assert.ok(deleteFileEdits(files, 'main.tex', 'main.tex').error);
+  assert.deepEqual(fileRows(['b.tex', 'a/c.tex', 'a.tex']).map((x) => x.path), ['a.tex', 'a/c.tex', 'b.tex']);
 });
 console.log('file: ' + n + ' groups of checks passed');

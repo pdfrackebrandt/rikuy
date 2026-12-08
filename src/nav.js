@@ -13,6 +13,7 @@ import { openFindDialog } from './ui/finddialog.js';
 import { flash } from './motion.js';
 import { context, blockText } from './find.js';
 import { toLinear } from './unimath.js';
+import { dirOf, safePath, fileRows, createFileEdits, renameFileEdits, deleteFileEdits } from './filesrc.js';
 
 const SVG = (paths) => '<svg viewBox="0 0 20 20" aria-hidden="true">' + paths + '</svg>';
 const ICON = {
@@ -21,7 +22,7 @@ const ICON = {
   plus: '<path d="M10 5v10M5 10h10"/>', minus: '<path d="M5 10h10"/>', tog: '<path d="M7.5 6l5 4-5 4z"/>'
 };
 // the Navigation pane's three views, as Word's
-const VIEWS = [['headings', 'Headings'], ['pages', 'Pages'], ['results', 'Results']];
+const VIEWS = [['headings', 'Headings'], ['pages', 'Pages'], ['results', 'Results'], ['files', 'Files']];
 // what the Results view can list beside the search's hits (Word's "Find: Graphics, Tables, ...")
 const OBJS = [['figure', 'Figures'], ['table', 'Tables'], ['equation', 'Equations'], ['footnote', 'Footnotes'], ['comment', 'Comments']];
 const SEARCH_OPTS = [['matchCase', 'Match case'], ['wholeWord', 'Find whole words only'], ['wildcards', 'Use wildcards'], ['regex', 'Use regular expressions'], ['source', 'In LaTeX source']];
@@ -264,6 +265,7 @@ export const nav = {
     this.paintNavFind();
     if (this.navView === 'headings') this.paintHeadings();
     else if (this.navView === 'pages') this.paintPages();
+    else if (this.navView === 'files') this.paintFiles();
   },
 
   navShell() {
@@ -366,7 +368,7 @@ export const nav = {
       const all = VIEWS.map(([id]) => tabs[id]), i = all.indexOf(document.activeElement);
       if (i < 0) return;
       e.preventDefault();
-      const to = all[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 3];
+      const to = all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
       this.setNavView(to.dataset.view, true);
       to.focus();
     });
@@ -378,7 +380,129 @@ export const nav = {
     if (!this.navOpen('outline')) { this.toggleNav(true, 'outline'); return; }
     this.renderOutline($('#nav-body'));
     if (v === 'results') this.paintResults();
+    if (v === 'files') this.paintFiles();
     if (focus && this.nv) this.nv.tabs[v].focus();
+  },
+
+  // The project's files, beside Headings. The source pane's tabs stay. New writes an \input
+  // into the main file. F2 renames, Delete removes, the arrows move.
+  paintFiles() {
+    const N = this.nv;
+    if (!N) return;
+    const view = N.view;
+    view.replaceChildren();
+    const bar = mk('div', 'nv-files-bar');
+    const add = mk('button', 'btn', 'New file');
+    add.type = 'button';
+    add.addEventListener('click', () => this.fileCreate());
+    bar.append(add);
+    const list = mk('div', 'nv-files');
+    list.tabIndex = 0;
+    list.setAttribute('role', 'tree');
+    list.setAttribute('aria-label', 'Project files');
+    const rows = fileRows(this.files.keys());
+    if (!this.navFile || !this.files.has(this.navFile)) this.navFile = rows[0] ? rows[0].path : this.main;
+    const buttons = [];
+    for (const row of rows) {
+      const b = mk('button', 'nv-file' + (row.path === this.navFile ? ' on' : ''));
+      b.type = 'button';
+      b.style.paddingInlineStart = (8 + row.depth * 14) + 'px';
+      b.textContent = row.name;
+      b.title = row.path;
+      b.dataset.path = row.path;
+      b.setAttribute('role', 'treeitem');
+      b.setAttribute('aria-selected', row.path === this.navFile ? 'true' : 'false');
+      b.addEventListener('click', () => { this.navFile = row.path; if (this.showSrcFile) this.showSrcFile(row.path); this.paintFiles(); });
+      buttons.push(b);
+      list.append(b);
+    }
+    list.addEventListener('keydown', (e) => this.fileKeys(e));
+    view.append(bar, list);
+  },
+
+  fileKeys(e) {
+    const rows = fileRows(this.files.keys());
+    const i = rows.findIndex((r) => r.path === this.navFile);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+      if (!n) return;
+      this.navFile = n.path;
+      this.paintFiles();
+      const el = this.nv.view.querySelector('.nv-file.on');
+      if (el) el.focus();
+    } else if (e.key === 'F2') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.fileRenameStart();
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      this.fileDelete();
+    }
+  },
+
+  fileApply(edits, drop) {
+    if (!edits || !edits.length) return;
+    this.closeGroup();
+    this.commit(edits, null, 'file');
+    if (drop) {
+      const top = this.hist[this.hist.length - 1];
+      if (top) for (const d of top.files) if (d.f === drop) d.gone = true;
+      if (!this.files.get(drop)) this.files.delete(drop);
+    }
+    if (this.updateFileTabs) this.updateFileTabs();
+    if (this.navView === 'files') this.paintFiles();
+  },
+
+  fileCreate() {
+    const name = this.freeName ? this.freeName('chapter.tex') : 'chapter.tex';
+    const path = dirOf(this.main) + name;
+    const r = createFileEdits(this.src(this.main), this.main, path);
+    if (r.error) { this.toast(r.error); return; }
+    this.navFile = path;
+    this.fileApply(r.edits, null);
+    this.toast('Added ' + path + ', and an \\input for it in ' + this.main + '.');
+  },
+
+  fileRenameStart() {
+    const path = this.navFile;
+    if (!path) return;
+    const b = this.nv && this.nv.view.querySelector('.nv-file.on');
+    if (!b) return;
+    const input = mk('input');
+    input.value = path;
+    input.setAttribute('aria-label', 'New name');
+    b.replaceChildren(input);
+    input.focus();
+    input.select();
+    let once = false;
+    const done = (ok) => {
+      if (once) return;
+      once = true;
+      const next = safePath(input.value.trim());
+      if (ok && next && next !== path) this.fileRename(next);
+      else this.paintFiles();
+    };
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); done(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); done(false); }
+    });
+    input.addEventListener('blur', () => done(true));
+  },
+
+  fileRename(to) {
+    const r = renameFileEdits(this.files, this.main, this.navFile, to);
+    if (r.error) { this.toast(r.error); this.paintFiles(); return; }
+    this.navFile = safePath(to);
+    this.fileApply(r.edits, r.drop);
+  },
+
+  fileDelete() {
+    const r = deleteFileEdits(this.files, this.main, this.navFile);
+    if (r.error) { this.toast(r.error); return; }
+    this.fileApply(r.edits, r.drop);
+    this.navFile = this.main;
+    this.paintFiles();
   },
 
   // Ctrl+F: the Navigation pane open on its box, with the words selected on the page in it

@@ -558,7 +558,8 @@ def finger(page, at, do):
 def tap_text(page, text, off=0):
     """A finger's tap on the page's text: offset characters into the first span holding text"""
     # (the page's next frame first: on a phone a rebuild that changed the scale scrolls the text
-    # into view in a frame of its own, and a place measured before it was past the word)
+    # into view in a frame of its own, and a place measured before it was past the word. The
+    # middle of a wide letter then put the caret after it, so "- " typed at "Words" became "W- ords".)
     frame(page)
     xy = page.evaluate('''([t, o]) => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes(t)); const n = s.firstChild, i = n.textContent.indexOf(t) + o;
       const r = document.createRange(); r.setStart(n, i); r.setEnd(n, Math.min(n.length, i + 1)); const b = r.getBoundingClientRect();
