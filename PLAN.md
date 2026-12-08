@@ -3888,8 +3888,16 @@ Tests:
       makes `tex.yml` rebuild the tree, which took more than the job's 180 minutes before; its
       `timeout-minutes` must be raised, or the rebuild split into jobs, before they are added.
     44077385415 for the whole 998.
-66. **Everything that computes, in C or C++ for WebAssembly.** Planned, not started: asked for by
-    the owner on 2026-11-20 ("even where the gain is small", after the UI and UX work).
+66. **Rikuy's own code, in Rust for WebAssembly, the UI included.** Decided by the owner on
+    2026-12-08, replacing the C and C++ direction of the same day in November. The TeX engine and
+    the other vendored C programs stay. `docs/handoff/RUST-PLAN.md` is the plan; `CPP-PLAN.md` is
+    superseded and keeps the measurements. The UI choice is a Rust core and a thin DOM layer, not
+    a Rust web framework (the plan says why: crossings, the oracle, the size, phones, a build that
+    is byte for byte). *B1 done*, the source scanner: `rust/scan` to `tex/vendor/scan/rikuy-scan.wasm`,
+    2,024 bytes, rustc 1.83.0, two builds identical. Blanking 188,000 characters is 0.56 ms in
+    JavaScript and 1.51 ms in Rust with the copy in and out, so the module is fetched when the
+    page is idle and the JavaScript stays the fallback. The oracle is `test/scan.test.mjs`.
+    The November measurements, still the ones the later batches use:
     `docs/handoff/CPP-PLAN.md` has the inventory of `src/` and `tex/` by module, the batches B0 to
     B11 in order (each with its files, C++ layout, oracle, benchmark, size and risks), the size
     budget (the artifact has about 300 KB left) and what stays JavaScript. Measured while planning

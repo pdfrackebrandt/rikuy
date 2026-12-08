@@ -13,6 +13,7 @@ import { mathNeeds } from './ui/eqtab.js';
 import { installWordTyping, wordShortcuts, makeDialect, classifyMacros, resolveCommand, PACKAGES, WORD_GROUPS, FIELD_MACROS, fieldValue, modelValue, mathOnly } from './wordmath.js';
 import { isTallDef, fitBrackets, tallTest } from './fences.js';
 import { loadCore, coreReady, coreCanRun, coreStats, nativeParse } from './native.js';
+import { loadScan } from './scannative.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
 import { keepCodeSyntax, proseAt, codeRuns } from './codeguard.js';
@@ -734,6 +735,7 @@ class App {
     this.placeInitialCaret();
     this.readyDone();
     loadCoreLater();
+    loadScanLater();
     // files the system handed the installed app: opened with Rikuy, or shared to it
     if (__RIKUY_APP__ && APP.on) { await takeShared(this); takeLaunches(this); }
     // TeX fetched and started ahead of the first press of Preview, where the line allows it
@@ -9905,6 +9907,30 @@ function loadCoreLater() {
     if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
   });
   return coreLoading;
+}
+
+// The Rust source scanner (rust/scan, RUST-PLAN B1), beside the page like the core: fetched once
+// the page is idle, checked against the hash in the bundle, and unused until then. A text's
+// comments stay JavaScript when it has not arrived or the hash does not match.
+let scanLoading = null;
+function loadScanLater() {
+  if (scanLoading) return scanLoading;
+  scanLoading = new Promise((done) => {
+    const go = async () => {
+      try {
+        if (!(window.crypto && crypto.subtle) || !coreCanRun()) return done(false);
+        const S = __RIKUY_SCAN__;
+        const r = await fetch(asset(S.file), { credentials: 'same-origin' });
+        if (!r.ok) return done(false);
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (h !== S.sha256) return done(false);
+        done(await loadScan(bytes));
+      } catch (e) { done(false); }
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
+  });
+  return scanLoading;
 }
 
 const app = new App();

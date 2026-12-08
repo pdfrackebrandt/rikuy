@@ -1,3 +1,7 @@
+// The Rust scanner (rust/scan, RUST-PLAN B1), when its module has loaded. Null until then, and
+// null when it cannot answer: the JavaScript below is the fallback and the reference.
+import { nativeBlank, nativePreambleEnd, scanOn } from './scannative.js';
+
 // A TeX text's comments, read once per text. Every reader of the preamble (src/preamble.js,
 // src/looks.js, src/styles.js and the modules on top of them: the page's set up, the paragraph's,
 // lists, references) needs the text with its comments made spaces and the place where the
@@ -35,7 +39,15 @@ function memo(kind, t, make) {
 // along, so the answer may be longer than n (a caller that adds the rest of the text adds it from
 // the answer's length: src/preamble.js stripComments).
 export function commentsBlanked(t, n) {
-  return memo(n, t, () => blank(t, n));
+  // (the kind names which answerer ran, so a module that loads after a text was read is not
+  // served the JavaScript it already kept)
+  return memo((scanOn() ? 'r:' : 'j:') + n, t, () => {
+    try {
+      const r = nativeBlank(t, n);
+      if (typeof r === 'string') return r;
+    } catch (e) { /* the JavaScript */ }
+    return blank(t, n);
+  });
 }
 
 // (the text between specials is copied in pieces, found by indexOf, not character by character)
@@ -60,7 +72,11 @@ function blank(t, n) {
 // where the preamble ends: the first \begin{document} that is no comment's, in the first 200,000
 // characters, or -1
 export function preambleEnd(src) {
-  return memo('end', src, () => {
+  return memo((scanOn() ? 'r:' : 'j:') + 'end', src, () => {
+    try {
+      const r = nativePreambleEnd(src);
+      if (typeof r === 'number' && r >= -1) return r;
+    } catch (e) { /* the JavaScript */ }
     const s = src.slice(0, 200000);
     const m = /\\begin\s*\{document\}/.exec(commentsBlanked(s, s.length));
     return m ? m.index : -1;
