@@ -139,10 +139,13 @@ of `{\bfseries ...}` stays inside the group), R5 L5 (a deletion across a collaps
 the hidden text), R5 L6 (ruler markers are 44 px on a touch screen, and the ruler shows on a
 wide touch screen; the arrows already moved them).
 
-Still open, because each needs a trace against TeX or Word before a change: R1 L4 (landscape
-pages with a footnote and an `[h]` float break differently from TeX; the review did not trace
-it). R2 L4 (a highlight colour in a `.docx` title, author or abstract, and two adjacent colour
-runs that pandoc joins into one span).
+R1 L4 and R2 L4 are fixed, and checked on the deploy of `e3f045c1`. A landscape page's footnotes
+are measured at the turned page's text width, and the page shard compares each page's first words
+with TeX (162). A highlight in a `.docx` title, author or abstract keeps its colour, and two
+adjacent colours stay two spans (161; ECMA-376 17.18.40, `w:highlight`). A table row whose
+insertion starts just after the row's leading newline is an inserted row (160). A paragraph
+dragged into `\texttt` closes the command before the blank line (163). None of those lows is
+still open.
 
 ## Background an agent needs
 
