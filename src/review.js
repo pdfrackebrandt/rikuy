@@ -423,7 +423,9 @@ export const review = {
     const sig = textSig(this.main, files);
     if (!o.force && sig === this.lastSig) { this.snapDirty = false; return null; }
     // (the document's id with it: a document is its id, its name only a label, review of R6 V1)
-    const v = { t: Date.now(), label: label || '', named: !!o.named, name: this.name, main: this.main, pid: this.projectId(), sig, files };
+    let markId = null;
+    try { const li = this.linkInfo ? await this.linkInfo() : null; markId = li && li.id ? li.id : null; } catch (e) { markId = null; }
+    const v = { t: Date.now(), label: label || '', named: !!o.named, name: this.name, main: this.main, pid: this.projectId(), sig, files, markId };
     // (a version shared by a link: the link's name and what it allows, for the copy sent back)
     if (o.share) v.share = o.share;
     this.lastSig = sig; this.lastSnapT = v.t; this.snapDirty = false;
@@ -542,6 +544,7 @@ export const review = {
     const edits = [];
     for (const [n, t] of files) { const cur = this.files.get(n); if (cur !== t) edits.push({ f: n, s: 0, e: cur == null ? 0 : cur.length, t }); }
     if (!edits.length) { this.toast('That version is the same as the text now.'); return; }
+    if (this.holdVersionMark) await this.holdVersionMark(v);
     await this.snapshot('Before restoring a version');
     this.closeGroup();
     this.commit(edits, null, 'restore');
@@ -576,6 +579,7 @@ export const review = {
     this.lastSig = v.sig;
     this.setBase({ t: v.t, label: v.label || 'Automatic version', id: v.id, files });
     this.resetPdf();
+    if (this.holdVersionMark) await this.holdVersionMark(v);
     this.toast('Opened the version of ' + v.name + ' from ' + when(v.t) + '.', 6000);
   },
 

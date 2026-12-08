@@ -7,6 +7,8 @@ import { packShare, unpackShare, shareParam, texParam, unpackTex, findComments, 
 import { kvGet, kvPut, kvDel } from './store.js';
 import { graphShort, graphWhole } from './graph.js';
 import { buildModel } from './model.js';
+import { versionMarkClash } from './markver.js';
+export { versionMarkClash };
 
 const $ = (s, r = document) => r.querySelector(s);
 function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -245,6 +247,15 @@ export const collab = {
   // restricted shell escape (the programs TeX Live allows by default) until its owner allows
   // more for it. Kept per project, so switching away and back keeps the restriction.
   async linkInfo() { return this.markOf(this.name, this.main); },
+  // A version saved under another mark, or before marks had ids, must not keep an Allow.
+  async holdVersionMark(v) {
+    if (!v) return;
+    const name = v.name || this.name, main = v.main || this.main;
+    const cur = await this.markOf(name, main);
+    if (!versionMarkClash(v, cur)) return;
+    this.markFromLink((cur && cur.by) || '', name, main, 'version');
+    this.toast('Shell escape is restricted again: this version was not saved under the mark this project is allowed with.', 8000);
+  },
   // the mark kept under a project's name and main file, or null
   async markOf(name, main) {
     const k = name + '|' + main;

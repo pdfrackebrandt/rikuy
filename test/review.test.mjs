@@ -18,6 +18,7 @@ const { buildModel } = await import('../src/model.js');
 const { changes, hunks, hunkChanges } = await import('../src/diff.js');
 const { setLanguageEdits } = await import('../src/ui/wordcount.js');
 const { usePackages } = await import('../src/preamble.js');
+const { versionMarkClash } = await import('../src/markver.js');
 
 let groups = 0;
 const group = (name, fn) => { if (process.env.V) console.log('group', name); fn(); groups++; };
@@ -524,6 +525,16 @@ group('hunks taken as one block list no more characters than apart, and no chang
   const a = 'beta and delta .\n\ngamma z alpha z\n\n, y alpha y\n\nand z z , , z and z x z\n\nthe alpha the . gamma beta y x x\n\nx , and x\n';
   const b = 'beta and gamma .\n\n, y alpha y\n\nand z z ,\n\nthe alpha the . gamma beta y x x\n\nx , and x\n';
   assert.deepStrictEqual(changes(a, b, 'm').slice(0, 2).map((c) => [c.a, c.b]), [['delta', 'gamma'], ['gamma z alpha z\n\n', '']]);
+});
+
+group('a version keeps an Allow only under the mark id it was saved with', () => {
+  const allowed = { id: 'h1tsu', allowed: true };
+  assert.equal(versionMarkClash({ markId: 'h1tsu' }, allowed), false);
+  assert.equal(versionMarkClash({ markId: 'other' }, allowed), true);
+  assert.equal(versionMarkClash({ markId: null }, allowed), true);
+  assert.equal(versionMarkClash({}, allowed), true);
+  assert.equal(versionMarkClash({ markId: null }, null), false);
+  assert.equal(versionMarkClash({}, { id: 'old', allowed: false }), true);
 });
 
 console.log('review: ' + groups + ' groups of checks passed');
