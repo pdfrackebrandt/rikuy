@@ -478,8 +478,11 @@ def compile_pdf(page):
     # (print() is called, then the page waits 300 ms for the browser's beforeprint before it notes
     # the pages and sizes it printed: that timer is what the check reads after)
     settle(page, 500, full=True)
-    check('Ctrl+P, Enter prints TeX\'s PDF: its pages drawn for the printer at the PDF\'s own size, then the browser\'s print dialog', page.evaluate('window.__printed') == c['pages'] and page.evaluate('document.body.classList.contains("pdf-on")')
-          and page.evaluate('window.rikuy.printedSizes') == ['595.28 419.53'], (page.evaluate('window.__printed'), page.evaluate('window.rikuy.printedSizes')))
+    # Print opens the PDF only while TeX runs, then gives the page back (POWER-USER 16). The
+    # pages and their sizes are what went to the printer.
+    check('Ctrl+P, Enter prints TeX\'s PDF: its pages drawn for the printer at the PDF\'s own size, then the browser\'s print dialog', page.evaluate('window.__printed') == c['pages']
+          and page.evaluate('window.rikuy.printedSizes') == ['595.28 419.53'] and not page.evaluate('document.body.classList.contains("pdf-on")'),
+          (page.evaluate('window.__printed'), page.evaluate('window.rikuy.printedSizes'), page.evaluate('document.body.classList.contains("pdf-on")')))
     # ---- the review's cases, each in TeX's PDF and on the page ----
     # M1: \documentclass{article} alone: TeX Live's PDF is A4; so is the page's sheet
     c = compile_doc(page, DOC(body='\\noindent ' + LONG))

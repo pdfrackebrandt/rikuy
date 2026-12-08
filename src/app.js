@@ -871,6 +871,10 @@ class App {
     if (macroChanged || optSig !== this.optSig || this.forceRender) { this.prefix = 'r' + (++this.renderVer) + '|'; this.optSig = optSig; this.forceRender = false; }
     this.renderer.sync(model, this.prefix);
     this.layoutPass();
+    // A rebuild that is not an edit (a document opened over this one) drops Enter's empty
+    // paragraphs. An edit parks them in commit and sets ghostKeep, and they are drawn again.
+    if (!this.ghostKeep) this.ghostHeld = null;
+    this.ghostKeep = false;
     if (caret) this.restoreCaret(caret);
     if (this.ghostHeld) this.restoreHeldGhost(true);
     // the edit took the last text off the page: the caret goes to the blank paragraph that
@@ -1651,6 +1655,7 @@ class App {
         if (this.ghostHeld && ed.e <= H.pos) H.pos += ed.t.length - (ed.e - ed.s);
       }
     }
+    this.ghostKeep = !!this.ghostHeld;
     const before = new Map();
     const byFile = new Map();
     for (const ed of edits) { if (!byFile.has(ed.f)) byFile.set(ed.f, []); byFile.get(ed.f).push(ed); }
@@ -1812,7 +1817,7 @@ class App {
     // (the empty paragraph the step took, shown again: record)
     const P = h.placeBefore;
     // (one a step showed, a list split by Enter, is that step's again: the next Ctrl+Z undoes it)
-    if (P && this.files.has(P.f) && !inPane) { this.ghostAt(P.f, P.pos, P.style, P.line, P.before); if (this.ghost) { if (P.n > 1) { this.ghost.n = P.n; this.ghostLines(); } if (P.place) this.ghost.place = true; } }
+    if (P && this.files.has(P.f) && !inPane) { this.ghostAt(P.f, P.pos, P.style, P.line, P.before); if (this.ghost) { if (P.n > 1) { this.ghost.n = P.n; this.ghostLines(); } if (P.place) this.ghost.place = true; this.ghost.histN = this.hist.length; } }
     this.pushToSource();
     if (inPane) this.srcStepShown(h, true);
     this.saveSoon();
@@ -2459,7 +2464,9 @@ class App {
     if (this.typeQ) return true;
     // (only a key that waited for the page, pressed while the key before was still being built:
     // a key in time goes in at once, as keys always have)
-    if (this.composing || this.pop || this.armed || this.ghost || !(this.keyLate > 12)) return false;
+    // A persist ghost the caret has left is still on the page (W2). It must not stop a run of
+    // letters elsewhere from going in as one edit: only the caret standing in that ghost does.
+    if (this.composing || this.pop || this.armed || !(this.keyLate > 12)) return false;
     // (only a run going on where the last letters went, nothing else edited since: after Enter, a
     // blank paragraph's first letter or a command, the caret is the page's own again first)
     const E = this.typeEnd, c = this.caretNow(), n = this.hist.length;
@@ -3885,7 +3892,7 @@ removeGhost(drop) {
     if (!this.ghost) { if (drop) this.ghostHeld = null; return; }
     const g = this.ghost;
     if (drop || g.sticky || !g.persist) { if (drop) this.ghostHeld = null; }
-    else this.ghostHeld = { f: g.f, pos: g.pos, n: g.n || 1, before: !!g.before, style: g.style || null, line: !!g.line, place: !!g.place, wrap: g.wrap || null, pend: g.pend || '', cls: g.el.className };
+    else this.ghostHeld = { f: g.f, pos: g.pos, n: g.n || 1, before: !!g.before, style: g.style || null, line: !!g.line, place: !!g.place, wrap: g.wrap || null, pend: g.pend || '', cls: g.el.className, histN: g.histN };
     this.ghost = null; g.el.remove(); if (g.restore) g.restore();
     // (the place it stood, for the step that takes it in this same task, record: Undo of the words
     // typed on it shows it again, with as many empty paragraphs as Enter made. A ghost only put
@@ -3904,6 +3911,7 @@ removeGhost(drop) {
     this.ghost.n = s.n || 1;
     this.ghost.persist = true;
     this.ghost.place = !!s.place;
+    this.ghost.histN = s.histN != null ? s.histN : this.hist.length;
     this.ghostLines();
   }
   restoreHeldGhost(noCaret) {
@@ -3917,6 +3925,7 @@ removeGhost(drop) {
     this.ghost.n = H.n || 1;
     this.ghost.persist = true;
     this.ghost.place = !!H.place;
+    if (H.histN != null) this.ghost.histN = H.histN;
     this.ghost.wrap = H.wrap;
     this.ghost.pend = H.pend || '';
     if (H.cls) this.ghost.el.className = H.cls;
@@ -3969,7 +3978,7 @@ removeGhost(drop) {
   ghostLines() { const g = this.ghost; if (g) g.el.style.paddingTop = g.n > 1 ? 'calc(' + (g.n - 1) + ' * var(--lh))' : ''; }
   // Enter that showed an empty paragraph is an action, as typing is: nothing is left to redo
   // after it, as in Word (review V9: Ctrl+Y brought back an edit undone before the Enter)
-  enterAct() { if (this.redoStack.length) { this.redoStack = []; this.updateUndoUI(); } this.lastAct = null; }
+  enterAct() { if (this.redoStack.length) { this.redoStack = []; this.updateUndoUI(); } this.lastAct = null; if (this.ghost) this.ghost.histN = this.hist.length; }
   // The one rule for taking back an empty paragraph Enter showed (enter, showGhost). It wrote
   // nothing, so until something is typed in it, it is Enter's whole effect, and Backspace, Delete
   // and Undo take it away and do nothing else, as Word's Enter then Backspace or Ctrl+Z gives
@@ -3980,7 +3989,10 @@ removeGhost(drop) {
   takeBackGhost(how) {
     const g = this.ghost;
     // (the blank page's own paragraph is no Enter's)
-    if (!g || g.sticky || (how === 'undo' && g.place)) return false;
+    // Undo takes the empty paragraph only while it is still the latest action. Once something
+    // else has been written, Ctrl+Z undoes that, and the paragraph stays (W2). Enter notes
+    // histN as the history's length then (enterAct).
+    if (!g || g.sticky || (how === 'undo' && (g.place || g.histN !== this.hist.length))) return false;
     const inIt = this.root.contains(getSelection().anchorNode) && g.el.contains(getSelection().anchorNode);
     const kept = this.ghostKept(), over = !kept && this.ghostOver();
     if (how !== 'undo') {
@@ -4211,7 +4223,7 @@ removeGhost(drop) {
   // the line that starts there. Drawn in the box's text, which is split around it and put
   // together again when it goes (removeGhost).
   showTexGhost(f, pos, mode, pend = '') {
-    this.removeGhost();
+    this.removeGhost(true);
     const r = this.index.find(f, pos, mode === 'after' ? -1 : 1);
     if (!r || !r.node || r.inexact || !r.node.parentNode.closest('.it.tex')) return false;
     const node = r.node, span = node.parentNode, k = r.offset, g = mk('span', 't gh tex-gh');
@@ -4260,7 +4272,7 @@ removeGhost(drop) {
     // (a line break at an end of what is pasted on a line to come would leave a blank line beside it)
     const text = ((g.pend || '') + t).replace(/^[ \t]*(?:\r?\n[ \t]*)+/, '').replace(/(?:[ \t]*\r?\n)+[ \t]*$/, '');
     if (!text.trim()) { g.pend = (g.pend || '') + t.replace(/[^ \t]/g, ''); this.paintGhost(); return; }
-    this.removeGhost();
+    this.removeGhost(true);
     const ins = g.tex === 'after' ? '\n' + text : text + '\n';
     this.commit([{ f: g.f, s: g.pos, e: g.pos, t: ins }], { f: g.f, p: g.pos + (g.tex === 'after' ? 1 : 0) + text.length, bias: -1 }, 'type');
   }
@@ -4269,7 +4281,7 @@ removeGhost(drop) {
     const g = this.ghost, T = this.texBox(g.el);
     if (!T) return;
     const els = [...this.root.querySelectorAll('.it[data-b="' + T.B.id + '"]')];
-    this.removeGhost();
+    this.removeGhost(true);
     if (g.tex === 'after' && g.pos >= T.ie) { this.showGhost(els[els.length - 1], T.f, T.ie); return; }
     if (g.tex === 'before' && g.pos <= T.is) { this.showGhost(els[0], T.f, T.ms, { before: true }); return; }
     const t = g.tex === 'after' ? '\n\n' + LATEX_MARK : '\n' + LATEX_MARK + '\n';
@@ -6472,7 +6484,7 @@ removeGhost(drop) {
     // (not in a LaTeX paragraph or a line to come in one: an equation there is typed as its source)
     if (c.ghost ? this.ghostRaw() : this.texHere()) return;
     // in the blank paragraph of a new document too (the ribbon's Equation is pressed there)
-    if (c.ghost) { c = { f: this.ghost.f, a: this.ghost.pos }; this.removeGhost(); }
+    if (c.ghost) { c = { f: this.ghost.f, a: this.ghost.pos }; this.removeGhost(true); }
     else {
       // never inside a command's argument (a document got \section{The exact PDF\n\begin{equation}…}):
       // a heading's goes after the heading and its label; in a caption, a footnote or another
@@ -6795,7 +6807,7 @@ removeGhost(drop) {
       // (a blank paragraph set to Quote: what is inserted goes in the quote)
       const [qo, qc] = isEnvStyle(ghost.style) ? ['\\begin{' + envOf(ghost.style) + '}\n', '\n\\end{' + envOf(ghost.style) + '}'] : ['', ''];
       const o = qo + open.replace(/^\n+/, '');
-      this.removeGhost();
+      this.removeGhost(true);
       this.commit([{ f: ghost.f, s: ghost.pos, e: ghost.pos, t: pre + o + close + qc }], { f: ghost.f, p: ghost.pos + pre.length + o.length, bias: 1 }, 'insert');
       return;
     }
@@ -6878,7 +6890,7 @@ removeGhost(drop) {
       const src = this.src(ghost.f);
       let nlB = 0; for (let k = ghost.pos - 1; k >= 0 && /\s/.test(src[k]); k--) if (src[k] === '\n') nlB++;
       const pre = '\n'.repeat(Math.max(0, 2 - nlB)), o = open.replace(/^\n+/, '');
-      this.removeGhost();
+      this.removeGhost(true);
       this.commit([...needs, { f, s: at, e: at, t: pre + o + close }], { f, p: at + grow + pre.length + o.length, bias: 1 }, 'insert');
       return;
     }
