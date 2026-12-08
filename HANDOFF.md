@@ -46,12 +46,10 @@ not started.
 
 UI and agents first, in this order:
 
-1. **DOGFOOD-ECON, verification 2, four lows** (`docs/reviews/DOGFOOD-ECON.md`, W1 to W4):
-   - W1: `resolveIn` picks a file TeX would not read (`intro` before `intro.tex`; a file of that
-     name anywhere in the project, even above it).
-   - W2: empty paragraphs are forgotten once the caret leaves them.
-   - W3: redo and selection do not follow the counted Enters (Ctrl+Y, Shift+Left, one Ctrl+Z).
-   - W4: Ctrl+B inside a longer bold run takes the bold off the whole run.
+1. **DOGFOOD-ECON, verification 2** (`docs/reviews/DOGFOOD-ECON.md`): W1 to W4 are fixed in the
+   power-user pass (a `.tex` name before a bare one, no file TeX would not find, empty paragraphs
+   that stay, Ctrl+Y of a counted Enter, Ctrl+B inside a longer bold run). `\input chap1` is read
+   by the page from the source, which the parser still gives as one letter.
 2. **dogfood-word's leftovers** (PR 95's body; the verification text is `/tmp/word-verify.md` on
    the machine that ran it, so it may be gone): tracked changes inside equations are accepted
    silently; a tracked table row; the typing path's attribution loop. Its N1 to N5 lows: changes

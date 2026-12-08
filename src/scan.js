@@ -87,10 +87,12 @@ export function preambleEnd(src) {
 // (review V6). TeX looks from the folder it runs in, the main file's; the subfiles package from the
 // folder of the file that names it (\subfile{sections/s1} in chapters/one.tex reads
 // chapters/sections/s1.tex), so that folder first; then the other of the two; then the project's
-// root; and as a last guess a file of that name anywhere, in the main file's folder first. Before,
-// the name was tried from the root first, then by its last part anywhere: paper/main.tex's
-// \input{intro} read slides/intro.tex where the Map had that first. "a b" is a name with a space,
-// as TeX Live reads it. The page's model resolves names by this too (src/model.js resolveFile).
+// root. A name with no extension is tried as name.tex before the bare name (kpathsea's order:
+// \input{intro} reads intro.tex when both intro and intro.tex are there). A file in some other
+// folder is not read, nor one the path would reach by leaving the project: the page was drawing
+// intro/intro.tex for \input{intro}, and shared/defs.tex for ../shared/defs (DOGFOOD-ECON W1).
+// "a b" is a name with a space, as TeX Live reads it. The page's model resolves names by this too
+// (src/model.js resolveFile).
 const dirOf = (f) => (f && f.includes('/') ? f.slice(0, f.lastIndexOf('/') + 1) : '');
 function joined(path) {
   const out = [];
@@ -103,15 +105,25 @@ export function resolveIn(files, name, main, from, sub) {
   name = (name || '').trim().replace(/^"([^"]*)"$/, '$1').trim();
   if (!name || name[0] === '/') return null;
   const md = dirOf(main), fd = dirOf(from);
+  const base = name.split('/').pop();
+  const hasExt = /\.[A-Za-z0-9]+$/.test(base);
   for (const d of sub ? [fd, md, ''] : [md, fd, '']) {
     const p = joined(d + name);
-    if (p) for (const c of [p, p + '.tex']) if (files.has(c)) return c;
-  }
-  const base = name.split('/').pop();
-  for (const pre of md ? [md, ''] : ['']) {
-    for (const k of files.keys()) if (k.startsWith(pre) && (k.endsWith('/' + base) || k.endsWith('/' + base + '.tex') || k === base + '.tex')) return k;
+    if (!p) continue;
+    for (const c of hasExt ? [p] : [p + '.tex', p]) if (files.has(c)) return c;
   }
   return null;
+}
+
+// The file name \input, \include or \subfile names at offset at of src, read from the source as
+// TeX reads it: \input{chap1}, \input chap1 (the name ends at a space) and \input{"a b"}. The
+// parser gives an unbraced \input the first letter only, so the page and the scans disagreed
+// (W1). null where the command there is not one of these.
+export function commandFile(src, at, name) {
+  if (name !== 'input' && name !== 'include' && name !== 'subfile') return null;
+  const m = new RegExp('^\\\\' + name + '(?![A-Za-z@])\\s*(?:\\{([^{}]*)\\}|([^\\s{}%\\\\]+))').exec(String(src || '').slice(at, at + 500));
+  if (!m) return null;
+  return m[1] != null ? m[1] : m[2];
 }
 
 // \iffalse ... \fi (or up to its \else) made spaces, offsets kept: a chapter left out that way is

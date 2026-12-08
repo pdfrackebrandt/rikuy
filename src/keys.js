@@ -107,7 +107,21 @@ export const macUA = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/
 
 // A command's chords as this computer has them, the first one the one to show: its keys with a
 // Mac's own rules, a Mac's own keys (keysMac), then those caught elsewhere (keysElsewhere)
+// A person's own shortcuts (Customize Keyboard): id to a chord, or '' when that command's keys
+// are taken off. Read by the tooltips, Help's list and lookup. Null when nothing is set.
+let keyMap = null;
+export function setKeyOverrides(map) {
+  keyMap = map && typeof map === 'object' && Object.keys(map).length ? map : null;
+}
+export function keyOverrides() { return keyMap; }
+
 export function chordsOf(c, mac) {
+  if (keyMap && Object.prototype.hasOwnProperty.call(keyMap, c.id)) {
+    const on = keyMap[c.id];
+    if (!on) return [];
+    const chord = chordFor(on, mac, c.mac);
+    return chord ? [chord] : [];
+  }
   const out = [];
   for (const k of c.keys || []) { const on = chordFor(k, mac, c.mac); if (on) out.push(on); }
   if (mac) out.push(...(c.keysMac || []));
@@ -168,7 +182,18 @@ export function bindings(mac) {
 // (the browser's own use of the chord is then held back too).
 export function lookup(e, o) {
   const { mac, scope, can } = o;
-  const hit = bindings(mac).filter((b) => (scope === 'page' || b.scope === 'app') && matches(b.k, e, mac));
+  let list = bindings(mac);
+  if (keyMap) {
+    const taken = new Set(Object.values(keyMap).filter(Boolean));
+    const replaced = new Set(Object.keys(keyMap));
+    list = list.filter((b) => !replaced.has(b.id) && !taken.has(b.chord));
+    for (const [id, chord] of Object.entries(keyMap)) {
+      if (!chord) continue;
+      const k = parseChord(chord);
+      if (k) list.push({ chord, k, id, scope: 'app', rank: 50 });
+    }
+  }
+  const hit = list.filter((b) => (scope === 'page' || b.scope === 'app') && matches(b.k, e, mac));
   if (!hit.length) return { hit: false, id: null };
   const ok = hit.filter((b) => can(b.id)).sort((a, b) => b.rank - a.rank);
   return { hit: true, id: ok.length ? ok[0].id : null };
@@ -195,6 +220,17 @@ export function installKeys(app, mac, runCmd) {
   }, true);
   const go = (e, scope) => {
     if (e.defaultPrevented || app.composing) return;
+    // Alt+1 to Alt+9 run the Quick Access Toolbar's own commands, in order (POWER-USER 12)
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !(e.getModifierState && e.getModifierState('AltGraph'))) {
+      const d = /^[1-9]$/.test(e.key) ? +e.key : +((/^Digit([1-9])$/.exec(e.code || '') || [])[1] || 0);
+      const id = d && app.prefs && app.prefs.qat && app.prefs.qat[d - 1];
+      if (id) {
+        const at = scope === 'page' ? app.ribbonAt() : app.ribbonAt();
+        if (enabled(app, id, at)) { e.preventDefault(); e.stopImmediatePropagation(); runCmd(id, at); }
+        else { e.preventDefault(); e.stopImmediatePropagation(); }
+        return;
+      }
+    }
     // (a quick filter: no modifier and no function or menu key is never a chord here)
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !/^F\d|^ContextMenu$|^Apps$/.test(e.key) && !(e.shiftKey && e.key === 'F10')) return;
     const at = scope === 'page' ? app.ribbonAt() : null;

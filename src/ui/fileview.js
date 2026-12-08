@@ -14,7 +14,7 @@ const BACK = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10
 // what lies under the view: out of reach of the keys, Tab and a screen reader while it is open
 // (inert), as Word's backstage leaves nothing of the document to type in; Find and Replace's
 // floating dialog with them (app.css hides it)
-const UNDER = ['#main', '#status', '#fr'];
+const UNDER = ['#main', '#status', '#fr', '#nav', '#bar'];
 const under = (on) => { for (const s of UNDER) { const e = $(s); if (e) e.inert = on; } };
 
 // The view's Home, as Word's backstage opens: beside the column of File's commands, a new
@@ -185,6 +185,16 @@ export function installFileView(app) {
   document.addEventListener('keydown', (e) => {
     if (!isOpen() || app.pop || e.altKey || e.ctrlKey || e.metaKey || window.innerWidth < 1000) return;
     const a = document.activeElement, P = parts(), k = P.findIndex((l) => l.includes(a));
+    // Tab from Back used to leave the view for the side panel and the bar (POWER-USER 18). The
+    // parts take it, and a focus that has wandered comes back to Back.
+    if (e.key === 'Tab' && k < 0) {
+      const home = document.getElementById('rf-back') || (P[0] && P[0][0]);
+      if (!home) return;
+      e.preventDefault();
+      e.stopPropagation();
+      home.focus();
+      return;
+    }
     if (k < 0) return;
     const list = P[k], i = list.indexOf(a);
     const go = (x) => { if (!x) return; e.preventDefault(); e.stopPropagation(); last.set(P.findIndex((l) => l.includes(x)), x); x.focus(); };

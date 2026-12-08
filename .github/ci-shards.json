@@ -73,7 +73,7 @@
     {"name": "Versions and track changes", "argv": ["python3", "history.py"], "p95": 18.6, "n": 5},
     {"name": "One look (the ribbon, the tab row, the title bar and the status bar against UI-PRINCIPLES.md, at six widths, light, dark, forced colours and touch) (part)", "argv": ["python3", "consistency.py", "--schemes", "forced"], "p95": 48.0, "n": 5},
     {"name": "Lists (levels by Tab, the libraries, numbering values, multilevel lists, sorting, automatic lists)", "argv": ["python3", "lists.py"], "p95": 120.6, "n": 5},
-    {"name": "A power user's keys (footnotes, formulas typed as LaTeX, Tab, the pickers, KeyTips, Alt+Q, the insert list, F4, Go to File) (part)", "argv": ["python3", "power.py", "accept", "dollars", "tab", "pickers", "linear", "keytips", "burst", "paste"], "p95": 96.7, "n": 5},
+    {"name": "A power user's keys (footnotes, formulas typed as LaTeX, Tab, the pickers, KeyTips, Alt+Q, the insert list, F4, Go to File) (part)", "argv": ["python3", "power.py", "accept", "dollars", "tab", "pickers", "linear", "keytips", "burst", "paste", "power_more"], "p95": 112.0, "n": 5},
     {"name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)", "argv": ["python3", "ux.py", "bar_room", "tooltips", "text_spacing", "menus", "focus_rules", "place_kept", "pane_room", "wide_print", "sample_spelling", "doc_name", "dialogs", "phone_dialogs", "box_tab", "math_selection", "sticky_hover", "place_relayout", "nav_drawer", "bubble_touch", "pinch_zoom"], "p95": 200.0, "n": 5}
    ]
   },

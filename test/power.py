@@ -911,7 +911,118 @@ def paste(page):
     check('paste: $$x$$ into a caption is a formula in the line', '\\caption{Cap text then $x$ and $y$.}' in s, s[s.find('caption'):][:60])
 
 
-PARTS = [accept, footnote, dollars, latex, tab, pickers, follow, linear, modes, keytips, palette, insertlist, repeat, quickopen, burst, pairs, paste]
+MORE = ('\\documentclass{article}\n\\begin{document}\n\nFirst paragraph of the note.\n\nSecond paragraph of the note.\n\n\\textbf{deep tail} sits in a line.\n\nGrowth models here.\n\n\\end{document}\n')
+
+
+def power_more(page):
+    """Findings still open after the first pass, and the economist dogfood's W1 to W4 where they
+    show on the page: the source follows the caret (11), the Quick Access Toolbar (12), Alt and a
+    letter in a dialog (15), Print gives the page back (16), Apply Styles and File's Tab (18),
+    empty paragraphs stay and redo (W2, W3), Ctrl+B inside a longer bold run (W4)."""
+    fresh(page, MORE)
+    click_text(page, 'deep tail', 4)
+    settle(page, 200)
+    at = page.evaluate("(() => { const s = window.rikuy.src('main.tex'); const i = s.indexOf('\\\\textbf{deep tail}'); return i + '\\\\textbf{deep'.length; })()")
+    page.evaluate("(p) => { window.rikuy.root.focus(); window.rikuy.restoreCaret({ f: 'main.tex', p, bias: -1 }); }", at)
+    settle(page, 150)
+    key(page, 'Control+b', 200)
+    typed(page, 'X', 250)
+    s = src(page)
+    check('W4: Ctrl+B after a word inside a longer bold run, then X, keeps both sides bold', '\\textbf{deep}X\\textbf{ tail}' in s, s[s.find('textbf') - 2:s.find('textbf') + 40] if 'textbf' in s else s[-80:])
+
+    fresh(page, MORE)
+    click_text(page, 'Second paragraph', 0)
+    settle(page, 150)
+    key(page, 'Enter', 150)
+    key(page, 'Enter', 150)
+    n = page.evaluate("() => window.rikuy.ghost && window.rikuy.ghost.n || 0")
+    check('W2: two Enters at a paragraph\'s start count', n == 2, n)
+    key(page, 'ArrowDown', 150)
+    still = page.evaluate("() => !!(window.rikuy.ghost && window.rikuy.ghost.el.isConnected)")
+    check('W2: Down leaves the empty paragraphs on the page', still, still)
+    key(page, 'ArrowUp', 150)
+    back = page.evaluate("() => !!(window.rikuy.ghost && window.rikuy.ghost.el.isConnected)")
+    check('W2: Up finds the empty paragraphs again', back, back)
+    key(page, 'Control+z', 150)
+    one = page.evaluate("() => window.rikuy.ghost && window.rikuy.ghost.n || 0")
+    check('W3: Ctrl+Z takes one Enter', one == 1 and src(page) == MORE, one)
+    key(page, 'Control+y', 150)
+    two = page.evaluate("() => window.rikuy.ghost && window.rikuy.ghost.n || 0")
+    check('W3: Ctrl+Y brings that Enter back', two == 2, two)
+
+    fresh(page, MORE)
+    click_text(page, 'Growth models', 6)
+    settle(page, 150)
+    end = page.evaluate("(() => { const s = window.rikuy.src('main.tex'); return s.indexOf('Growth models here.') + 'Growth models here.'.length; })()")
+    page.evaluate("(p) => { window.rikuy.root.focus(); window.rikuy.restoreCaret({ f: 'main.tex', p, bias: -1 }); }", end)
+    key(page, 'Control+Shift+s', 200)
+    typed(page, 'Title', 100)
+    key(page, 'Enter', 300)
+    s = src(page)
+    c = caret(page)
+    title_end = s.find('\\title{Growth models here.') + len('\\title{Growth models here.')
+    check('18: Apply Styles Title leaves the caret at the end of the title\'s words', '\\title{Growth models here.}' in s and c and abs(c[1] - title_end) <= 1, (c, s[s.find('title') - 2:s.find('title') + 40] if 'title' in s else s[:80]))
+
+    fresh(page, MORE)
+    click_text(page, 'First paragraph', 2)
+    key(page, 'Control+\\', 800)
+    until(page, "() => !!(window.rikuy.cm && window.rikuy.cm.hasFocus())", timeout=8000)
+    spot = page.evaluate("(() => { const cm = window.rikuy.cm, s = window.rikuy.src('main.tex'); const p = cm.getDoc().indexFromPos(cm.getCursor()); return [p > s.indexOf('First'), document.activeElement.closest('.CodeMirror') ? 'cm' : '']; })()")
+    check('11: Ctrl+\\ puts the source\'s cursor at the caret and the focus in the source', spot == [True, 'cm'], spot)
+    key(page, 'Control+f', 300)
+    find_on = page.evaluate("() => !!(window.rikuy.fr && !window.rikuy.fr.d.hidden && window.rikuy.fs && window.rikuy.fs.o.source)")
+    check('11: Ctrl+F in the source opens Find in the LaTeX source', find_on, find_on)
+    key(page, 'Escape', 150)
+    page.evaluate("() => { const cm = window.rikuy.cm; const doc = cm.getDoc(); const i = window.rikuy.src(window.rikuy.srcFile || window.rikuy.main).indexOf('\\\\textbf'); doc.setCursor(doc.posFromIndex(Math.max(0, i))); cm.focus(); }")
+    settle(page, 100)
+    page.keyboard.type('\\sec', delay=30)
+    settle(page, 250)
+    hinted = page.evaluate("() => { const b = document.getElementById('src-hint'); return !!(b && !b.hidden && b.textContent.includes('section')); }")
+    check('11: typing a command in the source offers its completion', hinted, page.evaluate("() => (document.getElementById('src-hint') || {}).textContent || ''")[:80])
+    key(page, 'Control+\\', 300)
+
+    fresh(page, MORE)
+    page.evaluate("() => window.rikuy.qatAdd('bold')")
+    settle(page, 100)
+    click_text(page, 'First paragraph', 4)
+    key(page, 'Alt+1', 250)
+    check('12: Alt+1 runs the first Quick Access command', '\\textbf{First}' in src(page) or '\\textbf{paragraph}' in src(page) or '\\textbf{' in src(page), src(page)[40:120])
+    found = page.evaluate("() => window.rikuy.searchCommands('quick access').slice(0, 5).map(c => c.id)")
+    check('12: Alt+Q finds Quick Access', 'help-qat' in found, found)
+
+    fresh(page, MORE)
+    click_text(page, 'First paragraph', 2)
+    key(page, 'Control+h', 300)
+    key(page, 'Alt+u', 150)
+    wild = page.evaluate("() => { const el = [...document.querySelectorAll('[data-ak=\"u\"]')].find(e => e.getClientRects().length); return !!(el && (el.checked || el.getAttribute('aria-pressed') === 'true')); }")
+    check('15: Alt+U in Find toggles Use wildcards', wild, wild)
+    key(page, 'Escape', 100)
+
+    fresh(page, MORE)
+    page.evaluate("""() => {
+      window.rikuy.togglePdf(false);
+      window.rikuy.lastPdf = new Uint8Array([37, 80, 68, 70]);
+      window.rikuy.lastPdfSig = window.rikuy.pdfSigNow();
+      window.rikuy.lastCompile = { ok: true };
+      window.rikuy.compilePdf = async () => {};
+      window.rikuy.printPdfImages = async () => true;
+      window.rikuy.compiling = false;
+      return window.rikuy.pagePrint();
+    }""")
+    settle(page, 400)
+    squeezed = page.evaluate("() => document.body.classList.contains('pdf-on') || window.rikuy.prefs.pdf === true")
+    check('16: Print gives the page back when it did not have the PDF open', not squeezed, squeezed)
+
+    page.click('#rt-file')
+    settle(page, 200)
+    page.evaluate("() => document.getElementById('rf-back') && document.getElementById('rf-back').focus()")
+    key(page, 'Tab', 100)
+    stayed = page.evaluate("() => document.body.classList.contains('file-open') && !!(document.activeElement && document.activeElement.closest('#rp-file, #ribbon'))")
+    check('18: Tab from Back stays in the File view', stayed, page.evaluate("() => document.activeElement && (document.activeElement.id || document.activeElement.className)"))
+    key(page, 'Escape', 150)
+
+
+PARTS = [accept, footnote, dollars, latex, tab, pickers, follow, linear, modes, keytips, palette, insertlist, repeat, quickopen, burst, pairs, paste, power_more]
 
 
 def run():

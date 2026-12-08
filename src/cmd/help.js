@@ -4,8 +4,8 @@
 // reported, the guide for AI agents.
 
 import { register, commands, command } from '../commands.js';
-import { chordsOf, keyLabel, keysInText, macUA, KEPT } from '../keys.js';
-import { dialog } from '../ui/kit.js';
+import { chordsOf, keyLabel, keysInText, macUA, KEPT, parseChord, setKeyOverrides, chordText } from '../keys.js';
+import { dialog, accessKeys } from '../ui/kit.js';
 import { mk } from '../ui/dom.js';
 import { TABS } from '../ribbon/order.js';
 import { tourTex, TOUR_STY, TOUR_WIDGET, tourPdf } from '../tour.js';
@@ -46,6 +46,10 @@ register(
     synonyms: ['Grok', 'Grok Bot'],
     icon: '<path d="M10 2.2 11.3 7 16 8.2 11.3 9.5 10 14.2 8.7 9.5 4 8.2 8.7 7z"/>',
     when: always, run: (app) => app.askGrok() },
+  { id: 'help-qat', name: 'Quick Access Toolbar', order: 42, title: 'Choose the commands on the Quick Access Toolbar. Alt+1 to Alt+9 run them', synonyms: ['Quick Access', 'Customize Quick Access Toolbar', 'QAT', 'customize'],
+    tab: 'help', group: 'help', el: 'rh-qat', label: 'Quick Access', icon: '<path d="M3.5 6h13M3.5 10h8M3.5 14h10"/>', when: always, run: (app) => app.openQat() },
+  { id: 'help-custom-keys', name: 'Customize Keyboard', order: 44, title: 'Give a command the keys you want, and see which command had them', synonyms: ['Customize Keyboard', 'Keyboard shortcuts customize', 'Key bindings', 'customize'],
+    tab: 'help', group: 'help', el: 'rh-custom-keys', label: 'Custom keys', icon: '<rect x="2.5" y="5.5" width="15" height="9" rx="1.5"/><path d="M6 11.5h4"/>', when: always, run: (app) => app.openCustomKeys() },
   { id: 'help-keys', name: 'Keyboard shortcuts', order: 40, title: 'Every key of Rikuy, by tab, as it works on this computer', synonyms: ['Shortcuts', 'Keys', 'Hotkeys', 'Key bindings'],
     tab: 'help', group: 'help', el: 'rh-keys', label: 'Keyboard shortcuts', icon: '<rect x="2.5" y="5.5" width="15" height="9" rx="1.5"/><path d="M5.5 8.5h.01M8.5 8.5h.01M11.5 8.5h.01M14.5 8.5h.01M6.5 11.5h7"/>', when: always, run: (app) => app.openShortcuts() },
   { id: 'help-new', name: 'What\'s new', order: 50, title: 'What changed in Rikuy lately', synonyms: ['Release notes', 'Changes', 'New features', 'Changelog'],
@@ -72,7 +76,122 @@ const WHATS_NEW = [
   ['Word\'s ribbon', 'Home, Insert, Design, Layout, References, Review, View and Help, with Word\'s names, keys and right click menus, every button writing clean LaTeX.']
 ];
 
+const SVG = (paths) => '<svg viewBox="0 0 20 20" aria-hidden="true">' + paths + '</svg>';
+
 export const methods = {
+  qatList() { return Array.isArray(this.prefs.qat) ? this.prefs.qat.filter((id) => command(id)) : []; },
+  qatAdd(id) {
+    if (!command(id)) return false;
+    const q = this.qatList().filter((x) => x !== id);
+    if (q.length >= 9) { this.toast('The Quick Access Toolbar holds 9 commands (Alt+1 to Alt+9). Remove one first.'); return false; }
+    q.push(id);
+    this.prefs.qat = q;
+    this.savePrefs();
+    this.qatDraw();
+    return true;
+  },
+  qatRemove(id) {
+    this.prefs.qat = this.qatList().filter((x) => x !== id);
+    this.savePrefs();
+    this.qatDraw();
+    return true;
+  },
+  qatDraw() {
+    const bar = document.querySelector('#bar .qat');
+    if (!bar) return;
+    for (const el of [...bar.querySelectorAll('.qat-own')]) el.remove();
+    let after = document.getElementById('b-redo');
+    this.qatList().forEach((id, i) => {
+      const c = command(id);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn ghost icon qat-own';
+      b.dataset.cmd = id;
+      b.setAttribute('aria-label', c.name);
+      b.title = c.name + ' (Alt+' + (i + 1) + '): run it from the Quick Access Toolbar';
+      if (c.icon) b.insertAdjacentHTML('beforeend', SVG(c.icon));
+      else b.append(document.createTextNode(c.name.slice(0, 1)));
+      b.addEventListener('click', () => this.runCommand(id));
+      b.addEventListener('contextmenu', (e) => { e.preventDefault(); this.qatRemove(id); this.toast(c.name + ' left the Quick Access Toolbar.'); });
+      if (after && after.parentNode === bar) after.after(b);
+      else bar.appendChild(b);
+      after = b;
+    });
+  },
+  openQat() {
+    const p = guide(this, 'Quick Access Toolbar', 'rh-qat', 420, 'pop-guide');
+    p.append(para('Right click a ribbon command and choose Add to Quick Access Toolbar. Alt+1 runs the first, through Alt+9. Right click one here to remove it.'));
+    const list = mk('div', 'qat-pick');
+    const draw = () => {
+      list.replaceChildren();
+      const have = new Set(this.qatList());
+      for (const c of commands()) {
+        if (!c.tab || c.place === 'bar' || !c.name) continue;
+        const b = mk('button', 'btn ghost sm' + (have.has(c.id) ? ' on' : ''), (have.has(c.id) ? 'Remove ' : 'Add ') + c.name);
+        b.type = 'button';
+        b.addEventListener('click', () => { if (have.has(c.id)) this.qatRemove(c.id); else this.qatAdd(c.id); draw(); });
+        list.append(b);
+        if (list.childElementCount > 40 && !have.has(c.id)) break;
+      }
+    };
+    draw();
+    p.append(list);
+    this.positionPop();
+  },
+  openCustomKeys() {
+    const p = guide(this, 'Customize Keyboard', 'rh-custom-keys', 440, 'pop-guide');
+    const lab = mk('label', 'fd-l', 'Command');
+    const inp = mk('input', 'fd-in');
+    inp.setAttribute('aria-label', 'Command');
+    const chord = mk('input', 'fd-in');
+    chord.readOnly = true;
+    chord.setAttribute('aria-label', 'New shortcut');
+    chord.placeholder = 'Press the new shortcut';
+    const note = mk('p', 'hint', 'Press the keys. Assign replaces whatever had them.');
+    let picked = null, next = '';
+    const find = () => commands().find((c) => c.name && c.name.toLowerCase() === inp.value.trim().toLowerCase()) || commands().find((c) => c.name && c.name.toLowerCase().startsWith(inp.value.trim().toLowerCase()) && inp.value.trim());
+    inp.addEventListener('input', () => { picked = find(); note.textContent = picked ? picked.name + ' is ' + ((chordsOf(picked, macUA())[0]) || 'not on a key') + '.' : 'No command of that name.'; });
+    chord.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' || e.key === 'Tab') return;
+      e.preventDefault();
+      e.stopPropagation();
+      const parts = [];
+      if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
+      if (e.altKey) parts.push('Alt');
+      if (e.shiftKey) parts.push('Shift');
+      const k = e.key === ' ' ? 'Space' : e.key;
+      if (k === 'Control' || k === 'Shift' || k === 'Alt' || k === 'Meta') { chord.value = parts.join('+') + '+'; return; }
+      if (k.length === 1) parts.push(k.length === 1 && /[a-z]/.test(k) ? k.toUpperCase() : k);
+      else parts.push(k);
+      next = parts.join('+');
+      let parsed = null;
+      try { parsed = parseChord(next); } catch (err) { parsed = null; }
+      if (!parsed || !parsed.key) { note.textContent = 'That is not a shortcut Rikuy can use.'; next = ''; return; }
+      chord.value = chordText(next);
+      const who = commands().find((c) => c.id !== (picked && picked.id) && chordsOf(c, macUA()).includes(next));
+      note.textContent = who ? 'Assign takes ' + next + ' from ' + who.name + '.' : next + ' is free.';
+    });
+    const assign = mk('button', 'btn sm', 'Assign');
+    assign.type = 'button';
+    assign.addEventListener('click', () => {
+      picked = picked || find();
+      let parsed = null;
+      try { parsed = parseChord(next); } catch (err) { parsed = null; }
+      if (!picked || !parsed || !parsed.key) { this.toast('Name a command and press a shortcut.'); return; }
+      const map = { ...(this.prefs.keyMap || {}) };
+      for (const c of commands()) if (c.id !== picked.id && chordsOf(c, macUA()).includes(next)) map[c.id] = '';
+      map[picked.id] = next;
+      this.prefs.keyMap = map;
+      setKeyOverrides(map);
+      this.savePrefs();
+      this.toast(picked.name + ' is now ' + chordText(next) + '.');
+      this.closePop(true);
+    });
+    accessKeys(p, {});
+    p.append(lab, inp, mk('label', 'fd-l', 'New shortcut'), chord, note, assign);
+    this.positionPop();
+    inp.focus();
+  },
   // the tour: a new document beside the others (the open one stays in File, Recent)
   async openTour() {
     await this.snapshot('Before opening Learn Rikuy', { force: !this.lastSig });

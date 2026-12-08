@@ -14,6 +14,7 @@ import { mapPos } from '../wrap.js';
 import * as PS from '../pagesrc.js';
 import { openPageSetup, openColumns, openWatermark, openBorders, openLineNumbering, openHyphenation, openPageNumberFormat } from '../ui/pagesetup.js';
 import { hfOpen, hfClose, hfInsert, installHeaderFooter } from '../ui/headerfooter.js';
+import { store, PREFS } from '../ui/dom.js';
 
 const CM = 72.27 / 2.54;
 // the document can take a page set up: a model, and a preamble in its main file
@@ -663,12 +664,32 @@ export const methods = {
   // printer. (The PDF itself in a frame would be sharper, but the page allows no blob: frame:
   // src/widget.js framesOnlySrcdoc.) A frame that may not print downloads the PDF instead.
   async pagePrint() {
-    let stopped = false;
+    let stopped = false, failed = false;
+    // Print opens the PDF beside the page while TeX runs. That used to stay open and squeeze the
+    // page to half (POWER-USER 16). It opens only for the print, and the page is as it was when
+    // the print ends or Escape stops it. A TeX error leaves the pane, which is where the error is.
+    const was = document.body.classList.contains('pdf-on');
+    const pref = this.prefs.pdf;
     const esc = (e) => { if (e.key === 'Escape') { stopped = true; e.preventDefault(); } };
     window.addEventListener('keydown', esc, true);
     const stop = () => { this.toast('Print stopped (Escape): nothing went to the printer.', 5000); return false; };
+    const restore = () => {
+      if (was || failed) return;
+      document.body.classList.remove('pdf-on');
+      const b = document.getElementById('b-pdf');
+      if (b) b.setAttribute('aria-pressed', 'false');
+      this.prefs.pdf = pref;
+      store(PREFS, this.prefs);
+      setTimeout(() => { if (this.computePx()) this.relayout(true); }, 30);
+    };
     try {
-      this.togglePdf(true);
+      if (!was) {
+        document.body.classList.add('pdf-on');
+        const b = document.getElementById('b-pdf');
+        if (b) b.setAttribute('aria-pressed', 'true');
+        this.pdfPane();
+        setTimeout(() => { if (this.computePx()) this.relayout(true); }, 30);
+      } else this.togglePdf(true);
       const fresh = () => this.lastPdf && this.lastPdfSig === this.pdfSigNow();
       // (opening the pane starts a run of its own, and compilePdf returns at once while one goes:
       // Print waits for that run, as Download PDF does. It found no PDF yet and said TeX had
@@ -678,9 +699,9 @@ export const methods = {
       if (!stopped && !fresh()) { try { await this.compilePdf(); } catch (e) { /* the PDF pane says why */ } await going(); }
       if (stopped) return stop();
       // (a run that ended at an error leaves the PDF before it: that is not the text to print)
-      if (!this.lastPdf || (this.lastCompile && !this.lastCompile.ok && !fresh())) { this.toast('No PDF to print yet: TeX stopped at an error, which the PDF pane shows. The page itself prints with the browser\'s Print (its menu).', 7000); return false; }
+      if (!this.lastPdf || (this.lastCompile && !this.lastCompile.ok && !fresh())) { failed = true; this.toast('No PDF to print yet: TeX stopped at an error, which the PDF pane shows. The page itself prints with the browser\'s Print (its menu).', 7000); return false; }
       return await this.printPdfImages(() => stopped, stop);
-    } finally { window.removeEventListener('keydown', esc, true); }
+    } finally { window.removeEventListener('keydown', esc, true); restore(); }
   },
   async printPdfImages(isStopped, stop) {
     const { loadPdfjs } = await import('../pdfview.js');

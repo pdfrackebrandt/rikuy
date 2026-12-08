@@ -18,7 +18,7 @@
 // open tab), and the arrows move between them. Ctrl+F1 folds the ribbon to its tabs and back.
 
 import { TABS, tabById, CONTEXTS, KEYTIPS } from './order.js';
-import { keyTitle, firstKey, macUA } from '../keys.js';
+import { keyTitle, firstKey, macUA, setKeyOverrides } from '../keys.js';
 
 // the shortcut in the tooltip, as this computer has it (src/keys.js keyTitle)
 const tipTitle = (c, p) => keyTitle(c, p.name, macUA());
@@ -576,6 +576,13 @@ export function installRibbon(app) {
   // a disabled one (which lets the press through to the row, see .rb .btn:disabled), the
   // Download label or the empty part of the row either. Only the lists take the focus.
   rb.addEventListener('mousedown', (e) => { if (!e.target.closest('select, input')) e.preventDefault(); });
+  rb.addEventListener('contextmenu', (e) => {
+    const b = e.target.closest('button[data-cmd]');
+    if (!b || !rb.contains(b) || b.classList.contains('qat-own')) return;
+    e.preventDefault();
+    const id = b.dataset.cmd, on = app.qatList && app.qatList().includes(id);
+    openMenu(app, b, [{ name: on ? 'Remove from Quick Access Toolbar' : 'Add to Quick Access Toolbar', title: on ? 'Take it off the Quick Access Toolbar' : 'Put it on the Quick Access Toolbar. Alt and its number run it', run: () => { app.ribbonBack(); if (on) app.qatRemove(id); else app.qatAdd(id); } }], { label: command(id) ? command(id).name : 'Command' });
+  });
   rb.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-cmd]');
     // (Enter on a button the arrows reached from the font box, before the box gave the page's
@@ -696,6 +703,8 @@ export function installRibbon(app) {
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#ribbon, #rb-top, .pop, [role=menu], [role=listbox]')) app.peekRibbon(false); }, true);
   app.root.addEventListener('focusin', () => app.peekRibbon(false));
   for (const f of installers) f(app);
+  if (app.prefs && app.prefs.keyMap) setKeyOverrides(app.prefs.keyMap);
+  if (app.qatDraw) app.qatDraw();
   document.addEventListener('selectionchange', app.ribbonSoon);
   // The status bar from 700 px: what has no room goes whole, the least needed first (its words are
   // never cut short, UI-PRINCIPLES L3; a phone's line scrolls instead). Again as the window or the
