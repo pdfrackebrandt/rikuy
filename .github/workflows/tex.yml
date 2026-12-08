@@ -153,7 +153,9 @@ jobs:
   # The suites, in shards side by side (.github/tex-shards.json, dealt by dev/ci_balance.py from
   # main's measured times); each takes the tree from the cache, builds the page over it, checks it
   # against the manifest and runs its commands, every one even after a failure, leaving a record.
-  # Each shard's limit is 1.5 times its measured p95: a shard over its budget fails.
+  # Each shard's limit is 1.5 times its measured p95 plus five minutes: a runner slower than
+  # that p95 was still in its last suite when the tighter limit stopped it. A shard over its
+  # budget fails.
   tex-shard:
     name: tex shard ${{ matrix.shard }}
     needs: tree
@@ -164,11 +166,11 @@ jobs:
       matrix:
         # shards: written by dev/ci_balance.py from .github/tex-shards.json
         include:
-          - {shard: 1, minutes: 24}
-          - {shard: 2, minutes: 24}
-          - {shard: 3, minutes: 24}
-          - {shard: 4, minutes: 24}
-          - {shard: 5, minutes: 24}
+          - {shard: 1, minutes: 29}
+          - {shard: 2, minutes: 29}
+          - {shard: 3, minutes: 29}
+          - {shard: 4, minutes: 29}
+          - {shard: 5, minutes: 29}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
