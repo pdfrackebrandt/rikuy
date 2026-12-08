@@ -3726,7 +3726,11 @@ Tests:
     prices), `$$` where a display cannot go (an argument, `\href`'s text, a line cell) a formula in
     the line closed by `$$` as one, keyless and composed text through the field and the LaTeX box
     (CI's race at 5994e31), Ctrl+Enter in `\text{`, pasted `$..$` given back by money.
-    `test/power.py` 206 checks, in CI. Open: findings 11, 12, 15 (PR 79's areas), L2, L3, L7.
+    `test/power.py` 206 checks, in CI, and `power_more` (15) for what that pass left: the source pane's
+    place, focus, Ctrl+F and completion; the Quick Access Toolbar and custom keys; Alt+U in Find;
+    Print giving the page back; Apply Styles' caret and File's Tab. The same pass fixes the
+    economist dogfood's W1 to W4 (a file TeX would read, empty paragraphs that stay, redo of a
+    counted Enter, Ctrl+B inside a longer bold run). Still open from the review: L2, L3, L7.
 
 ## Open tasks
 

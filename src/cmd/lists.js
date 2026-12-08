@@ -297,7 +297,9 @@ export const methods = {
     const env0 = isEnvStyle(g.style) ? g.style.replace(/^env:/, '') : '';
     const head = crlf(src, pre + (env0 ? '\\begin{' + env0 + '}\n' : '') + '\\begin{' + env + '}' + open + '\n  \\item ');
     const t = head + crlf(src, '\n\\end{' + env + '}' + (env0 ? '\n\\end{' + env0 + '}' : '') + post);
-    this.removeGhost();
+    // The list takes the empty paragraph's place. Drop it so Undo puts that paragraph back
+    // (placeBefore) instead of leaving the list and eating the paragraph as its own step.
+    this.removeGhost(true);
     return { edits: [{ s: g.pos, e: g.pos, t }], p: g.pos + head.length };
   },
   // what the preamble says of lists (the model reads it once a build)

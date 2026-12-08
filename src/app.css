@@ -126,6 +126,11 @@ button { font: inherit; color: inherit; }
 /* (the name keeps its width up to half the middle; the search gives way first, down to its 140 px) */
 .title-name { display: flex; align-items: baseline; justify-content: center; gap: 8px; flex: 0 0 auto; max-width: 50%; min-width: 0; }
 .qat { display: flex; align-items: center; gap: 0; }
+#src-hint { position: fixed; z-index: 80; min-width: 160px; max-height: 240px; overflow: auto; background: var(--rk-menu, #fff); color: var(--rk-ink, #1a1a1a); border: 1px solid var(--rk-line, #c8c8c8); border-radius: 4px; padding: 4px; }
+#src-hint[hidden] { display: none; }
+.src-hint-row { display: block; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; font: inherit; }
+.src-hint-row.on { background: var(--rk-accent-soft, #e5f0ff); }
+.qat-pick { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow: auto; margin-top: 8px; }
 .brand { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: none; padding: 0 6px; }
 .mark { font-family: var(--font-doc); font-style: italic; font-size: 18px; letter-spacing: .01em; color: var(--bar-ink); }
 /* the document's name, centred, with whether this browser has the latest edit */

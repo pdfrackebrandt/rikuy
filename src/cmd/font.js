@@ -377,21 +377,21 @@ export const methods = {
         return true;
       }
       const t = this.src(c.f), W = F.around(t, c.a, c.a, group);
-      // A caret between words inside the format (\textbf{many bold| words}): Word ends it for what
-      // is typed there and leaves the words bold. It took the bold off the whole sentence. The
-      // wrapper is closed and opened again at the caret, which stands between; left untyped, the
-      // step goes again (dropEmpty). Not where other braces open between (a nested format).
-      const w = W && W.is < c.a && c.a < W.ie ? F.wordAt(t, c.a) : null;
-      // (braces closed again before the caret, \emph{b} or \cite{k}, are no bar: the depth is what counts)
-      const depth0 = (x) => { let d = 0; for (let i = 0; i < x.length; i++) { if (x[i] === '\\') { i++; continue; } if (x[i] === '{') d++; else if (x[i] === '}' && --d < 0) return false; } return d === 0; };
-      if (W && W.is < c.a && c.a < W.ie && W.e === W.ie + 1 && t[W.ie] === '}' && !(w && w[0] < c.a && c.a < w[1]) && depth0(t.slice(W.is, c.a))) {
+      // A caret between words inside the format (\textbf{many bold| words}, and after a word of a
+      // longer run, \textbf{deep| tail} and \textbf{\emph{deep}| tail}): Word ends it for what is
+      // typed there and leaves the words bold. A collapsed caret took the bold off the whole run
+      // (DOGFOOD-ECON W4). The wrapper is closed and opened again at the split, which stands
+      // between; left untyped, the step goes again (dropEmpty). A caret inside a word is the word's
+      // own (below). formatSplitAt moves the split past a nested format's closing brace.
+      const q = W ? F.formatSplitAt(t, c.a, group) : null;
+      if (q != null && q < W.ie) {
         // The part after the caret is opened again with every switch in force there: the group's
         // own and those declared in it before the caret at its own level ({\bfseries\itshape ..},
         // \textbf{many \itshape bold| ..}, a \color or a size), or " words" lost its italic. Ending
         // in a control word, the opener gets {}, or TeX skips the space before "words" with the
         // switch's own and the PDF read "plainwords" (so does \color's \ignorespaces): an opener
         // that ends in no brace of its own gets {}.
-        const inner = t.slice(W.is, c.a), sw = [];
+        const inner = t.slice(W.is, q), sw = [];
         for (let m, d = 0, i = 0, re = SWITCH; i < inner.length; i++) {
           if (inner[i] === '{') d++;
           else if (inner[i] === '}') d--;
@@ -406,9 +406,9 @@ export const methods = {
         if (!/\{$/.test(open)) open += '{}';
         const ins = '}' + open, mark = { h0: this.hist.length, redo0: this.redoStack };
         this.closeGroup();
-        this.commit([{ f: c.f, s: c.a, e: c.a, t: ins }], { f: c.f, p: c.a + 1, bias: -1 }, 'format');
+        this.commit([{ f: c.f, s: q, e: q, t: ins }], { f: c.f, p: q + 1, bias: -1 }, 'format');
         this.closeGroup();
-        this.rbEmpty = { f: c.f, s: c.a, t: ins, ...mark, n: 1, fmt: true, split: group };
+        this.rbEmpty = { f: c.f, s: q, t: ins, ...mark, n: 1, fmt: true, split: group };
         this.ribbonSoon && this.ribbonSoon();
         return true;
       }

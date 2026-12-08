@@ -871,7 +871,12 @@ class App {
     if (macroChanged || optSig !== this.optSig || this.forceRender) { this.prefix = 'r' + (++this.renderVer) + '|'; this.optSig = optSig; this.forceRender = false; }
     this.renderer.sync(model, this.prefix);
     this.layoutPass();
+    // A rebuild that is not an edit (a document opened over this one) drops Enter's empty
+    // paragraphs. An edit parks them in commit and sets ghostKeep, and they are drawn again.
+    if (!this.ghostKeep) this.ghostHeld = null;
+    this.ghostKeep = false;
     if (caret) this.restoreCaret(caret);
+    if (this.ghostHeld) this.restoreHeldGhost(true);
     // the edit took the last text off the page: the caret goes to the blank paragraph that
     // stands in for it (it was left nowhere, and the next keystroke did nothing)
     if (caret && this.ghost && this.ghost.sticky && document.activeElement === this.root && caret.f === this.ghost.f && caret.p >= this.ghost.pos) this.caretToGhost();
@@ -1238,6 +1243,8 @@ class App {
         this.ghostLines();
       }
     }
+    // Enter's empty paragraphs the caret has left: drawn again, the caret left where it is (W2)
+    if (this.ghostHeld && !this.ghost) this.restoreHeldGhost(true);
   }
 
   tocPages(plan) {
@@ -1640,6 +1647,15 @@ class App {
     }
     const cb = this.caretNow() || caret;
     this.removeGhost();
+    if (this.ghostHeld) {
+      const H = this.ghostHeld;
+      for (const ed of edits) {
+        if (ed.f !== H.f) continue;
+        if (ed.s < H.pos && ed.e > H.pos) { this.ghostHeld = null; break; }
+        if (this.ghostHeld && ed.e <= H.pos) H.pos += ed.t.length - (ed.e - ed.s);
+      }
+    }
+    this.ghostKeep = !!this.ghostHeld;
     const before = new Map();
     const byFile = new Map();
     for (const ed of edits) { if (!byFile.has(ed.f)) byFile.set(ed.f, []); byFile.get(ed.f).push(ed); }
@@ -1749,6 +1765,7 @@ class App {
       const out = [];
       for (let i = list.length - 1; i >= 0; i--) {
         const h = list[i];
+        if (h.kind === 'ghost' || !h.files) continue;
         if ((h.blobs && h.blobs.length) || h.base0 || h.base1) break;
         const n = h.files.reduce((m, d) => m + 2 * (d.f.length + d.del.length + d.ins.length) + 64, 160);
         if (size + n > HIST_BYTES) break;
@@ -1762,7 +1779,7 @@ class App {
   // What the steps are now, cheaply: persist writes them only when this changed (a save came
   // every few seconds of typing, and wrote up to 2 MB of steps each time)
   historySig() {
-    const top = (l) => { const h = l[l.length - 1]; return h ? h.time + ':' + h.files.reduce((n, d) => n + d.s + ':' + d.del.length + ':' + d.ins.length + ';', '') : ''; };
+    const top = (l) => { const h = l[l.length - 1]; return h ? h.time + ':' + (h.files ? h.files.reduce((n, d) => n + d.s + ':' + d.del.length + ':' + d.ins.length + ';', '') : 'g') : ''; };
     return [this.name, this.main, this.hist.length, top(this.hist), this.redoStack.length, top(this.redoStack)].join('|');
   }
 
@@ -1800,7 +1817,7 @@ class App {
     // (the empty paragraph the step took, shown again: record)
     const P = h.placeBefore;
     // (one a step showed, a list split by Enter, is that step's again: the next Ctrl+Z undoes it)
-    if (P && this.files.has(P.f) && !inPane) { this.ghostAt(P.f, P.pos, P.style, P.line, P.before); if (this.ghost && P.place) this.ghost.place = true; }
+    if (P && this.files.has(P.f) && !inPane) { this.ghostAt(P.f, P.pos, P.style, P.line, P.before); if (this.ghost) { if (P.n > 1) { this.ghost.n = P.n; this.ghostLines(); } if (P.place) this.ghost.place = true; this.ghost.histN = this.hist.length; } }
     this.pushToSource();
     if (inPane) this.srcStepShown(h, true);
     this.saveSoon();
@@ -1813,7 +1830,10 @@ class App {
     const inPane = !!(this.cm && this.cm.hasFocus());
     if (this.srcRebuild.pending()) this.srcRebuild.flush();
     this.closePop(true);
-    const h = this.redoStack.pop();
+    const h = this.redoStack[this.redoStack.length - 1];
+    // an Enter's empty paragraph, undone: Ctrl+Y shows it again, as many as were there (W3)
+    if (h && h.kind === 'ghost') { this.redoStack.pop(); this.restoreGhostSnap(h.snap); this.updateUndoUI(); return; }
+    this.redoStack.pop();
     // nothing to redo: Ctrl+Y repeats the last command at the caret, as Word's does (src/cmd/view.js)
     if (!h) { if (!this.repeatLast()) this.toast('Nothing to redo'); return; }
     if (!this.stepFits(h, false)) return;
@@ -2444,7 +2464,9 @@ class App {
     if (this.typeQ) return true;
     // (only a key that waited for the page, pressed while the key before was still being built:
     // a key in time goes in at once, as keys always have)
-    if (this.composing || this.pop || this.armed || this.ghost || !(this.keyLate > 12)) return false;
+    // A persist ghost the caret has left is still on the page (W2). It must not stop a run of
+    // letters elsewhere from going in as one edit: only the caret standing in that ghost does.
+    if (this.composing || this.pop || this.armed || !(this.keyLate > 12)) return false;
     // (only a run going on where the last letters went, nothing else edited since: after Enter, a
     // blank paragraph's first letter or a command, the caret is the page's own again first)
     const E = this.typeEnd, c = this.caretNow(), n = this.hist.length;
@@ -3819,7 +3841,7 @@ class App {
   // o.before: the blank paragraph goes before el (the text it stands for goes in at pos, before
   // what is there); o.style: 'latex' or 'quote', which its first character will be written in
   showGhost(afterEl, f, pos, o = {}) {
-    this.removeGhost();
+    this.removeGhost(true);
     const g = document.createElement('div');
     g.className = 'it p ghostp' + (!o.line && (afterEl.classList.contains('ind') || afterEl.classList.contains('p') || afterEl.classList.contains('tex')) ? ' ind' : '') + (o.style === 'latex' ? ' tex' : isEnvStyle(o.style) ? ' quote' : '');
     g.dataset.ctx = 'p';
@@ -3839,11 +3861,10 @@ class App {
     g.appendChild(s);
     if (o.before) afterEl.before(g); else afterEl.after(g);
     // (line: a line of the paragraph above, after a display, written after a line break alone)
-    this.ghost = { el: g, f, pos, before: !!o.before, style: o.style || null, pend: '', line: !!o.line };
+    this.ghost = { el: g, f, pos, before: !!o.before, style: o.style || null, pend: '', line: !!o.line, persist: true };
     const sel = getSelection();
     this.ourSel = true;
-    sel.collapse(s.firstChild, 1);
-    this.scrollToCaret();
+    if (!this.holdCaret) { sel.collapse(s.firstChild, 1); this.scrollToCaret(); }
   }
   // Enter on the blank paragraph at the end of a theorem, a proof, a quote: it goes after the
   // \end, as Enter on a list's empty last item leaves the list (Word: the style's next paragraph
@@ -3864,14 +3885,51 @@ class App {
     this.showGhost(after, g.f, g.pos + m[0].length);
     return true;
   }
-  removeGhost() {
-    if (this.ghost) {
-      const g = this.ghost; this.ghost = null; g.el.remove(); if (g.restore) g.restore();
-      // (the place it stood, for the step that takes it in this same task, record: Undo of the words
-      // typed on it shows it again)
-      this.ghostGone = { f: g.f, pos: g.pos, style: g.style || null, line: !!g.line, before: !!g.before, place: !!g.place };
+  // drop: the empty paragraphs are gone for good (Backspace, Delete, Undo, or words typed into
+// them). Otherwise a persist ghost (Enter's) is remembered and shown again after the page is
+// built, so leaving it and coming back still finds it (DOGFOOD-ECON W2).
+removeGhost(drop) {
+    if (!this.ghost) { if (drop) this.ghostHeld = null; return; }
+    const g = this.ghost;
+    if (drop || g.sticky || !g.persist) { if (drop) this.ghostHeld = null; }
+    else this.ghostHeld = { f: g.f, pos: g.pos, n: g.n || 1, before: !!g.before, style: g.style || null, line: !!g.line, place: !!g.place, wrap: g.wrap || null, pend: g.pend || '', cls: g.el.className, histN: g.histN };
+    this.ghost = null; g.el.remove(); if (g.restore) g.restore();
+    // (the place it stood, for the step that takes it in this same task, record: Undo of the words
+    // typed on it shows it again, with as many empty paragraphs as Enter made. A ghost only put
+    // aside for a rebuild is not gone: the next edit must not grow an undo step for it.)
+    if (drop) {
+      this.ghostGone = { f: g.f, pos: g.pos, n: g.n || 1, style: g.style || null, line: !!g.line, before: !!g.before, place: !!g.place };
       queueMicrotask(() => { this.ghostGone = null; });
     }
+  }
+  // Enter's empty paragraphs, shown again after a rebuild took the page's nodes away. A click or
+  // an arrow that left them does not rebuild, so they stay where they were drawn (onSelChange).
+  restoreGhostSnap(s) {
+    if (!s || !this.files.has(s.f)) return;
+    if (!this.ghost || this.ghost.f !== s.f || this.ghost.pos !== s.pos || this.ghost.sticky) this.ghostAt(s.f, s.pos, s.style, s.line, s.before);
+    if (!this.ghost || this.ghost.sticky) return;
+    this.ghost.n = s.n || 1;
+    this.ghost.persist = true;
+    this.ghost.place = !!s.place;
+    this.ghost.histN = s.histN != null ? s.histN : this.hist.length;
+    this.ghostLines();
+  }
+  restoreHeldGhost(noCaret) {
+    const H = this.ghostHeld;
+    if (!H || (this.ghost && this.ghost.sticky)) return;
+    this.ghostHeld = null;
+    this.holdCaret = !!noCaret;
+    this.ghostAt(H.f, H.pos, H.style, H.line, H.before);
+    this.holdCaret = false;
+    if (!this.ghost || this.ghost.sticky) return;
+    this.ghost.n = H.n || 1;
+    this.ghost.persist = true;
+    this.ghost.place = !!H.place;
+    if (H.histN != null) this.ghost.histN = H.histN;
+    this.ghost.wrap = H.wrap;
+    this.ghost.pend = H.pend || '';
+    if (H.cls) this.ghost.el.className = H.cls;
+    this.ghostLines();
   }
   // Where Right and Delete (fwd) or Left go from the empty paragraph Enter showed: the start of the
   // paragraph after it in the text's flow, or the end of the one before, across pages; never a
@@ -3920,7 +3978,7 @@ class App {
   ghostLines() { const g = this.ghost; if (g) g.el.style.paddingTop = g.n > 1 ? 'calc(' + (g.n - 1) + ' * var(--lh))' : ''; }
   // Enter that showed an empty paragraph is an action, as typing is: nothing is left to redo
   // after it, as in Word (review V9: Ctrl+Y brought back an edit undone before the Enter)
-  enterAct() { if (this.redoStack.length) { this.redoStack = []; this.updateUndoUI(); } this.lastAct = null; }
+  enterAct() { if (this.redoStack.length) { this.redoStack = []; this.updateUndoUI(); } this.lastAct = null; if (this.ghost) this.ghost.histN = this.hist.length; }
   // The one rule for taking back an empty paragraph Enter showed (enter, showGhost). It wrote
   // nothing, so until something is typed in it, it is Enter's whole effect, and Backspace, Delete
   // and Undo take it away and do nothing else, as Word's Enter then Backspace or Ctrl+Z gives
@@ -3931,7 +3989,10 @@ class App {
   takeBackGhost(how) {
     const g = this.ghost;
     // (the blank page's own paragraph is no Enter's)
-    if (!g || g.sticky || (how === 'undo' && g.place)) return false;
+    // Undo takes the empty paragraph only while it is still the latest action. Once something
+    // else has been written, Ctrl+Z undoes that, and the paragraph stays (W2). Enter notes
+    // histN as the history's length then (enterAct).
+    if (!g || g.sticky || (how === 'undo' && (g.place || g.histN !== this.hist.length))) return false;
     const inIt = this.root.contains(getSelection().anchorNode) && g.el.contains(getSelection().anchorNode);
     const kept = this.ghostKept(), over = !kept && this.ghostOver();
     if (how !== 'undo') {
@@ -3943,20 +4004,31 @@ class App {
       // Delete takes the empty paragraph's mark: it did nothing. At the text's end, nothing to take)
       if (how === 'del' && !(g.before || g.tex === 'before') && (g.tex || !Array.isArray(this.ghostSide(true)))) return false;
     }
-    const back = () => { const sel = getSelection(); sel.removeAllRanges(); sel.addRange(g.keepAt); this.ourSel = true; };
-    // (of several Enters' empty paragraphs, one goes: review V2)
-    if (g.n > 1 && !g.pend) {
-      g.n--; this.ghostLines();
+    const back = () => { const sel = getSelection(); if (g.keepAt) { sel.removeAllRanges(); sel.addRange(g.keepAt); this.ourSel = true; } };
+    // A selection over several of the empty paragraphs (Shift+Left twice is the mark and a line)
+    // takes that many; one key takes one (review V2, W3).
+    let take = 1;
+    if (over && (g.n || 1) > 1 && !g.pend) {
+      const raw = getSelection().toString();
+      const lines = (raw.match(/\n/g) || []).length;
+      if (lines > 0 && !raw.replace(/[\u200B\s]/g, '')) take = Math.min(g.n, lines + 1);
+    }
+    // Ctrl+Z of an Enter is its own step: Ctrl+Y shows that paragraph again (W3). Backspace is
+    // not, the same as before (nothing was written, so there is no text step to redo).
+    if (how === 'undo') this.redoStack.push({ kind: 'ghost', time: Date.now(), snap: { f: g.f, pos: g.pos, n: g.n || 1, before: !!g.before, style: g.style || null, line: !!g.line, place: !!g.place } });
+    if ((g.n || 1) > take && !g.pend) {
+      g.n -= take; this.ghostLines();
       if (over) back();
       this.ribbonSoon();
+      this.updateUndoUI();
       return true;
     }
     // (between the two halves of a list Enter split: Word's Backspace or Delete takes the empty
     // paragraph and the list is one again, src/cmd/lists.js listJoinPlan; the split stayed)
     const J = how !== 'undo' && !g.pend && !g.tex && g.style !== 'latex' && this.listJoinPlan ? this.listJoinPlan(g.f, g.pos, how === 'back') : null;
-    if (J) { this.removeGhost(); this.closeGroup(); this.commit(J.edits, J.caret, 'list'); this.closeGroup(); this.ribbonSoon(); return true; }
+    if (J) { this.removeGhost(true); this.closeGroup(); this.commit(J.edits, J.caret, 'list'); this.closeGroup(); this.ribbonSoon(); return true; }
     const nx = how === 'del' && !(kept || over) && !(g.before || g.tex === 'before') ? this.ghostSide(true) : null, next = Array.isArray(nx) ? nx : null;
-    this.removeGhost();
+    this.removeGhost(true);
     if (kept || over) back();
     else if (next) getSelection().collapse(next[0], next[1]);
     // (Backspace in it ends at the paragraph above, Delete and Undo at the place it stood for)
@@ -4015,7 +4087,7 @@ class App {
     // begins for the display alone, an empty line printed above the equation)
     const disp = /^[ \t]*\r?\n[ \t]*(?:\\\[|\\begin\s*\{(?:equation|align|alignat|gather|multline|flalign|eqnarray|displaymath)\*?\})/.test(src.slice(g.pos));
     const post = g.pos >= src.length ? '' : '\n'.repeat(Math.max(0, (g.line || disp ? 1 : 2) - nlA));
-    this.removeGhost();
+    this.removeGhost(true);
     const grew = extra.filter((x) => x.f === g.f && x.s <= g.pos).reduce((n, x) => n + x.t.length - (x.e - x.s), 0);
     this.commit([...extra, { f: g.f, s: g.pos, e: g.pos, t: pre + open + tex + close + post }], { f: g.f, p: g.pos + grew + pre.length + open.length + tex.length - back, bias: -1 }, 'type');
   }
@@ -4151,7 +4223,7 @@ class App {
   // the line that starts there. Drawn in the box's text, which is split around it and put
   // together again when it goes (removeGhost).
   showTexGhost(f, pos, mode, pend = '') {
-    this.removeGhost();
+    this.removeGhost(true);
     const r = this.index.find(f, pos, mode === 'after' ? -1 : 1);
     if (!r || !r.node || r.inexact || !r.node.parentNode.closest('.it.tex')) return false;
     const node = r.node, span = node.parentNode, k = r.offset, g = mk('span', 't gh tex-gh');
@@ -4200,7 +4272,7 @@ class App {
     // (a line break at an end of what is pasted on a line to come would leave a blank line beside it)
     const text = ((g.pend || '') + t).replace(/^[ \t]*(?:\r?\n[ \t]*)+/, '').replace(/(?:[ \t]*\r?\n)+[ \t]*$/, '');
     if (!text.trim()) { g.pend = (g.pend || '') + t.replace(/[^ \t]/g, ''); this.paintGhost(); return; }
-    this.removeGhost();
+    this.removeGhost(true);
     const ins = g.tex === 'after' ? '\n' + text : text + '\n';
     this.commit([{ f: g.f, s: g.pos, e: g.pos, t: ins }], { f: g.f, p: g.pos + (g.tex === 'after' ? 1 : 0) + text.length, bias: -1 }, 'type');
   }
@@ -4209,7 +4281,7 @@ class App {
     const g = this.ghost, T = this.texBox(g.el);
     if (!T) return;
     const els = [...this.root.querySelectorAll('.it[data-b="' + T.B.id + '"]')];
-    this.removeGhost();
+    this.removeGhost(true);
     if (g.tex === 'after' && g.pos >= T.ie) { this.showGhost(els[els.length - 1], T.f, T.ie); return; }
     if (g.tex === 'before' && g.pos <= T.is) { this.showGhost(els[0], T.f, T.ms, { before: true }); return; }
     const t = g.tex === 'after' ? '\n\n' + LATEX_MARK : '\n' + LATEX_MARK + '\n';
@@ -4460,6 +4532,12 @@ class App {
     return out;
   }
   onCopy(e, cut) {
+    // a selection of Enter's empty paragraphs is their line breaks, not the mark's invisible space
+    if (!cut && this.ghostOver && this.ghostOver()) {
+      e.preventDefault();
+      e.clipboardData.setData('text/plain', '\n'.repeat(this.ghost.n || 1));
+      return;
+    }
     const c = this.caretNow();
     // (cut from one file into another: the words as they read, and each file's part goes,
     // crossFileEdits; the browser's own cut took from the start to the paragraph's end and every
@@ -4766,8 +4844,10 @@ class App {
     const inRoot = sel.rangeCount && this.root.contains(sel.anchorNode);
     // (an empty paragraph Enter showed above the caret stays while the caret is where Enter left it)
     const kept = this.ghostKept() || this.ghostOver();
-    if (this.ghost && !this.ghost.sticky && !kept && !(inRoot && this.ghost.el.contains(sel.anchorNode))) {
-      // keep ghost while focus is in the popover; drop otherwise
+    // Enter's empty paragraphs stay when the caret leaves them (a click, Down): they are part of
+    // the page until Backspace, Delete or Undo takes them (W2). One the blank document shows is
+    // not one of those, and a popover keeps whichever is open.
+    if (this.ghost && !this.ghost.sticky && !this.ghost.persist && !kept && !(inRoot && this.ghost.el.contains(sel.anchorNode))) {
       if (!this.pop) this.removeGhost();
     }
     if (this.pending && (!sel.rangeCount || sel.anchorNode !== this.pending.node || sel.anchorOffset !== this.pending.offset)) this.pending = null;
@@ -6404,7 +6484,7 @@ class App {
     // (not in a LaTeX paragraph or a line to come in one: an equation there is typed as its source)
     if (c.ghost ? this.ghostRaw() : this.texHere()) return;
     // in the blank paragraph of a new document too (the ribbon's Equation is pressed there)
-    if (c.ghost) { c = { f: this.ghost.f, a: this.ghost.pos }; this.removeGhost(); }
+    if (c.ghost) { c = { f: this.ghost.f, a: this.ghost.pos }; this.removeGhost(true); }
     else {
       // never inside a command's argument (a document got \section{The exact PDF\n\begin{equation}…}):
       // a heading's goes after the heading and its label; in a caption, a footnote or another
@@ -6727,7 +6807,7 @@ class App {
       // (a blank paragraph set to Quote: what is inserted goes in the quote)
       const [qo, qc] = isEnvStyle(ghost.style) ? ['\\begin{' + envOf(ghost.style) + '}\n', '\n\\end{' + envOf(ghost.style) + '}'] : ['', ''];
       const o = qo + open.replace(/^\n+/, '');
-      this.removeGhost();
+      this.removeGhost(true);
       this.commit([{ f: ghost.f, s: ghost.pos, e: ghost.pos, t: pre + o + close + qc }], { f: ghost.f, p: ghost.pos + pre.length + o.length, bias: 1 }, 'insert');
       return;
     }
@@ -6810,7 +6890,7 @@ class App {
       const src = this.src(ghost.f);
       let nlB = 0; for (let k = ghost.pos - 1; k >= 0 && /\s/.test(src[k]); k--) if (src[k] === '\n') nlB++;
       const pre = '\n'.repeat(Math.max(0, 2 - nlB)), o = open.replace(/^\n+/, '');
-      this.removeGhost();
+      this.removeGhost(true);
       this.commit([...needs, { f, s: at, e: at, t: pre + o + close }], { f, p: at + grow + pre.length + o.length, bias: 1 }, 'insert');
       return;
     }
@@ -7055,6 +7135,21 @@ class App {
         // leaving the pane (a click on the page) takes its typing in before the page edits anything
         this.cm.on('blur', () => { if (this.srcRebuild.pending()) this.srcRebuild.flush(); });
         this.cm.on('cursorActivity', debounce(() => { if (this.cm.hasFocus()) this.revealInPage(); }, 120));
+        // a typed { closes itself, the cursor between the braces (Overleaf, VS Code)
+        this.cm.on('beforeChange', (cm, ch) => {
+          if (ch.origin !== '+input' || ch.text.length !== 1 || ch.text[0] !== '{' || ch.from.line !== ch.to.line || ch.from.ch !== ch.to.ch) return;
+          const line = cm.getLine(ch.from.line), next = line[ch.from.ch];
+          if (next === '}') return;
+          ch.update(ch.from, ch.to, ['{}']);
+          this.cmBrace = { line: ch.from.line, ch: ch.from.ch + 1 };
+        });
+        this.cm.on('change', (cm, ch) => {
+          if (!this.cmBrace || ch.origin !== '+input') return;
+          const b = this.cmBrace; this.cmBrace = null;
+          cm.setCursor({ line: b.line, ch: b.ch });
+        });
+        this.cm.on('inputRead', (cm, ch) => { if (ch.text.some((t) => /[\\{A-Za-z]/.test(t))) this.srcHint(); });
+        this.cm.on('keydown', (cm, e) => this.srcHintKey(e));
       } catch (e) {
         const ta = document.createElement('textarea');
         ta.className = 'cm-fallback';
@@ -7079,6 +7174,80 @@ class App {
     this.updateFileTabs();
   }
 
+  // Completion in the source, as in Overleaf: a command after \, a label after \ref{, a key after
+// \cite{. The list is Rikuy's own (CodeMirror's hint addon is another script). Esc closes it,
+// Enter or Tab takes the highlighted row.
+srcHint() {
+    const cm = this.cm;
+    if (!cm || !cm.hasFocus()) return;
+    const cur = cm.getCursor(), line = cm.getLine(cur.line).slice(0, cur.ch);
+    const cite = /\\(?:[a-zA-Z]*cite[a-zA-Z]*|nocite)\{([^}]*)$/.exec(line);
+    const ref = /\\(?:eq|page|auto|name|v|V|c|C)?ref\*?\{([^}]*)$/.exec(line);
+    const cmd = !cite && !ref ? /\\([A-Za-z]*)$/.exec(line) : null;
+    let rows = [];
+    if (cite) {
+      const q = cite[1].split(',').pop().trim().toLowerCase();
+      const keys = this.model && this.model.bibEntries ? [...this.model.bibEntries.keys()] : [];
+      rows = keys.filter((k) => k.toLowerCase().includes(q)).slice(0, 12).map((k) => ({ label: k, insert: k.slice(q.length) }));
+    } else if (ref) {
+      const q = ref[1].toLowerCase();
+      const keys = this.model && this.model.labels ? [...this.model.labels.keys()] : [];
+      rows = keys.filter((k) => k.toLowerCase().includes(q)).slice(0, 12).map((k) => ({ label: k, insert: k.slice(q.length) }));
+    } else if (cmd && cmd[1].length >= 1) {
+      const q = cmd[1].toLowerCase();
+      const names = Object.keys(SIG).filter((n) => n.toLowerCase().startsWith(q) && n.toLowerCase() !== q);
+      rows = names.slice(0, 12).map((n) => ({ label: '\\' + n, insert: n.slice(q.length) }));
+    }
+    if (!rows.length) { this.srcHintClose(); return; }
+    this.srcHintRows = rows;
+    this.srcHintAt = 0;
+    let box = document.getElementById('src-hint');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'src-hint';
+      box.setAttribute('role', 'listbox');
+      box.setAttribute('aria-label', 'Completions');
+      document.getElementById('srcpane').appendChild(box);
+    }
+    box.replaceChildren();
+    rows.forEach((r, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'src-hint-row' + (i === 0 ? ' on' : '');
+      b.setAttribute('role', 'option');
+      b.textContent = r.label;
+      b.addEventListener('mousedown', (e) => { e.preventDefault(); this.srcHintTake(i); });
+      box.appendChild(b);
+    });
+    const pos = cm.cursorCoords(cur, 'page');
+    box.hidden = false;
+    box.style.left = Math.max(8, pos.left) + 'px';
+    box.style.top = Math.min(window.innerHeight - 160, pos.bottom + 2) + 'px';
+  }
+  srcHintKey(e) {
+    const box = document.getElementById('src-hint');
+    if (!box || box.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); this.srcHintClose(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = this.srcHintRows.length, d = e.key === 'ArrowDown' ? 1 : n - 1;
+      this.srcHintAt = (this.srcHintAt + d) % n;
+      [...box.children].forEach((el, i) => el.classList.toggle('on', i === this.srcHintAt));
+      return;
+    }
+    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); this.srcHintTake(this.srcHintAt); }
+  }
+  srcHintTake(i) {
+    const r = this.srcHintRows && this.srcHintRows[i];
+    this.srcHintClose();
+    if (!r || !this.cm || !r.insert) return;
+    this.cm.replaceSelection(r.insert, 'end');
+  }
+  srcHintClose() {
+    const box = document.getElementById('src-hint');
+    if (box) box.hidden = true;
+    this.srcHintRows = null;
+  }
   updateFileTabs() {
     const tabs = $('#ftabs');
     if (!tabs) return;

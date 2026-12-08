@@ -1632,6 +1632,30 @@ export function wordAt(src, p) {
   if (src[s - 1] === '\\') return null;
   return e > s ? [s, e] : null;
 }
+// Where Ctrl+B (and the other toggles) splits a format that runs on past the caret, so what is
+// typed next does not have it and the words on both sides keep it. The offset to split at, or
+// null when the caret is inside a word (that word is formatted on its own) or the braces between
+// the format's start and the caret do not close. A caret on the closing brace of a format inside
+// (\textbf{\emph{deep}| tail}) splits after that brace: it was taking the bold off the whole run
+// (DOGFOOD-ECON W4).
+export function formatSplitAt(src, p, group) {
+  const W = around(src, p, p, group);
+  if (!W || !(W.is < p && p < W.ie) || W.e !== W.ie + 1 || src[W.ie] !== '}') return null;
+  const here = wordAt(src, p);
+  if (here && here[0] < p && p < here[1]) return null;
+  let d = 0;
+  for (let i = W.is; i < p; i++) {
+    if (src[i] === '\\') { i++; continue; }
+    if (src[i] === '{') d++;
+    else if (src[i] === '}' && --d < 0) return null;
+  }
+  let q = p;
+  while (d > 0 && q < W.ie && src[q] === '}') { d--; q++; }
+  if (d !== 0) return null;
+  const w = wordAt(src, q);
+  if (w && w[0] < q && q < w[1]) return null;
+  return q;
+}
 
 // ---- *bold* and _italic_ as they are typed ---------------------------------------------------
 // The edit that makes *words* bold and _words_ italic once the closing mark is typed: { s, e, t,

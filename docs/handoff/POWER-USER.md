@@ -26,9 +26,14 @@ before), 5 (KeyTips: PR 78 drew them on every tab; Home's own Insert group and T
 list), 13 (Ctrl+Shift+=), 14 (F4 typing), 16's Read Mode (Esc already left Focus), 17 (Go to File,
 Ctrl+P, with Print first), 18's TypeError. Each commit names its finding.
 
-Open, for PR 79's areas: 11 (the source pane's place and focus, its Ctrl+F, completion), 12 (the
-Quick Access Toolbar and custom keys), 15 (Alt+letter keys in dialogs), 16's Ctrl+P squeeze of the
-page (Ctrl+P is Go to File now), 18's Apply Styles caret and File view Tab order.
+Fixed in the power-user pass of 2026-12-08 (`test/power.py` `power_more`, 15 checks): 11 (Ctrl+\
+places the source cursor and focuses it, Ctrl+F opens Find in the source, a typed command completes),
+12 (Quick Access Toolbar, Alt+1 to Alt+9, Customize Keyboard, Alt+Q finds them), 15 (Alt+U toggles
+Use wildcards in Find), 16 (Print opens the PDF only for the print and gives the page back), 18
+(Apply Styles Title leaves the caret at the end of the title's words; Tab from File's Back stays in
+the view). The economist dogfood's W1 to W4 are in the same pass: `\input` resolves as TeX does,
+empty paragraphs stay when the caret leaves and Ctrl+Y brings a counted Enter back, and Ctrl+B after
+a word inside a longer bold run splits the run.
 
 ## The work, keys only
 
