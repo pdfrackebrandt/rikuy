@@ -330,8 +330,10 @@ ok('a figure as narrow as a phone\'s: no label over the line above the plot, non
       return k in o ? o[k] : () => {};
     }, set(o, k, v) { o[k] = v; return true; } });
     const v = K.defaults(s);
-    const geo = K.paint(g, s, K.compute(s, v), K.ranges(s), v, W, H, null, null);
-    out.T = geo.T;
+    let spec = s, geo = K.paint(g, spec, K.compute(spec, v), K.ranges(spec), v, W, H, null, null);
+    const r2 = K.region(spec, geo);
+    if (r2 !== spec) { out.length = 0; spec = r2; geo = K.paint(g, spec, K.compute(spec, v), K.ranges(spec), v, W, H, null, null); }
+    out.T = geo.T; out.ph = geo.ph;
     return out;
   };
   const bad = [];
@@ -341,9 +343,14 @@ ok('a figure as narrow as a phone\'s: no label over the line above the plot, non
       for (const x of b) if (x[1] < -0.5 || x[2] > W + 0.5) bad.push([id, W, 'cut', x[0]]);
       // (every line over the plot, the plot's top as the picture has it: the legend's third row too)
       for (const p of b) if (p[3] < b.T) for (const q of b) if (q !== p && p[1] < q[2] + 3 && q[1] < p[2] + 3 && p[3] < q[4] - 1 && q[3] < p[4] - 1) bad.push([id, W, 'over', p[0], q[0]]);
+      // (the steady state's numbers on a phone-wide saving graph: wider than the free space, so
+      // they used to sit on the crossing. Above the plot, or not drawn; the guides stay)
+      if (id === 'saving' && W <= 200) for (const x of b) if (String(x[0]).includes('0.177') && x[4] > b.T + 1 && x[3] < b.T + (b.ph || 0) - 1) bad.push([id, W, 'on-curve', x[0]]);
     }
   }
-  assert.deepEqual(bad.slice(0, 6), []);
+  const wide = boxes(saving, 480, Math.round(480 * saving.aspect));
+  if (!wide.some((x) => String(x[0]).includes('0.177'))) bad.push(['saving', 480, 'missing']);
+  assert.deepEqual(bad.slice(0, 8), []);
 });
 
 ok('the PDF\'s picture of a narrow graph keeps every slider\'s value (it has no sliders)', () => {

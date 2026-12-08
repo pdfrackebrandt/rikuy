@@ -806,7 +806,22 @@ function installKeyTips(app) {
       layer.append(b);
     }
   };
+  // F10 and the letters that follow can leave the page (a compile laying the pages out again,
+  // the focus moving). The selection the tips were opened on is what Bold and the rest act on.
+  const remember = () => {
+    const s = getSelection();
+    if (s && s.rangeCount && app.root && app.root.contains(s.anchorNode)) app.ktRange = s.getRangeAt(0).cloneRange();
+  };
+  const recall = () => {
+    const r = app.ktRange;
+    if (!r || !app.root || !app.root.contains(r.startContainer)) return;
+    const s = getSelection();
+    if (s.rangeCount && !s.isCollapsed && app.root.contains(s.anchorNode)) return;
+    s.removeAllRanges();
+    try { s.addRange(r); } catch (e) { /* the text it pointed at is gone */ }
+  };
   const show = (on) => {
+    if (on) remember();
     typed = '';
     level = on ? 1 : 0;
     document.body.classList.toggle('keytips', on);
@@ -828,6 +843,7 @@ function installKeyTips(app) {
     commandsOf();
   };
   const press = (t) => {
+    recall();
     show(false);
     let el = t.el;
     // (Word's Table is a menu: Alt, N, T opens its grid, where Rikuy's button inserts two by two)

@@ -1535,14 +1535,21 @@ export function graphKit() {
       let best = null;
       [[-8 - w, -6 - h], [8, 6], [8, -6 - h], [-8 - w, 6], [10, -h / 2], [-10 - w, -h / 2], [-w / 2, -10 - h], [-w / 2, 10]].forEach(([dx, dy], k) => {
         const x = px + dx, y = py + dy;
-        // (out of the plot by how far: on a narrow plot every place is out, and the nearest is
-        // the one to take)
+        // Covering a curve costs more than standing in the margin: the numbers name the
+        // crossing, and sitting on it hides the crossing. Off the picture still loses.
         const over = Math.max(0, L + 2 - x) + Math.max(0, x + w - L - pw) + Math.max(0, T - y) + Math.max(0, y + h - T - ph + 2);
-        const score = hits(x, y, w, h) * 10 + (over ? 1000 + over : 0) + (meets(x, y, w, h) ? 500 : 0) + k;
+        const off = Math.max(0, 1 - y) + Math.max(0, y + h - (H - 1)) + Math.max(0, 1 - x) + Math.max(0, x + w - (W - 1));
+        const score = hits(x, y, w, h) * 1000 + off * 5000 + (over ? 40 + over : 0) + (meets(x, y, w, h) ? 800 : 0) + k;
         if (!best || score < best[2]) best = [x, y, score];
       });
       // and never past the picture's edge, where it would be cut
       best[0] = Math.max(1, Math.min(best[0], W - w - 1));
+      best[1] = Math.max(1, Math.min(best[1], H - h - 1));
+      // A label wider than the free space of a narrow plot covers the curves even where no
+      // sample point falls inside it, and the band above the plot is already the legend and the
+      // sliders' values. The guides stay; the numbers are not drawn on the data.
+      const crowded = w > pw * 0.42 && best[1] < T + ph && best[1] + h > T;
+      if (crowded || hits(best[0], best[1], w, h) > 0) continue;
       taken.push([best[0], best[1], w, h]);
       g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'top';
       put(g, r, () => g.tex.label(S.label), best[0], best[1], 12);
