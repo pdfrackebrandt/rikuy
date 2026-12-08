@@ -558,7 +558,7 @@ def finger(page, at, do):
 def tap_text(page, text, off=0):
     """A finger's tap on the page's text: offset characters into the first span holding text"""
     xy = page.evaluate('''([t, o]) => { const s = [...document.querySelectorAll('#pages span.t')].find((x) => x.textContent.includes(t)); const n = s.firstChild, i = n.textContent.indexOf(t) + o;
-      const r = document.createRange(); r.setStart(n, i); r.setEnd(n, Math.min(n.length, i + 1)); const b = r.getBoundingClientRect(); return [b.left + 1, b.top + b.height / 2]; }''', [text, off])
+      const r = document.createRange(); r.setStart(n, i); r.setEnd(n, Math.min(n.length, i + 1)); const b = r.getBoundingClientRect(); return [b.left + Math.max(b.width, 2) / 2, b.top + b.height / 2]; }''', [text, off])
     finger(page, xy, lambda: page.touchscreen.tap(xy[0], xy[1])); settle(page, 300)
 
 
