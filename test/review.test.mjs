@@ -548,6 +548,9 @@ group('a change inside a formula underlines its term, and a whole row is a row',
   assert.equal(mathMarkMode({ s: 10, e: 16, is: 11, ie: 15 }, []), 'none');
   assert.deepStrictEqual(rowFlags(20, 40, [{ s: 18, e: 40 }], []), { insert: true, afterDelete: false });
   assert.deepStrictEqual(rowFlags(20, 40, [{ s: 22, e: 24 }], []), { insert: false, afterDelete: false });
+  // (the live case: the row span starts at the newline, the insertion at the row's first letter)
+  assert.deepStrictEqual(rowFlags(75, 84, [{ s: 76, e: 85 }], []), { insert: true, afterDelete: false });
+  assert.deepStrictEqual(rowFlags(75, 84, [{ s: 76, e: 80 }], []), { insert: false, afterDelete: false });
   assert.deepStrictEqual(rowFlags(20, 40, [], [{ p: 20, text: 'c & d \\\\\n' }]), { insert: false, afterDelete: true });
   const src = '\\begin{tabular}{ll}\na & b \\\\\nc & d\n\\end{tabular}\n';
   const M = buildModel({ files: new Map([['m.tex', src]]), main: 'm.tex' });
