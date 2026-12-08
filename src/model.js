@@ -2,7 +2,7 @@
 // numbering, cross references and citations resolved. Every editable
 // character keeps a pointer to its exact source range.
 import { parse, scanUserSigs, CHARS, ACCENTS, splitRows, MATH_BUDGET } from './parser.js';
-import { filesRead, resolveIn, commandFile } from './scan.js';
+import { filesRead, resolveIn, commandFile, commandSpan } from './scan.js';
 import { refsSetup, readIndexArg, indexKey, istRight } from './refsrc.js';
 import { parseBib, texToPlain, shortAuthors, entryYear, formatEntry, formatPlain, PLAIN_BST } from './bib.js';
 import { siTex, siOptions, siUnitSymbol } from './siunitx.js';
@@ -1601,6 +1601,17 @@ class Builder {
     const fromSrc = commandFile(ctx && ctx.src, nd && nd.s, nd && nd.name);
     return fromSrc != null ? fromSrc : this.argText(ctx, nd.args && nd.args[0]);
   }
+  // The nodes after an unbraced \input that are still its name. skip: how many whole nodes the
+  // name covers. cut: a node the name ends inside, to be read from end. null when the parser's
+  // own end is already the name's end.
+  inputRest(ctx, nd, k, nodes) {
+    const span = commandSpan(ctx && ctx.src, nd && nd.s, nd && nd.name);
+    if (!span || !nd || span.end <= nd.e) return null;
+    let i = k + 1;
+    while (i < nodes.length && nodes[i].s < span.end && nodes[i].e <= span.end) i++;
+    const cut = i < nodes.length && nodes[i].s < span.end ? i : 0;
+    return { name: span.name, end: span.end, skip: (cut || i) - k - 1, cut };
+  }
 
   // ---- direction -------------------------------------------------------------
   // The direction an item, a footnote or a table's cells get on the page: none where nothing
@@ -2063,6 +2074,13 @@ class Builder {
         const name = nd.name;
         if (name === 'input' || name === 'include' || name === 'subfile') {
           flushPara();
+          // (an unbraced \input chap1: the parser stopped at c, and hap1 would be the next paragraph)
+          const rest = this.inputRest(ctx, nd, k, nodes);
+          if (rest) {
+            if (rest.cut) { over = over || new Map(); over.set(rest.cut, { ...nodes[rest.cut], s: rest.end }); k = rest.cut - 1; }
+            else k += rest.skip;
+          }
+          const end = rest ? rest.end : nd.e;
           const f = this.resolveFile(this.fileArg(ctx, nd), ctx.f, name === 'subfile');
           if (f && !this.included.has(f)) {
             this.included.add(f);
@@ -2074,7 +2092,8 @@ class Builder {
             for (const u of us) units.push(u);
           } else if (!f) {
             if (env.top) this.sig = [];
-            units.push({ f: ctx.f, s: nd.s, e: nd.e, items: [{ type: 'p', inl: [{ k: 'chip', f: ctx.f, s: nd.s, e: nd.e, text: '\\input{' + this.argText(ctx, nd.args[0]) + '}', title: 'File not loaded. Open it alongside the main file.', err: true }], indent: false, ctx: 'p', f: ctx.f }], fns: [], sig: '' });
+            const shown = this.fileArg(ctx, nd);
+            units.push({ f: ctx.f, s: nd.s, e: end, items: [{ type: 'p', inl: [{ k: 'chip', f: ctx.f, s: nd.s, e: end, text: '\\' + name + '{' + shown + '}', title: 'File not loaded. Open it alongside the main file.', err: true }], indent: false, ctx: 'p', f: ctx.f }], fns: [], sig: '' });
           }
           continue;
         }
@@ -4297,6 +4316,13 @@ class Builder {
         case 'cmd': {
           const consumed = this.cmd(nd, ctx, fns, acc, out, nodes, k);
           if (consumed) { closeRun(); return top; }
+          // (the rest of an unbraced \input's name, which the parser left as the next text)
+          if (this._inputEat) {
+            const eat = this._inputEat;
+            this._inputEat = null;
+            if (eat.cut) { nodes = nodes.slice(); nodes[eat.cut] = { ...nodes[eat.cut], s: eat.end }; k = eat.cut - 1; }
+            else k += eat.skip;
+          }
           break;
         }
         default: break;
@@ -4613,8 +4639,11 @@ class Builder {
     // corpus's pdfa-paper)
     if ((name === 'input' || name === 'include') && nd.args[0] && nd.args[0].nodes) {
       acc.flush();
-      const path = this.fileArg(ctx, nd), here = this.resolveFile(path, ctx.f, false);
-      out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: '\\' + name + '{' + path + '}', title: here ? 'The file ' + path + ', read in here' : 'File not loaded. Open it alongside the main file.', err: !here }));
+      const rest = this.inputRest(ctx, nd, k, nodes);
+      if (rest) this._inputEat = rest;
+      const path = rest ? rest.name : this.fileArg(ctx, nd), here = this.resolveFile(path, ctx.f, false);
+      const end = rest ? rest.end : nd.e;
+      out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: end, text: '\\' + name + '{' + path + '}', title: here ? 'The file ' + path + ', read in here' : 'File not loaded. Open it alongside the main file.', err: !here }));
       return false;
     }
     // (R1) a running head's mark: nothing in the text (src/layout.js marks)

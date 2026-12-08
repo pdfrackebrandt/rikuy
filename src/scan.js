@@ -126,6 +126,16 @@ export function commandFile(src, at, name) {
   return m[1] != null ? m[1] : m[2];
 }
 
+// Where an unbraced \input chap1 ends in the source. The parser's node stops after the c, and
+// the letters after it are a text node the page was drawing ("hap1"). null for a braced name,
+// which the parser already takes whole, and for \include, whose unbraced form really is one letter.
+export function commandSpan(src, at, name) {
+  if (name !== 'input') return null;
+  const m = /^\\input(?![A-Za-z@])\s*([^\s{}%\\]+)/.exec(String(src || '').slice(at, at + 500));
+  if (!m) return null;
+  return { name: m[1], end: at + m[0].length };
+}
+
 // \iffalse ... \fi (or up to its \else) made spaces, offsets kept: a chapter left out that way is
 // not read (review V6). TeX's own conditionals inside it, and those the text makes with \newif,
 // nest; \ifthenelse and etoolbox's \ifdef take no \fi and do not.

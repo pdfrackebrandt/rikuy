@@ -226,8 +226,32 @@ const ap = (t, ed) => { for (const x of [...ed].sort((a, b) => b.s - a.s || b.e 
   check('W1: intro.tex before a file named intro', fr({ 'main.tex': D('\\input{intro}'), 'intro': 'BARE', 'intro.tex': 'TEX' }) === '["main.tex","intro.tex"]');
   check('W1: a file in another folder is not \\input{intro}', fr({ 'main.tex': D('\\input{intro}'), 'intro/intro.tex': 'NEST' }) === '["main.tex"]');
   check('W1: a path above the project is not read', fr({ 'main.tex': D('\\input{../shared/defs}'), 'shared/defs.tex': 'OUT' }) === '["main.tex"]');
+  const pageText = (m) => {
+    const out = [];
+    const walk = (o) => {
+      if (!o || typeof o !== 'object') return;
+      if (o.k === 'seg' && o.t) out.push(o.t);
+      if (o.k === 'chip') out.push(o.text);
+      for (const v of Object.values(o)) walk(v);
+    };
+    walk(m.blocks);
+    return out;
+  };
   const bare = buildModel({ files: new Map([['main.tex', D('\\input chap1')], ['chap1.tex', 'Chapter one words.']]), main: 'main.tex' });
-  check('W1: the page reads \\input chap1, not the letter c', JSON.stringify(bare.blocks).includes('Chapter one words.'));
+  check('W1: the page reads \\input chap1, not the letter c', pageText(bare).includes('Chapter one words.') && !pageText(bare).some((t) => /^hap/.test(t)));
+  // the parser's node stops at the c, so the rest of the name was a paragraph of its own
+  const after = buildModel({ files: new Map([['main.tex', D('\\input chap1 now.')], ['chap1.tex', 'Chapter one words.']]), main: 'main.tex' });
+  const as = pageText(after);
+  check('W1: the rest of an unbraced name is not text after the file', as.includes('Chapter one words.') && as.some((t) => t.includes('now.')) && !as.some((t) => t.includes('hap1')), as);
+  const miss = buildModel({ files: new Map([['main.tex', D('\\input chap1')]]), main: 'main.tex' });
+  const ms = pageText(miss);
+  check('W1: a missing \\input chap1 is named chap1', ms.length === 1 && ms[0] === '\\input{chap1}', ms);
+  const braced = buildModel({ files: new Map([['main.tex', D('\\input{chap1} now.')], ['chap1.tex', 'Chapter one words.']]), main: 'main.tex' });
+  const bs = pageText(braced);
+  check('W1: a braced \\input keeps the words after it', bs.includes('Chapter one words.') && bs.some((t) => t.includes('now.')) && !bs.some((t) => /^hap/.test(t)), bs);
+  const cell = buildModel({ files: new Map([['main.tex', D('\\begin{tabular}{l}\\input chap1 now.\\end{tabular}')], ['chap1.tex', 'In the cell.']]), main: 'main.tex' });
+  const cs = pageText(cell);
+  check('W1: in a cell the chip names chap1 and the rest of the name is not text', cs.includes('\\input{chap1}') && cs.some((t) => t.includes('now.')) && !cs.some((t) => /^hap/.test(t)), cs);
 }
 
 console.log(`bib.test: ${pass} passed, ${fail} failed`);

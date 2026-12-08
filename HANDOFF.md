@@ -49,7 +49,8 @@ UI and agents first, in this order:
 1. **DOGFOOD-ECON, verification 2** (`docs/reviews/DOGFOOD-ECON.md`): W1 to W4 are fixed in the
    power-user pass (a `.tex` name before a bare one, no file TeX would not find, empty paragraphs
    that stay, Ctrl+Y of a counted Enter, Ctrl+B inside a longer bold run). `\input chap1` is read
-   by the page from the source, which the parser still gives as one letter.
+   by the page from the source. The parser still gives that name as one letter; the page skips the
+   letters that follow it, so they are not drawn (`docs/reviews/BUGS-1208.md`).
 2. **dogfood-word's leftovers** (PR 95's body; the verification text is `/tmp/word-verify.md` on
    the machine that ran it, so it may be gone): tracked changes inside equations are accepted
    silently; a tracked table row; the typing path's attribution loop. Its N1 to N5 lows: changes
