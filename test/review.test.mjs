@@ -19,6 +19,7 @@ const { changes, hunks, hunkChanges } = await import('../src/diff.js');
 const { setLanguageEdits } = await import('../src/ui/wordcount.js');
 const { usePackages } = await import('../src/preamble.js');
 const { versionMarkClash } = await import('../src/markver.js');
+const { mathTerms, underlineTerms, mathMarkMode, rowFlags } = await import('../src/reviewpaint.js');
 
 let groups = 0;
 const group = (name, fn) => { if (process.env.V) console.log('group', name); fn(); groups++; };
@@ -535,6 +536,28 @@ group('a version keeps an Allow only under the mark id it was saved with', () =>
   assert.equal(versionMarkClash({}, allowed), true);
   assert.equal(versionMarkClash({ markId: null }, null), false);
   assert.equal(versionMarkClash({}, { id: 'old', allowed: false }), true);
+});
+
+group('a change inside a formula underlines its term, and a whole row is a row', () => {
+  assert.deepStrictEqual(mathTerms('x+y'), [[0, 1], [1, 2], [2, 3]]);
+  assert.equal(underlineTerms('x+y', [[2, 3]]), 'x+\\underline{y}');
+  assert.equal(underlineTerms('x+y', [[0, 1]]), '\\underline{x}+y');
+  assert.equal(underlineTerms('\\alpha+1', [[0, 6]]), '\\underline{\\alpha}+1');
+  assert.equal(mathMarkMode({ s: 10, e: 16, is: 11, ie: 15 }, [[12, 13]]), 'inner');
+  assert.equal(mathMarkMode({ s: 10, e: 16, is: 11, ie: 15 }, [[10, 11]]), 'outline');
+  assert.equal(mathMarkMode({ s: 10, e: 16, is: 11, ie: 15 }, []), 'none');
+  assert.deepStrictEqual(rowFlags(20, 40, [{ s: 18, e: 40 }], []), { insert: true, afterDelete: false });
+  assert.deepStrictEqual(rowFlags(20, 40, [{ s: 22, e: 24 }], []), { insert: false, afterDelete: false });
+  assert.deepStrictEqual(rowFlags(20, 40, [], [{ p: 20, text: 'c & d \\\\\n' }]), { insert: false, afterDelete: true });
+  const src = '\\begin{tabular}{ll}\na & b \\\\\nc & d\n\\end{tabular}\n';
+  const M = buildModel({ files: new Map([['m.tex', src]]), main: 'm.tex' });
+  const tab = [];
+  const walk = (o) => { if (!o || typeof o !== 'object') return; if (o.type === 'tabular') tab.push(o); for (const v of Object.values(o)) walk(v); };
+  walk(M.blocks);
+  assert.equal(tab.length, 1);
+  assert.ok(tab[0].rows.length >= 2);
+  assert.ok(tab[0].rows.every((r) => r.rs < r.re));
+  assert.ok(src.slice(tab[0].rows[0].rs, tab[0].rows[0].re).includes('a'));
 });
 
 console.log('review: ' + groups + ' groups of checks passed');

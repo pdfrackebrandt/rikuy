@@ -11,6 +11,20 @@ import { BLOCKS } from '../render.js';
 import { posFromDom, endsWithControlWord, styOfEl } from '../editor.js';
 
 export const methods = {};
+
+// A space on either side of text put down among words. A formula and a letter already got one.
+// A control symbol does too: 100\% dropped before Last was 100\%Last.
+export function moveGap(src, at, latex) {
+  const W = /[\p{L}\p{N}]/u;
+  const symbolBefore = /\\[^A-Za-z\s]$/.test(String(src || '').slice(Math.max(0, at - 2), at));
+  const wordL = W.test(src[at - 1] || '') || src[at - 1] === '$' || src.slice(at - 2, at) === '\\)' || symbolBefore;
+  const wordR = W.test(src[at] || '') || src[at] === '$' || src.slice(at, at + 2) === '\\(';
+  const end = latex[latex.length - 1] || '';
+  const ends = W.test(end) || end === '}' || end === '$' || /\\[^A-Za-z\s]$/.test(latex);
+  const lead = W.test(latex[0] || '') && wordL && !/^\s/.test(latex) ? ' ' : '';
+  const tail = ends && wordR && !/\s$/.test(latex) ? ' ' : '';
+  return lead + latex + tail;
+}
 const TYPE = 'text/x-rikuy-move';
 // a block's box on the page: all its items (a list's, a table's rows), where a picture goes before or after
 function blockRect(it) {
@@ -109,9 +123,9 @@ Object.assign(methods, {
     if (this.texAt(M.f, at)) t = t.replace(/\r\n?/g, '\n');
     else if (/^[A-Za-z]/.test(t) && endsWithControlWord(src, at)) t = '{}' + t;
     // (a word, a number or a formula on either side: a space between)
-    const wordL = (k) => W.test(src[k - 1] || '') || src[k - 1] === '$' || src.slice(k - 2, k) === '\\)';
-    const wordR = (k) => W.test(src[k] || '') || src[k] === '$' || src.slice(k, k + 2) === '\\(';
-    const lead = W.test(M.latex[0] || '') && wordL(at) ? ' ' : '', tail = W.test(M.latex[M.latex.length - 1] || '') && wordR(at) ? ' ' : '';
+    const gapped = moveGap(src, at, t);
+    const lead = gapped.startsWith(' ') && !t.startsWith(' ') ? ' ' : '';
+    const tail = gapped.endsWith(' ') && !t.endsWith(' ') ? ' ' : '';
     const before = del.filter((d) => d.e <= at).reduce((n, d) => n + (d.e - d.s) - d.t.length, 0);
     const s = at - before + lead.length;
     this.closeGroup();

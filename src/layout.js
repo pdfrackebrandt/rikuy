@@ -160,6 +160,16 @@ export function geometry(opts) {
   return { pw: S.w, ph: S.h, paperW: P.w, paperH: P.h, media: S !== A4, ml, mlE, mt, tw, th, footskip: fs, headsep: hs, headheight: hh, bs, pt, cols, twoside: two, colsep, colrule: pg.colrule || 0, land: S.land, hyph: pg.hyph || 'auto' };
 }
 
+// wrapfigure's i and o. On a one-sided page, inside is left and outside is right. On a
+// two-sided page, inside is the left of an odd page and the right of an even page.
+export function resolvedWrap(side, odd, twoside) {
+  if (side === 'l' || side === 'r') return side;
+  if (side !== 'i' && side !== 'o') return 'r';
+  if (!twoside) return side === 'i' ? 'l' : 'r';
+  const inner = odd ? 'l' : 'r';
+  return side === 'i' ? inner : (inner === 'l' ? 'r' : 'l');
+}
+
 export class Layout {
   constructor(root, host) {
     this.root = root;     // contenteditable container of pages
@@ -252,7 +262,7 @@ export class Layout {
       if (W.wrapSide && P && P.kind === 'p' && !P.isFloat && oneCol(this.colsOf(P)) && this.colsOf(W) === this.colsOf(P)) {
         if (P.ghost) this.setGhost(P, null);
         if (W.el.parentNode !== P.el || P.el.firstChild !== W.el) {
-          W.el.classList.add('wrap-in', 'wrap-' + W.wrapSide);
+          W.el.classList.add('wrap-in', 'wrap-' + resolvedWrap(W.wrapSide, true, !!(this.g && this.g.twoside)));
           W.el.style.marginTop = '';
           P.el.prepend(W.el);
           P.el.classList.add('has-wrap');
@@ -993,6 +1003,11 @@ export class Layout {
       return any;
     };
     P.el.classList.toggle('even', !!even);
+    // (wrapfigure's i and o: inside is the left on an odd page and the right on an even one)
+    for (const el of P.el.querySelectorAll('.flt-wrap[data-side="i"], .flt-wrap[data-side="o"]')) {
+      el.classList.remove('wrap-l', 'wrap-r');
+      el.classList.add('wrap-' + resolvedWrap(el.dataset.side, !even, !!this.g.twoside));
+    }
     P.el.dataset.n = ctx.page;
     const head = S ? fill(P.hd, S.head) : (P.hd.replaceChildren(), false);
     const foot = S ? fill(P.ft, S.foot) : (P.ft.replaceChildren(), false);
