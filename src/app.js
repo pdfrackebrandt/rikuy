@@ -3636,7 +3636,16 @@ class App {
       this.enterAct();
       return;
     }
-    const w = c.collapsed ? this.wrapBreak(el, f, p) : { p, close: '', open: '' };
+    // (a selection inside \texttt or \textbf: Enter was a bare blank line, and the command's
+    // brace was left after it, "Paragraph ended before \text@command was complete". The same
+    // close and open a caret there gets, when both ends of the selection are still inside)
+    let w = { p, close: '', open: '' };
+    if (c.collapsed) w = this.wrapBreak(el, f, p);
+    else {
+      const A = this.wrapBreak(el, f, c.a);
+      if (A.refuse) w = A;
+      else if (A.close && A.p === c.a) w = A;
+    }
     if (w.refuse) {
       // (\\ then the words after it on the next line; {} where a [ or a * follows, which \\ takes)
       if (w.br) { const t = '\\\\' + (/^[ \t]*[[*]/.test(src.slice(p, p + 40)) ? '{}' : '') + '\n'; this.commit([...edits, { f, s: p, e: p, t }], { f, p: p + t.length, bias: 1 }, 'type'); }
