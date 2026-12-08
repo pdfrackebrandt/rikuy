@@ -26,7 +26,7 @@ export function rulerShown(app) {
   if ((app.view || 'page') !== 'page' || B.contains('pg-web') || B.contains('focus')) return false;
   return !rulerNarrow();
 }
-export const rulerNarrow = () => window.innerWidth < 640 || !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+export const rulerNarrow = () => window.innerWidth < 640;
 
 export function rulerInstall(app) {
   const desk = document.getElementById('desk'), sheet = document.getElementById('sheet');

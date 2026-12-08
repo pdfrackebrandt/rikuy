@@ -1506,7 +1506,24 @@ class Builder {
   // as #RRGGBB, each null where its colour is no name the page knows; null for no colorlinks.
   // Bounded: the preamble's first 200 000 characters, 40 \hypersetup of 4000.
   linkColors(src, end) {
-    const pre = src.slice(0, Math.min(end, 200000)).replace(/(^|[^\\])%[^\n]*/g, '$1');
+    // (a colour set in a file the preamble \input{}s is TeX's too: the preamble and those files,
+    // each once, bounded)
+    const queue = [[(this.project && this.project.main) || '', src.slice(0, Math.min(end, 200000))]];
+    const seen = new Set();
+    let pre = '';
+    while (queue.length && seen.size < 8 && pre.length < 200000) {
+      const [from, text] = queue.shift();
+      if (seen.has(from)) continue;
+      seen.add(from || '');
+      const bit = String(text || '').slice(0, 80000);
+      pre += '\n' + bit;
+      if (!this.resolveFile) continue;
+      for (const m of bit.matchAll(/\\(?:input|include)\s*\{([^}]{1,180})\}/g)) {
+        const f = this.resolveFile(m[1].trim(), from || (this.project && this.project.main) || '', false);
+        if (f && !seen.has(f) && this.files.has(f)) queue.push([f, this.files.get(f)]);
+      }
+    }
+    pre = pre.replace(/(^|[^\\])%[^\n]*/g, '$1');
     const pk = /\\usepackage\s*(?:\[([^\]]{0,2000})\])?\s*\{[^{}]{0,300}\bhyperref\b[^{}]{0,300}\}/.exec(pre);
     if (!pk) return null;
     const kv = { colorlinks: false, linkcolor: 'red', citecolor: 'green', urlcolor: 'magenta' };
@@ -3817,7 +3834,8 @@ class Builder {
     // (a wrapfigure's width: the line its pictures' \linewidth is, B8)
     const wrapW = /^wrap(figure|table)$/.test(nd.name) && nd.args[3] ? this.argText(ctx, nd.args[3]).trim() : null;
     // (R3) its side: r, l, or the outer and inner margins, which a one sided page has right and left
-    const side = wrapW && nd.args[1] ? ({ r: 'r', l: 'l', o: 'r', i: 'l' }[this.argText(ctx, nd.args[1]).trim().toLowerCase()[0]] || 'r') : null;
+    const sideCh = wrapW && nd.args[1] ? this.argText(ctx, nd.args[1]).trim().toLowerCase()[0] : '';
+    const side = wrapW ? ({ r: 'r', l: 'l', o: 'o', i: 'i' }[sideCh] || 'r') : null;
     return { f: ctx.f, s: nd.s, e: nd.e, items: [{ type: 'float', kind, num, parts, f: ctx.f, placement, wide: /\*$/.test(nd.name), wrapW, side, rule: FS && FS.style ? FS.style : null }], fns };
   }
 
