@@ -1772,7 +1772,7 @@ class App {
         const n = h.files.reduce((m, d) => m + 2 * (d.f.length + d.del.length + d.ins.length) + 64, 160);
         if (size + n > HIST_BYTES) break;
         size += n;
-        out.unshift({ kind: h.kind, files: h.files.map((d) => ({ f: d.f, s: d.s, del: d.del, ins: d.ins, ...(d.made ? { made: true } : {}) })), caretBefore: h.caretBefore || null, caretAfter: h.caretAfter || null, time: h.time, abs: h.abs });
+        out.unshift({ kind: h.kind, files: h.files.map((d) => ({ f: d.f, s: d.s, del: d.del, ins: d.ins, ...(d.made ? { made: true } : {}), ...(d.gone ? { gone: true } : {}) })), caretBefore: h.caretBefore || null, caretAfter: h.caretAfter || null, time: h.time, abs: h.abs });
       }
       return out;
     };
@@ -1840,7 +1840,7 @@ class App {
     if (!h) { if (!this.repeatLast()) this.toast('Nothing to redo'); return; }
     if (!this.stepFits(h, false)) return;
     const was = new Map(h.files.map((d) => [d.f, this.files.get(d.f) ?? '']));
-    for (const d of h.files) { const t = this.files.get(d.f) ?? ''; this.files.set(d.f, t.slice(0, d.s) + d.ins + t.slice(d.s + d.del.length)); }
+    for (const d of h.files) { const t = this.files.get(d.f) ?? ''; this.files.set(d.f, t.slice(0, d.s) + d.ins + t.slice(d.s + d.del.length)); if (d.gone && !this.files.get(d.f)) this.files.delete(d.f); }
     for (const b of h.blobs || []) this.setAsset(b.name, b.after);
     this.viewMap(new Map(h.files.map((d) => [d.f, [{ s: d.s, e: d.s + d.del.length, t: d.ins }]])), was);
     this.hist.push(h);
@@ -1863,7 +1863,7 @@ class App {
   // none can be trusted to fit either.
   stepFits(h, back) {
     const ok = h.files.every((d) => {
-      if (!this.files.has(d.f)) return !back && !!d.made;
+      if (!this.files.has(d.f)) return d.gone ? !!back : !back && !!d.made;
       const t = this.files.get(d.f), want = back ? d.ins : d.del;
       return d.s >= 0 && t.slice(d.s, d.s + want.length) === want;
     });
@@ -8762,7 +8762,7 @@ srcHint() {
       return false;
     };
     const X = H[k], tops = H.slice(k + 1);
-    const odd = (h) => (h.blobs && h.blobs.length) || h.base0 || h.files.some((d) => d.made);
+    const odd = (h) => (h.blobs && h.blobs.length) || h.base0 || h.files.some((d) => d.made || d.gone);
     if (k < 0 || odd(X) || tops.some(odd)) return keep();
     const names = [...new Set([...X.files, ...tops.flatMap((h) => h.files)].map((d) => d.f))];
     const back = (t, d) => (t.slice(d.s, d.s + d.ins.length) === d.ins ? t.slice(0, d.s) + d.del + t.slice(d.s + d.ins.length) : null);
