@@ -67,6 +67,13 @@ const coreWasm = fs.readFileSync(R('tex/vendor/core/rikuy-core.wasm'));
 if (coreWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/core/rikuy-core.wasm is no WebAssembly module');
 const coreSha = crypto.createHash('sha256').update(coreWasm).digest('hex');
 const CORE = { file: 'core/rikuy-core-' + coreSha.slice(0, 16) + '.wasm', sha256: coreSha };
+// The Rust source scanner (tex/vendor/scan/rikuy-scan.wasm, rust/scan, RUST-PLAN B1): beside the
+// core, fetched when the page is idle, checked against this hash. 2 KB. The JavaScript runs until
+// it has arrived.
+const scanWasm = fs.readFileSync(R('tex/vendor/scan/rikuy-scan.wasm'));
+if (scanWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/scan/rikuy-scan.wasm is no WebAssembly module');
+const scanSha = crypto.createHash('sha256').update(scanWasm).digest('hex');
+const SCAN = { file: 'core/rikuy-scan-' + scanSha.slice(0, 16) + '.wasm', sha256: scanSha };
 // Picture Format's picture tools (tex/vendor/pic/rikuy-pic.wasm, built by tex/build_tools.sh pic):
 // beside the core as core/rikuy-pic-<hash>.wasm, fetched the first time Corrections, Color,
 // Transparency or Compress Pictures runs (src/picfx.js), checked against this hash
@@ -137,7 +144,7 @@ const WIDGET_URL = WIDGET_FILE.replace(/\.html$/, '');
 // kilobytes for all of them; the artifact host's page takes pictures no other way)
 const THUMBS = {};
 if (fs.existsSync(R('build/templates'))) for (const f of fs.readdirSync(R('build/templates')).filter((n) => /^[a-z0-9]+\.png$/.test(n)).sort()) THUMBS[f.slice(0, -4)] = 'data:image/png;base64,' + fs.readFileSync(R('build/templates/' + f)).toString('base64');
-const out = await build({ entryPoints: [R('src/app.js')], bundle: true, format: 'iife', minify: process.argv.includes('--dev') ? false : true, write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', define: { __RIKUY_MIRROR__: JSON.stringify(process.env.RIKUY_MIRROR || ''), __RIKUY_SHARE__: JSON.stringify(process.env.RIKUY_SHARE || ''), __RIKUY_APP__: JSON.stringify(APP), __RIKUY_WORD__: JSON.stringify(WORD), __RIKUY_WORD_HOST__: JSON.stringify(process.env.RIKUY_WORD_HOST || ''), __RIKUY_CORE__: JSON.stringify(CORE), __RIKUY_PIC__: JSON.stringify(PIC), __RIKUY_SPELL__: JSON.stringify(SPELL), __RIKUY_TEXNAMES__: JSON.stringify(TEXNAMES), __RIKUY_WIDGET_SHELL__: JSON.stringify(WIDGET_URL), __RIKUY_THUMBS__: JSON.stringify(THUMBS), __RIKUY_DEV__: JSON.stringify(process.argv.includes("--dev")) } });
+const out = await build({ entryPoints: [R('src/app.js')], bundle: true, format: 'iife', minify: process.argv.includes('--dev') ? false : true, write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', define: { __RIKUY_MIRROR__: JSON.stringify(process.env.RIKUY_MIRROR || ''), __RIKUY_SHARE__: JSON.stringify(process.env.RIKUY_SHARE || ''), __RIKUY_APP__: JSON.stringify(APP), __RIKUY_WORD__: JSON.stringify(WORD), __RIKUY_WORD_HOST__: JSON.stringify(process.env.RIKUY_WORD_HOST || ''), __RIKUY_CORE__: JSON.stringify(CORE), __RIKUY_SCAN__: JSON.stringify(SCAN), __RIKUY_PIC__: JSON.stringify(PIC), __RIKUY_SPELL__: JSON.stringify(SPELL), __RIKUY_TEXNAMES__: JSON.stringify(TEXNAMES), __RIKUY_WIDGET_SHELL__: JSON.stringify(WIDGET_URL), __RIKUY_THUMBS__: JSON.stringify(THUMBS), __RIKUY_DEV__: JSON.stringify(process.argv.includes("--dev")) } });
 let js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 
 // 2b. git, loaded by the page the first time the Git panel opens; the packages it bundles keep
@@ -285,6 +292,7 @@ fs.writeFileSync(O('git.js'), gitJs);
 fs.rmSync(O('core'), { recursive: true, force: true });
 fs.mkdirSync(O('core'), { recursive: true });
 fs.writeFileSync(O(CORE.file), coreWasm);
+fs.writeFileSync(O(SCAN.file), scanWasm);
 fs.writeFileSync(O(PIC.file), picWasm);
 fs.writeFileSync(O(PIC.worker), picWorker);
 fs.rmSync(O('spell'), { recursive: true, force: true });

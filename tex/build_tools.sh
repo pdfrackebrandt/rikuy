@@ -10,8 +10,10 @@
 #
 # core is no program: the editor's own C++ (native/core/), one module with no JavaScript glue,
 # vendor/core/rikuy-core.wasm, which build.mjs puts inside the page and src/native.js loads.
+# scan is the Rust source scanner (../rust/scan, RUST-PLAN B1): rustc 1.83.0, no Emscripten,
+# vendor/scan/rikuy-scan.wasm. The pinned toolchain is rust/rust-toolchain.toml.
 #
-# Usage: build_tools.sh [dvips] [asy] [xindy] [gnuplot] [core] [pic] [hunspell] [harper] [mesa] [gsl] [fftw] [eigen]
+# Usage: build_tools.sh [dvips] [asy] [xindy] [gnuplot] [core] [pic] [hunspell] [harper] [scan] [mesa] [gsl] [fftw] [eigen]
 #   (default: the four programs, core, pic, hunspell and harper; mesa, gsl, fftw and eigen build only asy's libraries,
 #   into $RIKUY_SRC)   env: RIKUY_SRC, RIKUY_VENDOR, UBUNTU_POOL
 # Needs: Ubuntu's emscripten 3.1.6 and node; git, curl, make, pkg-config, xz and bzip2; meson,
@@ -472,6 +474,20 @@ xindy() {
   rm -rf "$X/deb" "$VENDOR/xindy/modules" && dpkg-deb -x "$SRC/dl/xindy-rules_2.5.1.20160104-12build2_all.deb" "$X/deb"
   cp -r "$X/deb/usr/share/xindy" "$VENDOR/xindy/modules"
   ls -l "$VENDOR/xindy"
+}
+
+# The Rust source scanner. rustc is pinned by rust/rust-toolchain.toml (1.83.0). The path of this
+# checkout is mapped away, and the release profile in rust/Cargo.toml is one codegen unit with
+# LTO, so two builds on that compiler give the same bytes (vendor.yml's scan job).
+scan() {
+  command -v cargo >/dev/null || { echo "build_tools.sh: cargo is not installed (rustup, 1.83.0)" >&2; exit 1; }
+  mkdir -p "$VENDOR/scan"
+  ROOT=$(cd "$HERE/.." && pwd)
+  (cd "$ROOT/rust" && CARGO_INCREMENTAL=0 RUSTFLAGS="--remap-path-prefix=$ROOT/rust=rikuy" \
+    cargo build --release --target wasm32-unknown-unknown --locked)
+  cp "$ROOT/rust/target/wasm32-unknown-unknown/release/rikuy_scan.wasm" "$VENDOR/scan/rikuy-scan.wasm"
+  chmod 644 "$VENDOR/scan/rikuy-scan.wasm"
+  ls -l "$VENDOR/scan"
 }
 
 [ $# -gt 0 ] || set -- dvips asy xindy gnuplot core pic hunspell harper

@@ -79,5 +79,33 @@ check('a 3 MB text: the same', commentsBlanked(big, big.length) === oldBlank(big
   const t3 = 'b'.repeat(400010);
   check('a plain text past the cap: as it is', preambleStrip(t3) === t3);
 }
+// The Rust scanner (rust/scan) against the JavaScript it replaces. Loaded after the checks above,
+// which ran in JavaScript. A wrong answer here is a bug in the Rust; a planted one must fail.
+{
+  const { readFileSync } = fs;
+  const { loadScan, nativeBlank, nativePreambleEnd } = await import('../src/scannative.js');
+  const wasm = readFileSync(path.join(root, 'tex/vendor/scan/rikuy-scan.wasm'));
+  const okLoad = await loadScan(wasm);
+  check('the Rust scanner loads', okLoad);
+  let same = 0, pend = 0;
+  const samples = docs.concat([
+    '', '%', '\\', '\\%', 'a%c\n', 'a'.repeat(399999) + '\\%after % c\nend',
+    'a'.repeat(399990) + '% a comment past the cap\nend', '\\begin{document}',
+    '\\begin {document}', '% \\begin{document}\n\\begin{document}', '\u2028%\n',
+  ]);
+  for (const t of samples) {
+    const cuts = [0, t.length, Math.min(t.length, 10), Math.floor(t.length / 2)];
+    let row = true;
+    for (const n of new Set(cuts)) {
+      if (nativeBlank(t, n) !== oldBlank(t, n)) row = false;
+    }
+    if (nativePreambleEnd(t) !== oldEnd(t)) row = false;
+    if (row) same++; else pend++;
+  }
+  check('Rust blank and preamble end match the JavaScript (' + same + ' of ' + samples.length + ')', pend === 0 && same === samples.length);
+  const planted = (t) => { const s = oldBlank(t, t.length); return s + 'X'; };
+  check('a planted wrong answer is not the JavaScript', samples.some((t) => planted(t) !== oldBlank(t, t.length)));
+  check('the Rust answer is not that planted wrong one', samples.every((t) => nativeBlank(t, t.length) !== planted(t)));
+}
 console.log(pass + ' passed, ' + fail + ' failed');
 if (fail) process.exit(1);

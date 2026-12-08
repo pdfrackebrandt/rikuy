@@ -6,13 +6,17 @@ from the repository alone. This file is how. Read AGENTS.md first, then this, th
 requests. When this file and a pull request's own Handoff section disagree, the pull request is
 newer.
 
-## Start here (2026-11-21, 10:00 UTC: Claude)
+## Start here (2026-12-08)
 
-Pedro's order of work, given 2026-11-20: **UI and UX first** (Word look-alike, clean room, as
-WordCraft; phones; plain words; consistency: like things the same size, for novices and power
-users), **AI and agent compatibility high**, speed with quality, motion where it helps; **then**
-C or C++ for WebAssembly (`docs/handoff/CPP-PLAN.md`, B1 onward). UI rules are in
-`docs/handoff/UI-PRINCIPLES.md`.
+Pedro's order, decided again on 2026-12-08: **UI and UX for power users first** (he writes math
+every day; keys, not modes), then **Rust compiled to WebAssembly for Rikuy's own code, the UI
+included**. That replaces the C and C++ direction. `docs/handoff/CPP-PLAN.md` is superseded; its
+measurements stay, and `docs/handoff/RUST-PLAN.md` is the plan. The TeX engine and the other
+vendored C programs stay as they are. UI rules are in `docs/handoff/UI-PRINCIPLES.md`.
+
+B1, the source scanner, is the first Rust batch: `rust/scan`, `tex/vendor/scan/rikuy-scan.wasm`
+(2,024 bytes), the JavaScript kept as the fallback and the oracle (`test/scan.test.mjs`). The
+choice of UI is a Rust core and a thin DOM layer, argued in the plan: not a Rust web framework.
 
 Merged since the last version of this file: 78 (ribbon tabs), 79 (UX outside the ribbon), 81
 (security and the git proxy), 82 (B0), 83 (Word's object tools), 84 (Word's document gaps), 85
@@ -70,8 +74,9 @@ UI and agents first, in this order:
    power.py without the tree.
 7. **Watch main's Deploy runs after every merge.** A skipped deploy job is not a deploy; PR 81 to
    PR 99 deployed nothing that worked and no one saw it.
-8. **Then the C and C++ batches B1 to B3** (`docs/handoff/CPP-PLAN.md`): B1 the source scanner in
-   C++, B2 the parse made incremental in the core, B3 the model's text runs.
+8. **Rust, not C++** (`docs/handoff/RUST-PLAN.md`). B1 the source scanner is in this change. Next
+   is B2, the texts kept in the module so a keystroke does not copy the document (the scanner is
+   slower than JavaScript once the copy is counted: 1.51 ms against 0.56 on 188,000 characters).
 
 ### Grok Bot's list of 2026-11-20 (for the record)
 
@@ -145,6 +150,7 @@ does), L6 (ruler markers mouse only). Each is a line in PLAN.md.
   `FOLD-SPEC.md`: the ribbon frame every batch builds on.
 - `docs/reviews/`: the round 3 reviews. `docs/REVIEW_PROCESS.md`: how a change is reviewed.
 - Pedro's standing wishes for Rikuy: everything works on phones (390 and 360 px, touch);
-  C or C++ compiled to WebAssembly wherever real computation is needed; "strictly better" than
+  Rust compiled to WebAssembly for Rikuy's own code, the UI included (`docs/handoff/RUST-PLAN.md`;
+  the TeX engine and the other vendored C programs stay); "strictly better" than
   Word, with clean standard LaTeX underneath; interactive graphs move only on Rikuy's page, the
   PDF and Word get the static picture.

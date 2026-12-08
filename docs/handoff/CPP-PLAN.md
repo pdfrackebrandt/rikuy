@@ -1,5 +1,7 @@
 # C and C++ for everything that computes: the plan
 
+**Superseded on 2026-12-08.** Pedro chose Rust, compiled to WebAssembly, for Rikuy's own code, the UI included, instead of C or C++. The measurements in this file stay: they are what `docs/handoff/RUST-PLAN.md` plans from. Nothing here is a batch to start. The C++ core already in the page (`tex/native/core/parse.cc`) stays until the Rust plan replaces it, one piece at a time, under the same oracle.
+
 Written 2026-11-20 on branch `cpp-plan` (from main 4063ad1), by an agent that read the code and
 measured, and built nothing. Pedro's wish, given the same day: after the UI and UX work, move
 everything possible in Rikuy to C or C++ compiled to WebAssembly, even where the gain is small,
