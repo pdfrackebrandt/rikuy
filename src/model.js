@@ -484,7 +484,7 @@ const PURE_CMDS = new Set(['textbf', 'textit', 'emph', 'texttt', 'textsc', 'text
   'underline', 'uline', 'uuline', 'uwave', 'sout', 'xout', 'textsuperscript', 'textsubscript', 'mbox', 'fbox']);
 // the names an offset is kept under in a model's units (every numeric field the corpus's models move
 // when text is typed before them; test/incremental.test.mjs finds a missed one)
-export const OFFSET_KEYS = new Set(['s', 'e', 'is', 'ie', 'itemS', 'itemE', 'listS', 'listE', 'cmdE', 'ps', 'pe', 'vs', 've']);
+export const OFFSET_KEYS = new Set(['s', 'e', 'is', 'ie', 'itemS', 'itemE', 'listS', 'listE', 'cmdE', 'ps', 'pe', 'vs', 've', 'rs', 're']);
 // .bst files that number references in the order they are cited (review E6: IEEEtran and the
 // others numbered by author on the page and in Word, by citation order in the PDF)
 // The punctuation natbib's \bibstyle@<style> sets for its own styles (\bibpunct): open, close, the
