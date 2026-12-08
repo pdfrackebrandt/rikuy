@@ -1118,12 +1118,46 @@ def r5_letter2(page):
         check('R5: TeX\'s PDF (%s): two pages, signed Jane Roe, the recipient where the page has it' % eng, ok, (len(c['words']), mr, got['smith']))
 
 
+def r1_land_fn(page):
+    """R1 L4: a footnote on a landscape page is as wide as that page's text, not the portrait
+    text. Measured at the portrait width it wraps an extra line, and with an [h] float the
+    page then breaks earlier than TeX. With dist/tex every page starts with the words TeX
+    starts it with."""
+    lines = '\n\n'.join('L%02d stays on its own line here.' % i for i in range(1, 46))
+    note = 'This footnote is long enough that the portrait text wraps it and the turned page keeps it on one line of the footnote size.'
+    body = ('Before the turn.\n\n\\begin{landscape}\n\\begin{figure}[h]\n\\centering\n\\rule{3cm}{1.2cm}\n\\caption{Here.}\n\\end{figure}\n\n'
+            'L00 opens the turned pages.\\footnote{' + note + '}\n\n' + lines + '\n\\end{landscape}\n\nAfter the turn.')
+    text = DOC('\\usepackage{pdflscape}\n', body=body)
+    load_doc(page, text); settle(page, 400)
+    got = page.evaluate("""() => {
+      const px = window.rikuy.px, L = window.rikuy.layout, box = (el, w) => {
+        const d = document.createElement('div'); d.className = 'fns'; d.style.cssText = 'position:absolute;left:-10000px;top:0;width:' + w + 'px';
+        d.appendChild(el.cloneNode(true)); document.body.appendChild(d); const h = d.firstChild.getBoundingClientRect().height; d.remove(); return h;
+      };
+      const landFn = [];
+      for (const B of window.rikuy.renderer.blocks) for (const it of B.items) if (it.land && it.fnIdx) for (const fi of it.fnIdx) { const f = it.block.fns[fi]; if (f && !landFn.includes(f)) landFn.push(f); }
+      const f = landFn[0];
+      const pages = [...document.querySelectorAll('#pages > .page')];
+      const firsts = pages.map((p) => p.querySelector('.flow').textContent.replace(/\\s+/g, ' ').trim().split(' ').slice(0, 3).join(' '));
+      const here = pages.findIndex((p) => p.classList.contains('land') && p.textContent.includes('Here'));
+      return { n: pages.length, land: pages.filter((p) => p.classList.contains('land')).length, here, measured: f ? Math.round(f.h) : 0,
+        wide: f ? Math.round(box(f.el, L.g.th * px)) : 0, narrow: f ? Math.round(box(f.el, L.g.tw * px)) : 0, firsts };
+    }""")
+    check('R1 L4: the landscape footnote is measured at the turned text\'s width, so it is the short line, not the portrait wrap',
+          got['land'] >= 1 and got['here'] >= 0 and got['narrow'] > got['wide'] + 2 and abs(got['measured'] - got['wide']) <= 2, got)
+    if not os.path.isfile(os.path.join(DIST, 'tex', 'tree.wasm')): return
+    c = compile_doc(page, text)
+    tex = [' '.join(t.split()) for t in c['txt']]
+    bad = [(k, f) for k, f in enumerate(got['firsts']) if f and k < len(tex) and f.replace(' ', '') not in tex[k].replace(' ', '')]
+    check('R1 L4: with a footnote and an [h] float, each landscape page starts where TeX starts it', c['ok'] and len(c['pdf'].pages) == got['n'] and not bad, (c['ok'], len(c['pdf'].pages) if c['pdf'] else None, got['n'], bad[:4]))
+
+
 def run():
     names = sys.argv[1:]
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         for f in (margins_size_orientation, breaks, columns, line_numbers_and_more, header_footer, background, page_setup_dialog, agents_and_keys,
-                  r1_marks_and_lines, r1_docinfo, r1_background, r1_landscape, r1_review, long_document, compile_pdf, verifier_pdf, r1_page_pdf, hunt, r3_matter, r5_letter, r5_letter2):
+                  r1_marks_and_lines, r1_docinfo, r1_background, r1_landscape, r1_review, r1_land_fn, long_document, compile_pdf, verifier_pdf, r1_page_pdf, hunt, r3_matter, r5_letter, r5_letter2):
             if names and f.__name__ not in names: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])

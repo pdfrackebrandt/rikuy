@@ -239,6 +239,21 @@ export class Layout {
     }
     return h;
   }
+  // Footnotes of a landscape page are as wide as its text (the portrait page's text height).
+  // Measured in the portrait host they wrap an extra line, and the page then breaks earlier
+  // than TeX where a footnote and an [h] float share a turned page (R1 L4).
+  fnHost(wide) {
+    if (!wide) return this.host.fns;
+    let h = this.hosts.get('LF');
+    if (!h || !h.isConnected) {
+      h = document.createElement('div');
+      h.className = 'fns';
+      h.style.cssText = 'position:absolute;left:0;top:0;width:' + (this.g.th * this.px) + 'px';
+      this.host.flow.parentNode.appendChild(h);
+      this.hosts.set('LF', h);
+    }
+    return h;
+  }
 
   // Measure items (and their footnotes) that lack metrics.
   // (R3) A wrapfigure and the paragraph after it, as wrapfig sets them: the figure at the side of
@@ -368,9 +383,14 @@ export class Layout {
     for (const it of todo) if (it.el.classList.contains('dm') && it.el.querySelector(':scope > .intertext')) alignRows(it.el);
     // (R1) a tabbing's fields at its stops: those of the last line that set them before
     tabStops(todo, this.stops || (this.stops = new Map()));
-    const ffrag = document.createDocumentFragment();
-    for (const f of fnTodo) ffrag.appendChild(f.el);
-    host.fns.appendChild(ffrag);
+    // (a footnote cited from a landscape item is set on a landscape page)
+    const landFns = new Set();
+    for (const it of items) if (it.land && it.fnIdx && it.block) for (const fi of it.fnIdx) { const f = it.block.fns[fi]; if (f) landFns.add(f); }
+    const port = [], wide = [];
+    for (const f of fnTodo) (landFns.has(f) ? wide : port).push(f);
+    const take = (list, box) => { if (!list.length) return; const frag = document.createDocumentFragment(); for (const f of list) frag.appendChild(f.el); box.appendChild(frag); };
+    take(port, host.fns);
+    take(wide, this.fnHost(true));
     for (const it of todo) {
       const r = it.el.getBoundingClientRect();
       it.h = r.height;
