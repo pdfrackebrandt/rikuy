@@ -11,7 +11,9 @@ p95 it had (a new suite: add its command to any shard with an estimate, then run
 
 Then the commands are dealt to K shards (default: as many as now), longest first, each to the
 shard with the least so far, and each shard gets timeout-minutes of 1.5 times its p95 (setup plus
-its commands' p95s) rounded up: a shard over its budget fails rather than waits. Without --write
+its commands' p95s) rounded up, plus five minutes: a runner slower than the p95 was still inside
+its last suite when the old limit stopped it. A shard over its budget fails rather than waits.
+Without --write
 it prints the plan; with it, it rewrites the list and ci.yml's matrix."""
 import argparse, glob, json, math, os, re, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -117,7 +119,7 @@ def main():
     spec['shards'] = []
     for i, s in enumerate(deal(cmds, k)):
         total = setup + sum(c['p95'] for c in s)
-        spec['shards'].append({'name': str(i + 1), 'p95_seconds': round(total), 'minutes': math.ceil(1.5 * total / 60), 'commands': s})
+        spec['shards'].append({'name': str(i + 1), 'p95_seconds': round(total), 'minutes': math.ceil(1.5 * total / 60) + 5, 'commands': s})
     for s in spec['shards']:
         print('shard %s: %4.0f s, timeout %d min: %s' % (s['name'], s['p95_seconds'], s['minutes'], ', '.join(' '.join(c['argv'][1:]) for c in s['commands'])))
     if not a.write:

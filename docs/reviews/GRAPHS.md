@@ -431,3 +431,12 @@ Own worktree at 549fdb0; I reran `strip.mjs`, `tricky.mjs`, `islm.mjs`, `gt.mjs`
 **Verdict: merge.** The textbook IS–LM start and its false toast go to PLAN.md as an open task.
 They are a one-function fix and not a regression: that form was refused before, and the
 template IS–LM and the simple form are right.
+
+## Later: a narrow plot's crossing numbers (2026-12-08)
+
+On a phone-wide saving graph the steady-state numbers `(0.177, 0.177)` sat inside the plot.
+They are wider than the free space, so they covered the crossing the picture is there to show
+even where no sampled point of a curve fell inside the box. A label that wide, or one that
+still lies on a curve, is not drawn; the guides stay. A wide figure still names the crossing.
+`test/graphs.test.mjs`. The band above the plot is left to the legend and the sliders' values:
+putting the numbers there ran over `k=0.5, m=2, h=1` on IS–LM.

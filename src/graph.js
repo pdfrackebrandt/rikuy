@@ -1541,8 +1541,10 @@ export function graphKit() {
         const score = hits(x, y, w, h) * 10 + (over ? 1000 + over : 0) + (meets(x, y, w, h) ? 500 : 0) + k;
         if (!best || score < best[2]) best = [x, y, score];
       });
-      // and never past the picture's edge, where it would be cut
+      // and never past the picture's edge, where it would be cut. A label wider than a narrow
+      // plot's free space, or one that still lies on a curve, is not drawn: the guides stay.
       best[0] = Math.max(1, Math.min(best[0], W - w - 1));
+      if (w > pw * .42 && best[1] < T + ph && best[1] + h > T || hits(best[0], best[1], w, h)) continue;
       taken.push([best[0], best[1], w, h]);
       g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'top';
       put(g, r, () => g.tex.label(S.label), best[0], best[1], 12);

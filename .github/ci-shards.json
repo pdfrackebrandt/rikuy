@@ -33,7 +33,7 @@
   {
    "name": "1",
    "p95_seconds": 897,
-   "minutes": 23,
+   "minutes": 28,
    "commands": [
     {"name": "Insert, interactive graphs, the clipboard, symbols and AutoCorrect", "argv": ["python3", "insert.py"], "p95": 346.1, "n": 5},
     {"name": "Review (Track Changes, Display for Review, Accept and Reject, comments, Word Count, Compare, Read Aloud, phones)", "argv": ["python3", "review.py"], "p95": 80.7, "n": 5},
@@ -44,7 +44,7 @@
   {
    "name": "2",
    "p95_seconds": 898,
-   "minutes": 23,
+   "minutes": 28,
    "commands": [
     {"name": "Styles (the gallery, every heading and environment, the Styles pane, Modify and Create a Style, the Design tab)", "argv": ["python3", "styles.py"], "p95": 212.3, "n": 5},
     {"name": "Word's keyboard shortcuts (each added key pressed on the page, the tooltips, Help's list, a Mac)", "argv": ["python3", "shortcuts.py"], "p95": 81.8, "n": 5},
@@ -56,7 +56,7 @@
   {
    "name": "3",
    "p95_seconds": 913,
-   "minutes": 23,
+   "minutes": 28,
    "commands": [
     {"name": "Find, Replace and Go To (the Navigation pane's search, the Find and Replace dialog, Select)", "argv": ["python3", "find.py"], "p95": 48.9, "n": 5},
     {"name": "Home's Font group, the Format Painter and the Font dialog", "argv": ["python3", "font.py"], "p95": 204.3, "n": 5},
@@ -68,7 +68,7 @@
   {
    "name": "4",
    "p95_seconds": 904,
-   "minutes": 23,
+   "minutes": 28,
    "commands": [
     {"name": "Versions and track changes", "argv": ["python3", "history.py"], "p95": 18.6, "n": 5},
     {"name": "One look (the ribbon, the tab row, the title bar and the status bar against UI-PRINCIPLES.md, at six widths, light, dark, forced colours and touch) (part)", "argv": ["python3", "consistency.py", "--schemes", "forced"], "p95": 48.0, "n": 5},
@@ -80,7 +80,7 @@
   {
    "name": "5",
    "p95_seconds": 902,
-   "minutes": 23,
+   "minutes": 28,
    "commands": [
     {"name": "Opening .tex, .bib and .zip with the installed app, and sharing files to it", "argv": ["python3", "launch.py"], "p95": 6.2, "n": 5},
     {"name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)", "argv": ["python3", "ux.py", "motion", "tap_alternatives", "dialog_kinds", "widen", "caret_back", "help_pane", "mobile_view", "first_comment", "status_bar", "first_visit", "android_input", "keyboard_caret", "desktop_input", "file_short"], "p95": 190.0, "n": 5},
@@ -92,7 +92,7 @@
   {
    "name": "6",
    "p95_seconds": 917,
-   "minutes": 23,
+   "minutes": 28,
    "commands": [
     {"name": "The views (Page, LaTeX, PDF), Show LaTeX, the View and Help tabs, on phones too", "argv": ["python3", "view.py"], "p95": 76.5, "n": 5},
     {"name": "Share links, comments, the copy back, Overleaf and .tex out", "argv": ["python3", "share.py"], "p95": 38.7, "n": 5},
@@ -104,7 +104,7 @@
   {
    "name": "7",
    "p95_seconds": 911,
-   "minutes": 23,
+   "minutes": 28,
    "commands": [
     {"name": "Whole projects saved byte for byte", "argv": ["python3", "files.py"], "p95": 151.1, "n": 5},
     {"name": "Interactive graphs as the edge, Graph this, the web page with live graphs, speed, phones", "argv": ["python3", "graphs.py", "opening", "aligned", "graph_this", "dialog", "hand_edits", "upgrade", "keyboard", "webpage", "speed", "phones"], "p95": 123.5, "n": 4},
@@ -116,7 +116,7 @@
   {
    "name": "8",
    "p95_seconds": 918,
-   "minutes": 23,
+   "minutes": 28,
    "commands": [
     {"name": "Live figures (rikuy.sty), under the host's policy", "argv": ["python3", "widgets.py"], "p95": 38.5, "n": 5},
     {"name": "References (the table of contents, notes, sources and the bibliography, captions, cross references, the index, links, phones)", "argv": ["python3", "refs.py"], "p95": 117.5, "n": 5},
@@ -128,7 +128,7 @@
   {
    "name": "9",
    "p95_seconds": 916,
-   "minutes": 23,
+   "minutes": 28,
    "commands": [
     {"name": "Word style math", "argv": ["python3", "wordmath.py"], "p95": 66.2, "n": 5},
     {"name": "A power user's keys (footnotes, formulas typed as LaTeX, Tab, the pickers, KeyTips, Alt+Q, the insert list, F4, Go to File) (part)", "argv": ["python3", "power.py", "footnote", "latex", "follow", "modes", "palette", "insertlist", "repeat", "quickopen", "pairs"], "p95": 117.1, "n": 5},
@@ -140,7 +140,7 @@
   {
    "name": "10",
    "p95_seconds": 915,
-   "minutes": 23,
+   "minutes": 28,
    "commands": [
     {"name": "The installed app offline, its updates, and none in the artifact build", "argv": ["python3", "offline.py"], "p95": 35.5, "n": 5},
     {"name": "One look (the ribbon, the tab row, the title bar and the status bar against UI-PRINCIPLES.md, at six widths, light, dark, forced colours and touch) (part)", "argv": ["python3", "consistency.py", "--schemes", "light"], "p95": 74.1, "n": 5},

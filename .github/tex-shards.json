@@ -8,7 +8,7 @@
   {
    "name": "1",
    "p95_seconds": 959,
-   "minutes": 24,
+   "minutes": 29,
    "commands": [
     {"name": "Pictures and objects compiled in the page, the picture's box in the PDF against the page's", "argv": ["python3", "picture.py", "compiled", "r5_subfigures", "r5_rule", "r5_picture", "r5_subfigures2", "r5_rule2", "r5_picture2"], "p95": 8.5, "n": 5},
     {"name": "A whole session under the hosted policy (three engines, asy, minted, biber, Word, spelling, grammar, a live figure), nothing refused", "argv": ["python3", "csp.py"], "p95": 56.0, "n": 5},
@@ -21,7 +21,7 @@
   {
    "name": "2",
    "p95_seconds": 958,
-   "minutes": 24,
+   "minutes": 29,
    "commands": [
     {"name": "Random keys over lists with each package (seed 2): Undo byte for byte, Word's numbers after a split, TeX's labels one by one on the page's lines", "argv": ["python3", "lists.py", "r5_fuzz", "seeds=2"], "p95": 300.0, "n": 1},
     {"name": "pdfLaTeX in the PDF pane, under the host's policy", "argv": ["python3", "pdf.py"], "p95": 77.2, "n": 5},
@@ -34,7 +34,7 @@
   {
    "name": "3",
    "p95_seconds": 955,
-   "minutes": 24,
+   "minutes": 29,
    "commands": [
     {"name": "Review, and the copy with markup (changes, todonotes) compiled in the page", "argv": ["python3", "review.py"], "p95": 82.1, "n": 5},
     {"name": "The preamble's format gives the pass an ordinary compile gives", "argv": ["python3", "preamble.py"], "p95": 83.5, "n": 5},
@@ -46,7 +46,7 @@
   {
    "name": "4",
    "p95_seconds": 959,
-   "minutes": 24,
+   "minutes": 29,
    "commands": [
     {"name": "The Equation tab (what it writes compiled on the three engines)", "argv": ["python3", "eqtab.py"], "p95": 151.4, "n": 5},
     {"name": "The math field, and what it writes compiled in the page (a display ending in a comment)", "argv": ["python3", "mathfield.py"], "p95": 47.2, "n": 2},
@@ -60,7 +60,7 @@
   {
    "name": "5",
    "p95_seconds": 955,
-   "minutes": 24,
+   "minutes": 29,
    "commands": [
     {"name": "Engines and shell escape in the page", "argv": ["python3", "engines.py"], "p95": 145.4, "n": 5},
     {"name": "Random edits over inline code (typing, deletes, cut, paste, Ctrl+B, Replace All, a drag) keep it closed, and a sample of the results compiles", "argv": ["python3", "insert.py", "code_fuzz"], "p95": 74.9, "n": 2},

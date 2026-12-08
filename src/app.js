@@ -9340,8 +9340,12 @@ srcHint() {
       this.compiling = false;
       const again = this.compileAgain;
       this.compileAgain = false;
-      if (again && document.body.classList.contains('pdf-on')) this.compilePdf({ clean: again === 'clean' });
-      else if (this.pdfSigNow() !== sig) this.pdfSoon();
+      // A browser that refuses WebAssembly fails the same way on the next run. Starting it
+      // again replaces the explanation in the pane with "Making the PDF" (csp.py L2).
+      if (!wasmRefused()) {
+        if (again && document.body.classList.contains('pdf-on')) this.compilePdf({ clean: again === 'clean' });
+        else if (this.pdfSigNow() !== sig) this.pdfSoon();
+      }
     }
   }
 

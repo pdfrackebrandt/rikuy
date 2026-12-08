@@ -41,7 +41,8 @@ jobs:
   # which shard is that list, dealt by dev/ci_balance.py from main's measured times; each shard
   # builds the page itself, runs its commands one after another (every one, even after a failure)
   # and leaves a record of what ran, how long and how it ended. Each shard's limit is 1.5 times its
-  # measured p95: a shard over its budget fails, it is not waited for.
+  # measured p95 plus five minutes: a runner slower than that p95 was still in its last suite when
+  # the tighter limit stopped it. A shard over its budget fails, it is not waited for.
   editor-shard:
     name: editor shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
@@ -51,16 +52,16 @@ jobs:
       matrix:
         # shards: written by dev/ci_balance.py from .github/ci-shards.json
         include:
-          - {shard: 1, minutes: 23}
-          - {shard: 2, minutes: 23}
-          - {shard: 3, minutes: 23}
-          - {shard: 4, minutes: 23}
-          - {shard: 5, minutes: 23}
-          - {shard: 6, minutes: 23}
-          - {shard: 7, minutes: 23}
-          - {shard: 8, minutes: 23}
-          - {shard: 9, minutes: 23}
-          - {shard: 10, minutes: 23}
+          - {shard: 1, minutes: 28}
+          - {shard: 2, minutes: 28}
+          - {shard: 3, minutes: 28}
+          - {shard: 4, minutes: 28}
+          - {shard: 5, minutes: 28}
+          - {shard: 6, minutes: 28}
+          - {shard: 7, minutes: 28}
+          - {shard: 8, minutes: 28}
+          - {shard: 9, minutes: 28}
+          - {shard: 10, minutes: 28}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
