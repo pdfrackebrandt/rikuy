@@ -2,7 +2,7 @@
 // numbering, cross references and citations resolved. Every editable
 // character keeps a pointer to its exact source range.
 import { parse, scanUserSigs, CHARS, ACCENTS, splitRows, MATH_BUDGET } from './parser.js';
-import { filesRead, resolveIn } from './scan.js';
+import { filesRead, resolveIn, commandFile } from './scan.js';
 import { refsSetup, readIndexArg, indexKey, istRight } from './refsrc.js';
 import { parseBib, texToPlain, shortAuthors, entryYear, formatEntry, formatPlain, PLAIN_BST } from './bib.js';
 import { siTex, siOptions, siUnitSymbol } from './siunitx.js';
@@ -1200,7 +1200,7 @@ class Builder {
       if (nd.t === 'group') this.preWalk(nd.nodes, c, own);
       else if (nd.t === 'env' && !nd.raw && nd.nodes) this.preWalk(nd.nodes, c, own);
       else if (nd.t !== 'cmd') continue;
-      else if (nd.name === 'input' && nd.args[0]) this.preFile(this.resolveFile(this.argText(c, nd.args[0]), c.f), own);
+      else if (nd.name === 'input' && nd.args[0]) this.preFile(this.resolveFile(this.fileArg(c, nd), c.f), own);
       else if (!own) this.preCmd(nd, c);
       else if (nd.name === 'definecolor') this.defColor(nd, c);
       else if (nd.name === 'usepackage' || nd.name === 'RequirePackage') {
@@ -1466,7 +1466,7 @@ class Builder {
       for (const nd of ns) {
         if (nd.t === 'cmd') {
           if (nd.name === 'input' || nd.name === 'include' || nd.name === 'subfile') {
-            const f = this.resolveFile(this.argText(c, nd.args[0]), c.f, nd.name === 'subfile');
+            const f = this.resolveFile(this.fileArg(c, nd), c.f, nd.name === 'subfile');
             if (f && !this.included.has('defs:' + f)) {
               this.included.add('defs:' + f);
               walk(this.parseFile(f), { f, src: this.files.get(f), pm: null });
@@ -1594,6 +1594,12 @@ class Builder {
   // scans follow too (src/scan.js resolveIn), so the page and they read the same files
   resolveFile(name, from, sub) {
     return resolveIn(this.files, name, this.project.main, from, sub);
+  }
+  // The name \input, \include or \subfile gives, read from the source (an unbraced \input chap1
+  // is one letter to the parser). Other commands keep the argument the parser read.
+  fileArg(ctx, nd) {
+    const fromSrc = commandFile(ctx && ctx.src, nd && nd.s, nd && nd.name);
+    return fromSrc != null ? fromSrc : this.argText(ctx, nd.args && nd.args[0]);
   }
 
   // ---- direction -------------------------------------------------------------
@@ -2057,7 +2063,7 @@ class Builder {
         const name = nd.name;
         if (name === 'input' || name === 'include' || name === 'subfile') {
           flushPara();
-          const f = this.resolveFile(this.argText(ctx, nd.args[0]), ctx.f, name === 'subfile');
+          const f = this.resolveFile(this.fileArg(ctx, nd), ctx.f, name === 'subfile');
           if (f && !this.included.has(f)) {
             this.included.add(f);
             const sub = { f, src: this.files.get(f), pm: null };
@@ -4607,7 +4613,7 @@ class Builder {
     // corpus's pdfa-paper)
     if ((name === 'input' || name === 'include') && nd.args[0] && nd.args[0].nodes) {
       acc.flush();
-      const path = A(0), here = this.resolveFile(path, ctx.f, false);
+      const path = this.fileArg(ctx, nd), here = this.resolveFile(path, ctx.f, false);
       out.push(this.atom(ctx, { k: 'chip', s: nd.s, e: nd.e, text: '\\' + name + '{' + path + '}', title: here ? 'The file ' + path + ', read in here' : 'File not loaded. Open it alongside the main file.', err: !here }));
       return false;
     }

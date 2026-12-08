@@ -223,6 +223,11 @@ const ap = (t, ed) => { for (const x of [...ed].sort((a, b) => b.s - a.s || b.e 
   const m = buildModel({ files: new Map([['slides/intro.tex', 'Slides words.'], ['paper/main.tex', D('\\input{intro}')], ['paper/intro.tex', 'Paper words.']]), main: 'paper/main.tex' });
   const shown = JSON.stringify(m.blocks), words = shown.includes('Paper words.') && !shown.includes('Slides words.');
   check('V6: the page reads paper/intro.tex too', words);
+  check('W1: intro.tex before a file named intro', fr({ 'main.tex': D('\\input{intro}'), 'intro': 'BARE', 'intro.tex': 'TEX' }) === '["main.tex","intro.tex"]');
+  check('W1: a file in another folder is not \\input{intro}', fr({ 'main.tex': D('\\input{intro}'), 'intro/intro.tex': 'NEST' }) === '["main.tex"]');
+  check('W1: a path above the project is not read', fr({ 'main.tex': D('\\input{../shared/defs}'), 'shared/defs.tex': 'OUT' }) === '["main.tex"]');
+  const bare = buildModel({ files: new Map([['main.tex', D('\\input chap1')], ['chap1.tex', 'Chapter one words.']]), main: 'main.tex' });
+  check('W1: the page reads \\input chap1, not the letter c', JSON.stringify(bare.blocks).includes('Chapter one words.'));
 }
 
 console.log(`bib.test: ${pass} passed, ${fail} failed`);

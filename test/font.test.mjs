@@ -608,4 +608,15 @@ ok('\\verb stays out of a wrapper; a wrapper goes inside a cell\'s \\multicolumn
   assert.equal(w('\\begin{tabular}{lr}\nAa & \\multicolumn{2}{c}{Erfolg} \\\\\nKleine & 93 \\\\\n\\end{tabular}', 'Aa', 'Kleine'), '\\begin{tabular}{lr}\n\\emph{Aa} & \\multicolumn{2}{c}{\\emph{Erfolg}} \\\\\n\\emph{Kleine} & 93 \\\\\n\\end{tabular}');
 });
 
+ok('W4: a caret after a word inside a longer bold run splits there, not off the whole run', () => {
+  const t = '\\textbf{deep tail}';
+  const p = t.indexOf(' ');
+  assert.equal(F.formatSplitAt(t, p, 'bold'), p);
+  assert.equal(F.formatSplitAt(t, t.indexOf('e'), 'bold'), null);
+  const t2 = '\\textbf{\\emph{deep} tail}';
+  const brace = t2.indexOf('}');
+  assert.equal(F.formatSplitAt(t2, brace, 'bold'), t2.indexOf(' tail'));
+  assert.equal(F.toggle(t, p, p, 'bold').text, 'deep tail');
+});
+
 console.log('font: ' + n + ' groups of checks passed');

@@ -4,7 +4,7 @@
 // cut at random places, and the kept answers never confused between texts.
 import fs from 'fs';
 import path from 'path';
-import { commentsBlanked, preambleEnd } from '../src/scan.js';
+import { commentsBlanked, preambleEnd, resolveIn, commandFile } from '../src/scan.js';
 import { stripComments as preambleStrip, preambleEnd as preambleEndP } from '../src/preamble.js';
 import { stripComments as looksStrip, preambleEnd as preambleEndL } from '../src/looks.js';
 
@@ -78,6 +78,15 @@ check('a 3 MB text: the same', commentsBlanked(big, big.length) === oldBlank(big
   check('a comment across the cap: made spaces to its line\'s end, then the rest once', preambleStrip(t2) === t2.slice(0, 399990) + ' '.repeat(e - 399990) + t2.slice(e), preambleStrip(t2).length - t2.length);
   const t3 = 'b'.repeat(400010);
   check('a plain text past the cap: as it is', preambleStrip(t3) === t3);
+}
+{
+  const files = new Map([['intro', 'bare'], ['intro.tex', 'tex'], ['intro/intro.tex', 'nest'], ['shared/defs.tex', 'out'], ['paper/intro.tex', 'p'], ['chap1.tex', 'c']]);
+  check('W1: .tex before the bare name', resolveIn(files, 'intro', 'main.tex') === 'intro.tex');
+  check('W1: not a nested file of the same name', resolveIn(files, 'intro', 'main.tex', 'main.tex') === 'intro.tex');
+  check('W1: ../ that leaves the project is nothing', resolveIn(files, '../shared/defs', 'main.tex') === null);
+  check('W1: the main file\'s own folder still wins', resolveIn(files, 'intro', 'paper/main.tex') === 'paper/intro.tex');
+  check('W1: \\input chap1 is the whole name', commandFile('\\input chap1\n', 0, 'input') === 'chap1');
+  check('W1: \\input{intro} is the braced name', commandFile('\\input{intro}', 0, 'input') === 'intro');
 }
 console.log(pass + ' passed, ' + fail + ' failed');
 if (fail) process.exit(1);
