@@ -115,6 +115,54 @@ from its engine are generated into a committed table, and `npm test` regenerates
 - `test/scan.test.mjs` holds it to the JavaScript on the repository's documents and on the cases
   the comment scanner treats specially, and rejects a planted wrong answer.
 
+## WordCraft
+
+Read 2026-12-08 at `97f2bb6e409c86156b3acf15b683cd1d5a6f000f` (storytold/wordcraft, "an
+open-source, clean-room word processor in pure Rust", MIT OR Apache-2.0). Nothing from it is
+in this repository. `NOTICE`, `LICENSES/` and `SOURCES.md` are unchanged because nothing of it
+ships. The unrelated repository wordcraftartcraft/WordCraft was not used.
+
+What it is: a Word document model (`crates/doc`), a layout engine, and one UI, egui, on the
+desktop and in the browser (`apps/wordcraft-web`: eframe, wgpu, WebGPU with a WebGL2 fallback).
+The workspace needs Rust 1.95 and edition 2024. The document is .docx, not a `.tex` source.
+
+Why it does not become a dependency:
+
+1. **The toolchain.** This repository's WebAssembly is rustc 1.83.0, one library, LTO, one
+   codegen unit, and `vendor.yml` diffs the SHA-256. WordCraft does not build with that
+   compiler. Raising the pin would rebuild `rikuy-scan.wasm` and every later module.
+2. **The size.** The scanner is 2,024 bytes, fetched when the page is idle. WordCraft's web
+   build is the whole word processor: egui, wgpu, fonts, the doc crates and the craft-libs
+   git dependencies. That is megabytes before a document, against about 300 KB free in the
+   claude.ai artifact and against a phone's first paint.
+3. **The UI.** The plan above is a Rust core and a thin JavaScript layer that touches the DOM.
+   WordCraft draws on a canvas. The ribbon, the dialogs and the page are covered by
+   `test/consistency.py`, `test/power.py` and `test/tabs`, which talk to the DOM. A canvas has
+   no second implementation to compare, and a sandboxed canvas is a worse accessibility tree
+   than the one `src/a11y.js` already builds.
+4. **The model.** Rikuy's source of truth is the `.tex` file, and TeX is the typesetter.
+   WordCraft's model is a Word document. Using it would be a second document beside the source
+   the page edits. Layout ideas can inform B11 later. The line breaker itself does not transfer:
+   TeX breaks a paragraph as a whole, and the page is checked against TeX's PDF.
+
+What is worth taking as behaviour, not as code, when a later batch touches that surface:
+
+- KeyTips stay up until a command runs, and a letter with no tip is swallowed (`crates/ui-egui`
+  key tips). Rikuy does this. The open failure is the one in the follow-ups: with the full TeX
+  tree, F10 then H can drop the selection.
+- A label on a chart does not cover the data it names. Rikuy's graph legend already moves above
+  a narrow plot when the rows fit (`src/graph.js`). The steady-state numbers on the opening
+  graph sit in a gap the ink test calls clear; a phone screenshot still looks crowded because
+  the plot is short. That is a layout task, not a port.
+- Track changes are a layer of runs with an author, accepted by rewriting the runs. Rikuy's
+  leftovers are the ones in the follow-ups: an equation, a table row, and the per-span loop on
+  the main thread.
+
+B2 to B11 and B-UI do not change because of WordCraft. B-UI stays a paint list the binder
+applies. If a later batch wants a WordCraft algorithm, it is rewritten in `rust/<area>` with no
+dependency that is not pinned, attributed in `NOTICE` and `SOURCES.md`, and kept only when the
+oracle matches and the module fits the budget.
+
 ## What stays out of Rust
 
 The TeX engine, biber, dvips, Asymptote, gnuplot, Ghostscript, xindy, Hunspell, Harper, pandoc
