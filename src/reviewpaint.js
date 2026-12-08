@@ -45,12 +45,17 @@ export function mathMarkMode(atom, ranges) {
   return 'outline';
 }
 
-// A row whose source [s, e) is covered by an insertion is an inserted row. A deletion of a
-// row (its text holds \\) that lands at this row's start marks the row after the deletion.
+// A row whose source [s, e) is covered by an insertion is an inserted row. The span starts
+// at the newline that separates the row from the one above. A diff often gives that newline
+// to the previous row, so the insertion starts a character later (76 against a row at 75)
+// and still holds every letter of the row. A deletion of a row (its text holds \\) that
+// lands at this row's start marks the row after the deletion.
 export function rowFlags(rowS, rowE, ins, dels) {
   let insert = false, afterDelete = false;
   if (rowS == null || rowE == null || rowE <= rowS) return { insert, afterDelete };
-  for (const x of ins || []) if (x.s <= rowS && x.e >= rowE) insert = true;
+  // (the leading newline is at most a few characters: a change of one cell, which starts
+  // further in and does not reach the row's end, stays on the words)
+  for (const x of ins || []) if (x.e >= rowE && x.s <= rowS + 3) insert = true;
   for (const d of dels || []) {
     if (/\\\\/.test(d.text || '') && d.p != null && d.p <= rowS && rowS - d.p < 4) afterDelete = true;
   }
