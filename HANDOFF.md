@@ -68,9 +68,9 @@ UI and agents first, in this order:
 5. **AGENTS-MOTION**: the typing latency check is flaky on loaded machines (its L5 and H2 notes
    give the numbers); typing on long documents wants its own task, and `LAZY` could count pages as
    well as elements.
-6. **power.py's "keytips: F10, H, 1 makes the selection bold"** fails only with the full TeX tree
-   after earlier parts: after F10, H drops the page's selection. Not reproduced alone; CI runs
-   power.py without the tree.
+6. **power.py's "keytips: F10, H, 1 makes the selection bold"** failed only with the full TeX tree
+   after earlier parts: after F10, H dropped the page's selection. Pull request 153 keeps the
+   selection. On the live site after that deploy, F10, H, 1 made the selected word bold.
 7. **Watch main's Deploy runs after every merge.** A skipped deploy job is not a deploy; PR 81 to
    PR 99 deployed nothing that worked and no one saw it.
 8. **Rust, not C++** (`docs/handoff/RUST-PLAN.md`). B1 the source scanner is in this change. Next
