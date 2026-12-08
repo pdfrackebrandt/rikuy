@@ -130,14 +130,19 @@ The `wip/round3-r2-styles`, `wip/round3-r3-objects` and `wip/round3-r4-review` s
 - `test/widgets.py` failed four checks once in CI on a docs only change (PR 71) and passed on the
   rerun of the same job.
 
-## Lows accepted in reviews, open
+## Lows accepted in reviews
 
-R1: L4 (landscape pages with a footnote and an `[h]` float break differently from TeX). R2: L4
-(highlight colour in a .docx title, author or abstract), L5 (link colours set in an `\input`
-preamble not drawn). R3: L7 (wrapfigure's `i` and `o` in two sided documents), L2 for text
-dropped from another page (glued to the next word). R5: L1 (a break inside `{\bfseries ..}` not
-offered as a mark), L5 (deleting across a collapsed heading takes its hidden text, as Word
-does), L6 (ruler markers mouse only). Each is a line in PLAN.md.
+Fixed in the review-lows change: R2 L5 (link colours in an `\input` preamble are drawn), R3 L7
+(wrapfigure `i` and `o` follow the page, inside on the left of an odd page), R3 L2 (a drop that
+ends in a control symbol keeps a space before the next word), R5 L1 (a break at the first word
+of `{\bfseries ...}` stays inside the group), R5 L5 (a deletion across a collapsed heading keeps
+the hidden text), R5 L6 (ruler markers are 44 px on a touch screen, and the ruler shows on a
+wide touch screen; the arrows already moved them).
+
+Still open, because each needs a trace against TeX or Word before a change: R1 L4 (landscape
+pages with a footnote and an `[h]` float break differently from TeX; the review did not trace
+it). R2 L4 (a highlight colour in a `.docx` title, author or abstract, and two adjacent colour
+runs that pandoc joins into one span).
 
 ## Background an agent needs
 

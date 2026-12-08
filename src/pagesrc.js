@@ -523,7 +523,10 @@ export function breakAt(src, s, p, q, text, e) {
     const g = stack[stack.length - 1];
     // (its words start after the brace, or after a bare group's leading declarations)
     const cs = g.name ? g.o + 1 : g.o + (g.lead || 1);
-    if (!/\S/.test(src.slice(Math.min(cs, a), a))) { a = b = g.s; stack.pop(); continue; }
+    // (the caret still in the brace or the declarations, before any word: the break goes
+    // before the group. At the first word, a === cs, the break stays inside and the group
+    // is closed and opened again, so {\bfseries ...} keeps its weight on both halves.)
+    if (a < cs) { a = b = g.s; stack.pop(); continue; }
     // (its end looked for only past the caret: each group's text once)
     const z = groupEnd(src, g.o, Math.min(40000, b - g.o + 8000));
     if (z > 0 && !/\S/.test(src.slice(b, z - 1))) { a = b = z; stack.pop(); continue; }

@@ -92,7 +92,7 @@ register(
   // ---- View ▸ Show ▸ Ruler (src/ui/ruler.js): the margins and the caret's paragraph, dragged
   { id: 'ruler', name: 'Ruler', order: 1, title: 'The rulers: the margins and the paragraph\'s indents, first line and tab, dragged to change them', synonyms: ['Show ruler', 'Rulers', 'Indent markers', 'Tab stops', 'Margins ruler'],
     tab: 'view', group: 'show', el: 'rw-ruler', label: 'Ruler', kind: 'toggle', icon: ICON.ruler,
-    when: () => !rulerNarrow(), whyNot: () => 'The ruler is for a mouse on a wider window: on a touch screen, Layout\'s Indent and Spacing fields and Margins set the same.',
+    when: () => !rulerNarrow(), whyNot: () => 'The ruler needs a window at least 640 px wide. Layout\'s Indent and Spacing fields and Margins set the same on a narrower one. The markers take the arrow keys.',
     on: (app) => !!app.prefs.ruler, run: (app) => app.setRuler(!app.prefs.ruler) },
 
   // ---- View ▸ Zoom

@@ -433,7 +433,7 @@ export class Renderer {
         // (a width of 0pt is wrapfig's "as wide as what is in it": max-content, measured as drawn)
         const natural = it.wrapW != null && /^0+(\.0*)?\s*(pt|cm|mm|in|bp|em)?$/.test(String(it.wrapW).trim());
         const ww = natural ? 'max-content' : it.wrapW ? cssLength(it.wrapW) : null;
-        if (ww) { el.classList.add('flt-wrap'); el.style.setProperty('--wrapw', ww); item.wrapSide = it.side || 'r'; }
+        if (ww) { el.classList.add('flt-wrap'); el.style.setProperty('--wrapw', ww); item.wrapSide = it.side || 'r'; if (it.side === 'i' || it.side === 'o') el.dataset.side = it.side; }
         const lwWas = this.lineW;
         if (ww && !natural) this.lineW = it.wrapW;
         for (const p of it.parts) el.appendChild(this.floatPart(p));

@@ -10,6 +10,23 @@ export const LEVEL = { part: -1, chapter: 0, section: 1, subsection: 2, subsubse
 export const NAME = Object.fromEntries(Object.entries(LEVEL).map(([n, l]) => [l, n]));
 export const MAX_LEVEL = 5;
 
+// The parts of a selection [a, b) that stay when holes (the text under a collapsed heading)
+// are kept. A deletion uses these, so the hidden text is not taken with the words around it.
+export function keepVisible(a, b, holes) {
+  const spans = [];
+  let p = a;
+  const list = (holes || []).filter((h) => h && h[1] > h[0]).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  for (const [s, e] of list) {
+    if (e <= p || s >= b) continue;
+    const hs = Math.max(p, s);
+    if (hs > p) spans.push([p, hs]);
+    p = Math.max(p, Math.min(b, e));
+    if (p >= b) break;
+  }
+  if (p < b) spans.push([p, b]);
+  return spans;
+}
+
 // The heading command written at p: { name, level, star, s, e } (e: the end of its name and star),
 // or null when the source there is no heading command (a macro made it)
 export function headingAt(src, p) {

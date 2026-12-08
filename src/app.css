@@ -2891,6 +2891,10 @@ body.pg-web .page .hd, body.pg-web .page .ft, body.pg-web .page .folio, body.pg-
 .ru-ticks text { fill: var(--mute); font: 9px var(--font-ui); text-anchor: middle; dominant-baseline: central; }
 .ru-mk { position: absolute; width: 11px; margin-left: -5.5px; cursor: ew-resize; z-index: 2; outline: none; }
 .ru-mk::before { content: ""; position: absolute; left: 0; width: 11px; background: #6B7A89; }
+@media (pointer: coarse) {
+  .ru-mk { width: 44px; margin-left: -22px; }
+  .ru-mk::before { left: 16px; }
+}
 .ru-mk:focus-visible::before { background: var(--blue); }
 @media (hover: hover) { .ru-mk:hover::before { background: var(--blue); } }
 .ru-mk.off { cursor: default; }
