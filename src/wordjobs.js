@@ -911,6 +911,50 @@ function codeSpaces(tex) {
   return out + tex.slice(pos);
 }
 
+// \hl{...} with the highlighter's colour marks (docx.js) as \hl[green]{...}. A second mark
+// inside one \hl, where pandoc joined two adjacent runs, splits it.
+function hlColour(tex) {
+  // (a colour mark may stand just before the highlighter's mark: it stays inside the \hl)
+  const MARK = /(\uE005[\uE010-\uE01F]{6}\uE001)?\uE005\uE010([\uE010-\uE01F]{6})\uE001/g;
+  const name = (h) => { const hex = decode(h); return Object.hasOwn(HL_XC, hex) ? HL_XC[hex] : null; };
+  const split = (arg) => {
+    const re = new RegExp(MARK.source, 'g');
+    let out = '', pos = 0, cur = null, buf = '', seen = false, m;
+    const flush = () => {
+      const n = cur ? name(cur) : null;
+      out += (n ? '\\hl[' + n + ']{' : '\\hl{') + buf + '}';
+      buf = '';
+    };
+    while ((m = re.exec(arg))) {
+      buf += arg.slice(pos, m.index);
+      if (seen || buf) flush();
+      cur = m[2];
+      buf = m[1] || '';
+      seen = true;
+      pos = m.index + m[0].length;
+    }
+    buf += arg.slice(pos);
+    if (seen || buf) flush();
+    return out;
+  };
+  let out = '', i = 0;
+  while (i < tex.length) {
+    const at = tex.indexOf('\\hl{', i);
+    if (at < 0) { out += tex.slice(i); break; }
+    out += tex.slice(i, at);
+    let d = 1, k = at + 4;
+    for (; k < tex.length && d; k++) {
+      if (tex[k] === '\\') { k++; continue; }
+      if (tex[k] === '{') d++;
+      else if (tex[k] === '}') d--;
+    }
+    if (d) { out += tex.slice(at); break; }
+    out += split(tex.slice(at + 4, k - 1));
+    i = k;
+  }
+  return out;
+}
+
 // pandoc's marks (premark) in the LaTeX it wrote, each as the command it stands for
 // S: { arabic, hebrew: the preamble sets that script up, rtl: the document itself runs right
 // to left }
@@ -990,8 +1034,9 @@ function unmark(tex, info, N, S) {
     tex = tex.split('\\end{' + env + '}\n\n\\begin{' + env + '}\n').join('\n');
   }
   // the highlighter's colour (docx.js marks a run highlighted in a colour other than yellow):
-  // \hl[green]{..}, as Text Highlight Color writes it; Word's dark ones as xcolor's mix
-  tex = tex.replace(/\\hl\{((?:\uE005[\uE010-\uE01F]{6}\uE001)?)\uE005\uE010([\uE010-\uE01F]{6})\uE001/g, (s, c, h) => { const n = Object.hasOwn(HL_XC, decode(h)) ? HL_XC[decode(h)] : null; return n ? '\\hl[' + n + ']{' + c : '\\hl{' + c; });
+  // \hl[green]{..}, as Text Highlight Color writes it; Word's dark ones as xcolor's mix.
+  // Two marks in one \hl (pandoc joined two runs) become two \hl groups, each its own colour.
+  tex = hlColour(tex);
   tex = tex.replace(/\uE005\uE010[\uE010-\uE01F]{6}\uE001/g, '');
   // colour: one colour over most of the text is the document's ink, not a mark of anything
   const base = ink(info);
@@ -1280,8 +1325,11 @@ export function docxToLatex(P, bytes, name, o = {}) {
   };
   // a footnote on the title or an author (an affiliation) is \thanks there: \footnote stops LaTeX
   const front = (key) => metaTex(key).replace(/\\footnote\{/g, '\\thanks{');
-  let title = front('title');
-  const subtitle = front('subtitle'), author = front('author'), date = front('date'), abstract = metaTex('abstract');
+  // the same highlighter rewrite the body gets: a title, an author or an abstract is not
+  // in the body, so its \hl kept no colour (\title{\hl{Green title}})
+  const paintFront = (s) => s ? hlColour(s).replace(/[\uE000-\uE01F]/g, '') : s;
+  let title = paintFront(front('title'));
+  const subtitle = paintFront(front('subtitle')), author = paintFront(front('author')), date = paintFront(front('date')), abstract = paintFront(metaTex('abstract'));
   // Word's Subtitle style: under the title, smaller, as LaTeX authors set one
   if (subtitle) title = title ? title + '\\\\[0.5ex]\\large ' + subtitle : subtitle;
   // pandoc puts \hspace{0pt} after a formula that ends a paragraph; it typesets as nothing
