@@ -5,7 +5,7 @@ to the bytes, read back as the control's state, hand written forms recognised an
 restoring. Tab and Shift+Tab in a list item (and Increase and Decrease Indent): the item a level
 down under the item before it, into the list that ends that item, back up with the items after it
 under it, several items at once, the caret kept in its words, the first item refused with a word
-why, Shift+Tab at the first level leaving the page as everywhere, a table cell's Tab its own; Enter
+why, Shift+Tab at the first level doing nothing with the keyboard kept on the page, a table cell's Tab its own; Enter
 in an empty nested item takes it a level up. Bulleted list and Numbered list on paragraphs, on a
 nested item, on a labelled item (its label kept as words, PLAN task 29) and on a description's
 term; the bullet and numbering libraries as tiles in their menus (the list's own checked; a pandoc
@@ -88,13 +88,17 @@ def levels(page):
     check('Shift+Tab: back to the bytes of before', src(page) == L3, src(page)[40:])
     load_doc(page, L3N); click_text(page, 'Three', 1); key(page, 'Tab')
     check('Tab joins the list that ends the item before', src(page) == WRAP('\\begin{itemize}\n  \\item One\n    \\begin{itemize}\n      \\item Two\n      \\item Three\n    \\end{itemize}\n\\end{itemize}'), src(page)[40:])
-    load_doc(page, L3); click_text(page, 'One', 1); key(page, 'Tab')
+    load_doc(page, L3); click_text(page, 'One', 1)
+    page.evaluate("() => { window.__visits = []; document.addEventListener('focusin', (e) => window.__visits.push(e.target.id || e.target.tagName), { capture: true }); }")
+    key(page, 'Tab')
     focused = page.evaluate("document.activeElement && document.activeElement.id")
+    visits = page.evaluate("window.__visits")
+    check('Tab on the first item: the focus visits no other control on its way (POWER-KEYS.md L3)', not [v for v in visits if v != 'pages'], visits)
     check('Tab on the first item writes nothing, says why, and keeps the keyboard on the page (POWER-USER.md 6)', src(page) == L3 and focused == 'pages' and 'first item' in page.evaluate("document.getElementById('toast').textContent"), (focused, page.evaluate("document.getElementById('toast').textContent")))
     st = state(page, 'indent-increase')
     check('Increase Indent is disabled there and says why', st[0] is False and 'first item' in st[2], st)
     load_doc(page, L3); click_text(page, 'Two', 1); key(page, 'Shift+Tab')
-    check('Shift+Tab at the first level leaves the source alone (the keyboard\'s way off the page)', src(page) == L3)
+    check('Shift+Tab at the first level leaves the source alone, and the keyboard on the page (Esc, Tab is the way off)', src(page) == L3 and page.evaluate('document.activeElement.id') == 'pages')
     # several items at once
     load_doc(page, E3)
     page.evaluate('''() => { const sp = [...document.querySelectorAll('#pages span.t')]; const a = sp.find((x) => x.textContent.includes('Two')), b = sp.find((x) => x.textContent.includes('Three'));
@@ -490,14 +494,15 @@ def review(page):
     X = '% !TeX program = xelatex\n' + D
     load_doc(page, X); click_text(page, 'Two', 1); run(page, 'bullet-define', {'code': '»'})
     check('M3 on XeLaTeX » is taken as it is', '\\begin{itemize}[label=»]' in src(page), src(page)[60:])
-    # M5: where nothing can be done Tab and Shift+Tab go on (the keyboard's way off the page)
+    # M5: where nothing can be done Tab and Shift+Tab change nothing, and the keyboard stays on the page
+    # (POWER-USER.md 6, POWER-KEYS.md L3: the focus visited the status bar for a moment; Esc, Tab is the way off)
     # (in the center, Tab can do something: Inner2 under Inner; Shift+Tab cannot leave the center)
     for name, D, keys in (('a paralist compactitem in an itemize', WRAP('\\begin{itemize}\n  \\item One\n    \\begin{compactitem}\n      \\item Inner\n      \\item Inner2\n    \\end{compactitem}\n  \\item Two\n\\end{itemize}', '\\usepackage{paralist}\n'), ('Tab', 'Shift+Tab')),
                           ('a list nested in a center', WRAP('\\begin{itemize}\n  \\item One\n    \\begin{center}\n    \\begin{itemize}\n      \\item Inner\n      \\item Inner2\n    \\end{itemize}\n    \\end{center}\n  \\item Two\n\\end{itemize}'), ('Shift+Tab',))):
         for k in keys:
             load_doc(page, D); click_text(page, 'Inner2', 2)
             prevented = page.evaluate("(k) => { const e = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: k === 'Shift+Tab', bubbles: true, cancelable: true }); document.getElementById('pages').dispatchEvent(e); return e.defaultPrevented; }", k)
-            check('M5 ' + k + ' in ' + name + ': the key goes on, the source unchanged', not prevented and src(page) == D, prevented)
+            check('M5 ' + k + ' in ' + name + ': the source unchanged, the keyboard kept on the page', prevented and src(page) == D, prevented)
     # lows: an automatic list takes the \noindent with it; Sort takes paragraphs with comments
     D = WRAP('\\noindent Words here.')
     load_doc(page, D); click_text(page, 'Words', 0); page.keyboard.type('1. '); settle(page, 300)

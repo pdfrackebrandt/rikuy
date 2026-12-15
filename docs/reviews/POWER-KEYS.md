@@ -677,3 +677,13 @@ Reviewer: Claude, hostile, time-boxed, in a fresh worktree at 35d4bb4, `npm run 
 ### X3: focus and load
 
 - browser.py ran three times in a row on a shared, busy machine: 201/201 each time.
+
+## Verification, 2026-12-15 (Grok Bot, local Chromium, no cloud agent)
+
+- **L3 fixed.** Tab or Shift+Tab in a list item that cannot change level now prevents the key: the
+  focus never leaves the page (it visited the status bar's pages control, which a screen reader
+  announced). The first item still says why in the toast. Esc, then Tab is the way off the page,
+  as everywhere else on it (POWER-USER.md 6). `keepFocusPastTab` is gone. `test/lists.py`
+  records every focus change during the key; M5 now expects the key prevented.
+- **L7 is stale.** Typing has been undone word by word since 73b98330 (DOGFOOD-ECON).
+- **L1 is stale.** Ctrl+End after a closing display equation lands after it.
