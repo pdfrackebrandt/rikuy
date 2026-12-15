@@ -3204,3 +3204,40 @@ body.ak-on [role=dialog] .ak { text-decoration: underline; text-underline-offset
    nothing until a key moves (UI-PRINCIPLES.md C13); fields keep theirs */
 html:not(.rk-keys) :is(.pop-menu .nav-act, #rp-file button, #rf-home button):focus-visible { outline: none; }
 html:not(.rk-keys) .pop-menu .nav-act:focus-visible:not(:hover) { background: transparent; }
+
+/* ---- visual polish pass (branch swarm-look): the same rules, drawn alike on every surface ----
+   (a) the collapsed Styles list of a narrow ribbon draws its arrow as the ribbon's other drop-downs
+   do, a 1 px chevron, not the system's heavy one; a forced-colours window keeps the system's
+   (a background image does not survive there). (b) Page setup: the labels of one grid share a
+   column, so the fields' left edges and widths line up. (c) Styles pane: the preview toggle has
+   its row, the two commands share the next one, drawn as buttons. (d) the status bar's language
+   is cut short with "...", as the rule above it means (an inline-flex box never draws one). */
+.rb-style { appearance: none; -webkit-appearance: none; padding: 0 24px 0 8px; background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%2352606D' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 4px center / 16px 16px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rb-style { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%238D9AA8' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } }
+:root[data-theme="dark"] .rb-style { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%238D9AA8' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+@media (forced-colors: active) { .rb-style { appearance: auto; -webkit-appearance: auto; padding: 0 4px; } }
+
+.pop-ps .ps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pop-ps .ps-grid > .ps-row > .ps-l { flex: 0 0 4.5em; }
+.pop-ps .ps-grid > .ps-row > .nf { flex: 1 1 0; min-width: 0; }
+.pop-ps .ps-grid .nf-v { flex: 1 1 0; min-width: 0; width: auto; }
+.pop-ps .ps-grid .nf-u { flex: none; }
+
+.stp-f { gap: 8px; padding: 8px 12px; }
+.stp-prev { flex: 1 0 100%; margin-right: 0; }
+.stp-f .btn { flex: 1 1 0; min-width: 0; justify-content: center; border-color: var(--field-line); }
+
+@media (min-width: 700px) and (max-width: 1279px) and (pointer: fine) {
+  #status #st-lang { display: block; box-sizing: border-box; height: auto; min-height: 24px; padding: 4px 0; line-height: 16px; white-space: nowrap; }
+}
+
+/* File's column: the Download row names itself on a line of its own, as the groups above it do, and
+   the three buttons share the next one (the name used to sit in the row and push LaTeX under it) */
+body.file-open #rp-file .rb-dl { padding: 8px 4px 12px; }
+body.file-open #rp-file .rb-dl > .rb-lab { flex: 1 0 100%; margin: 0 0 8px; font: 600 12px var(--font-ui); color: var(--mute); }
+
+/* Share: a label sits close to its field and a clear step from what is above it (it had the same
+   gap above and below, so the lead, the labels and the fields ran together), in the 12 px of the
+   other labels; the three ways out share their rows whole instead of leaving one alone */
+.pop-share .share-row { font-size: 12px; margin-top: 4px; }
+.pop-share .share-out .btn { flex: 1 1 auto; justify-content: center; }
