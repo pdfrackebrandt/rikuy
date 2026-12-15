@@ -205,3 +205,8 @@ Left over, low:
 - On touch screens 900 px and wider, the group names "Immersive" and "Page Movement" in View's
   single-button groups are cut short, as Comments, Accessibility and Language already were on main.
 - Insert's Pages group (rank 1) shows bare icons at 1366, which the rank order allows.
+
+Checked again on 2026-12-15 (local Chromium, touch at 900, 1024, 1180 and 1366 px): View's
+"Immersive" and "Page Movement" names are whole, and no ribbon text is clipped by its group on
+Home, Insert, Layout, References, Review or View. That leftover is closed. The Insert Pages
+icons at 1366 and the Home count dips are the rank order's, and stay.
