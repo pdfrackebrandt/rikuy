@@ -984,6 +984,12 @@ export function graphKit() {
     else { const d = Math.max(0, sig - 1 - Math.floor(Math.log10(a))); t = v.toFixed(Math.min(8, d)); if (t.includes('.')) t = t.replace(/0+$/, '').replace(/\.$/, ''); }
     return t === '-0' ? '0' : t.replace(/-/g, '−');
   }
+  // a slider's value as a reader reads it: at its step's precision, or in full where it is off
+  // the step's grid (a value typed in its field, 0.333 on a slider of step 0.01)
+  function fmtVal(v, step) {
+    const t = fmtStep(v, step);
+    return Math.abs(+t.replace(/−/g, '-') - v) > 1e-9 * Math.max(1, Math.abs(v)) ? fmt(v, 6) : t;
+  }
   // a slider's value at its step's precision
   function fmtStep(v, step) {
     const d = Math.max(0, Math.min(6, -Math.floor(Math.log10(step) + 1e-9)));
@@ -1306,7 +1312,7 @@ export function graphKit() {
     };
     // the sliders' values, in the line over the plot, right: the picture says what it shows, in
     // the PDF too
-    const all = s.sliders.map((q) => [q.name, fmtStep(q.name in vals ? vals[q.name] : q.value, q.step)]), sr = sliderRuns(all);
+    const all = s.sliders.map((q) => [q.name, fmtVal(q.name in vals ? vals[q.name] : q.value, q.step)]), sr = sliderRuns(all);
     const srW0 = all.length ? runsW(g, sr, 12, true) : 0;
     // (where they do not fit beside the y label, on a figure as narrow as a phone's, the values
     // take a row of their own under it and the legend's rows come after: the PDF's picture has no
@@ -1635,30 +1641,165 @@ export function graphKit() {
     const say = (t) => { msg.textContent = t; msg.hidden = !t; };
     try { s = normalize(JSON.parse(D.getElementById('rikuy-graph').textContent)); R = ranges(s); } catch (e) { say('This graph cannot be drawn: ' + e.message); post(); return; }
     Object.assign(vals, defaults(s));
+    // A slider's row, aligned with the others in one grid: its name, a button that opens the
+    // slider's range, step and start under the sliders; its track; and its value, a field to type
+    // an exact value in (Enter; the arrow keys step it, Shift ten steps). What the range editor
+    // sets is the graph's own: the page writes it to the graph's file, the PDF prints the start.
     const outs = [], list = D.createElement('div');
     list.className = 'rk-l';
     row.append(list);
+    const readNum = (x) => { const u = String(x).trim().replace(/−/g, '-').replace(/^\+/, ''); const v = Number(u); return u !== '' && Number.isFinite(v) && Math.abs(v) < 1e12 ? v : null; };
+    const plain = (v) => String(+v.toPrecision(12));
+    // (the values the reader moved away from their starts: a slider at its start follows a new one)
+    const liveVals = () => { const o = {}; for (const x of outs) if (vals[x.q.name] !== x.q.value) o[x.q.name] = vals[x.q.name]; return o; };
+    const say2 = (m) => { try { parent.postMessage(m, '*'); } catch (e) { /* no parent */ } };
+    // (the value column as wide as its widest number, so the tracks line up and stay long)
+    const widths = () => { let n = 3; for (const o of outs) for (const v of [o.q.min, o.q.max, vals[o.q.name]]) n = Math.max(n, fmtVal(v, o.q.step).length); list.style.setProperty('--rk-vw', (n + 1) + 'ch'); };
+    const fill = (o) => { const q = o.q; o.inp.style.setProperty('--p', (Math.max(0, Math.min(1, (vals[q.name] - q.min) / (q.max - q.min))) * 100).toFixed(2) + '%'); };
+    const setRange = (o) => { const q = o.q; o.inp.min = String(q.min); o.inp.max = String(q.max); o.inp.step = String(q.step); o.inp.title = 'From ' + fmtVal(q.min, q.step) + ' to ' + fmtVal(q.max, q.step) + ', step ' + plain(q.step); };
+    const setVal = (o, v, live) => { vals[o.q.name] = v; o.inp.value = String(v); o.val.value = fmtVal(v, o.q.step); fill(o); if (live) soon(); };
     s.sliders.forEach((q, k) => {
       const r = D.createElement('div'); r.className = 'rk-r';
       // (the name as the page sets it: x₁ with its 1 below)
-      const lab = D.createElement('label'); lab.htmlFor = 'rk-' + k;
+      const lab = D.createElement('button'); lab.type = 'button'; lab.className = 'rk-n'; lab.id = 'rk-n' + k;
       const nm = /^([^_^]+)(?:_([^^]+))?(?:\^(.))?$/.exec(q.name) || [q.name, q.name];
       lab.append(nm[3] === '-' ? nm[1] + '\u0304' : nm[1]);
       if (nm[2]) { const sub = D.createElement('sub'); sub.textContent = nm[2]; lab.append(sub); }
       if (nm[3] && nm[3] !== '-') { const sup = D.createElement('sup'); sup.textContent = nm[3] === '*' ? '∗' : nm[3]; lab.append(sup); }
+      lab.title = q.name + ': its range, step and start';
+      lab.setAttribute('aria-label', q.name + ': range, step and start');
+      lab.setAttribute('aria-expanded', 'false'); lab.setAttribute('aria-controls', 'rk-x');
       const inp = D.createElement('input'); inp.type = 'range'; inp.id = 'rk-' + k;
-      inp.min = String(q.min); inp.max = String(q.max); inp.step = String(q.step); inp.value = String(q.value);
-      const out = D.createElement('output'); out.htmlFor = inp.id; out.textContent = fmtStep(q.value, q.step);
-      inp.addEventListener('input', () => { vals[q.name] = +inp.value; out.textContent = fmtStep(+inp.value, q.step); soon(); });
-      r.append(lab, inp, out);
+      inp.setAttribute('aria-label', q.name);
+      const val = D.createElement('input'); val.type = 'text'; val.className = 'rk-v'; val.id = 'rk-v' + k;
+      val.inputMode = 'decimal'; val.spellcheck = false; val.autocomplete = 'off';
+      val.setAttribute('aria-label', q.name + ' value'); val.title = 'Type a value, then Enter; ↑ and ↓ step it';
+      const o = { q, k, inp, val, lab, q0: { ...q } };
+      setRange(o); setVal(o, q.value, false);
+      inp.addEventListener('input', () => setVal(o, +inp.value, true));
+      // a typed value: any number; past the track's end, the track reaches it (until Reset)
+      const take = () => {
+        const v = readNum(val.value);
+        if (v == null) { val.value = fmtVal(vals[q.name], q.step); return; }
+        if (v < q.min || v > q.max) { q.min = Math.min(q.min, v); q.max = Math.max(q.max, v); setRange(o); }
+        setVal(o, v, true); widths();
+      };
+      val.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); take(); val.select(); return; }
+        if (e.key === 'Escape') { val.value = fmtVal(vals[q.name], q.step); val.select(); return; }
+        const d = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        const cur = readNum(val.value), base0 = cur == null ? vals[q.name] : cur;
+        const n = Math.round((base0 - q.min) / q.step) + d * (e.shiftKey ? 10 : 1);
+        setVal(o, Math.max(q.min, Math.min(q.max, +(q.min + n * q.step).toPrecision(12))), true);
+        val.select();
+      });
+      val.addEventListener('change', take);
+      val.addEventListener('focus', () => val.select());
+      lab.addEventListener('click', () => (ed.o === o ? closeEd(false) : openEd(o)));
+      r.append(lab, inp, val);
       list.append(r);
-      outs.push([inp, out, q]);
+      outs.push(o);
     });
+    // The range editor: one, under the sliders, for the slider whose name was pressed. Enter or
+    // Save applies it here and sends it to the page, which writes it to the graph's file (one
+    // step Ctrl+Z takes back); Escape or Cancel closes it as it was.
+    const ed = { o: null, el: D.createElement('div'), f: {}, err: D.createElement('p'), nm: D.createElement('span') };
+    ed.el.className = 'rk-x'; ed.el.id = 'rk-x'; ed.el.hidden = true; ed.el.setAttribute('role', 'group');
+    ed.nm.className = 'rk-xn';
+    const head = D.createElement('div'); head.className = 'rk-xh'; head.append(ed.nm, 'range, step and start');
+    ed.err.className = 'rk-xe'; ed.err.setAttribute('role', 'alert');
+    ed.el.append(head);
+    for (const [key, word] of [['min', 'from'], ['max', 'to'], ['step', 'step'], ['value', 'start']]) {
+      const l = D.createElement('label'), i = D.createElement('input');
+      i.type = 'text'; i.inputMode = 'decimal'; i.spellcheck = false; i.autocomplete = 'off'; i.id = 'rk-' + key;
+      i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveEd(); } else if (e.key === 'Escape') { e.preventDefault(); closeEd(true); } });
+      i.addEventListener('focus', () => i.select());
+      l.append(word, i);
+      ed.el.append(l);
+      ed.f[key] = i;
+    }
+    const sv = D.createElement('button'); sv.type = 'button'; sv.className = 'rk-b'; sv.id = 'rk-save'; sv.textContent = 'Save';
+    sv.title = 'Apply (Enter). In Rikuy it is saved in the graph\'s file and the PDF prints the start; Ctrl+Z takes it back';
+    const cn = D.createElement('button'); cn.type = 'button'; cn.className = 'rk-b'; cn.id = 'rk-cancel'; cn.textContent = 'Cancel'; cn.title = 'Close, nothing changed (Escape)';
+    sv.addEventListener('click', () => saveEd());
+    cn.addEventListener('click', () => closeEd(true));
+    sv.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeEd(true); });
+    cn.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeEd(true); });
+    const bs = D.createElement('div'); bs.className = 'rk-xb'; bs.append(sv, cn);
+    ed.el.append(ed.err, bs);
+    function openEd(o) {
+      if (ed.o) ed.o.lab.setAttribute('aria-expanded', 'false');
+      ed.o = o;
+      const q = o.q;
+      ed.nm.textContent = ''; ed.nm.append(...[...o.lab.childNodes].map((n) => n.cloneNode(true)));
+      ed.el.setAttribute('aria-label', q.name + ': range, step and start');
+      ed.f.min.value = plain(q.min); ed.f.max.value = plain(q.max); ed.f.step.value = plain(q.step); ed.f.value.value = plain(q.value);
+      for (const k in ed.f) { ed.f[k].removeAttribute('aria-invalid'); ed.f[k].setAttribute('aria-label', q.name + ' ' + { min: 'from', max: 'to', step: 'step', value: 'start' }[k]); }
+      ed.err.textContent = '';
+      ed.el.hidden = false; o.lab.setAttribute('aria-expanded', 'true');
+      ed.f.min.focus();
+      post();
+    }
+    function closeEd(back) {
+      const o = ed.o;
+      if (!o) return;
+      ed.o = null; ed.el.hidden = true; o.lab.setAttribute('aria-expanded', 'false');
+      if (back) o.lab.focus();
+      post();
+    }
+    function saveEd() {
+      const o = ed.o;
+      if (!o) return;
+      const q = o.q, r = {};
+      let bad = null, why = '';
+      for (const k in ed.f) { ed.f[k].removeAttribute('aria-invalid'); r[k] = readNum(ed.f[k].value); if (r[k] == null && !bad) { bad = k; why = 'Type a number.'; } }
+      if (!bad && !(r.max > r.min)) { bad = 'max'; why = '“to” must be more than “from”.'; }
+      if (!bad && !(r.step > 0 && r.step <= r.max - r.min)) { bad = 'step'; why = 'The step must be more than 0 and at most to − from.'; }
+      if (!bad && (r.value < r.min || r.value > r.max)) { bad = 'value'; why = 'The start must be from “from” to “to”.'; }
+      let t = null;
+      if (!bad) {
+        // (the graph's own rules: a distribution's parameter keeps the range it is defined on)
+        try { t = normalize({ ...s, sliders: s.sliders.map((y) => (y === q ? { name: q.name, min: r.min, max: r.max, step: r.step, value: r.value } : y)) }).sliders.find((y) => y.name === q.name); } catch (e) { t = null; }
+        if (!t) { bad = 'min'; why = 'This graph cannot take that range.'; }
+      }
+      if (bad) { ed.f[bad].setAttribute('aria-invalid', 'true'); ed.err.textContent = why; ed.f[bad].focus(); post(); return; }
+      Object.assign(q, t); o.q0 = { ...t };
+      R = ranges(s); base = null;
+      setRange(o); setVal(o, t.value, true); widths();
+      closeEd(true);
+      say2({ rikuy: 'slider', name: q.name, min: t.min, max: t.max, step: t.step, value: t.value, vals: liveVals(), focus: o.lab.id });
+    }
     if (s.sliders.length) {
-      // back to the values the PDF's picture shows
-      const b = D.createElement('button'); b.type = 'button'; b.id = 'rk-reset'; b.textContent = 'Reset'; b.title = 'Back to the values the PDF shows';
-      b.addEventListener('click', () => { for (const [inp, out, q] of outs) { inp.value = String(q.value); out.textContent = fmtStep(q.value, q.step); vals[q.name] = q.value; } delete vals.__start; redraw(true); });
+      row.append(ed.el);
+      widths();
+      // back to the values the PDF's picture shows (and a track a typed value widened, back)
+      const b = D.createElement('button'); b.type = 'button'; b.id = 'rk-reset'; b.className = 'rk-b'; b.textContent = 'Reset'; b.title = 'Back to the values the PDF shows';
+      b.addEventListener('click', () => { for (const o of outs) { Object.assign(o.q, o.q0); setRange(o); setVal(o, o.q.value, false); } widths(); delete vals.__start; redraw(true); });
       row.append(b);
+      // Ctrl+Z and Ctrl+Y (Ctrl+Shift+Z) outside a text field: the page's undo and redo, as on the
+      // page (a range saved here comes back off with one Ctrl+Z)
+      D.addEventListener('keydown', (e) => {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+        const key = e.key.toLowerCase();
+        if ((key !== 'z' && key !== 'y') || (e.target && e.target.type === 'text')) return;
+        e.preventDefault();
+        say2({ rikuy: key === 'y' || e.shiftKey ? 'redo' : 'undo', vals: liveVals(), focus: (e.target && e.target.id) || '' });
+      });
+      // the page drew this frame again after a save or an undo here: the values the reader had
+      // moved to, and the focus where it was
+      addEventListener('message', (e) => {
+        const d = e.data;
+        if (e.source !== parent || parent === self || !d || typeof d !== 'object' || d.rikuy !== 'restore') return;
+        if (d.vals && typeof d.vals === 'object') for (const o of outs) { const v = d.vals[o.q.name]; if (typeof v === 'number' && Number.isFinite(v)) setVal(o, Math.max(o.q.min, Math.min(o.q.max, v)), false); }
+        widths(); redraw(true);
+        const el = typeof d.focus === 'string' && /^rk-(n|v)?\d{1,2}$|^rk-reset$/.test(d.focus) ? D.getElementById(d.focus) : null;
+        // (a frame the page has only just shown takes no focus at once: tried again a while, as
+        // long as the frame still has the page's focus)
+        const go = (n) => { if (!el || !D.hasFocus() || D.activeElement === el) return; el.focus(); if (D.activeElement !== el && n > 0) setTimeout(() => go(n - 1), 50); };
+        go(20);
+      });
     }
     cv.setAttribute('aria-label', s.title || 'Interactive graph');
     // the curves at the starting values, once: drawn faint while a slider is away from its start
@@ -1707,6 +1848,12 @@ export function graphKit() {
       // plot's is too little for a slider and its value)
       const m = W <= 240 ? '' : '2px ' + Math.round(W - geo.L - geo.pw) + 'px 0 ' + Math.round(geo.L) + 'px';
       if (row.style.margin !== m) row.style.margin = m;
+      // two sliders a line where two fit, the second's name set off from the first's value; on a
+      // touch screen each row 44 px high on the screen at the page's zoom (disp), and no more
+      const two = outs.length > 1 && list.clientWidth >= 440;
+      if (list.classList.contains('rk-2') !== two) { list.classList.toggle('rk-2', two); outs.forEach((o) => o.lab.classList.toggle('rk-c2', two && o.k % 2 === 1)); }
+      const tgt = Math.max(24, Math.ceil(44 / (disp || 1))) + 'px';
+      if (D.documentElement.style.getPropertyValue('--rk-t') !== tgt) D.documentElement.style.setProperty('--rk-t', tgt);
       // (the time each frame took, for test/graphs.py's budget: 16 ms on a phone while a slider
       // moves; the full drawing once it rests)
       const T = self.rkTimes || (self.rkTimes = []), Tf = self.rkFast || (self.rkFast = []);
@@ -1780,7 +1927,7 @@ export function graphKit() {
     redraw(true);
   }
 
-  return { parse, parseEq, names, compile, normalize, formulas, unknownNames, defaults, compute, ranges, paint, mount, region, fmt, fmtStep, FAM, FITS, KINDS, NAME, sizeName, niceStep, tw, GREEK, GREEK_VALUES: new Set(Object.values(GREEK)), own, seriesRuns, labelRuns };
+  return { parse, parseEq, names, compile, normalize, formulas, unknownNames, defaults, compute, ranges, paint, mount, region, fmt, fmtStep, fmtVal, FAM, FITS, KINDS, NAME, sizeName, niceStep, tw, GREEK, GREEK_VALUES: new Set(Object.values(GREEK)), own, seriesRuns, labelRuns };
 }
 
 // ---- the editor's side: the widget's file, read back, and the PDF's picture -------------------
@@ -1930,28 +2077,57 @@ const STYLE = [
   'canvas { display: block; width: 100%; touch-action: pan-y; }',
   '#rk-s { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; align-items: center; margin: 2px 14px 0 40px; }',
   '#rk-s:empty { display: none; }',
-  '.rk-l { display: flex; flex-wrap: wrap; gap: 0 24px; min-width: 0; }',
-  '.rk-r { display: flex; align-items: center; gap: 10px; flex: 1 1 230px; min-width: 0; min-height: 22px; }',
-  '.rk-r label { font: italic 15px "KaTeX_Math", "Latin Modern Math", "CMU Serif", "Times New Roman", serif; min-width: 1.2em; text-align: right; }',
-  '.rk-r label sub { font: 10.5px "KaTeX_Main", "CMU Serif", serif; }',
-  'input[type=range] { flex: 1; min-width: 60px; margin: 0; accent-color: #2a78d6; }',
-  'output { min-width: 3em; font-variant-numeric: tabular-nums; color: #52514e; }',
-  // (Reset, quiet: a word in the paper's blue, a line under it where the pointer is)
-  'button { font: inherit; font-size: 13px; color: #1f5fae; background: none; border: 0; border-radius: 3px; padding: 2px 4px; cursor: pointer; }',
-  'button:hover { text-decoration: underline; }',
-  'button:focus-visible { outline: 2px solid #2a78d6; outline-offset: 1px; }',
+  // (the controls in the paper's ink, never a curve's colour: a blue slider read as the blue
+  // curve's; the focus ring in Rikuy's own blue, its --rk-color-brand, src/tokens.css)
+  ':root { --rk-ink: #3d3c39; --rk-ink2: #52514e; --rk-rail: #d5d3ce; --rk-paper: #ffffff; --rk-focus: #2b74b0; --rk-link: #1f5fae; --rk-bad: #b3261e; }',
+  '.rk-l { display: grid; grid-template-columns: auto minmax(60px, 1fr) var(--rk-vw, 4ch); gap: 2px 8px; align-items: center; min-width: 0; }',
+  '.rk-l.rk-2 { grid-template-columns: auto minmax(60px, 1fr) var(--rk-vw, 4ch) auto minmax(60px, 1fr) var(--rk-vw, 4ch); }',
+  '.rk-r { display: contents; }',
+  '.rk-n { font: italic 15px "KaTeX_Math", "Latin Modern Math", "CMU Serif", "Times New Roman", serif; color: inherit; background: none; border: 0; border-radius: 3px; padding: 0 2px; margin: 0; min-width: 1.2em; min-height: 22px; text-align: right; cursor: pointer; justify-self: end; }',
+  '.rk-n.rk-c2 { margin-left: 16px; }',
+  '.rk-n:hover { text-decoration: underline dotted; text-underline-offset: 3px; }',
+  '.rk-n[aria-expanded=true] { text-decoration: underline; text-underline-offset: 3px; }',
+  '.rk-n sub, .rk-xn sub { font: 10.5px "KaTeX_Main", "CMU Serif", serif; }',
+  'input[type=range] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 60px; height: 22px; margin: 0; padding: 0; background: transparent; cursor: pointer; --p: 50%; }',
+  'input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(to right, var(--rk-ink) var(--p), var(--rk-rail) var(--p)); }',
+  'input[type=range]::-moz-range-track { height: 3px; border-radius: 2px; background: var(--rk-rail); }',
+  'input[type=range]::-moz-range-progress { height: 3px; border-radius: 2px; background: var(--rk-ink); }',
+  'input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; box-sizing: border-box; width: 13px; height: 13px; margin-top: -5px; border-radius: 50%; background: var(--rk-ink); border: 0; box-shadow: 0 0 0 2px var(--rk-paper); }',
+  'input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 13px; height: 13px; border-radius: 50%; background: var(--rk-ink); border: 0; box-shadow: 0 0 0 2px var(--rk-paper); }',
+  'input[type=range]:focus { outline: none; }',
+  'input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--rk-paper), 0 0 0 4px var(--rk-focus); }',
+  'input[type=range]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--rk-paper), 0 0 0 4px var(--rk-focus); }',
+  '.rk-v { box-sizing: border-box; width: 100%; min-height: 22px; margin: 0; padding: 0 2px; font: inherit; font-variant-numeric: tabular-nums; color: var(--rk-ink2); background: transparent; border: 1px solid transparent; border-radius: 3px; }',
+  '.rk-v:hover { border-color: var(--rk-rail); }',
+  '.rk-v:focus { outline: none; border-color: var(--rk-focus); color: inherit; }',
+  '.rk-x { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); align-items: center; gap: 4px 16px; padding: 6px 0 2px; font-size: 13px; }',
+  '.rk-x[hidden] { display: none; }',
+  '.rk-xh { grid-column: 1 / -1; color: var(--rk-ink2); }',
+  '.rk-xn { font: italic 15px "KaTeX_Math", "Latin Modern Math", "CMU Serif", "Times New Roman", serif; color: var(--rk-ink); margin-right: 6px; }',
+  '.rk-xb { grid-column: 1 / -1; display: flex; gap: 4px 12px; margin-left: -4px; }',
+  '.rk-x label { display: grid; grid-template-columns: 2.6em minmax(0, 9ch); align-items: center; gap: 6px; color: var(--rk-ink2); }',
+  '#rk-reset { grid-row: 1; grid-column: 2; }',
+  '.rk-x input { box-sizing: border-box; width: 100%; min-height: 22px; margin: 0; padding: 0 3px; font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; color: inherit; background: transparent; border: 1px solid var(--rk-rail); border-radius: 3px; }',
+  '.rk-x input:focus { outline: none; border-color: var(--rk-focus); box-shadow: 0 0 0 1px var(--rk-focus); }',
+  '.rk-x input[aria-invalid=true] { border-color: var(--rk-bad); }',
+  '.rk-xe { grid-column: 1 / -1; margin: 0; color: var(--rk-bad); font-size: 12px; }',
+  '.rk-xe:empty { display: none; }',
+  // (Reset, Save, Cancel, quiet: a word in the paper's blue, a line under it where the pointer is)
+  '.rk-b { font: inherit; font-size: 13px; color: var(--rk-link); background: none; border: 0; border-radius: 3px; padding: 2px 4px; cursor: pointer; }',
+  '.rk-b:hover { text-decoration: underline; }',
+  'button:focus-visible { outline: 2px solid var(--rk-focus); outline-offset: 1px; }',
   '#rk-e { margin: 4px 40px; color: #b3261e; font: 12px system-ui, sans-serif; }',
   // (the dark paper's colour, as theme() has it: a dark frame on a page that is not dark gets the
   // browser's own near black behind it, a black box round the figure on the dark page)
   '.rk-dk { color-scheme: dark; background: #1e2227; }',
   '.rk-dk body { color: #e4e7eb; }',
-  '.rk-dk output { color: #a9b2bc; }',
-  '.rk-dk button { color: #8cc4f2; }',
+  '.rk-dk { --rk-ink: #c5ccd4; --rk-ink2: #a9b2bc; --rk-rail: #47505a; --rk-paper: #1e2227; --rk-focus: #6aaee3; --rk-link: #8cc4f2; --rk-bad: #f2b8b5; }',
   // (a figure as narrow as a phone's, 150 px: the sliders take the whole width and Reset goes
   // under them, where beside them it stood between two rows and pushed their values past the edge)
-  '@media (max-width: 240px) { #rk-s { grid-template-columns: minmax(0, 1fr); margin: 2px 4px 0; } #rk-reset { justify-self: end; } .rk-r { gap: 6px; } }',
-  // (the page shows a widget at its zoom, about 0.75 on a phone: 58 px here are 44 on the screen)
-  '@media (pointer: coarse) { .rk-r { min-height: 58px; } input[type=range] { height: 58px; } button { min-height: 58px; min-width: 58px; font-size: 15px; } }',
+  '@media (max-width: 240px) { #rk-s { grid-template-columns: minmax(0, 1fr); margin: 2px 4px 0; } #rk-reset { grid-row: auto; grid-column: auto; justify-self: end; } .rk-l { column-gap: 6px; } }',
+  // (a touch screen: each control 44 px high on the screen, --rk-t, at the zoom the page shows the
+  // frame at (mount's redraw); the rows touch, no gap between them, and the thumb is a finger's)
+  '@media (pointer: coarse) { .rk-l { row-gap: 0; } .rk-n, .rk-v, .rk-b, .rk-x input, input[type=range] { min-height: var(--rk-t, 44px); } input[type=range] { height: var(--rk-t, 44px); } .rk-b { min-width: var(--rk-t, 44px); font-size: 15px; } input[type=range]::-webkit-slider-thumb { width: 21px; height: 21px; margin-top: -9px; } input[type=range]::-moz-range-thumb { width: 21px; height: 21px; } }',
   ''
 ].join('\n');
 
@@ -1995,6 +2171,22 @@ export function graphWhole(json) {
 }
 
 // whether two descriptions draw the same graph
+// A graph with one slider's range, step and start changed, as its frame's range editor sends them
+// (src/cmd/insert.js graphSlider), or null: no such slider, or numbers its rules refuse. What the
+// graph's rules then make of them (a distribution's parameter kept where it is defined) holds.
+export function withSlider(spec, d) {
+  if (!spec || !d || typeof d !== 'object' || typeof d.name !== 'string') return null;
+  const s = K.normalize(spec), q = s.sliders.find((x) => x.name === d.name);
+  if (!q) return null;
+  const r = {};
+  for (const k of ['min', 'max', 'step', 'value']) {
+    const v = d[k];
+    if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) >= 1e12) return null;
+    r[k] = +v.toPrecision(12);
+  }
+  if (!(r.max > r.min) || !(r.step > 0) || r.step > r.max - r.min || r.value < r.min || r.value > r.max) return null;
+  return K.normalize({ ...s, sliders: s.sliders.map((x) => (x === q ? { name: q.name, ...r } : x)) });
+}
 export const sameGraph = (a, b) => JSON.stringify(K.normalize(a)) === JSON.stringify(K.normalize(b));
 
 // The templates of the gallery: a good first graph of each kind

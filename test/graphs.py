@@ -440,9 +440,12 @@ def keyboard(page):
     page.keyboard.press('End'); settle(page, 80); b = val()
     check('keyboard: Home and End to its ends', a == lo and b == hi, (a, b, lo, hi))
     page.keyboard.press('Tab'); settle(page, 80)
-    check('keyboard: Tab goes on to the next slider', fr.evaluate('document.activeElement.id') == 'rk-1')
+    check('keyboard: Tab goes on to the slider\'s value field', fr.evaluate('document.activeElement.id') == 'rk-v0', fr.evaluate('document.activeElement.id'))
+    page.keyboard.press('Tab'); page.keyboard.press('Tab'); settle(page, 80)
+    check('keyboard: then the next slider\'s name and the slider', fr.evaluate('document.activeElement.id') == 'rk-1', fr.evaluate('document.activeElement.id'))
     # the start point: Shift+Tab back to the graph, the arrow keys move it, the path follows
-    page.keyboard.press('Shift+Tab'); page.keyboard.press('Shift+Tab'); settle(page, 80)
+    for _ in range(5): page.keyboard.press('Shift+Tab')
+    settle(page, 80)
     check('keyboard: the phase portrait itself takes the focus by Tab', fr.evaluate('document.activeElement.id') == 'rk-c', fr.evaluate('document.activeElement.id'))
     t0 = fr.evaluate('self.rkTimes.length')
     page.keyboard.press('ArrowRight'); page.keyboard.press('Shift+ArrowUp'); settle(page, 300)
@@ -696,7 +699,7 @@ def narrow(p):
         page.wait_for_function('document.querySelectorAll("#wlayer iframe.rk-widget").length === 1', timeout=15000)
         fr = running(page, 1500)
         r = fr.evaluate("""() => { const W = document.documentElement.clientWidth, rows = [...document.querySelectorAll('.rk-r')].map((e) => e.getBoundingClientRect()),
-          outs = [...document.querySelectorAll('.rk-r output')].map((e) => e.getBoundingClientRect().right), b = document.getElementById('rk-reset').getBoundingClientRect();
+          outs = [...document.querySelectorAll('.rk-r .rk-v')].map((e) => e.getBoundingClientRect().right), b = document.getElementById('rk-reset').getBoundingClientRect();
           return { W, last: Math.max(...rows.map((x) => x.bottom)), reset: [b.left, b.top, b.right], outs }; }""")
         check('narrow %d: the sliders\' values stay inside the frame (%d px wide)' % (w, r['W']), max(r['outs']) <= r['W'] + 0.5, r)
         # (Mobile View gives the figure the screen's width: Reset sits beside the sliders as on a desktop, right of their values, or under them in a frame of 150 px)
@@ -746,9 +749,98 @@ def shots(p):
             browser.close()
 
 
+def press_el(page, fr, sel, k=0):
+    """A person's click on element sel in the k-th graph's frame: the mouse comes in over the
+    frame's edge first, as press_slider's (the page lets a frame keep the focus after such a press)."""
+    el = page.query_selector_all('#wlayer iframe.rk-widget')[k]
+    el.scroll_into_view_if_needed()
+    fb = el.bounding_box()
+    r = fr.eval_on_selector(sel, 'e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }')
+    s = fb['width'] / fr.evaluate('document.documentElement.clientWidth')
+    x, y = fb['x'] + (r[0] + r[2] / 2) * s, fb['y'] + (r[1] + r[3] / 2) * s
+    page.wait_for_timeout(350)
+    page.mouse.move(fb['x'] - 20, y); page.mouse.move(x, y, steps=8)
+    page.mouse.down(); page.mouse.up()
+    settle(page, 150)
+
+
+def graph_json(page, path='graphs/saving.html'):
+    return page.evaluate('''(p) => { const t = window.rikuy.files.get(p) || ''; const a = t.indexOf('id="rikuy-graph">'); const b = t.indexOf('</' + 'script>', a);
+      try { return JSON.parse(t.slice(t.indexOf('>', a) + 1, b)); } catch (e) { return null; } }''', path)
+
+
+def new_frame(page, fn, ms=4000):
+    """The opening graph's frame once fn holds in it: the page makes a new frame for a changed file,
+    and the old one goes; its Frame (the last one seen, for the checks to report)."""
+    fr = None
+    for _ in range(ms // 100):
+        fr = frame_of(page)
+        try:
+            if fr is not None and fr.evaluate(fn):
+                return fr
+        except Exception:
+            pass
+        page.wait_for_timeout(100)
+    return fr
+
+
+def ranges(page):
+    """A power user's sliders on the opening graph: an exact value typed in a slider's value field
+    (past the track's end the track reaches it, Reset brings both back, nothing written); its
+    name opens its range, step and start, which Enter saves in the graph's file and its PDF
+    picture as one step, the frame drawn again with the focus where it was, and Ctrl+Z in the frame
+    takes it back; a range the graph cannot take is said and not saved; Escape closes."""
+    fr = running(page, 1500)
+    g0 = graph_json(page)
+    q0 = g0['sliders'][0]
+    check('ranges: the opening graph has its alpha slider from 0.1 to 0.9', q0['name'] == 'α' and q0['min'] == 0.1 and q0['max'] == 0.9, q0)
+    # the value: typed
+    press_el(page, fr, '#rk-v0')
+    check('ranges: the value is a field that takes the focus by a click', fr.evaluate('document.activeElement.id') == 'rk-v0', fr.evaluate('document.activeElement.id'))
+    page.keyboard.type('0.42'); page.keyboard.press('Enter'); settle(page, 100)
+    check('ranges: a typed value moves the slider there', fr.eval_on_selector('#rk-0', 'e => e.value') == '0.42' and fr.eval_on_selector('#rk-v0', 'e => e.value') == '0.42')
+    page.keyboard.press('ArrowUp'); settle(page, 60)
+    check('ranges: the arrow keys step the value from its field', fr.eval_on_selector('#rk-v0', 'e => e.value') == '0.43', fr.eval_on_selector('#rk-v0', 'e => e.value'))
+    page.keyboard.type('1.2'); page.keyboard.press('Enter'); settle(page, 100)
+    check('ranges: a value past the end widens the track to it', fr.eval_on_selector('#rk-0', 'e => [e.max, e.value].join()') == '1.2,1.2', fr.eval_on_selector('#rk-0', 'e => [e.max, e.value].join()'))
+    page.keyboard.type('0.333'); page.keyboard.press('Enter'); settle(page, 100)
+    check('ranges: a value off the step is shown as typed', fr.eval_on_selector('#rk-v0', 'e => e.value') == '0.333', fr.eval_on_selector('#rk-v0', 'e => e.value'))
+    press_el(page, fr, '#rk-reset')
+    check('ranges: Reset brings back the value and the track', fr.eval_on_selector('#rk-0', 'e => [e.min, e.max, e.value].join()') == '0.1,0.9,0.33' and fr.eval_on_selector('#rk-v0', 'e => e.value') == '0.33')
+    check('ranges: a typed value writes nothing', graph_json(page) == g0)
+    # the range: the name opens it
+    press_el(page, fr, '#rk-n0')
+    st = fr.evaluate('''() => [document.getElementById('rk-x').hidden, document.activeElement.id, ...['min', 'max', 'step', 'value'].map((k) => document.getElementById('rk-' + k).value), document.getElementById('rk-n0').getAttribute('aria-expanded')]''')
+    check('ranges: the name opens its range, step and start, the focus in from', st == [False, 'rk-min', '0.1', '0.9', '0.01', '0.33', 'true'], st)
+    page.keyboard.press('Escape'); settle(page, 60)
+    check('ranges: Escape closes it, the focus back on the name', fr.evaluate('[document.getElementById("rk-x").hidden, document.activeElement.id]') == [True, 'rk-n0'])
+    page.keyboard.press('Enter'); settle(page, 60)
+    page.keyboard.type('0.9'); page.keyboard.press('Tab'); page.keyboard.type('0.1'); page.keyboard.press('Enter'); settle(page, 200)
+    bad = fr.evaluate('() => [document.getElementById("rk-x").hidden, document.getElementById("rk-max").getAttribute("aria-invalid"), document.querySelector(".rk-xe").textContent]')
+    check('ranges: "to" under "from" is said and not saved', bad[0] is False and bad[1] == 'true' and 'more than' in bad[2] and graph_json(page) == g0, bad)
+    fr.evaluate('() => { const f = (k, v) => { document.getElementById("rk-" + k).value = v; }; f("min", "0.2"); f("max", "0.6"); f("step", "0.05"); f("value", "0.3"); document.getElementById("rk-value").focus(); }')
+    settle(page, 50)
+    page.keyboard.press('Enter')
+    until(page, '''() => { const t = window.rikuy.files.get("graphs/saving.html") || ""; const a = t.indexOf('id="rikuy-graph">'); let g = null; try { g = JSON.parse(t.slice(t.indexOf('>', a) + 1, t.indexOf('</' + 'script>', a))); } catch (e) {} const st = g && g.sliders[0].step; return st === 0.05; }''', timeout=5000)
+    g1 = graph_json(page)
+    check('ranges: Enter saves the range, step and start in the graph\'s file', g1['sliders'][0] == {'name': 'α', 'min': 0.2, 'max': 0.6, 'step': 0.05, 'value': 0.3} and g1['sliders'][1] == g0['sliders'][1], g1['sliders'])
+    fr = new_frame(page, '''() => { const e = document.getElementById('rk-0'); return !!e && e.min === '0.2' && document.activeElement && document.activeElement.id === 'rk-n0'; }''')
+    check('ranges: the graph drawn again with the new range', fr.eval_on_selector('#rk-0', 'e => [e.min, e.max, e.step, e.value].join()') == '0.2,0.6,0.05,0.3', fr.eval_on_selector('#rk-0', 'e => [e.min, e.max, e.step, e.value].join()'))
+    check('ranges: the focus back on the slider\'s name in the new frame', page.evaluate('document.activeElement && document.activeElement.tagName') == 'IFRAME' and fr.evaluate('document.activeElement.id') == 'rk-n0', (page.evaluate('document.activeElement && document.activeElement.tagName'), fr.evaluate('document.activeElement.id')))
+    until(page, '() => !window.rikuy.grBusy', timeout=5000)
+    pgf = asset_text(page, 'graphs/saving.pgf') or ''
+    check('ranges: the PDF\'s picture prints the new start', '= 0.3$' in pgf, re.findall(r'alpha = [^$]*', pgf)[:2])
+    page.keyboard.press('Control+z')
+    until(page, '''() => { const t = window.rikuy.files.get("graphs/saving.html") || ""; const a = t.indexOf('id="rikuy-graph">'); let g = null; try { g = JSON.parse(t.slice(t.indexOf('>', a) + 1, t.indexOf('</' + 'script>', a))); } catch (e) {} const st = g && g.sliders[0].step; return st === 0.01; }''', timeout=5000)
+    check('ranges: Ctrl+Z in the frame takes the saved range back, one step', graph_json(page) == g0)
+    fr = new_frame(page, '''() => { const e = document.getElementById('rk-0'); return !!e && e.min === '0.1'; }''')
+    got = fr.eval_on_selector('#rk-0', 'e => [e.min, e.max, e.value].join()')
+    check('ranges: and the graph is drawn with it', got == '0.1,0.9,0.33', got)
+
+
 def run():
     with sync_playwright() as p:
-        fns = [graph_this, dialog, hand_edits, upgrade, keyboard, compiles]
+        fns = [graph_this, dialog, hand_edits, upgrade, keyboard, ranges, compiles]
         want = sys.argv[1:]
         for fn in (opening, aligned):
             if not want or fn.__name__ in want:

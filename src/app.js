@@ -601,6 +601,8 @@ class App {
       // an interactive graph's Edit graph button and its menu (src/cmd/insert.js)
       decorate: (F) => this.graphDecorate && this.graphDecorate(F),
       menu: (F, x, y) => this.graphMenu && this.graphMenu(F, x, y),
+      slider: (F, d) => this.graphSlider && this.graphSlider(F, d),
+      undo: (F, d) => this.graphUndo && this.graphUndo(F, d),
       // (once a session: a live figure's frame did not load)
       stalled: () => {
         if (this.widgetStallNoted) return;
