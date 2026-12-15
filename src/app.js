@@ -5299,11 +5299,7 @@ removeGhost(drop) {
     // inherits this one's way back, in the same task only)
     if (silent && P.el.getAttribute('role') === 'dialog' && P.el.contains(document.activeElement)) {
       this.popHandoff = { back: P.back, opener: P.opener };
-      // (and where none took it on, a dialog whose OK changed nothing, or whose command does not
-      // place the caret: Page Setup, Footnote and Endnote, Page Borders left the keys on the body
-      // after OK or Enter, and what was typed next went nowhere)
-      const B = P.back;
-      queueMicrotask(() => { this.popHandoff = null; this.keysBack(B); });
+      queueMicrotask(() => { this.popHandoff = null; });
     }
     P.el.remove();
     this.closeGroup();

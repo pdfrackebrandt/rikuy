@@ -43,7 +43,7 @@ function buttons(app, p, ok, okName = 'OK', more = []) {
   const cancel = mk('button', 'btn ghost sm', 'Cancel'); cancel.type = 'button';
   cancel.addEventListener('click', () => app.closePop());
   const b = mk('button', 'btn sm', okName); b.type = 'button';
-  b.addEventListener('click', () => { const run = ok(); if (run === false) return; app.closePop(true); if (typeof run === 'function') run(); });
+  b.addEventListener('click', () => { const run = ok(); if (run === false) return; const back = app.pop && app.pop.back; app.closePop(true); app.keysBack(back); if (typeof run === 'function') run(); });
   r.append(...more, mk('span', 'grow'), cancel, b);
   p.append(r);
   p.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input:not([type=checkbox]):not([type=radio]), select')) { e.preventDefault(); b.click(); } });
