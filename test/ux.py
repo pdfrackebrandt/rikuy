@@ -1842,6 +1842,21 @@ def phone_status(page, w):
         check(f'{k} are 44 px tall under a finger ({w})', it['h'] >= 44 and it['w'] >= 44, g)
     check(f'the views and Mobile View are whole in sight, 44 px ({w})', g['items']['views']['r'] <= g['items']['mobile']['l'] and g['items']['mobile']['r'] <= g['S'][1] and g['items']['mobile']['h'] >= 44 and g['items']['mobile']['w'] >= 44, g)
     check(f'the live graph is as wide as the lines of Mobile View ({w})', g['live'] >= g['line'] - 4, g)
+    # (no label cut by the bar's edge, at rest and scrolled: an item is whole inside, fully past the edge, or not drawn)
+    CUT = """(() => { const s = document.getElementById('status'), S = s.getBoundingClientRect(), bad = [];
+      for (const e of s.children) { if (!e.offsetParent || e.getBoundingClientRect().width < 1 || getComputedStyle(e).visibility === 'hidden') continue; const r = e.getBoundingClientRect();
+        const inside = r.left >= S.left - 0.5 && r.right <= S.right + 0.5, outside = r.right <= S.left + 0.5 || r.left >= S.right - 0.5;
+        if (!inside && !outside) bad.push([e.id || e.className, Math.round(r.left), Math.round(r.right)]); }
+      return bad; })()"""
+    cut = {'rest': page.evaluate(CUT)}
+    mx = page.evaluate("(() => { const s = document.getElementById('status'); return s.scrollWidth - s.clientWidth; })()")
+    for pos in range(20, int(mx) + 1, 20):
+        page.evaluate("(v) => { document.getElementById('status').scrollLeft = v; }", pos); settle(page, 80)
+        c = page.evaluate(CUT)
+        if c: cut['scroll %d' % pos] = c
+    page.evaluate("document.getElementById('status').scrollLeft = 0"); settle(page, 150)
+    cut = {k: v for k, v in cut.items() if v}
+    check(f'no status bar label is cut by the edge, at rest or scrolled ({w})', not cut, cut)
     shot(page, 'phone-status-%s' % w.split()[0])
 
 
@@ -2000,7 +2015,7 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'bar_room': (bar_room, None),
          'motion': (motion, [(1366, False)]),
          'tooltips': (tooltips, [(1366, False)]),
-         'phone_status': (phone_status, [(390, False), (360, True)]),
+         'phone_status': (phone_status, [(390, False), (360, True), (320, False), (414, True), (430, False)]),
          'target_gaps': (target_gaps, [(390, False), (360, True)]),
          'text_spacing': (text_spacing, [(1366, False), (900, True), (390, False)]),
          'keyboard_room': (keyboard_room, [(390, False), (360, True)]),

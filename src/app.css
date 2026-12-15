@@ -3228,3 +3228,12 @@ html:not(.rk-keys) .pop-menu .nav-act:focus-visible:not(:hover) { background: tr
 @media (max-width: 699px) {
   body.pg-web .w-live { width: 100% !important; }
 }
+
+/* A phone's status bar never draws a label cut by its edge (src/app.js phoneStatusWhole) */
+#status > .st-part { visibility: hidden; }
+@media (max-width: 440px) {
+  #status.st-wrap { flex-wrap: wrap; overflow-x: hidden; padding-top: 2px; padding-bottom: 2px; row-gap: 0; }
+  #status.st-wrap > #st-words { order: 2; margin-left: 0; }
+  #status.st-wrap > .grow { flex-basis: 100%; height: 0; min-width: 0; order: 1; }
+  #status.st-wrap > #b-new, #status.st-wrap > #b-sample, #status.st-wrap > #st-lang, #status.st-wrap > #st-track, #status.st-wrap > #st-warn { order: 2; }
+}

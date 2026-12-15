@@ -9723,6 +9723,31 @@ srcHint() {
     const cut = st.scrollWidth - st.clientWidth > 2;
     st.classList.toggle('st-fade-l', cut && st.scrollLeft > 2);
     st.classList.toggle('st-fade-r', cut && st.scrollLeft + st.clientWidth < st.scrollWidth - 2);
+    this.phoneStatusWhole(st);
+  }
+
+  // A phone's status bar (440 px and narrower) never shows a label cut by its edge: an item that
+  // is only partly inside the bar is not drawn (visibility, so it keeps its place and comes back
+  // whole once a scroll or a wider window brings it in). Where the page number or the word count
+  // would not fit whole, the bar wraps: they go to a second row, whole, with the items after them.
+  phoneStatusWhole(st) {
+    const kids = [...st.children].filter((e) => e.offsetParent && e.getBoundingClientRect().width > 0);
+    for (const e of kids) e.classList.remove('st-part');
+    if (window.innerWidth > 440) { st.classList.remove('st-wrap'); return; }
+    const S = st.getBoundingClientRect(), eps = 0.5;
+    const part = (e) => { const r = e.getBoundingClientRect(); return (r.left < S.right - eps && r.right > S.right + eps) || (r.right > S.left + eps && r.left < S.left - eps); };
+    const essential = ['st-pages', 'st-words', 'st-views', 'sv-mobile'].map((id) => document.getElementById(id)).filter((e) => e && e.offsetParent);
+    // (only at the bar's start: scrolled, the views are past the left edge, which is not a lack of room)
+    const wrap = !st.classList.contains('st-wrap') && st.scrollLeft < 1 && essential.some(part);
+    // (wrapped already: stay wrapped while the first row's items, the views, Mobile View and the
+    // page number, fit; unwrap when they and the word count fit on one row again)
+    if (st.classList.contains('st-wrap') && st.scrollLeft < 1) {
+      const words = document.getElementById('st-words');
+      st.classList.remove('st-wrap');
+      const fits = !essential.some(part) && words && !part(words);
+      if (!fits) st.classList.add('st-wrap');
+    } else if (wrap) st.classList.add('st-wrap');
+    for (const e of kids) if (part(e)) e.classList.add('st-part');
   }
 
   toast(msg, ms = 3200, action) {
