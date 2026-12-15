@@ -45,7 +45,20 @@ def split(page):
     page.evaluate("window.rikuy.splitView(false)"); settle(page, 300)
 
 
-PARTS = [menuback, split]
+def dialogback(page):
+    # a dialog closed by Enter or OK, a menu item chosen from Alt+Q: the keys are on the page, at the caret
+    for q in ('Page Setup', 'Page Borders', 'Footnote and Endnote', 'Columns', 'Language', 'Compare'):
+        load_doc(page, DOC)
+        click_text(page, 'gamma', 2)
+        key(page, 'Alt+q'); typed(page, q, 250); key(page, 'Enter', 450)
+        opened = page.evaluate("!!window.rikuy.pop")
+        key(page, 'Enter', 500)
+        check('dialogback: Alt+Q "%s" then Enter leaves the keys on the page' % q, opened and active(page) == 'pages', (opened, active(page)))
+        typed(page, 'Q')
+        check('dialogback: and the next key types at the caret (%s)' % q, 'gaQmma' in src(page), src(page)[40:100])
+
+
+PARTS = [menuback, split, dialogback]
 
 
 def run():

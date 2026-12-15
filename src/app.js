@@ -5269,6 +5269,13 @@ removeGhost(drop) {
     P.extend = how === 'extend';
     this.closePop();
   }
+  // The keys on the page once a dialog or a menu closed quietly and nothing took them: the place the
+  // page had as it opened where its text is as it was, else where the page last had its caret
+  keysBack(B) {
+    if (!B || this.pop || (document.activeElement && document.activeElement !== document.body)) return;
+    if (document.body.classList.contains('file-open') || this.pageCovered() || matchMedia('(pointer: coarse)').matches) return;
+    if (this.files.get(B.c.f) === B.text) this.restoreCaret(B.c, true); else this.ribbonBack();
+  }
   closePop(silent, force) {
     if (!this.pop) return;
     const P = this.pop;
@@ -5292,7 +5299,11 @@ removeGhost(drop) {
     // inherits this one's way back, in the same task only)
     if (silent && P.el.getAttribute('role') === 'dialog' && P.el.contains(document.activeElement)) {
       this.popHandoff = { back: P.back, opener: P.opener };
-      queueMicrotask(() => { this.popHandoff = null; });
+      // (and where none took it on, a dialog whose OK changed nothing, or whose command does not
+      // place the caret: Page Setup, Footnote and Endnote, Page Borders left the keys on the body
+      // after OK or Enter, and what was typed next went nowhere)
+      const B = P.back;
+      queueMicrotask(() => { this.popHandoff = null; this.keysBack(B); });
     }
     P.el.remove();
     this.closeGroup();
