@@ -1857,6 +1857,22 @@ def phone_status(page, w):
     page.evaluate("document.getElementById('status').scrollLeft = 0"); settle(page, 150)
     cut = {k: v for k, v in cut.items() if v}
     check(f'no status bar label is cut by the edge, at rest or scrolled ({w})', not cut, cut)
+    # (one row, 45 px, also with a long page label and word count, and with the storage warning, which is a line of its own above the bar)
+    H = "Math.round(document.getElementById('status').getBoundingClientRect().height)"
+    check(f'the status bar is one row ({w})', page.evaluate(H) <= 48, page.evaluate(H))
+    keep = page.evaluate("[document.getElementById('st-pages').textContent, document.getElementById('st-words').textContent]")
+    page.evaluate("() => { document.getElementById('st-pages').textContent = 'Page 100 of 999'; document.getElementById('st-words').textContent = '12,345 words'; }"); settle(page, 300)
+    g2 = page.evaluate("""(() => { const s = document.getElementById('status').getBoundingClientRect(); const r = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; };
+      return { s: [Math.round(s.left), Math.round(s.right)], h: Math.round(s.height), pages: r('st-pages'), words: r('st-words'), cut: """ + CUT + """ }; })()""")
+    check(f'a long page label and word count stay whole on one row ({w})', g2['h'] <= 48 and g2['pages'][0] >= g2['s'][0] and g2['words'][1] <= g2['s'][1] and not g2['cut'], g2)
+    page.evaluate("([a, b]) => { document.getElementById('st-pages').textContent = a; document.getElementById('st-words').textContent = b; }", keep); settle(page, 300)
+    page.evaluate("document.getElementById('st-save').textContent = 'Not kept in this browser. Save the project as .zip.'"); settle(page, 400)
+    g3 = page.evaluate("""(() => { const s = document.getElementById('status').getBoundingClientRect(), v = document.getElementById('st-save'), b = v.getBoundingClientRect();
+      return { h: Math.round(s.height), banner: v.classList.contains('st-banner'), above: b.bottom <= s.top + 0.5 && b.height > 0, whole: b.left >= 0 && b.right <= innerWidth && v.scrollWidth <= v.clientWidth + 1, pages: Math.round(document.getElementById('st-pages').getBoundingClientRect().right) <= Math.round(s.right) }; })()""")
+    check(f'the storage warning is a line of its own above the one-row status bar, whole ({w})', g3['h'] <= 48 and g3['banner'] and g3['above'] and g3['whole'] and g3['pages'], g3)
+    shot(page, 'phone-status-warning-%s' % w.split()[0])
+    page.evaluate("document.getElementById('st-save').textContent = 'Saved in this browser'"); settle(page, 400)
+    check(f'the warning gone, its line goes too ({w})', not page.evaluate("document.getElementById('st-save').classList.contains('st-banner')"))
     shot(page, 'phone-status-%s' % w.split()[0])
 
 

@@ -3231,9 +3231,12 @@ html:not(.rk-keys) .pop-menu .nav-act:focus-visible:not(:hover) { background: tr
 
 /* A phone's status bar never draws a label cut by its edge (src/app.js phoneStatusWhole) */
 #status > .st-part { visibility: hidden; }
+/* short of room: "Page 10 of 120" reads "10 of 120" and "585 words" reads "585" (the full text stays
+   the accessible name), and the bar's side padding gives 2 px each */
 @media (max-width: 440px) {
-  #status.st-wrap { flex-wrap: wrap; overflow-x: hidden; padding-top: 2px; padding-bottom: 2px; row-gap: 0; }
-  #status.st-wrap > #st-words { order: 2; margin-left: 0; }
-  #status.st-wrap > .grow { flex-basis: 100%; height: 0; min-width: 0; order: 1; }
-  #status.st-wrap > #b-new, #status.st-wrap > #b-sample, #status.st-wrap > #st-lang, #status.st-wrap > #st-track, #status.st-wrap > #st-warn { order: 2; }
+  #status.st-short { padding-left: 4px; padding-right: 4px; }
+  #status.st-short .st-pw, #status.st-short .st-ww { display: none; }
+  #status.st-short #st-pages { min-width: 44px; justify-content: center; }
 }
+/* the storage warning on a phone: a line of its own above the status bar */
+#st-save.st-banner { order: 0; display: flex; align-items: center; flex: none; min-height: 28px; padding: 4px 8px; font-size: 12px; line-height: 16px; color: var(--mute); background: var(--chrome); border-top: 1px solid var(--line); }
