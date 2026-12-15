@@ -1056,6 +1056,33 @@ def fold_sweep(page):
     open_tab(page, 'Home')
 
 
+def pointer_sweep(p):
+    """A wider window never shows fewer controls, or as many with fewer names, with a mouse or a
+    touch screen (a laptop, a tablet in landscape), on every tab, from 900 to 1920 px in 10 px
+    steps (ribbonFit). On a touch screen the groups that fold are the ones that leave the most
+    controls, not the lowest rank: Font open and Paragraph folded at 1676 px against Paragraph open
+    and Font folded at 1664 had Home show 26 controls where 30 had been. The touch row of References
+    and Review still scrolls where every group is folded and the 44 px buttons do not fit
+    (to 954 and 912 px): the downloads stay in sight (downloads_in_sight)."""
+    for touch in (False, True):
+        browser, page, errors = open_page(p, width=1400, height=900, touch=touch)
+        load_doc(page, DOC); settle(page, 200)
+        widths = list(range(900, 1921, 10))
+        seen = {}
+        for w in widths:
+            page.set_viewport_size({'width': w, 'height': 900}); settle(page, 40)
+            seen[w] = page.evaluate(SWEEP)
+        tabs = list(seen[widths[0]])
+        fewer = [(t, a, b, seen[a][t]['n'], seen[b][t]['n']) for t in tabs for a, b in zip(widths, widths[1:]) if seen[b][t]['n'] < seen[a][t]['n']]
+        nfewer = [(t, a, b, seen[a][t]['names'], seen[b][t]['names']) for t in tabs for a, b in zip(widths, widths[1:]) if seen[b][t]['n'] == seen[a][t]['n'] and seen[b][t]['names'] < seen[a][t]['names']]
+        over = sorted({(t, w) for t in tabs for w in widths if seen[w][t]['over'] and not (touch and t in ('references', 'review') and w <= 960)})
+        kind = 'a touch screen' if touch else 'a mouse'
+        check('%s, %d tabs, 900 to 1920 px in 10 px steps: a wider window never shows fewer controls' % (kind, len(tabs)), not fewer, fewer[:6])
+        check('%s: a wider window never shows fewer names where it shows as many controls' % kind, not nfewer, nfewer[:6])
+        check('%s: the row fits on every tab at every width (a touch screen\'s References and Review to 960 px apart)' % kind, not over, over[:6])
+        browser.close()
+
+
 def focus_kept(page):
     """Round 3: a button pressed by the keys that its own command disables (Bibliography once
     there is one; Download PDF while TeX makes it) gives the page the keys and its caret back; a
@@ -1110,7 +1137,7 @@ def run():
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:300])
         check('no page errors', not [e for e in errors if 'tree.wasm' not in e and 'TeX' not in e], errors[:4])
         browser.close()
-        for f in (tablet, mac_keytips, downloads_group, frontier, no_caret):
+        for f in (tablet, pointer_sweep, mac_keytips, downloads_group, frontier, no_caret):
             if only and f.__name__ not in only: continue
             try: f(p)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:300])
