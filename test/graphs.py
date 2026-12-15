@@ -688,7 +688,7 @@ def phones(p):
 
 
 def narrow(p):
-    """The opening graph as a phone shows it (Mobile View, a frame 145 to 157 px wide): its sliders
+    """The opening graph as a phone shows it (Mobile View, a frame as wide as the screen's lines; it was 145 to 157 px): its sliders
     and Reset inside the frame, Reset under them; and on View, Dark page, the frame on the dark
     paper with no box round it (a dark frame on a light page got the browser's near black)."""
     for w, h in ((390, 844), (360, 740)):
@@ -699,7 +699,8 @@ def narrow(p):
           outs = [...document.querySelectorAll('.rk-r output')].map((e) => e.getBoundingClientRect().right), b = document.getElementById('rk-reset').getBoundingClientRect();
           return { W, last: Math.max(...rows.map((x) => x.bottom)), reset: [b.left, b.top, b.right], outs }; }""")
         check('narrow %d: the sliders\' values stay inside the frame (%d px wide)' % (w, r['W']), max(r['outs']) <= r['W'] + 0.5, r)
-        check('narrow %d: Reset under the sliders, inside the frame, not between two rows' % w, r['reset'][1] >= r['last'] - 0.5 and r['reset'][2] <= r['W'] + 0.5, r)
+        # (Mobile View gives the figure the screen's width: Reset sits beside the sliders as on a desktop, right of their values, or under them in a frame of 150 px)
+        check('narrow %d: Reset inside the frame, right of the values or under the sliders, never over them' % w, (r['reset'][1] >= r['last'] - 0.5 or r['reset'][0] >= max(r['outs']) + 0.5) and r['reset'][2] <= r['W'] + 0.5, r)
         check('narrow %d: no console errors' % w, not errors, errors[:3])
         browser.close()
     browser, page, errors = open_page(p, 1366, 900)

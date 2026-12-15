@@ -3204,3 +3204,27 @@ body.ak-on [role=dialog] .ak { text-decoration: underline; text-underline-offset
    nothing until a key moves (UI-PRINCIPLES.md C13); fields keep theirs */
 html:not(.rk-keys) :is(.pop-menu .nav-act, #rp-file button, #rf-home button):focus-visible { outline: none; }
 html:not(.rk-keys) .pop-menu .nav-act:focus-visible:not(:hover) { background: transparent; }
+
+/* ---- phone layout (UX pass, 15 Dec 2026) ---- */
+/* The status bar of a phone keeps what a power user reads in sight with no sideways scroll: the
+   views and Mobile View as a row of 44 px targets (the icon over its name, as a tab bar's), then
+   the page number and the word count. Only the rest (language, Track Changes, New document, Load
+   the sample) is past the edge, under the bar's fade. (Page 1 of 3 sat across the edge at 390 px.) */
+@media (max-width: 440px) {
+  #status { gap: 8px; padding: 0 6px; }
+  .st-views button, .sv-mobile { flex-direction: column; justify-content: center; gap: 1px; height: 44px; min-width: 44px; padding: 0 2px; font-size: 11px; line-height: 12px; }
+  .sv-mobile { border-radius: 4px; }
+  .st-views button svg, .sv-mobile svg { width: 18px; height: 18px; flex: none; }
+  /* (Mobile View's name is too long for 44 px: its short name is drawn in its place; the button's
+     accessible name and tooltip stay Mobile View) */
+  .sv-mobile span { font-size: 0; line-height: 0; }
+  .sv-mobile span::after { content: "Mobile"; font-size: 11px; line-height: 12px; }
+}
+
+/* A live figure in Mobile View on a phone takes the screen's width (the document's 0.48 of the line
+   left a graph 165 px wide: its legend over the plot crossed the curves at 360 px, and the plot
+   was 145 px wide). The lines are as wide as the screen there, so a figure of the document's
+   fraction would be a postage stamp; Print Layout keeps the document's width. */
+@media (max-width: 699px) {
+  body.pg-web .w-live { width: 100% !important; }
+}
