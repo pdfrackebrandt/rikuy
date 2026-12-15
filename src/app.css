@@ -131,6 +131,17 @@ button { font: inherit; color: inherit; }
 .src-hint-row { display: block; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; font: inherit; }
 .src-hint-row.on { background: var(--rk-accent-soft, #e5f0ff); }
 .qat-pick { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow: auto; margin-top: 8px; }
+/* Customize Quick Access Toolbar: the toolbar in its order, Alt and its number before each name */
+.qat-now { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.qat-row { display: flex; align-items: center; gap: 4px; min-height: 32px; }
+.qat-key { flex: none; width: 44px; font: 11.5px/1 var(--font-mono, ui-monospace, monospace); color: var(--mute); }
+.qat-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qat-q { width: 100%; box-sizing: border-box; }
+.pop-qat .qat-pick { max-height: 220px; }
+/* Customize Keyboard: a command's current keys, each with Remove */
+.ck-cur { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ck-k { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.ck-k kbd { font: 12px/1.4 var(--font-mono, ui-monospace, monospace); padding: 1px 6px; border: 1px solid var(--rk-line, #c8c8c8); border-radius: 4px; }
 .brand { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: none; padding: 0 6px; }
 .mark { font-family: var(--font-doc); font-style: italic; font-size: 18px; letter-spacing: .01em; color: var(--bar-ink); }
 /* the document's name, centred, with whether this browser has the latest edit */

@@ -251,13 +251,17 @@ function zoomDialog(app) {
     l.append(i, mk('span', '', label)); g.append(l);
     return i;
   });
+  let typed = false;
   const many = mk('select', 'tb-sel');
   for (let n = 2; n <= 6; n++) many.add(new Option(n + ' pages', String(n)));
   many.setAttribute('aria-label', 'Pages across');
-  const pct = numberField({ id: 'zd-pct', name: 'Percent', value: { value: Math.round((app.px / PX_PER_PT) * 100), unit: '%' }, units: ['%'], step: 10, min: 25, max: 400 });
+  // (a percent changed by the arrows counts as typed: only the input event did, so Up, Up and OK
+  // zoomed to the choice still ticked)
+  const pct0 = Math.round((app.px / PX_PER_PT) * 100);
+  const pct = numberField({ id: 'zd-pct', name: 'Percent', value: { value: pct0, unit: '%' }, units: ['%'], step: 10, min: 25, max: 400,
+    onChange: (v) => { if (v.value !== pct0) { typed = true; for (const i of inputs) i.checked = false; } } });
   const row = (cls, ...k) => { const d = mk('div', cls); d.append(...k); return d; };
   const f = (name, el) => { const l = mk('label', 'tb-f'); l.append(mk('span', 'tb-l', name), el); return l; };
-  let typed = false;
   pct.addEventListener('input', () => { typed = true; for (const i of inputs) i.checked = false; });
   // (OK and Cancel close as Esc and the Close button do, giving the caret back: closed quietly, the
   // focus fell to the page's body and the next keys typed nothing. The same in Equation Options

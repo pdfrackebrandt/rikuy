@@ -581,7 +581,11 @@ export function installRibbon(app) {
     if (!b || !rb.contains(b) || b.classList.contains('qat-own')) return;
     e.preventDefault();
     const id = b.dataset.cmd, on = app.qatList && app.qatList().includes(id);
-    openMenu(app, b, [{ name: on ? 'Remove from Quick Access Toolbar' : 'Add to Quick Access Toolbar', title: on ? 'Take it off the Quick Access Toolbar' : 'Put it on the Quick Access Toolbar. Alt and its number run it', run: () => { app.ribbonBack(); if (on) app.qatRemove(id); else app.qatAdd(id); } }], { label: command(id) ? command(id).name : 'Command' });
+    // (Word's menu on a ribbon command: the toolbar, and here the command's own shortcut too)
+    openMenu(app, b, [{ name: on ? 'Remove from Quick Access Toolbar' : 'Add to Quick Access Toolbar', title: on ? 'Take it off the Quick Access Toolbar' : 'Put it on the Quick Access Toolbar. Alt and its number run it', run: () => { app.ribbonBack(); if (on) app.qatRemove(id); else app.qatAdd(id); } },
+      null,
+      { name: 'Customize Quick Access Toolbar…', title: 'The toolbar\'s commands in the order Alt+1 to Alt+9 run them; any command found by its name', run: () => { app.ribbonBack(); app.runCommand('help-qat'); } },
+      { name: 'Customize Keyboard…', title: 'Give this command a shortcut of its own, or take one off', run: () => { app.ribbonBack(); app.runCommand('help-custom-keys', { id }); } }], { label: command(id) ? command(id).name : 'Command' });
   });
   rb.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-cmd]');

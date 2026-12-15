@@ -3,7 +3,7 @@
 // Ctrl+Alt chord; nothing while an input method composes; a Mac's own chords; the command a chord
 // runs where two claim it.
 import assert from 'node:assert/strict';
-import { parseChord, matches, chordFor, lookup, bindings, chordText, keyLabel, keyTitle, keysInText, chordsOf, firstKey, KEPT } from '../src/keys.js';
+import { parseChord, matches, chordFor, lookup, bindings, chordText, keyLabel, keyTitle, keysInText, chordsOf, boundChords, firstKey, KEPT, setKeyOverrides, overrideList } from '../src/keys.js';
 import { register, unregister } from '../src/commands.js';
 import '../src/cmd/index.js';
 
@@ -208,6 +208,37 @@ ok('a French keyboard: Ctrl and the 1 key (&) is Ctrl+1, the 4 key (\') no accen
 ok('on a Mac no key is Option (with or without Shift) and a character key alone: that types a character there (Ø, ¡, ≈)', () => {
   const bad = bindings(true).filter((b) => b.k.alt && !b.k.mod && !b.k.control && !b.k.named).map((b) => b.id + ' ' + b.chord);
   assert.deepEqual(bad, []);
+});
+
+ok('Customize Keyboard: a command keeps a list of keys; a key taken from another leaves it the rest; an old save of one chord still reads', () => {
+  register({ id: 't-own', name: 'Own', keys: ['Ctrl+Alt+J', 'Ctrl+Alt+K'], keysElsewhere: ['Ctrl+Alt+Home'], run: () => true });
+  register({ id: 't-new', name: 'New', run: () => true });
+  const can = () => true, at = (k, o) => lookup(ev(k, o), { mac: false, scope: 'page', can });
+  try {
+    assert.deepEqual(overrideList('Ctrl+Alt+J'), ['Ctrl+Alt+J']);
+    assert.deepEqual(overrideList(''), []);
+    assert.deepEqual(overrideList(['Ctrl+Alt+J', '', 3]), ['Ctrl+Alt+J']);
+    assert.deepEqual(boundChords({ id: 't-own', keys: ['Ctrl+Alt+J', 'Ctrl+Alt+K'], keysElsewhere: ['Ctrl+Alt+Home'] }, false), ['Ctrl+Alt+J', 'Ctrl+Alt+K']);
+    // Ctrl+Alt+K given to New, as the dialog writes it: Own keeps Ctrl+Alt+J (it lost every key before)
+    setKeyOverrides({ 't-own': ['Ctrl+Alt+J'], 't-new': ['Ctrl+Alt+K'] });
+    assert.deepEqual(at('k', { ctrl: true, alt: true }), { hit: true, id: 't-new' });
+    assert.deepEqual(at('j', { ctrl: true, alt: true }), { hit: true, id: 't-own' });
+    assert.deepEqual(chordsOf({ id: 't-own', keysElsewhere: ['Ctrl+Alt+Home'] }, false), ['Ctrl+Alt+J', 'Ctrl+Alt+Home']);
+    assert.deepEqual(boundChords({ id: 't-own' }, false), ['Ctrl+Alt+J']);
+    // two keys of one's own on one command, both run it
+    setKeyOverrides({ 't-new': ['Ctrl+Alt+K', 'Ctrl+Alt+Shift+K'] });
+    assert.deepEqual(at('K', { ctrl: true, alt: true, shift: true }), { hit: true, id: 't-new' });
+    assert.deepEqual(at('k', { ctrl: true, alt: true }), { hit: true, id: 't-new' });
+    assert.deepEqual(at('j', { ctrl: true, alt: true }), { hit: true, id: 't-own' });
+    // an older save: one chord as a string, and '' for a command's keys taken off
+    setKeyOverrides({ 't-new': 'Ctrl+Alt+K', 't-own': '' });
+    assert.deepEqual(at('k', { ctrl: true, alt: true }), { hit: true, id: 't-new' });
+    assert.deepEqual(at('j', { ctrl: true, alt: true }), { hit: false, id: null });
+    assert.deepEqual(chordsOf({ id: 't-new' }, false), ['Ctrl+Alt+K']);
+    // a chord saved that this version cannot read is skipped, never thrown on every key
+    setKeyOverrides({ 't-new': ['Hyper+X', 'Ctrl+Alt+K'] });
+    assert.deepEqual(at('k', { ctrl: true, alt: true }), { hit: true, id: 't-new' });
+  } finally { setKeyOverrides(null); unregister('t-own'); unregister('t-new'); }
 });
 
 console.log('keys: ' + n + ' groups of checks passed');

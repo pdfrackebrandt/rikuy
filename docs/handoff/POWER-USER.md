@@ -35,6 +35,18 @@ the view). The economist dogfood's W1 to W4 are in the same pass: `\input` resol
 empty paragraphs stay when the caret leaves and Ctrl+Y brings a counted Enter back, and Ctrl+B after
 a word inside a longer bold run splits the run.
 
+Changed in the power-user pass of 2026-12-15 (`test/power.py` `power_custom`, 15 checks;
+`test/keys.test.mjs`): **Customize Keyboard** offers every command by name, opens on a command from
+its right click on the ribbon, lists its Current keys with Remove, adds a key beside them (it
+replaced them), takes a key from another command without wiping that command's other keys (it set
+them all to none: giving Ctrl+] to Bold took Ctrl+Shift+> from Increase Font Size too), refuses a
+key the browser or the page keeps, and has Reset All (pressed twice). The **Quick Access Toolbar**'s
+dialog finds any command by its name or Word's (it listed the first 40 commands and stopped), shows
+the toolbar in its Alt+1 to Alt+9 order with Move up, Move down and Remove, and Reset; a right click
+on a toolbar button opens a menu (Remove, Move Left, Move Right, Customize…) where it removed the
+command at once; Alt+N follows the order drawn. The **Zoom** dialog takes a percent set by the arrows
+(OK zoomed to the choice still ticked).
+
 ## The work, keys only
 
 A two page paper from Alt+Q › Blank document, measured per step (`paper.py`, `paper-ux.json`).
