@@ -5325,9 +5325,10 @@ removeGhost(drop) {
     // covers the page (a menu of File's closed: the keys stay in the view, src/ui/fileview.js)
     const B = P.back, lost = !document.activeElement || document.activeElement === document.body;
     // (dialogs only: a menu closed with Esc gives the focus back to its button, as a menu button does)
-    // (and a menu with no button to go back to, one the search box or a key opened: Alt+Q, Display
-    // for Review, Esc left the keys on the body, and what was typed next went nowhere)
-    const nobody = P.el.getAttribute('role') === 'menu' && !P.anchor && !P.opener;
+    // (and a menu with no button in sight to go back to, one the search box or a key opened, or
+    // one whose ribbon tab is not showing: Alt+Q, Display for Review or Shapes, Esc left the keys on
+    // the body, and what was typed next went nowhere)
+    const seen = (e) => !!(e && e.isConnected && e.offsetParent), nobody = P.el.getAttribute('role') === 'menu' && !(P.anchor instanceof HTMLButtonElement && seen(P.anchor)) && !seen(P.opener);
     if (!silent && !P.returnCaret && B && lost && (P.el.getAttribute('role') === 'dialog' || nobody) && !document.body.classList.contains('file-open') && this.files.get(B.c.f) === B.text) this.restoreCaret(B.c, true);
     // Share, Save and Help open from a button of the bar: closed from the keyboard, the focus
     // goes back to it (it fell to the page's start, and Tab began again from the menu button)

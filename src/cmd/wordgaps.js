@@ -324,6 +324,10 @@ Object.assign(methods, {
     const want = on == null ? !this.split : !!on;
     if (want === !!this.split) return true;
     const desk = this.desk;
+    // (the page moves into the split's column or out of it, and a moved element loses the focus
+    // and its selection: Split from Alt+Q or the ribbon left the keys on the body, and what was
+    // typed next went nowhere)
+    const was = document.activeElement === this.root ? this.caretNow() : null;
     if (want) {
       const col = mk('div', 'desk-col');
       col.id = 'desk-col';
@@ -471,6 +475,7 @@ Object.assign(methods, {
     if (!want) this.split = null;
     body().toggle('split-on', want);
     if (this.computePx && this.computePx()) this.relayout(true);
+    if (was && !was.ghost) this.restoreCaret(was.collapsed || was.crossFile ? was : { ...was, selA: was.a, selB: was.b }, true);
     this.ribbonSync();
     return true;
   }

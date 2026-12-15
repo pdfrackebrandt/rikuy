@@ -24,7 +24,28 @@ def menuback(page):
         check('menuback: and the next key types there (%s)' % q, 'gaQmma' in src(page), src(page)[40:100])
 
 
-PARTS = [menuback]
+def split(page):
+    # Split moves the page into a column: the caret and the keys stay where they were, both ways
+    load_doc(page, DOC)
+    click_text(page, 'gamma', 2)
+    key(page, 'Alt+q'); typed(page, 'Split', 250); key(page, 'Enter', 500)
+    on = page.evaluate("!!window.rikuy.split")
+    check('split: Alt+Q Split opens the second view with the keys on the page', on and active(page) == 'pages', (on, active(page)))
+    typed(page, 'Q')
+    check('split: and the next key types at the caret', 'gaQmma' in src(page), src(page)[40:100])
+    key(page, 'Alt+q'); typed(page, 'Split', 250); key(page, 'Enter', 500)
+    off = not page.evaluate("!!window.rikuy.split")
+    typed(page, 'W')
+    check('split: Split again closes it, the caret still where it was, and the next key types there', off and 'gaQWmma' in src(page), (off, src(page)[40:100]))
+    load_doc(page, DOC)
+    select_text(page, 'beta')
+    page.evaluate("window.rikuy.runCommand('split-view')"); settle(page, 500)
+    typed(page, 'Z')
+    check('split: a selection stays selected through Split (typing replaces it)', 'Alpha Z gamma' in src(page), src(page)[40:100])
+    page.evaluate("window.rikuy.splitView(false)"); settle(page, 300)
+
+
+PARTS = [menuback, split]
 
 
 def run():
