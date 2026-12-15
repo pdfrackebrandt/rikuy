@@ -210,3 +210,26 @@ Checked again on 2026-12-15 (local Chromium, touch at 900, 1024, 1180 and 1366 p
 "Immersive" and "Page Movement" names are whole, and no ribbon text is clipped by its group on
 Home, Insert, Layout, References, Review or View. That leftover is closed. The Insert Pages
 icons at 1366 and the Home count dips are the rank order's, and stay.
+
+Re-measured on 2026-12-15 (local Chromium, mouse, main bc5cad38 + the Tab fix, `node build.mjs`;
+scans in 2 px steps from 900 to 1920, with touch in 4 px steps), and both leftovers are closed as
+"the behaviour is the better fit", with no code change:
+- **Insert's Pages at 1366:** it has its three names at 1366, 1440, 1536 and 1920 px (mouse), and
+  at 1366 on touch too; no Insert group is bare or folded there. Pages goes bare below about 1300
+  px (it is the only bare group from 1240 to 1300) and Text, Header & Footer and Comments follow it
+  below 1240. Pages is rank 1 because it has the fewest names to lose (three, as few as Header &
+  Footer; Text has eight), and the names return as one chain, so no wider window shows fewer.
+  Finding 22 px more at 1280 would mean narrowing every group's padding on every tab, which moves
+  every other tab's steps; not worth it. Pinned by `names_at_laptop_widths` in test/tabs.py.
+- **Home's count dips:** the only dip in a raw count of visible controls is 59 to 58 at 1320 to
+  1330 px (1318 to 1322 in 2 px steps), where the sixth style tile fits and the gallery's two
+  paging arrows go, because there is no second page to page to. Everything else is monotone: a
+  count without the arrows (the count test/tabs.py `fold_sweep` has always used) never falls from
+  900 to 1920 px, and the 1270 to 1280 and 1470 to 1480 dips do not occur in a raw count either.
+  With a Heading 4 in the document (seven tiles) the arrows stay at every width and the raw count
+  does not dip at all. Keeping dead, disabled arrows beside six whole tiles would cost about 48 px
+  and delay the sixth tile for nothing, so the arrows stay hidden when there is nothing to page.
+  `fold_sweep` passes (14 checks).
+- Not changed, for whoever owns it: on touch screens Home and Insert still swap which group is
+  folded as the window widens (Home at 1660 to 1680 px, 30 to 26 controls; Insert at 940, 1008 and
+  1028 px), which is the rank-not-count rule above.
