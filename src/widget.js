@@ -432,15 +432,37 @@ export class WidgetLayer {
     return { key: null, path: ph.dataset.wf, box, frame: null, ph };
   }
 
+  // A change made in frame F that draws it again (a new file, a new frame): the next frame of its
+  // file gets the reader's slider values and the focus back (d: the frame's vals and focus)
+  hold(F, d) {
+    const vals = {};
+    if (d && d.vals && typeof d.vals === 'object') for (const [k, v] of Object.entries(d.vals).slice(0, 12)) if (typeof v === 'number' && Number.isFinite(v)) vals[String(k).slice(0, 16)] = v;
+    this.held = { path: F.path, from: F.frame, t: Date.now(), vals, focus: d && typeof d.focus === 'string' ? d.focus.slice(0, 16) : '' };
+  }
+
   onMessage(e) {
     const d = e.data;
-    if (!d || typeof d !== 'object' || !/^(height|menu|fonts|touch)$/.test(d.rikuy) || !e.source) return;
+    if (!d || typeof d !== 'object' || !/^(height|menu|fonts|touch|slider|undo|redo)$/.test(d.rikuy) || !e.source) return;
     let F = null;
     for (const x of this.frames.values()) if (x.frame && x.frame.contentWindow === e.source) { F = x; break; }
     if (!F) return;
     // (a word from the figure: it runs, and takes its picture's place)
     if (F.ready) F.ready();
-    if (d.rikuy === 'fonts') { F.fonts = (F.fonts || 0) + 1; if (F.fonts <= 4) sendFaces(e.source, darkPage(), this.host.scale()); return; }
+    if (d.rikuy === 'fonts') {
+      F.fonts = (F.fonts || 0) + 1;
+      if (F.fonts <= 4) sendFaces(e.source, darkPage(), this.host.scale());
+      // (the frame drawn again for a change made in its predecessor: its values and focus back)
+      const h = this.held;
+      if (h && h.path === F.path && h.from !== F.frame && Date.now() - h.t < 8000) {
+        this.held = null;
+        F.held = Date.now();
+        try { F.frame.focus(); e.source.postMessage({ rikuy: 'restore', vals: h.vals, focus: h.focus }, '*'); } catch (x) { /* gone */ }
+      }
+      return;
+    }
+    // a slider's range saved in the frame, or Ctrl+Z there: the host decides (src/cmd/insert.js)
+    if (d.rikuy === 'slider') { if (this.host.slider) this.host.slider(F, d); return; }
+    if (d.rikuy === 'undo' || d.rikuy === 'redo') { if (this.host.undo) this.host.undo(F, d); return; }
     if (d.rikuy === 'touch') {
       F.box.classList.add('wtouch');
       clearTimeout(F.touched);

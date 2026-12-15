@@ -87,6 +87,19 @@ figure by construction.
    in the `.html` file and in the `.pgf` file's comment, a hand edit of it redrawn live and in the
    PDF; while a slider moves the drawing uses half the samples and grids, the full drawing 150 ms
    after it rests, so a frame stays under 16 ms at a phone's speed.
+8. **A slider's numbers on the page** (Dec 2026): each value beside its track is a field: type an
+   exact value and Enter (the arrow keys step it, Shift ten steps; a value past the track's end
+   widens the track until Reset, nothing written). A slider's name is a button that opens its
+   range, step and start under the sliders (from, to, step, start; Enter or Save, Escape or
+   Cancel): the frame posts `{rikuy: 'slider', ...}`, the page checks it (`withSlider` in
+   `src/graph.js`, the graph's own rules: a density's parameter keeps its range) and writes the
+   graph's file and its PGF picture as one step (`graphSlider`, `src/cmd/insert.js`); the new
+   frame gets back the values the reader had moved and the focus (`WidgetLayer.hold`,
+   `src/widget.js`). Ctrl+Z and Ctrl+Y in a frame, outside a text field, are the page's undo and
+   redo. The sliders line up in one grid (names, tracks, values; two a line where two fit) and are
+   drawn in the paper's ink, not a curve's blue (a blue slider read as the blue curve's); the focus
+   ring is Rikuy's brand blue. On a touch screen each row is 44 px high on the screen at the
+   page's zoom, no more (it was 58 frame pixels and a gap on a phone). `test/graphs.py ranges`.
 
 8. **The figure as a paper's** (the polish after the first look): labels, legend, axis titles
    and the sliders' values are typeset math in the paper's faces (KaTeX's Computer Modern,

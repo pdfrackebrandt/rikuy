@@ -6,7 +6,7 @@
 // versions, and the web page's writer escaping what a document says.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { kit as K, graphKit, graphPGF, pgfMark, specHash, summary, template, TEMPLATES, GALLERY, graphHtml, readGraph, RIKUY_STY, RIKUY_STY_V10, styDrawsPgf } from '../src/graph.js';
+import { kit as K, graphKit, withSlider, graphPGF, pgfMark, specHash, summary, template, TEMPLATES, GALLERY, graphHtml, readGraph, RIKUY_STY, RIKUY_STY_V10, styDrawsPgf } from '../src/graph.js';
 import { graphThis, paramValues } from '../src/graphthis.js';
 import { HtmlWriter } from '../src/webpage.js';
 
@@ -366,6 +366,33 @@ ok('the PDF\'s picture of a narrow graph keeps every slider\'s value (it has no 
     }
   }
   assert.deepEqual(missing.slice(0, 6), []);
+});
+
+ok('a slider\'s range, step and start from its frame (withSlider): what the graph takes, nothing else', () => {
+  const saving = JSON.parse(fs.readFileSync(new URL('../sample/graphs/saving.json', import.meta.url), 'utf8'));
+  const s = withSlider(saving, { name: 'α', min: 0.2, max: 0.6, step: 0.05, value: 0.3 });
+  assert.deepEqual(s.sliders[0], { name: 'α', min: 0.2, max: 0.6, step: 0.05, value: 0.3 });
+  assert.deepEqual(s.sliders[1], K.normalize(saving).sliders[1]);
+  // (the rest of the graph as it was; the PDF's picture prints the new start)
+  assert.equal(s.f.join('|'), K.normalize(saving).f.join('|'));
+  assert.ok(graphPGF(s, 360).includes('\\alpha = 0.3$'));
+  // floating point's noise off what was typed
+  assert.equal(withSlider(saving, { name: 'α', min: 0.1 + 0.2, max: 0.9, step: 0.01, value: 0.5 }).sliders[0].min, 0.3);
+  // refused: no such slider, not numbers, to under from, a step past the range, a start outside
+  for (const d of [null, {}, { name: 'γ', min: 0, max: 1, step: 0.1, value: 0.5 }, { name: 'α', min: '0', max: 1, step: 0.1, value: 0.5 },
+    { name: 'α', min: 0.9, max: 0.1, step: 0.01, value: 0.5 }, { name: 'α', min: 0, max: 1, step: 0, value: 0.5 }, { name: 'α', min: 0, max: 1, step: 2, value: 0.5 },
+    { name: 'α', min: 0, max: 1, step: 0.1, value: 1.5 }, { name: 'α', min: NaN, max: 1, step: 0.1, value: 0.5 }, { name: 'α', min: -1e13, max: 1, step: 0.1, value: 0.5 }]) assert.equal(withSlider(saving, d), null, JSON.stringify(d));
+  // a distribution's parameter keeps the range it is defined on (normalize's rule holds)
+  const nrm = K.normalize(template('normal')), sd = nrm.sliders.find((q) => q.name === 'σ');
+  if (sd) assert.ok(withSlider(nrm, { name: 'σ', min: -5, max: 5, step: 0.1, value: 1 }).sliders.find((q) => q.name === 'σ').min > 0);
+});
+
+ok('a slider\'s value shown at its step, or in full where typed off it (fmtVal)', () => {
+  assert.equal(K.fmtVal(0.33, 0.01), '0.33');
+  assert.equal(K.fmtVal(0.333, 0.01), '0.333');
+  assert.equal(K.fmtVal(-0.5, 0.1), '−0.5');
+  assert.equal(K.fmtVal(3, 1), '3');
+  assert.equal(K.fmtVal(0.1 + 0.2, 0.1), '0.3');
 });
 
 console.log('graphs: ' + n + ' groups passed');
