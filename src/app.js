@@ -5269,6 +5269,13 @@ removeGhost(drop) {
     P.extend = how === 'extend';
     this.closePop();
   }
+  // The keys on the page once a dialog or a menu closed quietly and nothing took them: the place the
+  // page had as it opened where its text is as it was, else where the page last had its caret
+  keysBack(B) {
+    if (!B || this.pop || (document.activeElement && document.activeElement !== document.body)) return;
+    if (document.body.classList.contains('file-open') || this.pageCovered() || matchMedia('(pointer: coarse)').matches) return;
+    if (this.files.get(B.c.f) === B.text) this.restoreCaret(B.c, true); else this.ribbonBack();
+  }
   closePop(silent, force) {
     if (!this.pop) return;
     const P = this.pop;
@@ -5325,7 +5332,11 @@ removeGhost(drop) {
     // covers the page (a menu of File's closed: the keys stay in the view, src/ui/fileview.js)
     const B = P.back, lost = !document.activeElement || document.activeElement === document.body;
     // (dialogs only: a menu closed with Esc gives the focus back to its button, as a menu button does)
-    if (!silent && !P.returnCaret && B && lost && P.el.getAttribute('role') === 'dialog' && !document.body.classList.contains('file-open') && this.files.get(B.c.f) === B.text) this.restoreCaret(B.c, true);
+    // (and a menu with no button in sight to go back to, one the search box or a key opened, or
+    // one whose ribbon tab is not showing: Alt+Q, Display for Review or Shapes, Esc left the keys on
+    // the body, and what was typed next went nowhere)
+    const seen = (e) => !!(e && e.isConnected && e.offsetParent), nobody = P.el.getAttribute('role') === 'menu' && !(P.anchor instanceof HTMLButtonElement && seen(P.anchor)) && !seen(P.opener);
+    if (!silent && !P.returnCaret && B && lost && (P.el.getAttribute('role') === 'dialog' || nobody) && !document.body.classList.contains('file-open') && this.files.get(B.c.f) === B.text) this.restoreCaret(B.c, true);
     // Share, Save and Help open from a button of the bar: closed from the keyboard, the focus
     // goes back to it (it fell to the page's start, and Tab began again from the menu button)
     if (P.anchor instanceof HTMLButtonElement && P.anchor.offsetParent && (!document.activeElement || document.activeElement === document.body)) P.anchor.focus({ preventScroll: true });

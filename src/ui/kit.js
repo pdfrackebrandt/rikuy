@@ -113,8 +113,13 @@ export function openMenu(app, at, items, o = {}) {
     a.addEventListener('mousedown', (e) => e.preventDefault());
     a.addEventListener('click', () => {
       if (isOff(a)) { if (it.why) say(it.why); return; }
+      const was = app.pop;
       app.closePop(true);
       if (it.run) it.run();
+      // (a menu the search box or a key opened has no button to give the keys back to, and an item
+      // that changed nothing left them on the body: Alt+Q, Columns, One, and what was typed next
+      // went nowhere)
+      queueMicrotask(() => app.keysBack(was && was.back));
       // (a ribbon button's menu gives the keys back to the page, as Word's: an item that changed
       // nothing, the page number already at the foot, left them on the button, and what was
       // typed next went nowhere)
