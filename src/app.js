@@ -1992,6 +1992,7 @@ class App {
     const stSave = $('#st-save');
     const quiet = () => { const t = stSave.textContent.trim(); stSave.classList.toggle('st-quiet', !t || /^(Kept|Saved) in this browser$/.test(t)); };
     new MutationObserver(quiet).observe(stSave, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(() => this.statusEdges()).observe(stSave, { childList: true, characterData: true, subtree: true });
     quiet();
     // a click on the word count opens Word Count, as in Word
     $('#st-words').addEventListener('click', () => this.runCommand('word-count'));
@@ -9734,6 +9735,60 @@ srcHint() {
     const cut = st.scrollWidth - st.clientWidth > 2;
     st.classList.toggle('st-fade-l', cut && st.scrollLeft > 2);
     st.classList.toggle('st-fade-r', cut && st.scrollLeft + st.clientWidth < st.scrollWidth - 2);
+    this.phoneStatusWhole(st);
+  }
+
+  // A phone's status bar (440 px and narrower) never shows a label cut by its edge: an item that
+  // is only partly inside the bar is not drawn (visibility, so it keeps its place and comes back
+  // whole once a scroll or a wider window brings it in). Where the page number or the word count
+  // would not fit whole, the bar wraps: they go to a second row, whole, with the items after them.
+  phoneStatusWhole(st) {
+    if (this._pswBusy) return;
+    this._pswBusy = true; try { this._phoneStatusWhole(st); } finally { this._pswBusy = false; }
+  }
+  _phoneStatusWhole(st) {
+    const phone = window.innerWidth <= 440;
+    // the storage warning ("Not kept in this browser...") is a line of its own above the bar on a
+    // phone, not an item that pushes the views and the page number along the row
+    const save = document.getElementById('st-save');
+    if (save) {
+      const banner = phone && !save.classList.contains('st-quiet') && save.offsetParent !== null || phone && !save.classList.contains('st-quiet') && save.parentElement !== st;
+      if (banner && save.parentElement === st) { st.parentElement.insertBefore(save, st); save.classList.add('st-banner'); }
+      else if (!banner && save.parentElement !== st) { st.insertBefore(save, document.getElementById('b-new')); save.classList.remove('st-banner'); }
+      else if (!phone && save.parentElement !== st) { st.insertBefore(save, document.getElementById('b-new')); save.classList.remove('st-banner'); }
+    }
+    // "Page" and " words" can be left out where the row is short of room (the accessible names stay)
+    for (const [id, cls, re] of [['st-pages', 'st-pw', /^Page\s+/], ['st-words', 'st-ww', /\s+words?$/]]) {
+      const e = document.getElementById(id);
+      if (!e) continue;
+      // (only a phone splits the text: wider windows keep the plain text they had)
+      if (!phone) { const sp = e.querySelector('.' + cls); if (sp) sp.replaceWith(...sp.childNodes); delete e.dataset.stFull; continue; }
+      const t = e.textContent;
+      if (e.querySelector('.' + cls) && e.dataset.stFull === t) continue;
+      const m = re.exec(t);
+      if (!m) { if (e.querySelector('.' + cls)) { e.textContent = t; } e.dataset.stFull = t; continue; }
+      const span = document.createElement('span'); span.className = cls; span.textContent = m[0];
+      const rest = document.createTextNode(cls === 'st-pw' ? t.slice(m[0].length) : t.slice(0, m.index));
+      e.replaceChildren(...(cls === 'st-pw' ? [span, rest] : [rest, span]));
+      e.dataset.stFull = e.textContent;
+    }
+    const kids = [...st.children].filter((e) => e.offsetParent && e.getBoundingClientRect().width > 0);
+    for (const e of kids) e.classList.remove('st-part');
+    st.classList.remove('st-wrap');
+    if (!phone) { st.classList.remove('st-short'); return; }
+    const S = st.getBoundingClientRect(), eps = 0.5;
+    const part = (e) => { const r = e.getBoundingClientRect(); return (r.left < S.right - eps && r.right > S.right + eps) || (r.right > S.left + eps && r.left < S.left - eps); };
+    const essential = ['st-pages', 'st-words', 'st-views', 'sv-mobile'].map((id) => document.getElementById(id)).filter((e) => e && e.offsetParent);
+    // short of room at the start of the bar: the page number and the word count lose "Page" and
+    // " words" before anything wraps (scrolled, the views are past the left edge, which is not a lack of room)
+    if (st.scrollLeft < 1) {
+      if (!st.classList.contains('st-short')) { if (essential.some(part)) st.classList.add('st-short'); }
+      else {
+        st.classList.remove('st-short');
+        if (essential.some(part)) st.classList.add('st-short');
+      }
+    }
+    for (const e of kids) if (part(e)) e.classList.add('st-part');
   }
 
   toast(msg, ms = 3200, action) {
