@@ -210,3 +210,55 @@ Checked again on 2026-12-15 (local Chromium, touch at 900, 1024, 1180 and 1366 p
 "Immersive" and "Page Movement" names are whole, and no ribbon text is clipped by its group on
 Home, Insert, Layout, References, Review or View. That leftover is closed. The Insert Pages
 icons at 1366 and the Home count dips are the rank order's, and stay.
+
+Re-measured on 2026-12-15 (local Chromium, mouse, main bc5cad38 + the Tab fix, `node build.mjs`;
+scans in 2 px steps from 900 to 1920, with touch in 4 px steps), and both leftovers are closed as
+"the behaviour is the better fit", with no code change:
+- **Insert's Pages at 1366:** it has its three names at 1366, 1440, 1536 and 1920 px (mouse), and
+  at 1366 on touch too; no Insert group is bare or folded there. Pages goes bare below about 1300
+  px (it is the only bare group from 1240 to 1300) and Text, Header & Footer and Comments follow it
+  below 1240. Pages is rank 1 because it has the fewest names to lose (three, as few as Header &
+  Footer; Text has eight), and the names return as one chain, so no wider window shows fewer.
+  Finding 22 px more at 1280 would mean narrowing every group's padding on every tab, which moves
+  every other tab's steps; not worth it. Pinned by `names_at_laptop_widths` in test/tabs.py.
+- **Home's count dips:** the only dip in a raw count of visible controls is 59 to 58 at 1320 to
+  1330 px (1318 to 1322 in 2 px steps), where the sixth style tile fits and the gallery's two
+  paging arrows go, because there is no second page to page to. Everything else is monotone: a
+  count without the arrows (the count test/tabs.py `fold_sweep` has always used) never falls from
+  900 to 1920 px, and the 1270 to 1280 and 1470 to 1480 dips do not occur in a raw count either.
+  With a Heading 4 in the document (seven tiles) the arrows stay at every width and the raw count
+  does not dip at all. Keeping dead, disabled arrows beside six whole tiles would cost about 48 px
+  and delay the sixth tile for nothing, so the arrows stay hidden when there is nothing to page.
+  `fold_sweep` passes (14 checks).
+- Not changed, for whoever owns it: on touch screens Home and Insert still swap which group is
+  folded as the window widens (Home at 1660 to 1680 px, 30 to 26 controls; Insert at 940, 1008 and
+  1028 px), which is the rank-not-count rule above.
+
+### Touch screens, 900 to 1920 px: a wider window shows no fewer controls (2026-12-15, src/ribbon/tabs.js ribbonFit)
+
+Cause: when the names and tiles are gone and the row is still too long, the groups folded by rank
+(lowest first), and a tried-back pass then reopened whatever fitted. On a touch screen the 44 px
+buttons make the groups' widths very unequal, so the lowest rank was often the group whose
+folding saved the fewest pixels, and a wider window could fold a wide group of higher rank and
+open a narrow one of lower rank: Home at 1674 px had Clipboard, Font and Editing folded (30
+controls) and at 1676 px Paragraph folded with Font open (26), as 14 to 12 at 920 px, and Insert
+13 to 12 at 960 px, 15 to 14 at 1006, 22 to 20 at 1238, Layout 20 to 19 at 1286, References 18 to
+15 at 1172, 25 to 24 at 1398, Table Layout 20 to 19 at 1206: nine dips in 2 px steps.
+
+Fix: from 900 px with a touch screen (`smartFolds`), once only a fold is left, ribbonFit measures
+each group open and folded (the row's length by the last group's right edge, since scrollWidth
+stops at the window and the downloads are sticky), takes the sets of groups whose folding makes
+the row fit with none to spare, tries the best 24 (and the best 24 with 24 px more room, as the
+widths add up to within a few pixels) for real, each followed by what the names and tiles give
+back, and keeps the one that leaves the most controls, then the most names, then the fewest folded
+groups, then the lowest ranks. The fallback fold (a group that does not narrow the row is not
+folded) no longer closes groups whose button is wider than the group. A mouse (rank order, as
+pinned by `widths`) and a phone (below 900 px) fold as before: a mouse's row had no dip, and the
+rank order is Word's.
+
+Result, 2 px steps from 900 to 1920 on all 19 tabs: touch 9 dips to 0, mouse 0 to 0. Touch rows
+that still scroll with the downloads in sight, where even the best folds do not fit 44 px
+buttons: References to 954 px (970 before) and Review to 912 px (1010 before). The visible
+change on Home touch: from 1664 px up Clipboard and Paragraph stay open and Font and Styles fold
+into buttons (Font open and Paragraph folded before, from 1676 px). Pinned by `pointer_sweep`
+in test/tabs.py for both pointers.

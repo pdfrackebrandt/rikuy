@@ -1056,6 +1056,33 @@ def fold_sweep(page):
     open_tab(page, 'Home')
 
 
+def pointer_sweep(p):
+    """A wider window never shows fewer controls, or as many with fewer names, with a mouse or a
+    touch screen (a laptop, a tablet in landscape), on every tab, from 900 to 1920 px in 10 px
+    steps (ribbonFit). On a touch screen the groups that fold are the ones that leave the most
+    controls, not the lowest rank: Font open and Paragraph folded at 1676 px against Paragraph open
+    and Font folded at 1664 had Home show 26 controls where 30 had been. The touch row of References
+    and Review still scrolls where every group is folded and the 44 px buttons do not fit
+    (to 954 and 912 px): the downloads stay in sight (downloads_in_sight)."""
+    for touch in (False, True):
+        browser, page, errors = open_page(p, width=1400, height=900, touch=touch)
+        load_doc(page, DOC); settle(page, 200)
+        widths = list(range(900, 1921, 10))
+        seen = {}
+        for w in widths:
+            page.set_viewport_size({'width': w, 'height': 900}); settle(page, 40)
+            seen[w] = page.evaluate(SWEEP)
+        tabs = list(seen[widths[0]])
+        fewer = [(t, a, b, seen[a][t]['n'], seen[b][t]['n']) for t in tabs for a, b in zip(widths, widths[1:]) if seen[b][t]['n'] < seen[a][t]['n']]
+        nfewer = [(t, a, b, seen[a][t]['names'], seen[b][t]['names']) for t in tabs for a, b in zip(widths, widths[1:]) if seen[b][t]['n'] == seen[a][t]['n'] and seen[b][t]['names'] < seen[a][t]['names']]
+        over = sorted({(t, w) for t in tabs for w in widths if seen[w][t]['over'] and not (touch and t in ('references', 'review') and w <= 960)})
+        kind = 'a touch screen' if touch else 'a mouse'
+        check('%s, %d tabs, 900 to 1920 px in 10 px steps: a wider window never shows fewer controls' % (kind, len(tabs)), not fewer, fewer[:6])
+        check('%s: a wider window never shows fewer names where it shows as many controls' % kind, not nfewer, nfewer[:6])
+        check('%s: the row fits on every tab at every width (a touch screen\'s References and Review to 960 px apart)' % kind, not over, over[:6])
+        browser.close()
+
+
 def focus_kept(page):
     """Round 3: a button pressed by the keys that its own command disables (Bibliography once
     there is one; Download PDF while TeX makes it) gives the page the keys and its caret back; a
@@ -1077,18 +1104,40 @@ def focus_kept(page):
     page.evaluate('() => window.rikuy.togglePdf && window.rikuy.togglePdf(false)'); settle(page, 150)
 
 
+NAMES = """() => { const P = document.querySelector('.rb-panel:not([hidden])');
+  return [...P.querySelectorAll('.rb-grp.lay')].filter((g) => g.offsetParent).map((g) => [g.dataset.group, g.classList.contains('nm'), g.classList.contains('folded'), [...g.querySelectorAll(':scope > [data-size]')].filter((b) => b.offsetParent && !(b.innerText || '').trim()).length]); }"""
+
+
+def names_at_laptop_widths(page):
+    """Where Insert's names go (docs/reviews/RIBBON-TABS.md, the Insert Pages leftover): the least
+    needed group's names go first, Pages (rank 1, three names, as few as any group), and only
+    below about 1300 px; from there up, at 1366 px and the laptop widths after it, no group of the
+    mouse's row is bare or folded, and every Pages button names itself."""
+    load_doc(page, DOC); open_tab(page, 'Insert')
+    seen = {}
+    for w in (1240, 1280, 1310, 1366, 1440, 1536, 1920):
+        page.set_viewport_size({'width': w, 'height': 900}); settle(page, 150, full=True)
+        seen[w] = page.evaluate(NAMES)
+    bare = lambda w: sorted(g for g, nm, fo, _ in seen[w] if nm or fo)
+    check('Insert at 1366, 1440, 1536 and 1920 px: no group bare or folded, every button of every group with its name', all(not bare(w) and not any(x[3] for x in seen[w]) for w in (1366, 1440, 1536, 1920)), {w: bare(w) for w in (1366, 1440, 1536, 1920)})
+    check('Insert from 1310 px: Pages has its names (it keeps them from about 1300 px)', not bare(1310) and 'pages' in [x[0] for x in seen[1310]], bare(1310))
+    check('Insert at 1240 and 1280 px: Pages is the only group whose names have gone (rank 1, the cheapest names)', all(bare(w) == ['pages'] for w in (1240, 1280)), {w: bare(w) for w in (1240, 1280)})
+    page.set_viewport_size({'width': 1400, 'height': 1000}); settle(page, 200, full=True)
+    open_tab(page, 'Home')
+
+
 def run():
     # (python3 tabs.py widths fold_sweep: those parts alone)
     only = set(sys.argv[1:])
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
-        for f in (mouse_and_keys, contextual, widths, collapse, every_command, keys, search_box, context_menu, kit, round_trips, kept_braces, review_fixes, word_layout, fold_sweep, focus_kept):
+        for f in (mouse_and_keys, contextual, widths, collapse, every_command, keys, search_box, context_menu, kit, round_trips, kept_braces, review_fixes, word_layout, fold_sweep, names_at_laptop_widths, focus_kept):
             if only and f.__name__ not in only: continue
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:300])
         check('no page errors', not [e for e in errors if 'tree.wasm' not in e and 'TeX' not in e], errors[:4])
         browser.close()
-        for f in (tablet, mac_keytips, downloads_group, frontier, no_caret):
+        for f in (tablet, pointer_sweep, mac_keytips, downloads_group, frontier, no_caret):
             if only and f.__name__ not in only: continue
             try: f(p)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:300])
