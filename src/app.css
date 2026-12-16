@@ -3283,9 +3283,11 @@ html:not(.rk-keys) .pop-menu .nav-act:focus-visible:not(:hover) { background: tr
 @media (min-width: 700px) and (max-width: 1279px) {
   #status #st-lang { display: block; box-sizing: border-box; height: auto; min-height: 24px; padding: 4px 0; line-height: 16px; white-space: nowrap; }
 }
-/* (a touch screen's 44 px target stays 44 px, its words centred in it as the flex box centred them) */
+/* (a touch screen's 44 px target stays 44 px, its words centred in it as the flex box centred them;
+   by centring the block's line, so its line stays the status bar's 16px line and its padding
+   the 4 px of the scale) */
 @media (min-width: 700px) and (max-width: 1279px) and (pointer: coarse) {
-  #status #st-lang { min-height: 44px; padding: 0; line-height: 44px; }
+  #status #st-lang { min-height: 44px; align-content: center; }
 }
 
 /* File's column: the Download row names itself on a line of its own, as the groups above it do, and
