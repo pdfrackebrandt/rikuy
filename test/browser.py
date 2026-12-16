@@ -1010,7 +1010,9 @@ def phone_layout(page):
         settle(page, 250)
         m = page.evaluate(BAR)
         check('at %dpx no button of the bar lies over another or the name, or off the screen' % w, not m['off'] and not m['over'] and m['page'] <= 0 and m['nav'] >= 28, m)
-        if w <= 430: check('at %dpx the status line is one line' % w, m['status'] <= 30, m['status'])
+        # (440 px and narrower the views are 44 px targets, the icon over its name, so the one
+        # row is 49 px; two rows would be near 90)
+        if w <= 430: check('at %dpx the status line is one line' % w, m['status'] <= 52, m['status'])
         fade = page.evaluate('''() => { const st = document.getElementById('status'); const cs = getComputedStyle(st);
           return { ox: cs.overflowX, sw: st.scrollWidth, cw: st.clientWidth, cls: st.className }; }''')
         if fade['sw'] > fade['cw'] + 2:
