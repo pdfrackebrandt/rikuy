@@ -2024,6 +2024,50 @@ def file_short(p):
         browser.close()
 
 
+def ui_leftovers(p):
+    """The UI leftovers after PR 166: the status bar's language cut short with an ellipsis on a
+    touch screen as with a mouse; the Equation split button's caret level with its label at
+    1024 px; File's Options one command a line; Help's keys each on one line."""
+    errs = '\\documentclass{article}\n\\begin{document}\nSome words here with a mistaek and wronng and colour and houze.\n\\end{document}\n'
+    LANG = """() => { const e = document.getElementById('st-lang'); const c = getComputedStyle(e); return [c.display, e.scrollWidth > e.clientWidth + 1, c.textOverflow, Math.round(e.getBoundingClientRect().height), e.classList.contains('st-gone')]; }"""
+    OPTS = """() => { const g = document.querySelector('#rp-file .rb-grp[data-group="options"]'); const bs = [...g.querySelectorAll(':scope > .btn:not(.rb-gbtn)')].filter((b) => b.checkVisibility()).map((b) => b.getBoundingClientRect()); const gr = g.getBoundingClientRect(); const d = document.querySelector('#rp-file .rb-dl'); return { n: bs.length, lefts: bs.map((r) => Math.round(r.left)), tops: bs.map((r) => Math.round(r.top)), inside: bs.every((r) => r.right <= gr.right + 1 && r.left >= gr.left - 1), below: !d || d.getBoundingClientRect().top >= Math.max(...bs.map((r) => r.bottom)) - 1 }; }"""
+    KEYS = """() => [...document.querySelectorAll('.pop-guide dl.keys dt')].filter((e) => e.checkVisibility()).map((e) => { const r = document.createRange(); r.selectNodeContents(e); const lines = new Set([...r.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size; return [e.textContent, lines, e.scrollWidth > e.clientWidth + 1]; }).filter((x) => x[1] > 1 || x[2])"""
+    EQ = """() => { const b = document.getElementById('ri-eq'); const x = b.parentElement.querySelector('.rb-x'); const lab = b.querySelector('.rb-bl'); if (!lab || !lab.checkVisibility()) return null; const sv = [...x.querySelectorAll('svg')].find((s) => s.checkVisibility()); const L = lab.getBoundingClientRect(), S = sv.getBoundingClientRect(); return [Math.round(((L.top + L.bottom) - (S.top + S.bottom)) / 2), Math.round(S.left - L.right)]; }"""
+    for touch in (False, True):
+        tag = 'touch' if touch else 'mouse'
+        for width in (800, 1024, 1279):
+            b, page, err = open_page(p, width, 800, touch=touch)
+            settle(page, 600); load_doc(page, errs)
+            try: page.wait_for_function("document.getElementById('st-lang') && /spelling error/.test(document.getElementById('st-lang').textContent)", timeout=20000)
+            except Exception: pass
+            settle(page, 800)
+            d = page.evaluate(LANG)
+            check(f"the status bar's language, cut short, ends in an ellipsis ({tag}, {width} px)", d[1] and d[2] == 'ellipsis' and d[0] == 'block' and not d[4], d)
+            if touch and not d[4]:
+                check(f'and stays a 44 px target ({tag}, {width} px)', d[3] >= 44, d)
+            check(f'no console errors (ui_leftovers, {tag}, {width} px)', not err, err[:3])
+            b.close()
+        b, page, err = open_page(p, 1024, 800, touch=touch)
+        settle(page, 600); page.evaluate("window.rikuy.selectTab('insert')"); settle(page, 500)
+        e = page.evaluate(EQ)
+        if e is not None:
+            check(f"Insert's Equation: the caret sits level with its label, beside it (1024 px, {tag})", abs(e[0]) <= 2 and 0 <= e[1] <= 16, e)
+        b.close()
+        for width in (1024, 1366):
+            b, page, err = open_page(p, width, 800, touch=touch)
+            settle(page, 600); page.evaluate("window.rikuy.selectTab('file')"); settle(page, 600)
+            o = page.evaluate(OPTS)
+            check(f"File's Options: one command a line, each starting at the same left edge ({tag}, {width} px)", o['n'] >= 3 and len(set(o['lefts'])) == 1 and len(set(o['tops'])) == o['n'], o)
+            check(f"File's Options: every command inside the column, above Download ({tag}, {width} px)", o['inside'] and o['below'], o)
+            b.close()
+        for width in (390, 768, 1366):
+            b, page, err = open_page(p, width, 860, touch=touch)
+            settle(page, 600); page.evaluate("window.rikuy.runCommand('help-keys')"); settle(page, 600)
+            k = page.evaluate(KEYS)
+            check(f"Help's Keyboard shortcuts: every key list on one line, inside its column ({tag}, {width} px)", not k, k[:4])
+            b.close()
+
+
 PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'keyboard_caret': (keyboard_caret, [(390, False), (360, True)]),
          'desktop_input': (desktop_input, [(1366, False)]),
@@ -2069,7 +2113,8 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'box_tab': (box_tab, [(1366, False)]),
          'math_selection': (math_selection, [(1366, False), (1920, True)]),
          'file_short': (file_short, None),
-         'r6_save_words': (r6_save_words, [(1366, False)])}
+         'r6_save_words': (r6_save_words, [(1366, False)]),
+         'ui_leftovers': (ui_leftovers, None)}
 
 
 # the parts that meet a phone's own default, Mobile View (the others open in Print Layout, as the suites written for it do)

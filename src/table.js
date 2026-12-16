@@ -2537,6 +2537,65 @@ function diffEdit(a, b) {
 // The table's preferred width as written (the width of a tabularx, tabular* or xltabular:
 // 0.8\linewidth, 12cm), or null where it fits its contents
 export const tableWidthOf = (src, T) => (T.width ? T.width.text.trim() : null);
+// The specification rewritten with its *{n}{…} kept where the new pieces allow it: a star stays a
+// star when every one of its repetitions gets the same new columns (Preferred width turns each c of
+// *{3}{c} into the same X, and Off back), its body rewritten once; null where a repetition differs
+// (a >{} before a star, a <{} after it, a column changed on its own), and the star is written out
+function starSpec(src, s, e, depth, pieces, cur, cut = '') {
+  const sp = parseSpec(src, s, e, depth);
+  if (!sp) return null;
+  const items = [...sp.stars.map((st) => ({ star: st, s: st.s })), ...sp.cols.filter((c) => c.star < 0).map((c) => ({ col: c, s: c.s }))].sort((a, b) => a.s - b.s);
+  // cut: a <{} written after the enclosing star, which the piece of the star's last column holds
+  // too; it is written after the star, so it comes off that column (the range's last one)
+  const lastIndex = cur.i + sp.cols.length - 1;
+  const uncut = (piece, j) => (cut && j === lastIndex && piece.endsWith(cut) ? piece.slice(0, piece.length - cut.length) : piece);
+  let out = '', p = s;
+  for (const it of items) {
+    out += src.slice(p, it.s);
+    if (it.col) {
+      out += uncut(pieces[2 * cur.i + 1], cur.i);
+      cur.i++;
+      p = it.col.e;
+      continue;
+    }
+    const st = it.star, inner = parseSpec(src, st.is, st.ie, depth + 1);
+    if (!inner) return null;
+    const per = inner.cols.length, at = cur.i, last = at + st.n * per - 1;
+    p = st.e;
+    if (!st.n || !per) { out += src.slice(st.s, st.e); continue; }
+    // a <{} right after this star belongs to its last column only
+    const q = skipArgSp(src, st.e, src.length), b = src[q] === '<' ? skipArgSp(src, q + 1, src.length) : -1;
+    const pz = b >= 0 && src[b] === '{' ? groupEnd(src, b, src.length) : -1;
+    const post = pz > 0 ? src.slice(q, pz) : '';
+    // (and a cut from an enclosing star, where this star ends the enclosing body)
+    const outer = last === lastIndex ? cut : '';
+    const sig = (r) => {
+      const a = [];
+      for (let k = 0; k < per; k++) {
+        const j = at + r * per + k;
+        let piece = pieces[2 * j + 1];
+        if (j === last) for (const c of [post, outer]) if (c && piece.endsWith(c)) piece = piece.slice(0, piece.length - c.length);
+        a.push(piece);
+      }
+      return a.join('\u0000');
+    };
+    const s0 = sig(0);
+    for (let r = 1; r < st.n; r++) if (sig(r) !== s0) return null;
+    const body = starSpec(src, st.is, st.ie, depth + 1, pieces, { i: at }, post || outer);
+    if (body == null) return null;
+    cur.i = at + st.n * per;
+    out += src.slice(st.s, st.is) + body + src.slice(st.ie, st.e);
+  }
+  return out + src.slice(p, e);
+}
+// specEdit, keeping the *{n}{…} the new pieces allow
+function specEditStars(src, T, pieces) {
+  if (!pieces || !T.spec.stars.length) return specEdit(src, T, pieces);
+  const t = starSpec(src, T.spec.s, T.spec.e, 0, pieces, { i: 0 });
+  if (t == null) return specEdit(src, T, pieces);
+  const before = src.slice(T.spec.s, T.spec.e);
+  return before === t ? [] : [{ s: T.spec.s, e: T.spec.e, t }];
+}
 // Word's Preferred width: w a length (a tabularx that wide, its columns X) or null (the columns
 // fit their contents again). { edits, packages } or { error }
 // (the review of PR 84, M4: AutoFit Window's way turned p{3cm} and siunitx's S into X, losing
@@ -2557,7 +2616,7 @@ export function setTableWidth(src, T, w) {
       for (const [k, d] of Object.entries(WIDTH_DECL)) if (pre.startsWith(d)) { h = k; rest = pre.slice(d.length); }
       pieces[2 * c + 1] = (rest ? '>{' + rest + '}' : '') + h + post;
     });
-    return { edits: dedupe([...specEdit(src, T, pieces), ...renameEnv(src, T, 'tabular', null)]), packages: [] };
+    return { edits: dedupe([...specEditStars(src, T, pieces), ...renameEnv(src, T, 'tabular', null)]), packages: [] };
   }
   w = String(w).replace(/[^0-9.a-z\\]/gi, '').slice(0, 40);
   if (!w) return { error: 'A width is a length, such as 12cm or 0.8\\linewidth.' };
@@ -2576,7 +2635,7 @@ export function setTableWidth(src, T, w) {
     n++;
   });
   if (!n) return { error: 'Its columns have widths of their own (p{…}, S): none can stretch to a width. Set the columns\' widths instead.' };
-  return { edits: dedupe([...specEdit(src, T, pieces), ...renameEnv(src, T, 'tabularx', w)]), packages: ['tabularx'] };
+  return { edits: dedupe([...specEditStars(src, T, pieces), ...renameEnv(src, T, 'tabularx', w)]), packages: ['tabularx'] };
 }
 // tabular* and tabulary: AutoFit Window's way, then the width
 function autofitWidth(src, T, w) {

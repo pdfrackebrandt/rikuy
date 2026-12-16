@@ -308,4 +308,18 @@ ok('UnicodeMath read as Word reads it: runs, left to right, right associative sc
   assert.throws(() => U.fromLinear('('.repeat(19000)), /too deep/);
 });
 
+ok('Preferred width on and Off keep a column specification\'s *{n}{…} as written', () => {
+  const W = (spec) => 'x\n\\begin{tabular}{' + spec + '}\na & b & c \\\\\n\\end{tabular}\ny';
+  for (const spec of ['*{3}{c}', '*{3}{c}|l', 'l|*{2}{r}', '*{2}{*{2}{c}}', '*{3}{>{\\bfseries}c}', '| *{3}{c} |', '*{3}{|c}', ' *{3}{ c } ', '*{3}{lc}', 'p{2cm}*{2}{c}', '>{\\bfseries}*{3}{c}', '*{3}{c}<{\\foo}', '*{2}{c}*{2}{c}']) {
+    const src = W(spec), on = run(src, X.setTableWidth(src, at(src), '0.8\\linewidth'));
+    assert.ok(on.includes('*{'), spec + ': ' + on);
+    assert.equal(run(on, X.setTableWidth(on, at(on), null)), src, spec);
+  }
+  const on = run(W('*{3}{c}'), X.setTableWidth(W('*{3}{c}'), at(W('*{3}{c}')), '0.8\\linewidth'));
+  assert.ok(on.includes('\\begin{tabularx}{0.8\\linewidth}{*{3}{>{\\centering\\arraybackslash}X}}'), on);
+  // (a star whose repetitions differ stays written out, as before: one column changed on its own)
+  const d = W('*{3}{c}');
+  const one = run(d, X.alignCols(d, at(d), 1, 1, 'r', 't'));
+  assert.ok(one.includes('{c r c}') || one.includes('{crc}'), one);
+});
 console.log('docgaps: ' + n + ' passed');

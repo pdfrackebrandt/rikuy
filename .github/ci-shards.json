@@ -96,7 +96,7 @@
    "commands": [
     {"name": "The views (Page, LaTeX, PDF), Show LaTeX, the View and Help tabs, on phones too", "argv": ["python3", "view.py"], "p95": 76.5, "n": 5},
     {"name": "Share links, comments, the copy back, Overleaf and .tex out", "argv": ["python3", "share.py"], "p95": 38.7, "n": 5},
-    {"name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)", "argv": ["python3", "ux.py", "consistency", "target_gaps", "keyboard_room", "empty_panes", "contrast", "verify_lows", "lows", "download_pdf", "pdf_bar", "panes", "file_view", "tab_picker", "ios_autocorrect", "r6_save_words"], "p95": 159.4, "n": 5},
+    {"name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)", "argv": ["python3", "ux.py", "consistency", "target_gaps", "keyboard_room", "empty_panes", "contrast", "verify_lows", "lows", "download_pdf", "pdf_bar", "panes", "file_view", "tab_picker", "ios_autocorrect", "r6_save_words", "ui_leftovers"], "p95": 159.4, "n": 5},
     {"name": "The ribbon's frame (tabs, contextual tabs, folding, keys, search, the right click menu, the kit) (part)", "argv": ["python3", "tabs.py", "contextual", "widths", "collapse", "every_command", "search_box", "round_trips", "kept_braces", "review_fixes", "tablet", "frontier"], "p95": 121.4, "n": 5},
     {"name": "The page's set up (margins, size, breaks, columns, headers and footers, line numbers, background)", "argv": ["python3", "page.py"], "p95": 101.2, "n": 5}
    ]

@@ -2394,7 +2394,10 @@ body.focus #desk { display: block !important; }
 @media (pointer: coarse) { .pop-guide .btn.sm { min-height: 44px; } }
 /* Read Mode's PDF: a column to read, not a poster */
 body.view-pdf #pdf-host { width: 100%; max-width: 1040px; margin: 0 auto; }
-.pop-guide .keys { grid-template-columns: 12.5em minmax(0, 1fr); }
+/* (the keys' column as wide as its longest list, "Shift+F12, Alt+Shift+F2, Ctrl+S": at 12.5em a list
+   of two or three chords broke after a comma, "Ctrl+Shift+>," over "Ctrl+]") */
+.pop-guide .keys { grid-template-columns: max-content minmax(0, 1fr); }
+.pop-guide .keys dt { white-space: nowrap; }
 /* Help's keys on a phone: each key over what it does, the text the whole width (two columns left
    the words 55 % of a 390px screen) */
 @media (max-width: 520px) { .pop-guide .keys { grid-template-columns: minmax(0, 1fr); gap: 0; } .pop-guide .keys dd { margin-bottom: 7px; } }
@@ -3277,8 +3280,12 @@ html:not(.rk-keys) .pop-menu .nav-act:focus-visible:not(:hover) { background: tr
 .stp-prev { flex: 1 0 100%; margin-right: 0; }
 .stp-f .btn { flex: 1 1 0; min-width: 0; justify-content: center; border-color: var(--field-line); }
 
-@media (min-width: 700px) and (max-width: 1279px) and (pointer: fine) {
+@media (min-width: 700px) and (max-width: 1279px) {
   #status #st-lang { display: block; box-sizing: border-box; height: auto; min-height: 24px; padding: 4px 0; line-height: 16px; white-space: nowrap; }
+}
+/* (a touch screen's 44 px target stays 44 px, its words centred in it as the flex box centred them) */
+@media (min-width: 700px) and (max-width: 1279px) and (pointer: coarse) {
+  #status #st-lang { min-height: 44px; padding: 0; line-height: 44px; }
 }
 
 /* File's column: the Download row names itself on a line of its own, as the groups above it do, and
@@ -3291,3 +3298,14 @@ body.file-open #rp-file .rb-dl > .rb-lab { flex: 1 0 100%; margin: 0 0 8px; font
    other labels; the three ways out share their rows whole instead of leaving one alone */
 .pop-share .share-row { font-size: 12px; margin-top: 4px; }
 .pop-share .share-out .btn { flex: 1 1 auto; justify-content: center; }
+
+/* ---- UI leftovers (after PR 166) ---- */
+/* Insert's Equation, a large split button shown small in a row: its arrow part kept the column
+   layout of the large one, its chevron at the top, 5 px above the label's middle */
+.rb-grp.lay:is(.sm, .nm) > .rb-split[data-size="L"] > .rb-x { flex-direction: row; justify-content: center; align-items: center; }
+/* File's Options: one command a line, as File's other groups list theirs (Set as Default alone, then
+   AutoCorrect Options and Animations, then Animated Caret; on a touch screen all four squeezed into
+   one row, past the column's edge) */
+body.file-open #rp-file .rb-grp[data-group="options"] { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; }
+/* (in a column the label's flex-basis of 100%, its full row's width, would be the group's height) */
+body.file-open #rp-file .rb-grp[data-group="options"] > .rb-glab { flex: none; }
