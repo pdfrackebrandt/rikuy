@@ -3223,13 +3223,14 @@ html:not(.rk-keys) .pop-menu .nav-act:focus-visible:not(:hover) { background: tr
    the sample) is past the edge, under the bar's fade. (Page 1 of 3 sat across the edge at 390 px.) */
 @media (max-width: 440px) {
   #status { gap: 8px; padding: 0 6px; }
-  .st-views button, .sv-mobile { flex-direction: column; justify-content: center; gap: 1px; height: 44px; min-width: 44px; padding: 0 2px; font-size: 11px; line-height: 12px; }
+  .st-views button, .sv-mobile { flex-direction: column; justify-content: center; gap: 2px; height: 44px; min-width: 44px; padding: 0 2px; font-size: 12px; line-height: 16px; }
   .sv-mobile { border-radius: 4px; }
-  .st-views button svg, .sv-mobile svg { width: 18px; height: 18px; flex: none; }
+  .st-views button svg, .sv-mobile svg { width: 16px; height: 16px; flex: none; }
   /* (Mobile View's name is too long for 44 px: its short name is drawn in its place; the button's
-     accessible name and tooltip stay Mobile View) */
-  .sv-mobile span { font-size: 0; line-height: 0; }
-  .sv-mobile span::after { content: "Mobile"; font-size: 11px; line-height: 12px; }
+     accessible name and tooltip stay Mobile View. The long name is not drawn at all, so its type
+     is the short name's, 12 px) */
+  .sv-mobile span { display: none; }
+  .sv-mobile::after { content: "Mobile"; font-size: 12px; line-height: 16px; }
 }
 
 /* A live figure in Mobile View on a phone takes the screen's width (the document's 0.48 of the line
@@ -3249,6 +3250,8 @@ html:not(.rk-keys) .pop-menu .nav-act:focus-visible:not(:hover) { background: tr
   #status.st-short .st-pw, #status.st-short .st-ww { display: none; }
   #status.st-short #st-pages { min-width: 44px; justify-content: center; }
 }
+/* (a flex item drops its text's trailing space: "Page " and " words" keep theirs, or it reads "Page1 of 1") */
+#status .st-pw, #status .st-ww { white-space: pre; }
 /* the storage warning on a phone: a line of its own above the status bar */
 #st-save.st-banner { order: 0; display: flex; align-items: center; flex: none; min-height: 28px; padding: 4px 8px; font-size: 12px; line-height: 16px; color: var(--mute); background: var(--chrome); border-top: 1px solid var(--line); }
 
