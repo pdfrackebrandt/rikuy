@@ -122,6 +122,8 @@ const wideScreen = () => !window.matchMedia || window.matchMedia('(min-width: 86
 // screen keeps its row of 44 px targets)
 const wideLay = () => !window.matchMedia || window.matchMedia('(min-width: 900px) and (pointer: fine)').matches;
 // where groups fold to fit the row (on a phone's width the row scrolls instead)
+// (a touch screen from 900 px: the groups that fold are chosen by what they leave, ribbonFit; a mouse's row, and a phone's, fold by rank)
+const smartFolds = () => !!window.matchMedia && window.matchMedia('(min-width: 900px) and (pointer: coarse)').matches;
 const foldsGroups = () => !window.matchMedia || window.matchMedia('(min-width: 521px)').matches;
 
 export const tabs = {
@@ -506,22 +508,115 @@ export const tabs = {
     if (home) steps.push({ ...flag('rb-dl1'), chain: 'names' });
     else if (!lay.length) steps.push(flag('rb-dl1'));
     const order = foldsGroups() ? [...groups].filter((g) => !g.dataset.spare).sort((x, y) => x.dataset.rank - y.dataset.rank || groups.indexOf(y) - groups.indexOf(x)) : [];
-    for (const g of order) steps.push(fold(g));
     let k = 0;
     while (k < steps.length && !fits()) steps[k++].do();
     const held = new Set();
-    for (let i = k - 1; i >= 0; i--) {
-      const st = steps[i];
-      if (st.chain && held.has(st.chain)) continue;
-      if (st.spare && gal && rb.classList.contains('rb-narrow')) continue;
-      st.undo();
-      if (!fits()) { st.do(); if (st.chain) held.add(st.chain); }
-    }
+    // (the steps given back, the last first, each kept where the row still fits)
+    const giveBack = () => {
+      held.clear();
+      for (let i = k - 1; i >= 0; i--) {
+        const st = steps[i];
+        if (st.chain && held.has(st.chain)) continue;
+        if (st.spare && gal && rb.classList.contains('rb-narrow')) continue;
+        st.undo();
+        if (!fits()) { st.do(); if (st.chain) held.add(st.chain); }
+      }
+    };
+    // (the names and the tiles gone and the row still too long: the groups fold. Those that leave
+    // the most controls and names, counting what is given back after them, in the end; the rank
+    // only breaks a tie. The fold of the lowest rank first showed fewer controls in a wider
+    // window where that group was the wider one: Font open and Paragraph folded at 1676 px,
+    // Paragraph open and Font folded at 1664, on a touch screen)
+    // (a set folded, then the rank's for any room still missing after the widths were measured one
+    // group at a time, then each fold taken back that the row has room to spare for)
+    const foldAll = (set, plain) => {
+      const applied = [];
+      for (const g of set) { fold(g).do(); applied.push(g); }
+      for (const g of order) {
+        if (fits()) break;
+        if (g.classList.contains('folded')) continue;
+        const w = rb.scrollWidth;
+        fold(g).do();
+        if (!plain && rb.scrollWidth >= w) fold(g).undo(); else applied.push(g);
+      }
+      for (let i = applied.length - 1; i >= 0; i--) { fold(applied[i]).undo(); if (!fits()) fold(applied[i]).do(); }
+      giveBack();
+    };
+    if (!fits() && order.length && !smartFolds()) foldAll([], true);
+    else if (!fits() && order.length) {
+      const sets = this.foldSets(order, rb, gal ? $('#rb-gallery') : null, fold);
+      const mark = () => ({ rb: rb.className, gs: groups.map((g) => g.className), tiles: this.rbTiles });
+      const back = (m) => { rb.className = m.rb; groups.forEach((g, i) => { g.className = m.gs[i]; }); tiles(m.tiles); };
+      const count = () => {
+        let c = 0, n = 0;
+        const gl = gal ? $('#rb-gallery') : null;
+        for (const x of rb.querySelectorAll('.rb-panel:not([hidden]) :is(button, select, input), .rb-dl :is(button, select, input)')) if (x.offsetParent && (!gl || !gl.contains(x) || x.dataset.style)) c++;
+        for (const x of rb.querySelectorAll('.rb-grp .btn:not(.rb-gbtn) > span:not(.sr), .rb-grp .btn > .rb-bl')) if (x.offsetParent && x.getClientRects().length) n++;
+        return { c, n };
+      };
+      const m0 = mark();
+      let best = null;
+      if (sets.length > 1) for (const set of sets) {
+        foldAll(set);
+        if (fits()) {
+          const sc = count(), kf = groups.filter((g) => g.classList.contains('folded')).length, at = groups.reduce((a, g) => a + (g.classList.contains('folded') ? order.indexOf(g) : 0), 0);
+          if (!best || sc.c > best.c || (sc.c === best.c && (sc.n > best.n || (sc.n === best.n && (kf < best.kf || (kf === best.kf && at < best.at)))))) best = { ...sc, kf, at, set };
+        }
+        back(m0);
+      }
+      foldAll(best ? best.set : sets[0] || []);
+    } else giveBack();
     this.rbFitting = false;
     // (the icons on the grid of the size each is now drawn at: a group made small draws its large
     // icons at 16 px, src/ui/icongrid.js)
     gridIcons(panel); gridIcons(rb.querySelector('.rb-dl')); gridIcons($('#bar'));
     this.ribbonRove();
+  },
+
+  // The sets of groups whose folding makes the row fit (ribbonFit), the best few first: the fewest
+  // controls lost (the gallery's tiles count, its arrows do not), then the fewest names, then the
+  // fewest groups, then the lowest ranks. Each group is measured open and folded, once, the widths
+  // adding up in the row; ribbonFit tries the few, with what is given back after each.
+  foldSets(order, rb, gal, fold) {
+    const stat = (g) => {
+      let c = 0, n = 0;
+      for (const x of g.querySelectorAll('button, select, input')) if (x.offsetParent && (!gal || !gal.contains(x) || x.dataset.style)) c++;
+      for (const x of g.querySelectorAll('.btn:not(.rb-gbtn) > span:not(.sr), .btn > .rb-bl')) if (x.offsetParent && x.getClientRects().length) n++;
+      return { c, n };
+    };
+    // (the row's length, where scrollWidth stops at the window's width: the last group's right edge
+    // and the downloads' width, which are sticky at the right, so their own edge says nothing)
+    const dl = rb.querySelector('.rb-dl'), tb = dl && dl.parentElement;
+    const last = tb ? [...tb.children].filter((x) => x !== dl && x.offsetParent) : [];
+    const extent = () => { let e = 0; for (const x of last) e = Math.max(e, x.getBoundingClientRect().right); return e + rb.scrollLeft - rb.getBoundingClientRect().left + (dl && dl.offsetParent ? dl.offsetWidth : 0); };
+    const E0 = extent(), need = Math.max(rb.scrollWidth, E0) - rb.clientWidth - 1;
+    const gs = [];
+    for (const g of order) {
+      if (!g.offsetParent) continue;
+      const open = stat(g), f = fold(g);
+      f.do();
+      const shut = stat(g), gain = E0 - extent();
+      f.undo();
+      // (a group that folds to a wider button is not worth a fold)
+      if (gain > 0) gs.push({ g, gain, c: open.c - shut.c, n: open.n - shut.n, at: order.indexOf(g) });
+    }
+    if (gs.length > 12) return [];
+    // (the widths add up to within a few pixels: the sets that fit by that much more as well, in case
+    // the first do not)
+    const seen = new Set(), sets = [];
+    for (const slack of [0, 24]) {
+      const out = [];
+      for (let m = 1; m < 1 << gs.length; m++) {
+        let gain = 0, c = 0, n = 0, k = 0, at = 0;
+        for (let i = 0; i < gs.length; i++) if (m & (1 << i)) { gain += gs[i].gain; c += gs[i].c; n += gs[i].n; k++; at += gs[i].at; }
+        if (gain >= need + slack) out.push({ m, c, n, k, at, gain });
+      }
+      // (only the sets with no group to spare: the same with one more is no better, ribbonFit takes each fold back that has room)
+      const lean = out.filter((x) => gs.every((y, i) => !(x.m & (1 << i)) || x.gain - y.gain < need + slack));
+      lean.sort((x, y) => x.c - y.c || x.n - y.n || x.k - y.k || x.at - y.at);
+      for (const x of lean.slice(0, 24)) if (!seen.has(x.m)) { seen.add(x.m); sets.push(x); }
+    }
+    return sets.map((x) => gs.filter((_, i) => x.m & (1 << i)).map((y) => y.g));
   },
 
   // one tab stop for the whole toolbar: the control the arrows last reached, or the first that works
@@ -581,7 +676,11 @@ export function installRibbon(app) {
     if (!b || !rb.contains(b) || b.classList.contains('qat-own')) return;
     e.preventDefault();
     const id = b.dataset.cmd, on = app.qatList && app.qatList().includes(id);
-    openMenu(app, b, [{ name: on ? 'Remove from Quick Access Toolbar' : 'Add to Quick Access Toolbar', title: on ? 'Take it off the Quick Access Toolbar' : 'Put it on the Quick Access Toolbar. Alt and its number run it', run: () => { app.ribbonBack(); if (on) app.qatRemove(id); else app.qatAdd(id); } }], { label: command(id) ? command(id).name : 'Command' });
+    // (Word's menu on a ribbon command: the toolbar, and here the command's own shortcut too)
+    openMenu(app, b, [{ name: on ? 'Remove from Quick Access Toolbar' : 'Add to Quick Access Toolbar', title: on ? 'Take it off the Quick Access Toolbar' : 'Put it on the Quick Access Toolbar. Alt and its number run it', run: () => { app.ribbonBack(); if (on) app.qatRemove(id); else app.qatAdd(id); } },
+      null,
+      { name: 'Customize Quick Access Toolbar…', title: 'The toolbar\'s commands in the order Alt+1 to Alt+9 run them; any command found by its name', run: () => { app.ribbonBack(); app.runCommand('help-qat'); } },
+      { name: 'Customize Keyboard…', title: 'Give this command a shortcut of its own, or take one off', run: () => { app.ribbonBack(); app.runCommand('help-custom-keys', { id }); } }], { label: command(id) ? command(id).name : 'Command' });
   });
   rb.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-cmd]');

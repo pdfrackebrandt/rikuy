@@ -107,25 +107,31 @@ export const macUA = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/
 
 // A command's chords as this computer has them, the first one the one to show: its keys with a
 // Mac's own rules, a Mac's own keys (keysMac), then those caught elsewhere (keysElsewhere)
-// A person's own shortcuts (Customize Keyboard): id to a chord, or '' when that command's keys
-// are taken off. Read by the tooltips, Help's list and lookup. Null when nothing is set.
+// A person's own shortcuts (Customize Keyboard): id to the command's chords, a list (an older
+// save holds one chord as a string), or '' (an empty list) when that command's keys are taken
+// off. A command named here has exactly these keys, as Word's Current keys: taking a key from
+// another command writes that command's other keys here, so they stay. Read by the tooltips,
+// Help's list and lookup. Null when nothing is set.
 let keyMap = null;
+// a value of the map as a list of chords
+export const overrideList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : typeof v === 'string' && v ? [v] : []);
 export function setKeyOverrides(map) {
   keyMap = map && typeof map === 'object' && Object.keys(map).length ? map : null;
 }
 export function keyOverrides() { return keyMap; }
 
 export function chordsOf(c, mac) {
-  if (keyMap && Object.prototype.hasOwnProperty.call(keyMap, c.id)) {
-    const on = keyMap[c.id];
-    if (!on) return [];
-    const chord = chordFor(on, mac, c.mac);
-    return chord ? [chord] : [];
-  }
+  const out = boundChords(c, mac);
+  for (const k of c.keysElsewhere || []) { const on = chordFor(k, mac, c.mac); if (on && !out.includes(on)) out.push(on); }
+  return out;
+}
+// the chords lookup binds to a command here, a person's own first: what Customize Keyboard lists as
+// its Current keys and can remove (keysElsewhere are the page's own editing keys, caught elsewhere)
+export function boundChords(c, mac) {
+  if (keyMap && Object.prototype.hasOwnProperty.call(keyMap, c.id)) return overrideList(keyMap[c.id]);
   const out = [];
-  for (const k of c.keys || []) { const on = chordFor(k, mac, c.mac); if (on) out.push(on); }
-  if (mac) out.push(...(c.keysMac || []));
-  for (const k of c.keysElsewhere || []) { const on = chordFor(k, mac, c.mac); if (on) out.push(on); }
+  for (const k of c.keys || []) { const on = chordFor(k, mac, c.mac); if (on && !out.includes(on)) out.push(on); }
+  if (mac) for (const k of c.keysMac || []) if (!out.includes(k)) out.push(k);
   return out;
 }
 // the first of them as people read it, or undefined
@@ -184,13 +190,15 @@ export function lookup(e, o) {
   const { mac, scope, can } = o;
   let list = bindings(mac);
   if (keyMap) {
-    const taken = new Set(Object.values(keyMap).filter(Boolean));
+    const taken = new Set(Object.values(keyMap).flatMap(overrideList));
     const replaced = new Set(Object.keys(keyMap));
     list = list.filter((b) => !replaced.has(b.id) && !taken.has(b.chord));
-    for (const [id, chord] of Object.entries(keyMap)) {
-      if (!chord) continue;
-      const k = parseChord(chord);
-      if (k) list.push({ chord, k, id, scope: 'app', rank: 50 });
+    for (const [id, v] of Object.entries(keyMap)) {
+      for (const chord of overrideList(v)) {
+        let k = null;
+        try { k = parseChord(chord); } catch { k = null; }
+        if (k) list.push({ chord, k, id, scope: 'app', rank: 50 });
+      }
     }
   }
   const hit = list.filter((b) => (scope === 'page' || b.scope === 'app') && matches(b.k, e, mac));
@@ -223,7 +231,8 @@ export function installKeys(app, mac, runCmd) {
     // Alt+1 to Alt+9 run the Quick Access Toolbar's own commands, in order (POWER-USER 12)
     if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !(e.getModifierState && e.getModifierState('AltGraph'))) {
       const d = /^[1-9]$/.test(e.key) ? +e.key : +((/^Digit([1-9])$/.exec(e.code || '') || [])[1] || 0);
-      const id = d && app.prefs && app.prefs.qat && app.prefs.qat[d - 1];
+      // (the toolbar's own order, as it draws it: an id this copy no longer has is skipped there too)
+      const id = d && (app.qatList ? app.qatList() : (app.prefs && app.prefs.qat) || [])[d - 1];
       if (id) {
         const at = scope === 'page' ? app.ribbonAt() : app.ribbonAt();
         if (enabled(app, id, at)) { e.preventDefault(); e.stopImmediatePropagation(); runCmd(id, at); }

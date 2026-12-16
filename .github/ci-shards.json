@@ -83,7 +83,7 @@
    "minutes": 28,
    "commands": [
     {"name": "Opening .tex, .bib and .zip with the installed app, and sharing files to it", "argv": ["python3", "launch.py"], "p95": 6.2, "n": 5},
-    {"name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)", "argv": ["python3", "ux.py", "motion", "tap_alternatives", "dialog_kinds", "widen", "caret_back", "help_pane", "mobile_view", "first_comment", "status_bar", "first_visit", "android_input", "keyboard_caret", "desktop_input", "file_short"], "p95": 190.0, "n": 5},
+    {"name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)", "argv": ["python3", "ux.py", "motion", "tap_alternatives", "dialog_kinds", "widen", "caret_back", "help_pane", "mobile_view", "first_comment", "status_bar", "first_visit", "android_input", "keyboard_caret", "desktop_input", "file_short", "phone_status"], "p95": 190.0, "n": 5},
     {"name": "Motion (each animation's duration, curve and properties, reduced and off, clicks during one, the animated caret)", "argv": ["python3", "motion.py"], "p95": 98.2, "n": 5},
     {"name": "The File tab (templates, recent documents, properties, accessibility, Export as)", "argv": ["python3", "file.py"], "p95": 121.1, "n": 5},
     {"name": "Word, both ways, and a coauthor's edits back (LibreOffice's checks run where it is installed)", "argv": ["python3", "word.py"], "p95": 66.1, "n": 5}
@@ -108,7 +108,7 @@
    "commands": [
     {"name": "Whole projects saved byte for byte", "argv": ["python3", "files.py"], "p95": 151.1, "n": 5},
     {"name": "Interactive graphs as the edge, Graph this, the web page with live graphs, speed, phones", "argv": ["python3", "graphs.py", "opening", "aligned", "graph_this", "dialog", "hand_edits", "upgrade", "keyboard", "webpage", "speed", "phones"], "p95": 123.5, "n": 4},
-    {"name": "The ribbon's frame (tabs, contextual tabs, folding, keys, search, the right click menu, the kit) (part)", "argv": ["python3", "tabs.py", "mouse_and_keys", "keys", "context_menu", "kit", "word_layout", "fold_sweep", "mac_keytips", "downloads_group", "no_caret", "focus_kept"], "p95": 111.8, "n": 5},
+    {"name": "The ribbon's frame (tabs, contextual tabs, folding, keys, search, the right click menu, the kit) (part)", "argv": ["python3", "tabs.py", "mouse_and_keys", "keys", "context_menu", "kit", "word_layout", "fold_sweep", "mac_keytips", "downloads_group", "no_caret", "focus_kept", "names_at_laptop_widths", "pointer_sweep"], "p95": 111.8, "n": 5},
     {"name": "Spelling (Hunspell in its worker, only prose marked, suggestions, Ignore, Add to Dictionary, languages, the Spelling pane, phones)", "argv": ["python3", "spell.py"], "p95": 73.1, "n": 5},
     {"name": "Paste from Word, Google Docs, web pages and chat assistants", "argv": ["python3", "paste.py"], "p95": 31.4, "n": 5}
    ]
@@ -122,7 +122,8 @@
     {"name": "References (the table of contents, notes, sources and the bibliography, captions, cross references, the index, links, phones)", "argv": ["python3", "refs.py"], "p95": 117.5, "n": 5},
     {"name": "The Equation tab", "argv": ["python3", "eqtab.py"], "p95": 142.9, "n": 5},
     {"name": "Rikuy as an agent meets it (the scripting surface, every control by its name, the WebMCP tools, the page in the accessibility tree)", "argv": ["python3", "agent.py"], "p95": 127.0, "n": 5},
-    {"name": "Git, push and pull through git http-backend", "argv": ["python3", "git.py"], "p95": 71.7, "n": 5}
+    {"name": "Git, push and pull through git http-backend", "argv": ["python3", "git.py"], "p95": 71.7, "n": 5},
+    {"name": "Power-user bug hunt: menus, dialogs and Split give the keys back to the page", "argv": ["python3", "hunt.py"], "p95": 25.0, "n": 1}
    ]
   },
   {
@@ -131,7 +132,7 @@
    "minutes": 28,
    "commands": [
     {"name": "Word style math", "argv": ["python3", "wordmath.py"], "p95": 66.2, "n": 5},
-    {"name": "A power user's keys (footnotes, formulas typed as LaTeX, Tab, the pickers, KeyTips, Alt+Q, the insert list, F4, Go to File) (part)", "argv": ["python3", "power.py", "footnote", "latex", "follow", "modes", "palette", "insertlist", "repeat", "quickopen", "pairs"], "p95": 117.1, "n": 5},
+    {"name": "A power user's keys (footnotes, formulas typed as LaTeX, Tab, the pickers, KeyTips, Alt+Q, the insert list, F4, Go to File) (part)", "argv": ["python3", "power.py", "footnote", "latex", "follow", "modes", "palette", "insertlist", "repeat", "quickopen", "pairs", "power_custom"], "p95": 117.1, "n": 5},
     {"name": "Word's gaps, the document's (tables, the header, View, References, Equation, Insert)", "argv": ["python3", "docgaps.py"], "p95": 142.4, "n": 5},
     {"name": "The math field", "argv": ["python3", "mathfield.py"], "p95": 40.7, "n": 5},
     {"name": "Pictures and objects (selecting, Picture Format as round trips, handles, crop, the page's drawing, Insert's objects, phones)", "argv": ["python3", "picture.py"], "p95": 129.6, "n": 5}

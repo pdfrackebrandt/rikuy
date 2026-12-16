@@ -1826,6 +1826,56 @@ TARGET_GAPS = """(sel) => { const T = [...document.querySelectorAll(sel)].filter
 TARGETS = 'button, input:not([type=hidden]):not(.nf *), select:not(.nf *), .nf, textarea, a[href], [role=tab], label:has(input[type=checkbox]), label:has(input[type=radio])'
 
 
+def phone_status(page, w):
+    """A phone's status bar (UX pass of 15 Dec 2026): the views and Mobile View, the page number and
+    the word count all whole inside the screen with no sideways scroll to reach them (Page 1 of 3
+    sat across the edge at 390 px), each a 44 px target; the rest (language, Track Changes, New
+    document, Load the sample) may scroll past the edge. And the sample's live graph takes the
+    screen's width in Mobile View (it was 48 % of the line: a 165 px plot, its legend over the curves)."""
+    page.wait_for_function("document.querySelector('.w-live')", timeout=20000); settle(page, 600)
+    g = page.evaluate("""(() => { const s = document.getElementById('status'), S = s.getBoundingClientRect(), R = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height) }; };
+      const lw = document.querySelector('.w-live').getBoundingClientRect(), d = document.querySelector('#pages .it').getBoundingClientRect();
+      return { S: [Math.round(S.left), Math.round(S.right)], items: { pages: R('st-pages'), words: R('st-words'), views: R('st-views'), mobile: R('sv-mobile') }, live: Math.round(lw.width), line: Math.round(d.width), sx: s.scrollLeft, text: document.getElementById('st-pages').textContent }; })()""")
+    for k in ('pages', 'words'):
+        it = g['items'][k]
+        check(f'{k} are whole inside the status bar, not past its edge ({w})', it['l'] >= g['S'][0] and it['r'] <= g['S'][1], g)
+        check(f'{k} are 44 px tall under a finger ({w})', it['h'] >= 44 and it['w'] >= 44, g)
+    check(f'the views and Mobile View are whole in sight, 44 px ({w})', g['items']['views']['r'] <= g['items']['mobile']['l'] and g['items']['mobile']['r'] <= g['S'][1] and g['items']['mobile']['h'] >= 44 and g['items']['mobile']['w'] >= 44, g)
+    check(f'the live graph is as wide as the lines of Mobile View ({w})', g['live'] >= g['line'] - 4, g)
+    # (no label cut by the bar's edge, at rest and scrolled: an item is whole inside, fully past the edge, or not drawn)
+    CUT = """(() => { const s = document.getElementById('status'), S = s.getBoundingClientRect(), bad = [];
+      for (const e of s.children) { if (!e.offsetParent || e.getBoundingClientRect().width < 1 || getComputedStyle(e).visibility === 'hidden') continue; const r = e.getBoundingClientRect();
+        const inside = r.left >= S.left - 0.5 && r.right <= S.right + 0.5, outside = r.right <= S.left + 0.5 || r.left >= S.right - 0.5;
+        if (!inside && !outside) bad.push([e.id || e.className, Math.round(r.left), Math.round(r.right)]); }
+      return bad; })()"""
+    cut = {'rest': page.evaluate(CUT)}
+    mx = page.evaluate("(() => { const s = document.getElementById('status'); return s.scrollWidth - s.clientWidth; })()")
+    for pos in range(20, int(mx) + 1, 20):
+        page.evaluate("(v) => { document.getElementById('status').scrollLeft = v; }", pos); settle(page, 80)
+        c = page.evaluate(CUT)
+        if c: cut['scroll %d' % pos] = c
+    page.evaluate("document.getElementById('status').scrollLeft = 0"); settle(page, 150)
+    cut = {k: v for k, v in cut.items() if v}
+    check(f'no status bar label is cut by the edge, at rest or scrolled ({w})', not cut, cut)
+    # (one row, 45 px, also with a long page label and word count, and with the storage warning, which is a line of its own above the bar)
+    H = "Math.round(document.getElementById('status').getBoundingClientRect().height)"
+    check(f'the status bar is one row ({w})', page.evaluate(H) <= 48, page.evaluate(H))
+    keep = page.evaluate("[document.getElementById('st-pages').textContent, document.getElementById('st-words').textContent]")
+    page.evaluate("() => { document.getElementById('st-pages').textContent = 'Page 100 of 999'; document.getElementById('st-words').textContent = '12,345 words'; }"); settle(page, 300)
+    g2 = page.evaluate("""(() => { const s = document.getElementById('status').getBoundingClientRect(); const r = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; };
+      return { s: [Math.round(s.left), Math.round(s.right)], h: Math.round(s.height), pages: r('st-pages'), words: r('st-words'), cut: """ + CUT + """ }; })()""")
+    check(f'a long page label and word count stay whole on one row ({w})', g2['h'] <= 48 and g2['pages'][0] >= g2['s'][0] and g2['words'][1] <= g2['s'][1] and not g2['cut'], g2)
+    page.evaluate("([a, b]) => { document.getElementById('st-pages').textContent = a; document.getElementById('st-words').textContent = b; }", keep); settle(page, 300)
+    page.evaluate("document.getElementById('st-save').textContent = 'Not kept in this browser. Save the project as .zip.'"); settle(page, 400)
+    g3 = page.evaluate("""(() => { const s = document.getElementById('status').getBoundingClientRect(), v = document.getElementById('st-save'), b = v.getBoundingClientRect();
+      return { h: Math.round(s.height), banner: v.classList.contains('st-banner'), above: b.bottom <= s.top + 0.5 && b.height > 0, whole: b.left >= 0 && b.right <= innerWidth && v.scrollWidth <= v.clientWidth + 1, pages: Math.round(document.getElementById('st-pages').getBoundingClientRect().right) <= Math.round(s.right) }; })()""")
+    check(f'the storage warning is a line of its own above the one-row status bar, whole ({w})', g3['h'] <= 48 and g3['banner'] and g3['above'] and g3['whole'] and g3['pages'], g3)
+    shot(page, 'phone-status-warning-%s' % w.split()[0])
+    page.evaluate("document.getElementById('st-save').textContent = 'Saved in this browser'"); settle(page, 400)
+    check(f'the warning gone, its line goes too ({w})', not page.evaluate("document.getElementById('st-save').classList.contains('st-banner')"))
+    shot(page, 'phone-status-%s' % w.split()[0])
+
+
 def target_gaps(page, w):
     """8 px between any two targets under a finger (UI-PRINCIPLES.md T3, Google's rule): the status
     bar, and the Paragraph, Insert Table, Share, Word Count, Page setup, Font, AutoCorrect Options,
@@ -1981,6 +2031,7 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
          'bar_room': (bar_room, None),
          'motion': (motion, [(1366, False)]),
          'tooltips': (tooltips, [(1366, False)]),
+         'phone_status': (phone_status, [(390, False), (360, True), (320, False), (414, True), (430, False)]),
          'target_gaps': (target_gaps, [(390, False), (360, True)]),
          'text_spacing': (text_spacing, [(1366, False), (900, True), (390, False)]),
          'keyboard_room': (keyboard_room, [(390, False), (360, True)]),
@@ -2022,7 +2073,7 @@ PARTS = {'android_input': (android_input, [(390, False), (360, True)]),
 
 
 # the parts that meet a phone's own default, Mobile View (the others open in Print Layout, as the suites written for it do)
-MOBILE = {'android_input', 'keyboard_caret', 'mobile_view', 'first_visit', 'doc_name', 'sample_spelling', 'place_kept', 'pinch_zoom'}
+MOBILE = {'phone_status', 'android_input', 'keyboard_caret', 'mobile_view', 'first_visit', 'doc_name', 'sample_spelling', 'place_kept', 'pinch_zoom'}
 # the parts on tablets: a touch screen at any width
 TOUCH = {'lows'}
 

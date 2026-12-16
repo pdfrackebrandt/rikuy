@@ -44,7 +44,8 @@ function buttons(app, p, ok, okName = 'OK') {
   cancel.addEventListener('click', () => { app.closePop(); });
   const b = mk('button', 'btn sm', okName);
   b.type = 'button';
-  b.addEventListener('click', () => { const run = ok(); app.closePop(true); if (run) run(); });
+  // (the keys back on the page, at the caret it had, before the command runs: Enter or OK left them on the body)
+  b.addEventListener('click', () => { const run = ok(), back = app.pop && app.pop.back; app.closePop(true); app.keysBack(back); if (run) run(); });
   r.append(mk('span', 'grow'), cancel, b);
   p.append(r);
   // (Enter in a field is OK, as in Word's dialogs)

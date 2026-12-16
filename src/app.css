@@ -131,6 +131,17 @@ button { font: inherit; color: inherit; }
 .src-hint-row { display: block; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; font: inherit; }
 .src-hint-row.on { background: var(--rk-accent-soft, #e5f0ff); }
 .qat-pick { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow: auto; margin-top: 8px; }
+/* Customize Quick Access Toolbar: the toolbar in its order, Alt and its number before each name */
+.qat-now { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.qat-row { display: flex; align-items: center; gap: 4px; min-height: 32px; }
+.qat-key { flex: none; width: 44px; font: 11.5px/1 var(--font-mono, ui-monospace, monospace); color: var(--mute); }
+.qat-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qat-q { width: 100%; box-sizing: border-box; }
+.pop-qat .qat-pick { max-height: 220px; }
+/* Customize Keyboard: a command's current keys, each with Remove */
+.ck-cur { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ck-k { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.ck-k kbd { font: 12px/1.4 var(--font-mono, ui-monospace, monospace); padding: 1px 6px; border: 1px solid var(--rk-line, #c8c8c8); border-radius: 4px; }
 .brand { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: none; padding: 0 6px; }
 .mark { font-family: var(--font-doc); font-style: italic; font-size: 18px; letter-spacing: .01em; color: var(--bar-ink); }
 /* the document's name, centred, with whether this browser has the latest edit */
@@ -3204,3 +3215,79 @@ body.ak-on [role=dialog] .ak { text-decoration: underline; text-underline-offset
    nothing until a key moves (UI-PRINCIPLES.md C13); fields keep theirs */
 html:not(.rk-keys) :is(.pop-menu .nav-act, #rp-file button, #rf-home button):focus-visible { outline: none; }
 html:not(.rk-keys) .pop-menu .nav-act:focus-visible:not(:hover) { background: transparent; }
+
+/* ---- phone layout (UX pass, 15 Dec 2026) ---- */
+/* The status bar of a phone keeps what a power user reads in sight with no sideways scroll: the
+   views and Mobile View as a row of 44 px targets (the icon over its name, as a tab bar's), then
+   the page number and the word count. Only the rest (language, Track Changes, New document, Load
+   the sample) is past the edge, under the bar's fade. (Page 1 of 3 sat across the edge at 390 px.) */
+@media (max-width: 440px) {
+  #status { gap: 8px; padding: 0 6px; }
+  .st-views button, .sv-mobile { flex-direction: column; justify-content: center; gap: 2px; height: 44px; min-width: 44px; padding: 0 2px; font-size: 12px; line-height: 16px; }
+  .sv-mobile { border-radius: 4px; }
+  .st-views button svg, .sv-mobile svg { width: 16px; height: 16px; flex: none; }
+  /* (Mobile View's name is too long for 44 px: its short name is drawn in its place; the button's
+     accessible name and tooltip stay Mobile View. The long name is not drawn at all, so its type
+     is the short name's, 12 px) */
+  .sv-mobile span { display: none; }
+  .sv-mobile::after { content: "Mobile"; font-size: 12px; line-height: 16px; }
+}
+
+/* A live figure in Mobile View on a phone takes the screen's width (the document's 0.48 of the line
+   left a graph 165 px wide: its legend over the plot crossed the curves at 360 px, and the plot
+   was 145 px wide). The lines are as wide as the screen there, so a figure of the document's
+   fraction would be a postage stamp; Print Layout keeps the document's width. */
+@media (max-width: 699px) {
+  body.pg-web .w-live { width: 100% !important; }
+}
+
+/* A phone's status bar never draws a label cut by its edge (src/app.js phoneStatusWhole) */
+#status > .st-part { visibility: hidden; }
+/* short of room: "Page 10 of 120" reads "10 of 120" and "585 words" reads "585" (the full text stays
+   the accessible name), and the bar's side padding gives 2 px each */
+@media (max-width: 440px) {
+  #status.st-short { padding-left: 4px; padding-right: 4px; }
+  #status.st-short .st-pw, #status.st-short .st-ww { display: none; }
+  #status.st-short #st-pages { min-width: 44px; justify-content: center; }
+}
+/* (a flex item drops its text's trailing space: "Page " and " words" keep theirs, or it reads "Page1 of 1") */
+#status .st-pw, #status .st-ww { white-space: pre; }
+/* the storage warning on a phone: a line of its own above the status bar */
+#st-save.st-banner { order: 0; display: flex; align-items: center; flex: none; min-height: 28px; padding: 4px 8px; font-size: 12px; line-height: 16px; color: var(--mute); background: var(--chrome); border-top: 1px solid var(--line); }
+
+/* ---- visual polish pass (branch swarm-look): the same rules, drawn alike on every surface ----
+   (a) the collapsed Styles list of a narrow ribbon draws its arrow as the ribbon's other drop-downs
+   do, a 1 px chevron, not the system's heavy one; a forced-colours window keeps the system's
+   (a background image does not survive there). (b) Page setup: the labels of one grid share a
+   column, so the fields' left edges and widths line up. (c) Styles pane: the preview toggle has
+   its row, the two commands share the next one, drawn as buttons. (d) the status bar's language
+   is cut short with "...", as the rule above it means (an inline-flex box never draws one). */
+.rb-style { appearance: none; -webkit-appearance: none; padding: 0 24px 0 8px; background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%2352606D' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 4px center / 16px 16px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rb-style { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%238D9AA8' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } }
+:root[data-theme="dark"] .rb-style { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%238D9AA8' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+@media (forced-colors: active) { .rb-style { appearance: auto; -webkit-appearance: auto; padding: 0 4px; } }
+
+.pop-ps .ps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pop-ps .ps-grid > .ps-row > .ps-l { flex: 0 0 4.5em; }
+.pop-ps .ps-grid > .ps-row > .nf { flex: 1 1 0; min-width: 0; }
+.pop-ps .ps-grid .nf-v { flex: 1 1 0; min-width: 0; width: auto; }
+.pop-ps .ps-grid .nf-u { flex: none; }
+
+.stp-f { gap: 8px; padding: 8px 12px; }
+.stp-prev { flex: 1 0 100%; margin-right: 0; }
+.stp-f .btn { flex: 1 1 0; min-width: 0; justify-content: center; border-color: var(--field-line); }
+
+@media (min-width: 700px) and (max-width: 1279px) and (pointer: fine) {
+  #status #st-lang { display: block; box-sizing: border-box; height: auto; min-height: 24px; padding: 4px 0; line-height: 16px; white-space: nowrap; }
+}
+
+/* File's column: the Download row names itself on a line of its own, as the groups above it do, and
+   the three buttons share the next one (the name used to sit in the row and push LaTeX under it) */
+body.file-open #rp-file .rb-dl { padding: 8px 4px 12px; }
+body.file-open #rp-file .rb-dl > .rb-lab { flex: 1 0 100%; margin: 0 0 8px; font: 600 12px var(--font-ui); color: var(--mute); }
+
+/* Share: a label sits close to its field and a clear step from what is above it (it had the same
+   gap above and below, so the lead, the labels and the fields ran together), in the 12 px of the
+   other labels; the three ways out share their rows whole instead of leaving one alone */
+.pop-share .share-row { font-size: 12px; margin-top: 4px; }
+.pop-share .share-out .btn { flex: 1 1 auto; justify-content: center; }

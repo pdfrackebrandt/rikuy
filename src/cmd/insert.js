@@ -13,7 +13,7 @@ import { SYMBOLS, openSymbols } from '../ui/symbol.js';
 import { correct, borderLine, DEFAULTS as AC_DEFAULTS, REPLACE } from '../autocorrect.js';
 import { mainLanguage, dictOf, languageSpans, langAt } from '../spell/words.js';
 import { openGraphDialog } from '../ui/graphdialog.js';
-import { kit as GK, graphHtml, readGraph, isGraph, sameGraph, graphPNG, graphCanvas, graphPGF, pgfMark, PGF_REV, specHash, pngWidth, pngMark, TEMPLATES, RIKUY_STY, RIKUY_STY_V10, styDrawsPgf } from '../graph.js';
+import { kit as GK, graphHtml, readGraph, isGraph, sameGraph, withSlider, graphPNG, graphCanvas, graphPGF, pgfMark, PGF_REV, specHash, pngWidth, pngMark, TEMPLATES, RIKUY_STY, RIKUY_STY_V10, styDrawsPgf } from '../graph.js';
 import { widgetPath } from '../widget.js';
 import { hasPackage, kvEdits } from '../preamble.js';
 import { escapeAlt } from '../picture.js';
@@ -434,6 +434,29 @@ export const methods = {
     }
   },
 
+  // A slider's range, step and start, saved in the graph's frame (its name's editor): written to
+  // the graph's file and its picture, one step. Only from a graph's frame that holds the focus (a
+  // person typing in it), and only what the graph's own rules take (withSlider).
+  graphSlider(F, d) {
+    const spec = readGraph(this.files.get(F.path));
+    if (!spec || document.activeElement !== F.frame) return false;
+    const s = withSlider(spec, d);
+    if (!s) return false;
+    const q = s.sliders.find((x) => x.name === d.name), f = (v) => GK.fmtVal(v, q.step);
+    if (sameGraph(spec, s)) return false;
+    this.widgets.hold(F, d);
+    this.graphUpdate(F.path, s).then((ok) => { if (ok) this.toast(q.name + ' saved in ' + F.path + ': from ' + f(q.min) + ' to ' + f(q.max) + ', step ' + String(+q.step.toPrecision(12)) + ', start ' + f(q.value) + ' (the PDF prints the start). Ctrl+Z takes it back.', 6000); }, () => {});
+    return true;
+  },
+  // Ctrl+Z or Ctrl+Y in a graph's frame that holds the focus: the page's undo or redo, the
+  // frame's values and focus kept where the step draws it again
+  graphUndo(F, d) {
+    if (!isGraph(this.files.get(F.path)) || document.activeElement !== F.frame) return false;
+    this.widgets.hold(F, d);
+    this.runCommand(d.rikuy === 'redo' ? 'redo' : 'undo');
+    return true;
+  },
+
   // a right click or a long press inside a graph's frame (its own script sends where): Rikuy's
   // menu for it. Only for a graph's frame, at most once a second: a frame cannot open menus at will
   graphMenu(F, x, y) {
@@ -619,6 +642,8 @@ onInstall((app) => {
     const F = [...app.widgets.frames.values()].find((x) => x.frame === a);
     if (!F) return;
     const now = Date.now(), r = F.box.getBoundingClientRect();
+    // (the page gave the focus back to a graph drawn again after a change made in it: kept)
+    if (F.held && now - F.held < 1000) return;
     // (the last move the page saw before the mouse went into the frame: near its edge)
     const over = !!ptr && ptr.x >= r.left - 40 && ptr.x <= r.right + 40 && ptr.y >= r.top - 40 && ptr.y <= r.bottom + 40;
     const active = navigator.userActivation ? navigator.userActivation.isActive : false;
