@@ -217,9 +217,10 @@ const BCP = { english: 'en', american: 'en-US', usenglish: 'en-US', british: 'en
 const bcpOf = (name) => { const n = String(name || '').trim().toLowerCase(); return BCP[n] || BCP[n.split('-')[0]] || ''; };
 // (babel takes BCP 47 tags as well: ar-SA, zh-Hant)
 const bcpTag = (name) => (/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(String(name || '').trim()) ? String(name).trim() : '');
-// the script most of the body's words are in, as a language, or '' (a sample of its start)
-function textLang(tex) {
-  const t = proseOf(bodyOf(tex).slice(0, 20000));
+// The letters of a text and how many of them are Han, kana, Hangul, Arabic and Hebrew, code point
+// by code point: [letters, han, kana, hangul, arabic, hebrew]. The Rust (rust/runs, RUST-PLAN
+// B10a) counts the same where the page has loaded it (setNativeScripts; null from it: this runs).
+export function scriptCounts(t) {
   let letters = 0, han = 0, kana = 0, hangul = 0, arabic = 0, hebrew = 0;
   for (const ch of t) {
     if (!LETTER.test(ch)) continue;
@@ -230,6 +231,14 @@ function textLang(tex) {
     else if (ARABIC.test(ch)) arabic++;
     else if (/[\u0590-\u05FF\uFB1D-\uFB4F]/.test(ch)) hebrew++;
   }
+  return [letters, han, kana, hangul, arabic, hebrew];
+}
+let nativeScripts = null;
+export function setNativeScripts(f) { nativeScripts = typeof f === 'function' ? f : null; }
+// the script most of the body's words are in, as a language, or '' (a sample of its start)
+function textLang(tex) {
+  const t = proseOf(bodyOf(tex).slice(0, 20000));
+  const [letters, han, kana, hangul, arabic, hebrew] = (nativeScripts && nativeScripts(t)) || scriptCounts(t);
   if (!letters) return '';
   if ((han + kana + hangul) * 2 > letters) return hangul > han + kana ? 'ko' : kana ? 'ja' : 'zh';
   return arabic * 2 > letters ? 'ar' : hebrew * 2 > letters ? 'he' : '';

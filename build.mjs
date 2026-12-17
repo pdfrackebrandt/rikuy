@@ -76,7 +76,7 @@ if (scanWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex
 const scanSha = crypto.createHash('sha256').update(scanWasm).digest('hex');
 const SCAN = { file: 'core/rikuy-scan-' + scanSha.slice(0, 16) + '.wasm', sha256: scanSha };
 // The model's text runs in Rust (tex/vendor/runs/rikuy-runs.wasm.b64, rust/runs, RUST-PLAN B3): the
-// same way, fetched when the page is idle and checked against this hash; 11 KB. src/model.js runs
+// same way, fetched when the page is idle and checked against this hash; 13 KB (B10a). src/model.js runs
 // its JavaScript until it has arrived. (base64 text, tex/build_tools.sh runs)
 const runsWasm = Buffer.from(fs.readFileSync(R('tex/vendor/runs/rikuy-runs.wasm.b64'), 'utf8'), 'base64');
 if (runsWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/runs/rikuy-runs.wasm.b64 is no WebAssembly module');

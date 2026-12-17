@@ -14,7 +14,7 @@ import { installWordTyping, wordShortcuts, makeDialect, classifyMacros, resolveC
 import { isTallDef, fitBrackets, tallTest } from './fences.js';
 import { loadCore, coreReady, coreCanRun, coreStats, nativeParse } from './native.js';
 import { loadScan } from './scannative.js';
-import { loadRuns, nativeRuns, runsOn, runsStats } from './runsnative.js';
+import { loadRuns, nativeRuns, nativeScripts, runsOn, runsStats } from './runsnative.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
 import { keepCodeSyntax, proseAt, codeRuns } from './codeguard.js';
@@ -69,7 +69,7 @@ import { readLists, allLists } from './lists.js';
 import { shareParam, texParam, commentOnly, cleanPath, mergeProjects, merge3, vvJoin, vvHas, wideSaid } from './share.js';
 import { version as VERSION } from '../package.json';
 import { savedToken, keepToken, dropReplaced, canonicalRemote, remoteHost, legacyChoice } from './gitauth.js';
-import { scriptNeeds, scriptLines, addScriptSetup, scriptName, scriptSetup, MORE } from './scripts.js';
+import { scriptNeeds, scriptLines, addScriptSetup, scriptName, scriptSetup, MORE, setNativeScripts } from './scripts.js';
 // the character formats that carry a value (src/charfmt.js CHAR_KINDS): one is not another of its kind
 const VALUED = new Set(['color', 'highlight', 'shading', 'size', 'family', 'spacing', 'scale', 'position', 'border', 'enclose']);
 
@@ -10025,7 +10025,8 @@ function loadScanLater() {
 // The model's text runs in Rust (rust/runs, RUST-PLAN B3), the same way as the scanner: fetched
 // when the page is idle, checked against the hash in the bundle, and handed to src/model.js only
 // then (the word counts too, from the first unit: B3's measure). A trap in it turns it off for the
-// session and the JavaScript runs.
+// session and the JavaScript runs. (B10a: the same module counts a document's letters by script
+// for src/scripts.js documentLang, setNativeScripts, and takes a file's next version as a splice.)
 let runsLoading = null;
 function loadRunsLater() {
   if (runsLoading) return runsLoading;
@@ -10040,7 +10041,7 @@ function loadRunsLater() {
         const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
         if (h !== S.sha256) return done(false);
         const ok = await loadRuns(bytes);
-        if (ok) setNativeRuns(nativeRuns, 0);
+        if (ok) { setNativeRuns(nativeRuns, 0); setNativeScripts(nativeScripts); }
         done(ok);
       } catch (e) { done(false); }
     };
