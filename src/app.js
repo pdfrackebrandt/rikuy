@@ -5508,7 +5508,9 @@ removeGhost(drop) {
     const { ops, operators, plain } = classifyMacros(docMacros);
     try { mf.macros = { ...mf.macros, ...docMacros, ...FIELD_MACROS }; } catch (e) { /* ignore */ }
     try { mf.inlineShortcuts = wordShortcuts(mf.inlineShortcuts); } catch (e) { /* ignore */ }
-    try { mf.smartFence = true; mf.scriptDepth = 4; mf.defaultMode = opts.display ? 'math' : 'inline-math'; } catch (e) { /* ignore */ }
+    // (smartSuperscript off: MathLive's own leap out of a superscript after its first digit wrote
+    // x^10 as x^1 0, and x^{10} as x^1 0\}; installWordTyping keeps a number whole and leaps after it)
+    try { mf.smartFence = true; mf.smartSuperscript = false; mf.scriptDepth = 4; mf.defaultMode = opts.display ? 'math' : 'inline-math'; } catch (e) { /* ignore */ }
     // Operators with limits (\DeclareMathOperator*) live in the field in expanded form;
     // read back how the field writes each one so it can be folded back to its name.
     const canon = {};
