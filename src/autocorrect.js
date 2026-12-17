@@ -10,8 +10,10 @@
 //   ordinals (A6)   1st 2nd 3rd 4th: 1\textsuperscript{st} (off by default, as the GAP asks)
 //   fractions (A6)  1/2 1/4 3/4: \textonehalf and its kin (off by default)
 //   borders (A7)    ---, ___ or === alone on a line, then Enter: a rule across the text
+//   dashes (A8)     word - word: the hyphen an en dash (--) once the second word ends, as Word's
+//                   AutoFormat "Hyphens (--) with dash"; -- and --- typed stay as LaTeX reads them
 
-export const DEFAULTS = { links: true, replace: true, capitals: true, twoCaps: true, days: true, ordinals: false, fractions: false, borders: true };
+export const DEFAULTS = { links: true, replace: true, capitals: true, twoCaps: true, days: true, dashes: true, ordinals: false, fractions: false, borders: true };
 
 // the replacements as typed (Word's list), and what each writes: LaTeX every engine takes
 export const REPLACE = [
@@ -55,6 +57,12 @@ export function correct(src, p, ch, o = DEFAULTS, own = [], except = []) {
     }
   }
   if (!/^[\s.,;:!?)]$/.test(ch)) return null;
+  // a hyphen alone between two words, spaced (word - word, 1990 - 2000), once the second word
+  // ends: an en dash, LaTeX's -- (never a list's "- " at a paragraph's start, nor --, ---, \-)
+  if (o.dashes !== false) {
+    const d = /[\p{L}\p{N})\]'’”}] -( )[\p{L}\p{N}]+$/u.exec(before);
+    if (d) { const at = from + d.index + 2; if (src[at] === '-' && src[at - 1] === ' ' && src[at + 1] === ' ') return { s: at, e: at + 1, t: '--', kind: 'dash' }; }
+  }
   // the word just ended
   const m = /([A-Za-z0-9][A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]*)$/.exec(before);
   const word = m ? m[1] : '';

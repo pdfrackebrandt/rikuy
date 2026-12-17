@@ -893,7 +893,7 @@ Object.assign(methods, {
     you.append(row, mk('p', 'gd-hint', 'Written with your comments and changes: % comment (your name).'));
     const ac = sec('As you type');
     const sw = [['off', 'Turn AutoCorrect off', true], ['replace', 'Replace text as you type: (c) ©, (tm) ™, ... …, -> →'], ['links', 'Internet addresses as links (\\url)'], ['capitals', 'Capitalize the first letter of sentences'],
-      ['twoCaps', 'Correct TWo INitial CApitals'], ['days', 'Capitalize the names of days'], ['ordinals', 'Ordinals (1st) as superscript'], ['fractions', 'Fractions (1/2) as ½'], ['borders', 'Border lines: ---, ___ or === then Enter']];
+      ['twoCaps', 'Correct TWo INitial CApitals'], ['days', 'Capitalize the names of days'], ['dashes', 'Hyphens with dash: word - word becomes word -- word (–)'], ['ordinals', 'Ordinals (1st) as superscript'], ['fractions', 'Fractions (1/2) as ½'], ['borders', 'Border lines: ---, ___ or === then Enter']];
     for (const [k, t, neg] of sw) {
       const l = mk('label', 'fd-ck');
       const c = mk('input');

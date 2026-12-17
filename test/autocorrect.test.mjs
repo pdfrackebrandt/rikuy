@@ -142,6 +142,23 @@ ok('border lines', () => {
   assert.equal(borderLine('a ---'), null);
 });
 
+ok('dashes: a spaced hyphen between words is an en dash once the next word ends; --, ---, lists and \\- stay', () => {
+  assert.equal(type('word - word', ' '), 'word -- word ');
+  assert.equal(type('1990 - 2000', ','), '1990 -- 2000,');
+  assert.equal(type('(see above) - then', '.'), '(see above) -- then.');
+  assert.equal(type('word -', ' '), 'word - ');
+  assert.equal(type('word - wo', 'r'), 'word - wor');
+  assert.equal(type('1990 -- 2000', ' '), '1990 -- 2000 ');
+  assert.equal(type('a --- b', ' '), 'a --- b ');
+  assert.equal(type('e-mail', ' '), 'e-mail ');
+  assert.equal(type('word -word', ' '), 'word -word ');
+  assert.equal(type('- item', ' '), '- item ');
+  assert.equal(type('Alpha.\n\n- item', ' '), 'Alpha.\n\n- item ');
+  assert.equal(type('word - word', ' ', { ...DEFAULTS, dashes: false }), 'word - word ');
+  // (the correction is the hyphen alone: the caret's place and the word typed stay)
+  const r = correct('word - next', 11, ' ', DEFAULTS);
+  assert.deepEqual([r.s, r.e, r.t], [5, 6, '--']);
+});
 ok('bounded: only the last 200 characters are read', () => {
   const long = 'x'.repeat(100000) + ' https://a.org';
   const t0 = Date.now();

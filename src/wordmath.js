@@ -599,6 +599,14 @@ export function installWordTyping(mf, opts) {
     return false;
   };
   const accentFull = (s) => !!s && s.br === 'body' && s.p.type === 'accent' && !s.group && !s.empty;
+  // a superscript typed with ^ (no ( or { grouping it) that so far holds only a number: 2, 10, 0.5
+  const numberScript = (s) => {
+    if (!s || s.br !== 'superscript' || s.group || s.empty) return false;
+    try {
+      const atoms = (s.p.branch(s.br) || []).filter((x) => x.type !== 'first');
+      return atoms.length > 0 && atoms.every((x) => x.type !== 'placeholder' && typeof x.value === 'string' && /^[0-9.]$/.test(x.value)) && /[0-9]/.test(atoms.map((x) => x.value).join(''));
+    } catch (e) { return false; }
+  };
   const buildUp = (k) => {
     const s = slot();
     if (!s) return false;
@@ -614,6 +622,9 @@ export function installWordTyping(mf, opts) {
       return true;
     }
     if (accentFull(s)) { mf.executeCommand('moveAfterParent'); return false; }
+    // (a number in a superscript stays whole, x^10 and x^{0.5}, as Word builds it; what is no
+    // digit after it goes on the base, as LaTeX reads x^2y and x^2(a+b): numberScript)
+    if (k !== ' ' && numberScript(s) && !/^[0-9.]$/.test(k)) { mf.executeCommand('moveAfterParent'); return false; }
     // (x_1^2, \sum_i^n: the second script goes on the base, as Word and TeX both read it; the
     // field put it on the first script's last letter, x_{1^2})
     if (!s.group && !s.empty && ((k === '^' && s.br === 'subscript') || (k === '_' && s.br === 'superscript'))) { mf.executeCommand('moveAfterParent'); return false; }
@@ -863,6 +874,15 @@ export function installWordTyping(mf, opts) {
         if (k !== '\\' && k !== '.') bracketKey(k);
         return;
       }
+      // \sqrt[3]{x} as LaTeX writes it: the root with its index box first, ] goes to the radicand
+      // (the [ went into the root as a bracket: \sqrt{[]3}]\{x\})
+      if (k === '[' && buf === 'sqrt' && !shortcut) {
+        stop(); buf = null; pick = 0; draw();
+        put('\\sqrt[#?]{#?}');
+        const b = emptyBox();
+        if (b) boxes.push({ owner: b.owner, open: true, index: true });
+        return;
+      }
       if (k === '{' && buf) {
         stop();
         const name = buf, tex = resolveCommand(name, macros(), dialect());
@@ -886,9 +906,11 @@ export function installWordTyping(mf, opts) {
       // (a name ended by the next command's backslash, \in\mathbb{R} as in the source: that
       // backslash went to the field, which took the rest for LaTeX of its own and dropped it)
       if (k === '\\' && buf && !shortcut) { stop(); commit(); buf = ''; pick = 0; draw(); return; }
-      if (k.length === 1) { commit(); return; } // the symbol itself goes through to the field
-      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(k)) { commit(); return; }
-      return;
+      // the symbol itself goes on through the rules below, as typed after the command: \pi) closes
+      // e^(i\pi), x^\alpha+1 ends the script, \frac{\alpha} goes to the next box (they went to the
+      // field as they stood: e^{i\pi)}, x^{\alpha+1}, \frac{\alpha\}})
+      if (k.length === 1) commit();
+      else { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(k)) commit(); return; }
     }
     if (/^(Arrow|Home|End|Page|Tab|Escape|Enter)/.test(k)) { groups = []; boxes = []; typedBox = new WeakSet(); }
     if (mode === 'latex') return; // MathLive's own command mode keeps its keys
@@ -946,11 +968,12 @@ export function installWordTyping(mf, opts) {
       mf.executeCommand('moveAfterParent');
       return;
     }
-    if (k === '\\') { stop(); if (accentFull(slot())) mf.executeCommand('moveAfterParent'); buf = ''; pick = 0; draw(); return; }
+    if (k === '\\') { stop(); const s = slot(); if (accentFull(s) || numberScript(s)) mf.executeCommand('moveAfterParent'); buf = ''; pick = 0; draw(); return; }
     if (k.length === 1 && buildUp(k)) { stop(); changed(); return; }
     // a command's boxes as LaTeX fills them: } goes to the next box ({b} of \frac{a}{b}) or out
     const B = boxes[boxes.length - 1];
     if (k === '}' && B && B.open) { stop(); nextBox(B); changed(); return; }
+    if (k === ']' && B && B.index) { stop(); B.index = false; nextBox(B); changed(); return; }
     if (k === '{' && B && !B.open) { const b = emptyBox(); if (b && b.owner === B.owner) { stop(); B.open = true; return; } }
     if (k.length === 1 && /^[()[\]{}|]$/.test(k) && bracketKey(k)) { stop(); return; }
     if (altGr && k.length === 1) { stop(); mf.executeCommand(['typedText', k]); changed(); return; }

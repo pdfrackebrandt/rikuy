@@ -47,6 +47,27 @@ on a toolbar button opens a menu (Remove, Move Left, Move Right, Customize…) w
 command at once; Alt+N follows the order drawn. The **Zoom** dialog takes a percent set by the arrows
 (OK zoomed to the choice still ticked).
 
+Changed in the Word-like typing pass of 2026-12-17 (`test/power.py` `word_math`, 24 checks;
+`test/autocorrect.test.mjs`): in the **equation field** a number in a superscript stays whole, as
+Word builds it: `x^10` wrote `x^10` (x¹0 in TeX) and `x^{10}` wrote `x^10\}`, because MathLive's
+smartSuperscript leapt out after the first digit; it is off, and the field leaps after the number
+instead (`x^2y`, `x^2(a+b)` and `x^2\alpha` keep the script to the 2, as LaTeX reads them). A
+command's name ended by a symbol goes on through the build-up rules, where the symbol went into the
+field as it stood: `e^(i\pi)` wrote `e^{i\pi)}`, `x^\alpha+1` `x^{\alpha+1}`, `\frac{\alpha}{2}` and
+`x_{\alpha}` a printed brace. `\sqrt[3]{x}` writes the root with its index (it wrote
+`\sqrt{[]3}]\{x\}`). On the page, **AutoCorrect's Hyphens with dash** (Word's AutoFormat): a spaced
+hyphen between two words, `word - word`, becomes `--` once the second word ends; one undo gives the
+hyphen back, `--` and `---` typed stay, and the switch is in AutoCorrect Options.
+
+Measured in the same pass, for the next speed step (not changed): on a 1,500 paragraph document a
+keystroke costs about 45 ms of script in `beforeinput`. About 15 ms is `buildModel` (`src/model.js`,
+Rust B3's ground) and about 10 ms is Chromium's `Editor::SyncSelection` on the first selection change
+of each input event (`restoreCaret`'s `collapse`). That second cost grows with the elements drawn in
+`#pages` (0.7 ms at 100 paragraphs, 2.4 at 400, 9 at 1,500, 19 at 3,000) and drops to 0.4 ms when
+the pages away from the caret have `content-visibility: hidden`. Every page is drawn on purpose for
+the accessibility tree (`LAZY` in `src/app.js`, review H2), so making pages away from the caret
+skippable needs its own change that keeps agents and screen readers whole.
+
 ## The work, keys only
 
 A two page paper from Alt+Q › Blank document, measured per step (`paper.py`, `paper-ux.json`).

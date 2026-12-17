@@ -1126,7 +1126,51 @@ def power_custom(page):
     page.evaluate("() => window.rikuy.zoomTo(1, null)")
 
 
-PARTS = [accept, footnote, dollars, latex, tab, pickers, follow, linear, modes, keytips, palette, insertlist, repeat, quickopen, burst, pairs, paste, power_more, power_custom]
+def word_math(page):
+    r"""The Word-like typing pass of 2026-12-17: a number in a superscript stays whole (x^10 wrote
+    x^1 0, x^{10} x^1 0\}), a command's name ended by a symbol goes on through Word's build-up rules
+    (e^(i\pi) wrote e^{i\pi)}, \frac{\alpha} wrote \frac{\alpha\}}), \sqrt[3]{x} writes the root
+    with its index, and a spaced hyphen between words becomes an en dash as Word's AutoFormat makes
+    it, one undo giving the hyphen back."""
+    for keys, want in (('x^10', ['x^{10}']), ('x^{10}+1', ['x^{10}+1']), ('2^10=1024', ['2^{10}=1024']), ('x^0.5', ['x^{0.5}']),
+                       ('x^2y', ['x^2y', 'x^{2}y']), ('x^2(a+b)', ['x^2(a+b)', 'x^{2}(a+b)', r'x^2\left(a+b\right)']), ('x^2+1', ['x^2+1', 'x^{2}+1']),
+                       ('x^2 +1', ['x^2+1', 'x^{2}+1']), (r'\frac{x^2 +1}{2}', [r'\frac{x^2+1}{2}', r'\frac{x^{2}+1}{2}']), ('x^-1', ['x^{-1}']),
+                       (r'e^(i\pi) +1=0', [r'e^{i\pi}+1=0']), (r'x^\alpha+1', [r'x^{\alpha}+1', r'x^\alpha+1']),
+                       (r'\frac{\alpha}{2}', [r'\frac{\alpha}{2}', r'\frac\alpha2']), (r'x_{\alpha}+1', [r'x_{\alpha}+1', r'x_\alpha+1']),
+                       (r'\sqrt[3]{x}+1', [r'\sqrt[3]{x}+1']), (r'\sqrt{x}+1', [r'\sqrt{x}+1']), (r'\lim_(n\to\infty) a_n', [r'\lim_{n\to\infty}a_{n}', r'\lim_{n\to\infty}a_n'])):
+        got = field(page, keys)
+        check('word math: ' + keys + ' typed into the equation field', got in [''.join(w.split()) for w in want], got)
+    # one undo takes the whole formula back, the source byte for byte
+    page.evaluate('window.rikuy.closePop && window.rikuy.closePop(true)')
+    load_doc(page, MATH); before = src(page)
+    click_text(page, 'gamma.', 6)
+    key(page, 'Alt+Equal', 600); page.keyboard.type('x^10', delay=15); settle(page, 300); key(page, 'Escape', 400)
+    s = src(page)
+    check('word math: x^10 in the line writes $x^{10}$', 'gamma.$x^{10}$' in s, s[s.find('gamma'):][:40])
+    key(page, 'Control+z', 300)
+    check('word math: one undo gives the source back', src(page) == before, src(page)[-80:])
+    # Word's dash: word - word, then a space after the second word
+    load_doc(page, MATH); before = src(page)
+    click_text(page, 'gamma.', 6)
+    page.keyboard.type(' Pages 1 - 2 ', delay=20); settle(page, 400)
+    s = src(page)
+    check('word math: a spaced hyphen between words becomes an en dash (--)', 'gamma. Pages 1 -- 2 \n' in s, s[s.find('gamma'):][:50])
+    key(page, 'Control+z', 300)
+    s = src(page)
+    check('word math: one undo gives the hyphen back as typed', 'gamma. Pages 1 - 2 \n' in s, s[s.find('gamma'):][:50])
+    page.evaluate('window.rikuy.runCommand("autocorrect-options")'); page.wait_for_selector('.pop-acopt')
+    box = page.locator('.pop-acopt input[aria-label^="Hyphens with dash"]')
+    check('word math: AutoCorrect Options lists Hyphens with dash, on', box.count() == 1 and box.is_checked())
+    box.uncheck(); settle(page, 200)
+    page.evaluate('window.rikuy.closePop && window.rikuy.closePop(true)')
+    load_doc(page, MATH); click_text(page, 'gamma.', 6)
+    page.keyboard.type(' a - b ', delay=20); settle(page, 400)
+    s = src(page)
+    check('word math: switched off, the hyphen stays as typed', 'gamma. A - b ' in s or 'gamma. a - b ' in s, s[s.find('gamma'):][:40])
+    page.evaluate('() => { const p = window.rikuy.prefs; if (p.autocorrect) delete p.autocorrect.dashes; window.rikuy.savePrefs && window.rikuy.savePrefs(); }')
+
+
+PARTS = [accept, footnote, dollars, latex, tab, pickers, follow, linear, modes, keytips, palette, insertlist, repeat, quickopen, burst, pairs, paste, power_more, power_custom, word_math]
 
 
 def run():
