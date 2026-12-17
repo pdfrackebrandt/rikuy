@@ -93,7 +93,7 @@ JavaScript, and stays. What changes is the language and, from B-UI on, the view.
 | B7 | zip and XML | Word files, project zips. No JSZip from a CDN |
 | B8 | the small pure functions | kept only when they are not slower, crossing included |
 | B9 | the edits on strings | hosted only if the size does not fit the artifact, as in `CPP-PLAN.md` |
-| B10 | the Builder | decide after B3, with a profile. The model is the file the UI batches edit |
+| B10 | the Builder | decided after B3 with a profile: **B10a done here** (the runs' sources kept by splices, documentLang's script count); the Builder itself has no one hot path yet. The model is the file the UI batches edit |
 | B11 | line breaking | research, not a port. The largest gain left, and the largest risk |
 | B-UI | the view, one surface at a time | Rust returns the paint list; the binder applies it. The ribbon, then a dialog, then the page's blocks. The JavaScript view stays until that surface's browser tests pass both ways |
 
@@ -223,6 +223,91 @@ scanner's bytes unchanged (`031249cb…`, checked after the workspace gained the
   pays later in its patterns, and the rest of the build (`inl`, `cmd`, the collector) is untouched.
   `CPP-PLAN.md`'s estimate (19 to 13 ms) is not reached by B3 alone; the Builder (B10) is where
   the rest is.
+
+## B10a, as it landed (the sources kept by splices, and the script count)
+
+Landed 2026-12-17. The profile after B3 said where the model's time is, and it is not one place.
+Measured with `node --cpu-prof` on `dev/bench/long` (node 24.22.1, this box), the C++ core's
+parse and the Rust runs loaded as the page loads them (the node benchmarks before this ran the
+JavaScript parser, which the page does not):
+
+- **The page's full build after a key** (the fast path off, about 12 ms): the Builder's inline
+  path 40 % (`inl`, `text` 29 % of it, `cmd` 10 %), of which B3's JavaScript glue (`nativeText`,
+  the segment's `map` pushed a number at a time) is about 12 %; **`documentLang` 12 %**, nearly all
+  of it `textLang`'s pattern tested per character over 20,000 units of prose; the citations and
+  the reference list (`refList`, `citeInfo`, `formatPlain`) 10 %; the garbage collector 8 %; the
+  C++ parse 7 %; `scanUserSigs` 4 %; B3's `put`, the whole file copied into the module again
+  because it changed, 3 %.
+- **The keystroke's build** (the fast path, about 1.75 ms): **B3's `put` 20 %**, the whole
+  144,440 unit file copied a unit at a time into the runs module to build one paragraph; the C++
+  core's whole parse 36 % (its own copy 7 %); `incremental`'s own JavaScript and `movedUnit` 21 %.
+
+The Builder itself (B10 proper, about 4,000 lines of `model.js` with every reader of the model
+behind it) has no single hot path that would move these numbers by itself, and an incremental
+parse in the core (B2b) is a change to the C++ parser first. So this batch took the two pieces
+that are self-contained and measured:
+
+- **A source kept by splices.** `rust/runs` `src_splice(slot, start, del, ins)`: the units after
+  the edit moved along in the slot (the slot grown, its text kept, where it must), the answer
+  buffers grown with it, and the address to write the inserted units at; 0 when the edit is no
+  edit of the slot (the slot is then empty). `src/runsnative.js` `hold` asks the slots most
+  recently used first: one whose source is this one with one stretch changed (compared natively,
+  4096 units at a time, as `src/scannative.js` does) takes the splice; an edit larger than
+  max(8192, an eighth of the text) sends the source whole, into a slot no source holds, else the
+  one used longest ago. Sources under 512 units go whole into the small slot, as before.
+- **The script count.** `src/scripts.js` `textLang`'s loop is now `scriptCounts(t)`, the
+  reference: the letters (`\p{L}`) and how many are kana, Hangul, Han, Arabic and Hebrew, code
+  point by code point, in that order. `rust/runs` `scripts()` counts the same over the text put
+  at `words_in`. Its `\p{L}` is the committed table, which now tells `\p{L}` (1) from `\p{N}`
+  (3) (`dev/unitables.mjs`, made again with node 20, Unicode 16.0; the word count takes 1 or 3 to
+  start a word, as before). `setNativeScripts` in `src/scripts.js`, which never imports the
+  module; the page hands it in with the runs (`loadRunsLater`). A trap turns the whole module off
+  for the session, and the JavaScript answers.
+- **The module.** 13,530 bytes (`d19ca3a22f98cc51…`), from 11,055: the L/N split made the table
+  longer, and the two functions. rustc 1.83.0, the same profile; built twice here, from this
+  checkout and from a copy in another folder: the same bytes. The scanner is unchanged
+  (`031249cb…`). `vendor.yml`'s `runs` job rebuilds it and compares.
+- **The oracle**, `test/runskeep.test.mjs` (in `npm test`; with the LaTeX-examples corpus in CI's
+  test job): ten streams (five of the repository's documents, five random texts) edited in bursts
+  through the four slots, 1,500 steps, each asked at six random places and whole and compared with
+  `textRun` (1,151 of them splices here); `dev/bench/long` typed into 300 times, every key a
+  splice; 15 hostile splices (at either end, the first or last unit out, a surrogate pair cut, a
+  lone high surrogate at the end, CRLF made CR, all but 600 units out, under the small slot's size
+  and back, an edit too large to splice, the same text, a 2 MB paste and out again); seven sources
+  through four slots; the repository's documents edited at random, 400 edits, by the full and the
+  incremental build, built three ways (JavaScript; the Rust with splices; the Rust putting every
+  source whole) and compared as JSON (with the corpus: 721 documents, 5,768 edits, all the same);
+  every code point counted both ways, by blocks of 2,048 and every 64th alone (all of them where
+  node's Unicode is the table's, as on node 20 and 22; on node 24 the 4,644 whose letterhood the
+  two versions assign differently are left out, each unassigned in one of them); 20,000 random
+  texts of every script; `documentLang` the same on 13 hostile documents (Chinese, Japanese,
+  Korean, Arabic, Hebrew, English with a Chinese name, babel's English over Chinese, half and half,
+  astral Han, lone surrogates, the 20,000 unit cut inside a pair, no body, empty) and on the
+  repository's documents (734 with the corpus); a planted wrong splice and a planted wrong count
+  must fail; a module whose splice or count traps answers nothing, is off, once, and the
+  JavaScript answers. Three bugs planted in the Rust each failed it: the units after the edit not
+  moved (four checks), the kana's last unit left out (the code points), the digits made letters
+  (the code points and the random texts). `test/runs.test.mjs` (B3's oracle) passes unchanged,
+  with the corpus too.
+- **Measured** with `node dev/bench_b10.mjs 15` (node 24.22.1, this box, 8 cores of an Intel Xeon
+  shared with other work, so noisy; the C++ core and the runs loaded, as the page has them; median
+  of 15 rounds, of 60 for the keystroke; three runs each, the commit before this one from
+  `git archive 22873097` and this one, in turns):
+
+  | | B3 (22873097) | B10a |
+  |---|---|---|
+  | `dev/bench/long` (144,440 units), first build | 19.24 to 22.87 ms | 16.83 to 18.68 ms |
+  | its full build after a key | 10.21 to 11.43 ms | 9.06 to 9.96 ms |
+  | its keystroke (the fast path) | 1.49 to 1.64 ms | 1.24 to 1.32 ms |
+  | 1,500 paragraphs (374,528 units), first build | 36.88 to 40.52 ms | 35.31 to 36.79 ms |
+  | its full build after a key | 21.20 to 24.57 ms | 20.19 to 21.50 ms |
+  | its keystroke (the fast path) | 4.46 to 4.91 ms | 3.46 to 3.94 ms |
+
+  The runs module's whole puts per run of the benchmark went from 364 to 2 (362 splices), and
+  `documentLang` counted in Rust 188 times. So about a tenth off a full build and a fifth off a
+  keystroke's model. What is left on the keystroke is the core's whole parse and its copy of the
+  text (a splice into the C++ core, then B2b's incremental parse), and on a full build the
+  Builder's inline path, the citations (B5) and the garbage the segments make.
 
 ## WordCraft
 

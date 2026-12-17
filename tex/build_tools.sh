@@ -13,7 +13,8 @@
 # scan is the Rust source scanner (../rust/scan, RUST-PLAN B1): rustc 1.83.0, no Emscripten,
 # vendor/scan/rikuy-scan.wasm.b64 (the module as base64 text). The pinned toolchain is rust/rust-toolchain.toml.
 # runs is the Rust text runs of the model (../rust/runs, RUST-PLAN B3), the same way:
-# vendor/runs/rikuy-runs.wasm.b64.
+# vendor/runs/rikuy-runs.wasm.b64. Since B10a it also keeps its sources by splices and counts a
+# document's letters by script (src/scripts.js documentLang).
 #
 # Usage: build_tools.sh [dvips] [asy] [xindy] [gnuplot] [core] [pic] [hunspell] [harper] [scan] [runs] [mesa] [gsl] [fftw] [eigen]
 #   (default: the four programs, core, pic, hunspell and harper; mesa, gsl, fftw and eigen build only asy's libraries,
