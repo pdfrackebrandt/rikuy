@@ -3901,6 +3901,13 @@ Tests:
     only the touched lines scanned again; 5,164 bytes. Per key on 188,000 units (node 24, the
     answer read): JavaScript 0.19 to 0.22 ms, B1 2.6 to 2.7 ms, B2 0.26 to 0.28 ms (RUST-PLAN.md,
     "B2, as it landed"). The incremental parse is B2b, open.
+    *B3 done*: the model's text runs and word counts in a second module, `rust/runs`, 11,055 bytes;
+    `src/model.js` `textRun` stays the fallback. The word classes pin **Unicode 16.0** in every
+    browser where the module runs (`rust/runs/src/unitables.rs`, made by `dev/unitables.mjs`,
+    checked by `test/runs.test.mjs`); without it the browser's own Unicode counts, as before.
+    `dev/bench_runs.mjs` on `dev/bench/long` (node 24, six runs, median of 15): first build 25.1
+    to 26.4 ms before, 21.9 to 24.4 after; full build after a key 13.2 to 15.6 before, 12.0 to
+    13.6 after; the text nodes alone 17.0 to 19.1 ms and 5.8 to 6.4 (RUST-PLAN.md, "B3, as it landed").
     The November measurements, still the ones the later batches use:
     `docs/handoff/CPP-PLAN.md` has the inventory of `src/` and `tex/` by module, the batches B0 to
     B11 in order (each with its files, C++ layout, oracle, benchmark, size and risks), the size

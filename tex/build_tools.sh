@@ -12,8 +12,10 @@
 # vendor/core/rikuy-core.wasm, which build.mjs puts inside the page and src/native.js loads.
 # scan is the Rust source scanner (../rust/scan, RUST-PLAN B1): rustc 1.83.0, no Emscripten,
 # vendor/scan/rikuy-scan.wasm.b64 (the module as base64 text). The pinned toolchain is rust/rust-toolchain.toml.
+# runs is the Rust text runs of the model (../rust/runs, RUST-PLAN B3), the same way:
+# vendor/runs/rikuy-runs.wasm.b64.
 #
-# Usage: build_tools.sh [dvips] [asy] [xindy] [gnuplot] [core] [pic] [hunspell] [harper] [scan] [mesa] [gsl] [fftw] [eigen]
+# Usage: build_tools.sh [dvips] [asy] [xindy] [gnuplot] [core] [pic] [hunspell] [harper] [scan] [runs] [mesa] [gsl] [fftw] [eigen]
 #   (default: the four programs, core, pic, hunspell and harper; mesa, gsl, fftw and eigen build only asy's libraries,
 #   into $RIKUY_SRC)   env: RIKUY_SRC, RIKUY_VENDOR, UBUNTU_POOL
 # Needs: Ubuntu's emscripten 3.1.6 and node; git, curl, make, pkg-config, xz and bzip2; meson,
@@ -491,6 +493,21 @@ scan() {
   rm -f "$VENDOR/scan/rikuy-scan.wasm"
   chmod 644 "$VENDOR/scan/rikuy-scan.wasm.b64"
   ls -l "$VENDOR/scan"
+}
+
+# The model's text runs (RUST-PLAN B3), the same toolchain and profile as scan; its Unicode
+# table (rust/runs/src/unitables.rs) is committed, made by dev/unitables.mjs and checked by
+# test/runs.test.mjs (vendor.yml's runs job).
+runs() {
+  command -v cargo >/dev/null || { echo "build_tools.sh: cargo is not installed (rustup, 1.83.0)" >&2; exit 1; }
+  mkdir -p "$VENDOR/runs"
+  ROOT=$(cd "$HERE/.." && pwd)
+  (cd "$ROOT/rust" && CARGO_INCREMENTAL=0 RUSTFLAGS="--remap-path-prefix=$ROOT/rust=rikuy" \
+    cargo build --release --target wasm32-unknown-unknown --locked -p rikuy-runs)
+  base64 -w 76 "$ROOT/rust/target/wasm32-unknown-unknown/release/rikuy_runs.wasm" > "$VENDOR/runs/rikuy-runs.wasm.b64"
+  rm -f "$VENDOR/runs/rikuy-runs.wasm"
+  chmod 644 "$VENDOR/runs/rikuy-runs.wasm.b64"
+  ls -l "$VENDOR/runs"
 }
 
 [ $# -gt 0 ] || set -- dvips asy xindy gnuplot core pic hunspell harper

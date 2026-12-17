@@ -1,6 +1,6 @@
 // Rikuy app shell: rebuild pipeline, history, input, popovers, files.
 import { siInMath } from './siunitx.js';
-import { buildModel, INCR } from './model.js';
+import { buildModel, INCR, setNativeRuns } from './model.js';
 import { Renderer, BLOCKS, esc, widgetCss } from './render.js';
 import { Layout, geometry, fmtNum } from './layout.js';
 import {
@@ -14,6 +14,7 @@ import { installWordTyping, wordShortcuts, makeDialect, classifyMacros, resolveC
 import { isTallDef, fitBrackets, tallTest } from './fences.js';
 import { loadCore, coreReady, coreCanRun, coreStats, nativeParse } from './native.js';
 import { loadScan } from './scannative.js';
+import { loadRuns, nativeRuns, runsOn, runsStats } from './runsnative.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
 import { keepCodeSyntax, proseAt, codeRuns } from './codeguard.js';
@@ -739,6 +740,7 @@ class App {
     this.readyDone();
     loadCoreLater();
     loadScanLater();
+    loadRunsLater();
     // files the system handed the installed app: opened with Rikuy, or shared to it
     if (__RIKUY_APP__ && APP.on) { await takeShared(this); takeLaunches(this); }
     // TeX fetched and started ahead of the first press of Preview, where the line allows it
@@ -10018,7 +10020,36 @@ function loadScanLater() {
   return scanLoading;
 }
 
+// The model's text runs in Rust (rust/runs, RUST-PLAN B3), the same way as the scanner: fetched
+// when the page is idle, checked against the hash in the bundle, and handed to src/model.js only
+// then (the word counts too, from the first unit: B3's measure). A trap in it turns it off for the
+// session and the JavaScript runs.
+let runsLoading = null;
+function loadRunsLater() {
+  if (runsLoading) return runsLoading;
+  runsLoading = new Promise((done) => {
+    const go = async () => {
+      try {
+        if (!(window.crypto && crypto.subtle) || !coreCanRun()) return done(false);
+        const S = __RIKUY_RUNS__;
+        const r = await fetch(asset(S.file), { credentials: 'same-origin' });
+        if (!r.ok) return done(false);
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (h !== S.sha256) return done(false);
+        const ok = await loadRuns(bytes);
+        if (ok) setNativeRuns(nativeRuns, 0);
+        done(ok);
+      } catch (e) { done(false); }
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
+  });
+  return runsLoading;
+}
+
 const app = new App();
+// (the Rust text runs: whether they run, and how often, for the tests and the console)
+app.runs = { on: runsOn, stats: runsStats, load: loadRunsLater };
 // (for the tests and a look in the console: whether the core runs, what it has parsed, and
 // whether its tree of a text is JavaScript's)
 app.core = {

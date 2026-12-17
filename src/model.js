@@ -257,6 +257,15 @@ export const extSize = (pt) => EXT[pt] || (pt > 0 && !SIZE_SETS[pt] ? { fs: pt, 
 const FN_SYMS = ['*', '†', '‡', '§', '¶', '‖', '**', '††', '‡‡'];
 const isWS = (c) => c === ' ' || c === '\t' || c === '\n' || c === '\r';
 
+// countWords's pattern (marks and joiners are part of a word: नमस्ते is one word, not three)
+const WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}\p{M}\u200C\u200D'’-]*/gu;
+// RUST-PLAN B3: the text runs in Rust (src/runsnative.js), handed in by the page once the module is
+// loaded and its hash checked; null runs the JavaScript (textRun, WORD_RE). This file never imports
+// the module. WORDS_MIN: a run shorter than this is counted by the pattern (see setNativeRuns).
+let NATIVE_RUNS = null;
+let WORDS_MIN = Infinity;
+export function setNativeRuns(r, wordsMin) { NATIVE_RUNS = r || null; if (wordsMin !== undefined) WORDS_MIN = wordsMin; }
+
 function roman(n) {
   const t = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
   let s = '';
@@ -2458,7 +2467,7 @@ class Builder {
   countWords(inl) {
     for (const x of inl) {
       // (marks and joiners are part of a word: नमस्ते is one word, not three)
-      if (x.k === 'seg') this.words += (x.t.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}\u200C\u200D'’-]*/gu) || []).length;
+      if (x.k === 'seg') { const w = NATIVE_RUNS && x.t.length >= WORDS_MIN ? NATIVE_RUNS.words(x.t) : -1; this.words += w >= 0 ? w : (x.t.match(WORD_RE) || []).length; }
       else if (x.kids) this.countWords(x.kids);
     }
   }
@@ -4390,31 +4399,11 @@ class Builder {
   }
 
   text(nd, ctx, acc) {
-    const src = ctx.src;
     const de = this.opts.lang === 'de';
-    let k = nd.s;
-    while (k < nd.e) {
-      const c = src[k];
-      if (isWS(c)) { let j = k; while (j < nd.e && isWS(src[j])) j++; acc.ch(' ', k, j); k = j; continue; }
-      if (c === '-' && src[k + 1] === '-' && k + 1 < nd.e) {
-        if (src[k + 2] === '-' && k + 2 < nd.e) { acc.ch('—', k, k + 3); k += 3; } else { acc.ch('–', k, k + 2); k += 2; }
-        continue;
-      }
-      if (c === '`') { if (src[k + 1] === '`' && k + 1 < nd.e) { acc.ch('“', k, k + 2); k += 2; } else { acc.ch('‘', k, k + 1); k++; } continue; }
-      if (c === "'") { if (src[k + 1] === "'" && k + 1 < nd.e) { acc.ch('”', k, k + 2); k += 2; } else { acc.ch('’', k, k + 1); k++; } continue; }
-      if ((c === '?' || c === '!') && src[k + 1] === '`' && k + 1 < nd.e) { acc.ch(c === '?' ? '¿' : '¡', k, k + 2); k += 2; continue; }
-      if (c === '"') {
-        if (de && k + 1 < nd.e) {
-          const d = src[k + 1];
-          const um = { a: 'ä', o: 'ö', u: 'ü', A: 'Ä', O: 'Ö', U: 'Ü', s: 'ß', '`': '„', "'": '“', '-': '', '=': '-', '|': '' }[d];
-          if (um !== undefined) { if (um) acc.ch(um, k, k + 2); k += 2; continue; }
-        }
-        acc.ch('”', k, k + 1); k++; continue;
-      }
-      const code = src.charCodeAt(k);
-      if (code >= 0xD800 && code < 0xDC00 && k + 1 < nd.e) { acc.ch(src.slice(k, k + 2), k, k + 2); k += 2; continue; }
-      acc.ch(c, k, k + 1); k++;
-    }
+    // (RUST-PLAN B3: the Rust text runs where the page loaded them; text under a macro's position
+    // map stays JavaScript)
+    if (NATIVE_RUNS && !ctx.pm && !acc.ctx.pm && NATIVE_RUNS.text(ctx.src, nd.s, nd.e, de, acc)) return;
+    textRun(ctx.src, nd.s, nd.e, de, acc);
   }
 
   cmd(nd, ctx, fns, acc, out, nodes, k) {
@@ -5173,6 +5162,35 @@ export function shiftNodes(ns, d) {
   }
 }
 
+// A text node's characters as the page shows them (spaces folded, dashes, TeX's quotes, German
+// shorthands, surrogate pairs kept whole), each with its source range, into acc. The reference the
+// Rust text runs (rust/runs, src/runsnative.js) are held to.
+function textRun(src, s, e, de, acc) {
+  let k = s;
+  while (k < e) {
+    const c = src[k];
+    if (isWS(c)) { let j = k; while (j < e && isWS(src[j])) j++; acc.ch(' ', k, j); k = j; continue; }
+    if (c === '-' && src[k + 1] === '-' && k + 1 < e) {
+      if (src[k + 2] === '-' && k + 2 < e) { acc.ch('—', k, k + 3); k += 3; } else { acc.ch('–', k, k + 2); k += 2; }
+      continue;
+    }
+    if (c === '`') { if (src[k + 1] === '`' && k + 1 < e) { acc.ch('“', k, k + 2); k += 2; } else { acc.ch('‘', k, k + 1); k++; } continue; }
+    if (c === "'") { if (src[k + 1] === "'" && k + 1 < e) { acc.ch('”', k, k + 2); k += 2; } else { acc.ch('’', k, k + 1); k++; } continue; }
+    if ((c === '?' || c === '!') && src[k + 1] === '`' && k + 1 < e) { acc.ch(c === '?' ? '¿' : '¡', k, k + 2); k += 2; continue; }
+    if (c === '"') {
+      if (de && k + 1 < e) {
+        const d = src[k + 1];
+        const um = { a: 'ä', o: 'ö', u: 'ü', A: 'Ä', O: 'Ö', U: 'Ü', s: 'ß', '`': '„', "'": '“', '-': '', '=': '-', '|': '' }[d];
+        if (um !== undefined) { if (um) acc.ch(um, k, k + 2); k += 2; continue; }
+      }
+      acc.ch('”', k, k + 1); k++; continue;
+    }
+    const code = src.charCodeAt(k);
+    if (code >= 0xD800 && code < 0xDC00 && k + 1 < e) { acc.ch(src.slice(k, k + 2), k, k + 2); k += 2; continue; }
+    acc.ch(c, k, k + 1); k++;
+  }
+}
+
 // Accumulates characters into editable segments.
 class Acc {
   constructor(out, ctx) { this.out = out; this.ctx = ctx; this.seg = null; }
@@ -5191,6 +5209,13 @@ class Acc {
     }
     if (!this.seg) this.seg = { k: 'seg', f: this.ctx.f, t: '', map: [] };
     for (let i = 0; i < c.length; i++) { this.seg.t += c[i]; this.seg.map.push(a, b); }
+  }
+  // n characters at once, t, their ranges M[p .. p + 2n) (the Rust text runs; no position map)
+  add(t, M, p, n) {
+    if (!this.seg) this.seg = { k: 'seg', f: this.ctx.f, t: '', map: [] };
+    this.seg.t += t;
+    const m = this.seg.map;
+    for (let i = p, end = p + 2 * n; i < end; i++) m.push(M[i]);
   }
   flush() { if (this.seg) { this.out.push(this.seg); this.seg = null; } }
 }
@@ -5379,4 +5404,4 @@ function expandMacro(ctx, nd, M) {
   return { src: out, pm: Int32Array.from(pm) };
 }
 
-export { trimInl, parseColSpec, enumLabel, today };
+export { trimInl, parseColSpec, enumLabel, today, textRun, Acc };

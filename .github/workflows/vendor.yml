@@ -10,6 +10,9 @@
 # it is a library only asy links, and asy's job builds it from scratch with GSL, FFTW and Eigen.
 # scan is the Rust source scanner (rust/scan): its own job, rustc 1.83.0, no Emscripten. It
 # rebuilds tex/vendor/scan/rikuy-scan.wasm.b64 (the module as base64 text) and diffs the hash.
+# runs is the model's text runs (rust/runs, RUST-PLAN B3), the same way: tex/vendor/runs/rikuy-runs.wasm.b64.
+# Its Unicode table (rust/runs/src/unitables.rs) is source, made by dev/unitables.mjs and checked
+# by test/runs.test.mjs in npm test.
 # Runs when the programs, their patches or the script change, and by hand: about an hour of
 # runner time, 42 minutes of it asy's (Mesa alone 30). A difference is reported, never fixed by
 # copying the rebuilt file over the committed one: find what moved it.
@@ -122,5 +125,26 @@ jobs:
           sums() { (cd "$1" && find . ! -type d -print0 | LC_ALL=C sort -z | xargs -0 sha256sum); }
           sums tex/vendor/scan > "$RUNNER_TEMP/committed.sha256"
           sums "$RUNNER_TEMP/vendor/scan" > "$RUNNER_TEMP/rebuilt.sha256"
+          cat "$RUNNER_TEMP/rebuilt.sha256"
+          diff -u "$RUNNER_TEMP/committed.sha256" "$RUNNER_TEMP/rebuilt.sha256"
+  runs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Rust 1.83.0
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.83.0 --profile minimal --target wasm32-unknown-unknown
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustc" --version
+      - name: Build the text runs
+        run: RIKUY_VENDOR="$RUNNER_TEMP/vendor" sh tex/build_tools.sh runs
+      - name: Compare with tex/vendor/runs
+        run: |
+          sums() { (cd "$1" && find . ! -type d -print0 | LC_ALL=C sort -z | xargs -0 sha256sum); }
+          sums tex/vendor/runs > "$RUNNER_TEMP/committed.sha256"
+          sums "$RUNNER_TEMP/vendor/runs" > "$RUNNER_TEMP/rebuilt.sha256"
           cat "$RUNNER_TEMP/rebuilt.sha256"
           diff -u "$RUNNER_TEMP/committed.sha256" "$RUNNER_TEMP/rebuilt.sha256"

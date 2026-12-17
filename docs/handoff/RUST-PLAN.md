@@ -86,7 +86,7 @@ JavaScript, and stays. What changes is the language and, from B-UI on, the view.
 |---|---|---|
 | B1 | the source scanner | **done here** |
 | B2 | texts kept in the module; the parse made incremental | **the texts and the scan done here**; the incremental parse is B2b, open |
-| B3 | the model's text runs | the largest pure win after B0 (`CPP-PLAN.md`: about 10 ms of a 25 ms build) |
+| B3 | the model's text runs | **done here** (`CPP-PLAN.md`: about 10 ms of a 25 ms build; measured below) |
 | B4 | diff and three way merge | off the keystroke path |
 | B5 | the bibliography | |
 | B6 | the TeX worker's byte work, a second module | SHA-256, synchronous gunzip, the Type 1 ciphers. Not the TeX engine |
@@ -163,6 +163,66 @@ which is B3's ground.
   joining the strings, not the scan. As the bar above says, it lands, and the JavaScript stays the
   fallback; the gain the plan is after comes when later batches read the kept text in the module
   instead of a string (B2b, B3).
+
+## B3, as it landed (the model's text runs)
+
+Landed 2026-12-17. A second module, `rust/runs` to `tex/vendor/runs/rikuy-runs.wasm.b64`, beside the
+scanner rather than in it: its own fetch and hash, its own `vendor.yml` job (`runs`), and the
+scanner's bytes unchanged (`031249cb…`, checked after the workspace gained the second crate).
+
+- **What it does.** `src/model.js` `textRun` (what `Builder.text` did, now a function of the
+  source, the node's offsets and German or not): a text node's characters as the page shows them
+  (spaces folded, `--` and `---`, TeX's quotes, the inverted question and exclamation marks, German shorthands, a high
+  surrogate kept with the unit after it), each with its source range; and countWords's pattern,
+  `/[\p{L}\p{N}][\p{L}\p{N}\p{M}\u200C\u200D'’-]*/gu`. A source (`ctx.src`, a file's text)
+  crosses once into one of four slots (sources under 512 units share one); a node is asked by its
+  offsets and its characters and ranges come back in two buffers, appended to the segment at once
+  (`Acc.add`) instead of a character at a time. `map` stays a JavaScript array, so the model's
+  JSON is byte for byte the same. Text under a macro's position map (`ctx.pm`) stays JavaScript,
+  as `CPP-PLAN.md` says. `trimInl` stays JavaScript (two anchored patterns at a run's ends).
+- **The character classes.** `dev/unitables.mjs` asks node's regular expressions for \p{L},
+  \p{N} and \p{M} at every code point and writes `rust/runs/src/unitables.rs`: 1,911 runs of
+  one class, `start << 2 | class`, 7.6 KB of the module. It pins **Unicode 16.0** (node 20 and
+  22's) in every browser where the module runs; the JavaScript fallback keeps the browser's own.
+  `test/runs.test.mjs` makes the table again: equal where node's Unicode is the table's, and on
+  another node (24 is 17.0) every code point that differs must be unassigned in one of the two.
+- **Hooks.** `setNativeRuns(r, wordsMin)` in `src/model.js`, which never imports the module. The
+  page (`loadRunsLater` in `src/app.js`) fetches it when idle, checks the SHA-256 `build.mjs`
+  puts in the bundle (`__RIKUY_RUNS__`), and only then hands it in, the word counts from the
+  first unit (they measured faster too). A trap turns it off for the session (`runsStats.traps`)
+  and the JavaScript answers; nothing has been appended when it fails. `window.rikuy.runs` says
+  whether it runs and how often.
+- **The module.** 11,055 bytes (`5a3850549c82ea71…`), rustc 1.83.0, the same profile as the scanner
+  (`opt-level = "s"`, LTO, one codegen unit; the flags of section 4 not compared yet). Built twice
+  here, from this checkout and from a copy in another folder: the same bytes.
+- **The oracle**, `test/runs.test.mjs` (in `npm test`, and with the LaTeX-examples corpus in CI's
+  test job): every model of the repository's 6 documents and 18 hostile ones (lone surrogates,
+  a high surrogate at a node's end, CRLF and CR, unclosed braces, math, commands and arguments,
+  nested formatting, comments, escapes, quotes and dashes cut by a command, German shorthands,
+  scripts and marks, astral letters, the document's own macros, empty, a 150,000 unit
+  paragraph) built three ways (JavaScript; the Rust runs; the Rust runs and word counts) and
+  compared as JSON; 465 random edits of them by the full and the incremental build; 6,000
+  random text nodes cut anywhere, German or not, into a segment begun or not; a 2 MB node;
+  every code point (1,109,413 on node 24, all of them where the Unicode matches) starting a
+  word and inside one; 20,000 random runs of word characters, joiners, marks, astral and lone
+  surrogates; a planted wrong source range and a planted wrong word count must make the models
+  differ; a module whose `text_run` traps gives the JavaScript's model, is off after one trap,
+  and answers again when loaded again. On the corpus here: 740 of 740 models the same. Three
+  bugs planted in the Rust (an em dash's range one short, the right single quote not joining a
+  word, a German shorthand read past the node's end) each failed it.
+- **Measured** with `node dev/bench_runs.mjs 15` (node 24.22.1, this box, 8 cores of an Intel Xeon
+  shared with other work, so noisy; `dev/bench/long`, 144,440 units, the main file typed into
+  before each build so no cache answers; median of 15, six runs): the first build (no hint, two
+  passes) 25.1 to 26.4 ms in JavaScript, 21.9 to 24.4 ms with the Rust runs and word counts; the
+  page's full build after a key (one pass, the fast path off) 13.2 to 15.6 ms and 12.0 to 13.6 ms.
+  The runs alone (the 758 text nodes of one first build made again into fresh segments, each
+  segment's text read once as the builder's patterns read it): JavaScript 17.0 to 19.1 ms, Rust
+  5.8 to 6.4 ms; the word counts of those 758 segments 1.66 to 1.79 ms and 1.45 to 1.57 ms. So the
+  pieces are three times faster, and a whole build gains one to three milliseconds: much of the
+  JavaScript's cost was joining a segment's text made a character at a time, which the build
+  pays later in its patterns, and the rest of the build (`inl`, `cmd`, the collector) is untouched.
+  `CPP-PLAN.md`'s estimate (19 to 13 ms) is not reached by B3 alone; the Builder (B10) is where
+  the rest is.
 
 ## WordCraft
 
