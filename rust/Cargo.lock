@@ -7,6 +7,10 @@ name = "rikuy-bib"
 version = "0.1.0"
 
 [[package]]
+name = "rikuy-bytes"
+version = "0.1.0"
+
+[[package]]
 name = "rikuy-diff"
 version = "0.1.0"
 

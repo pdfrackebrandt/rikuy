@@ -89,7 +89,7 @@ JavaScript, and stays. What changes is the language and, from B-UI on, the view.
 | B3 | the model's text runs | **done here** (`CPP-PLAN.md`: about 10 ms of a 25 ms build; measured below) |
 | B4 | diff and three way merge | **done here** (diffSeq's Myers, which merge3, Review's changes and Word's alignment run on; measured below) |
 | B5 | the bibliography | **done here** (`parseBib` in Rust, `rust/bib`; measured below) |
-| B6 | the TeX worker's byte work, a second module | SHA-256, synchronous gunzip, the Type 1 ciphers. Not the TeX engine |
+| B6 | the TeX worker's byte work, a second module | **done here** (SHA-256, synchronous gunzip, Type 1 ciphers in `rust/bytes`; measured below) |
 | B7 | zip and XML | Word files, project zips. No JSZip from a CDN |
 | B8 | the small pure functions | kept only when they are not slower, crossing included |
 | B9 | the edits on strings | hosted only if the size does not fit the artifact, as in `CPP-PLAN.md` |
@@ -344,6 +344,51 @@ units stay with the JavaScript (`BIB_MIN = 128`).
   A 2 MB `.bib` drops from ~27.5 ms to ~11.8 ms (under `CPP-PLAN.md`'s 15 ms target). `texToPlain`
   stays in JavaScript (calling `parse()` and `.normalize('NFC')`) so the module needs no NFC table
   or second TeX parser.
+
+## B6, as it landed (the TeX worker's byte work)
+
+Landed 2026-12-17. `tex/engine.js`'s synchronous byte work — SHA-256 (`sha256hex`, used for mirror
+pack hash checks and preamble format cache keys), synchronous gunzip (`gunzipSync`, used for
+synchronous pack/mirror fetches during TeX's lazy file reads, SyncTeX parsing, and the fallback in
+`gunzip`), and Type 1 font cipher restoration (`t1xRestore`, restoring charstring `r = 4330` and
+eexec `r = 55665` ciphers from `T1X1` to `.pfb`) — runs in Rust (`rust/bytes`, built to
+`tex/vendor/bytes/rikuy-bytes.wasm.b64`, 76-char base64 text, rebuilt and SHA-256 diffed by
+`vendor.yml`'s `bytes` job).
+
+- **The glue**, `tex/engine.js` (classic worker) and `src/bytesnative.js` (ES module for Node tests
+  and benchmarks): `build.mjs` writes `dist/core/rikuy-bytes-<hash>.wasm`, passes
+  `__RIKUY_BYTES__`, and stamps `BYTES_INFO` into `dist/tex/engine.js`. `boot()` starts
+  `loadBytesLater()` in parallel with `tree.wasm`, fetches `../core/rikuy-bytes-<hash>.wasm`,
+  verifies its SHA-256 (via `crypto.subtle` or `sha256hexJS`), and activates the module. A Wasm
+  trap turns the module off for the session (`bytesStats.traps`) and falls back to JavaScript
+  (`sha256hexJS`, `fflate.gunzipSync`, `t1xRestoreJS`). Invalid gzip (including bad CRC-32 or
+  ISIZE, which `fflate.gunzipSync` does not verify) and invalid `T1X1` return `-2` and throw
+  cleanly without disabling the module.
+- **The module.** 16,039 bytes (`1301dd312b7cca01f287946e9181119b9b1ec8d98751897c386fdce7fc26589f`),
+  rustc 1.83.0, `#![no_std]`, zero external crates, two growable linear-memory regions (growing in
+  place when at the top of memory), slicing-by-4 IEEE CRC-32 (table built lazily at runtime), 9-bit
+  primary + secondary DEFLATE Huffman lookup tables, and multi-member RFC 1952 support. Built twice
+  here from two different directories: identical bytes.
+- **The oracle**, `test/bytes.test.mjs` (in `npm test`): FIPS 180-4 SHA-256 vectors + 22 block
+  boundaries + 80 seeded random buffers; gunzip across stored/fixed/dynamic/RLE/Huffman-only DEFLATE
+  modes, RFC 1952 header flags (`FTEXT`/`FEXTRA`/`FNAME`/`FCOMMENT`/`FHCRC`), multi-member
+  concatenation, 60 random payloads, and all three repository `.tar.gz` archives (~21.5 MB
+  compressed); 16 hostile/malformed gzip inputs; structured + large-varint + 50 random `T1X1`
+  fonts and 6 hostile `T1X1` inputs; end-to-end `tex/engine.js` VM wiring; planted wrong answer
+  and planted Wasm trap fallback.
+- **Measured** with `node dev/bench_bytes.mjs` (node 24.22.1, this box, 11 rounds, medians):
+
+  | case | JavaScript | Rust | speedup |
+  |---|---|---|---|
+  | SHA-256 (1 MiB) | 6.66 ms | 5.05 ms | 1.32× |
+  | SHA-256 (8 MiB) | 56.84 ms | 42.71 ms | 1.33× |
+  | `gunzipSync` (LaTeX pack ~840 KB) | 1.47 ms | 1.13 ms | 1.30× |
+  | `gunzipSync` (`inputs/generated.tar.gz`, 7.0 MB) | 96.99 ms | 67.89 ms | 1.43× |
+  | `t1xRestore` (64 KB font, 256 glyphs) | 0.81 ms | 0.29 ms | 2.81× |
+  | `t1xRestore` (512 KB font, 1,024 glyphs) | 6.81 ms | 2.23 ms | 3.06× |
+
+  Rust `gunzipSync` is ~1.30–1.43× faster than `fflate.gunzipSync` while also verifying CRC-32 and
+  ISIZE (which `fflate` skips). `t1xRestore` is ~2.8–3.1× faster.
 
 ## B10a, as it landed (the sources kept by splices, and the script count)
 

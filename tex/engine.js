@@ -127,7 +127,51 @@ const SHA_K = new Uint32Array([
   0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
   0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
-function sha256hex(bytes) {
+// Rust byte work (rust/bytes, RUST-PLAN B6): SHA-256, synchronous gunzip, and Type 1 ciphers.
+// build.mjs stamps BYTES_INFO in dist/tex/engine.js; boot() fetches core/rikuy-bytes-<hash>.wasm,
+// checks its SHA-256, and turns it on. A trap turns it off for the session and the JS runs.
+const BYTES_INFO = /* __RIKUY_BYTES__ */ null;
+let BYTES_WASM = null;
+const bytesStats = { sha: 0, gz: 0, t1: 0, traps: 0 };
+const bytesOff = () => { BYTES_WASM = null; bytesStats.traps++; };
+const ASCII_DEC = new TextDecoder('ascii');
+
+async function loadBytes(bytes, o) {
+  try {
+    const { instance } = await WebAssembly.instantiate(bytes, {});
+    const e = o && o.exports ? o.exports : instance.exports;
+    for (const f of ['prep', 'out', 'sha256', 'gunzip', 't1x_restore']) {
+      if (typeof e[f] !== 'function') return false;
+    }
+    if (!(e.memory instanceof WebAssembly.Memory)) return false;
+    BYTES_WASM = e;
+    return true;
+  } catch (err) {
+    BYTES_WASM = null;
+    return false;
+  }
+}
+function unloadBytes() { BYTES_WASM = null; }
+
+async function loadBytesLater() {
+  if (BYTES_WASM || !BYTES_INFO || !BYTES_INFO.file || !BYTES_INFO.sha256) return !!BYTES_WASM;
+  try {
+    const url = new URL('../' + BYTES_INFO.file, HERE).href;
+    const r = await fetch(url, { credentials: 'same-origin' });
+    if (!r.ok) return false;
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    let h;
+    if (self.crypto && self.crypto.subtle) {
+      h = [...new Uint8Array(await self.crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    } else {
+      h = sha256hexJS(bytes);
+    }
+    if (h !== BYTES_INFO.sha256) return false;
+    return await loadBytes(bytes);
+  } catch (e) { return false; }
+}
+
+function sha256hexJS(bytes) {
   const n = bytes.length, total = Math.ceil((n + 9) / 64) * 64;
   const m = new Uint8Array(total);
   m.set(bytes);
@@ -153,14 +197,52 @@ function sha256hex(bytes) {
   }
   return Array.from(H, (x) => x.toString(16).padStart(8, '0')).join('');
 }
+function sha256hex(bytes) {
+  if (BYTES_WASM && ArrayBuffer.isView(bytes) && bytes.BYTES_PER_ELEMENT === 1) {
+    const n = bytes.length;
+    try {
+      const p = BYTES_WASM.prep(n);
+      if (p) {
+        if (n > 0) new Uint8Array(BYTES_WASM.memory.buffer, p, n).set(bytes);
+        if (BYTES_WASM.sha256(n) === 64) {
+          bytesStats.sha++;
+          return ASCII_DEC.decode(new Uint8Array(BYTES_WASM.memory.buffer, BYTES_WASM.out(), 64));
+        }
+      }
+    } catch (err) { bytesOff(); }
+  }
+  return sha256hexJS(bytes);
+}
 const packOk = (z, h) => typeof h === 'string' && sha256hex(z).slice(0, 16) === h;
+
+function gunzipSync(bytes) {
+  if (BYTES_WASM && ArrayBuffer.isView(bytes) && bytes.BYTES_PER_ELEMENT === 1) {
+    const n = bytes.length;
+    let len = -1;
+    try {
+      const p = BYTES_WASM.prep(n);
+      if (p) {
+        if (n > 0) new Uint8Array(BYTES_WASM.memory.buffer, p, n).set(bytes);
+        len = BYTES_WASM.gunzip(n);
+      }
+    } catch (err) { bytesOff(); len = -1; }
+    if (len === -2) throw new Error('invalid gzip');
+    if (len >= 0) {
+      const out = new Uint8Array(len);
+      if (len > 0) out.set(new Uint8Array(BYTES_WASM.memory.buffer, BYTES_WASM.out(), len));
+      bytesStats.gz++;
+      return out;
+    }
+  }
+  return fflate.gunzipSync(bytes);
+}
 
 async function gunzip(bytes) {
   if (typeof DecompressionStream !== 'undefined') {
     const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     return new Uint8Array(await new Response(s).arrayBuffer());
   }
-  return fflate.gunzipSync(bytes);
+  return gunzipSync(bytes);
 }
 
 // Packs travel wrapped as WebAssembly modules (a header and one custom section); this returns
@@ -295,7 +377,7 @@ function loadPackSync(n) {
   let failed = '', z = null, raw = null;
   try { x.send(); if (x.status !== 200) failed = 'HTTP ' + x.status; } catch (e) { failed = 'no network'; }
   if (!failed) {
-    try { z = unwrap(new Uint8Array(x.response)); raw = fflate.gunzipSync(z); } catch (e) { failed = 'does not unpack'; }
+    try { z = unwrap(new Uint8Array(x.response)); raw = gunzipSync(z); } catch (e) { failed = 'does not unpack'; }
   }
   if (failed) { packMissed.add(n); throw new Error('pack ' + P.f + ' ' + failed); }
   // a later pass of the same compile that gets the pack after all has what it needs
@@ -309,7 +391,7 @@ function loadPackSync(n) {
 // Type 1 fonts travel decrypted (encrypted bytes do not compress); this puts both ciphers
 // back, giving the original .pfb byte for byte. Layout: "T1X1", segment count, then per
 // segment its type, length, the glyph programs' positions and the bytes (see build_tree.py).
-function t1xRestore(x) {
+function t1xRestoreJS(x) {
   let i = 4;
   const uv = () => { let n = 0, sh = 0, c; do { c = x[i++]; n += (c & 0x7f) * 2 ** sh; sh += 7; } while (c & 0x80); return n; };
   const enc = (buf, a, n, r) => {
@@ -342,6 +424,28 @@ function t1xRestore(x) {
     o += n;
   }
   return out;
+}
+
+function t1xRestore(x) {
+  if (BYTES_WASM && ArrayBuffer.isView(x) && x.BYTES_PER_ELEMENT === 1) {
+    const n = x.length;
+    let len = -1;
+    try {
+      const p = BYTES_WASM.prep(n);
+      if (p) {
+        if (n > 0) new Uint8Array(BYTES_WASM.memory.buffer, p, n).set(x);
+        len = BYTES_WASM.t1x_restore(n);
+      }
+    } catch (err) { bytesOff(); len = -1; }
+    if (len === -2) throw new Error('invalid T1X1');
+    if (len >= 0) {
+      const out = new Uint8Array(len);
+      if (len > 0) out.set(new Uint8Array(BYTES_WASM.memory.buffer, BYTES_WASM.out(), len));
+      bytesStats.t1++;
+      return out;
+    }
+  }
+  return t1xRestoreJS(x);
 }
 
 // ---- the TeX tree as lazy MEMFS files ------------------------------------------------
@@ -734,7 +838,7 @@ function mirrorPackSync(n) {
   netBytes += z.length;
   if (!packOk(z, P.h)) throw new Error('mirror pack ' + P.f + ' does not match its hash');
   cachePut('m:' + P.h, z);
-  const raw = fflate.gunzipSync(z);
+  const raw = gunzipSync(z);
   mirrorPacks.set(n, raw);
   return raw;
 }
@@ -801,10 +905,12 @@ function mirrorFetch(name, format) {
 async function boot(base) {
   BASE = base;
   status('index');
+  const bytesP = loadBytesLater();
   // a build of the page alone (npm run build without tex/build_tree.py) has the worker's scripts
   // but no TeX tree: say that, not "Failed to fetch"
   let tree;
   try { tree = await fetchBytes(HERE + 'tree.wasm'); } catch (e) { throw new Error('The TeX tree is not next to this page (tex/tree.wasm: ' + e.message + '). A copy built from source needs tex/build_tree.py first; README.md, Running it'); }
+  await bytesP;
   const idx = await gunzip(tree);
   INDEX = JSON.parse(new TextDecoder().decode(idx));
   INDEX_PATHS = new Set(INDEX.files.map((f) => f[0]));
@@ -1522,7 +1628,7 @@ const pdfCore = (b) => latin1(b).replace(/\/(CreationDate|ModDate) ?\(D:[^)]*\)/
 // SyncTeX with each record's file by name (a pass from the format numbers the files otherwise)
 function synctexCore(gz) {
   const tags = new Map(), out = [];
-  for (const l of latin1(fflate.gunzipSync(gz)).split('\n')) {
+  for (const l of latin1(gunzipSync(gz)).split('\n')) {
     const m = /^Input:(\d+):(.*)$/.exec(l);
     if (m) { tags.set(m[1], m[2]); continue; }
     if (/^(?:!|Count:|Postamble:|Post scriptum:)/.test(l)) continue;
@@ -2178,7 +2284,7 @@ onmessage = async ({ data }) => {
       if (data.mirror && !booting) MIRROR_URL = new URL(data.mirror, data.base || self.location.href).href;
       booting = booting || boot(data.base || self.location.href);
       await booting;
-      post({ ready: true, packs: INDEX.packs.length, files: INDEX.files.length, v: INDEX.v, mirror: MIRROR ? { files: MIRROR.index.files.length, error: null } : (MIRROR_URL ? { error: mirrorError } : null) });
+      post({ ready: true, packs: INDEX.packs.length, files: INDEX.files.length, v: INDEX.v, bytes: { on: !!BYTES_WASM, stats: bytesStats }, mirror: MIRROR ? { files: MIRROR.index.files.length, error: null } : (MIRROR_URL ? { error: mirrorError } : null) });
     } else if (data.prefetch) {
       await booting;
       await Promise.all(data.prefetch.map((n) => loadPackAsync(n).catch(() => null)));
