@@ -15,8 +15,10 @@
 # runs is the Rust text runs of the model (../rust/runs, RUST-PLAN B3), the same way:
 # vendor/runs/rikuy-runs.wasm.b64. Since B10a it also keeps its sources by splices and counts a
 # document's letters by script (src/scripts.js documentLang).
+# diff is the Rust diff (../rust/diff, RUST-PLAN B4: src/diff.js diffSeq's Myers, which merge3 and
+# Review's changes run on), the same way: vendor/diff/rikuy-diff.wasm.b64.
 #
-# Usage: build_tools.sh [dvips] [asy] [xindy] [gnuplot] [core] [pic] [hunspell] [harper] [scan] [runs] [mesa] [gsl] [fftw] [eigen]
+# Usage: build_tools.sh [dvips] [asy] [xindy] [gnuplot] [core] [pic] [hunspell] [harper] [scan] [runs] [diff] [mesa] [gsl] [fftw] [eigen]
 #   (default: the four programs, core, pic, hunspell and harper; mesa, gsl, fftw and eigen build only asy's libraries,
 #   into $RIKUY_SRC)   env: RIKUY_SRC, RIKUY_VENDOR, UBUNTU_POOL
 # Needs: Ubuntu's emscripten 3.1.6 and node; git, curl, make, pkg-config, xz and bzip2; meson,
@@ -509,6 +511,19 @@ runs() {
   rm -f "$VENDOR/runs/rikuy-runs.wasm"
   chmod 644 "$VENDOR/runs/rikuy-runs.wasm.b64"
   ls -l "$VENDOR/runs"
+}
+
+# The diff (RUST-PLAN B4), the same toolchain and profile as scan and runs (vendor.yml's diff job).
+diff() {
+  command -v cargo >/dev/null || { echo "build_tools.sh: cargo is not installed (rustup, 1.83.0)" >&2; exit 1; }
+  mkdir -p "$VENDOR/diff"
+  ROOT=$(cd "$HERE/.." && pwd)
+  (cd "$ROOT/rust" && CARGO_INCREMENTAL=0 RUSTFLAGS="--remap-path-prefix=$ROOT/rust=rikuy" \
+    cargo build --release --target wasm32-unknown-unknown --locked -p rikuy-diff)
+  base64 -w 76 "$ROOT/rust/target/wasm32-unknown-unknown/release/rikuy_diff.wasm" > "$VENDOR/diff/rikuy-diff.wasm.b64"
+  rm -f "$VENDOR/diff/rikuy-diff.wasm"
+  chmod 644 "$VENDOR/diff/rikuy-diff.wasm.b64"
+  ls -l "$VENDOR/diff"
 }
 
 [ $# -gt 0 ] || set -- dvips asy xindy gnuplot core pic hunspell harper
