@@ -7,20 +7,26 @@
 // change cost 4 to 5 ms of paint preparation and 3 ms of paint per frame against under 1 ms with
 // no highlight. A mark nobody sees draws nothing, so a highlight holds only the ranges in the
 // page's items (its paragraphs, headings, floats, and the footnotes) within a screen of the view,
-// an IntersectionObserver on them with a screen's margin on every side, and takes the others as
-// they come near. Items, not pages: Web Layout and a phone's Mobile View are one long sheet. An
-// item the observer has not answered for yet (one just drawn) counts as near. A set whose ranges
-// are those already shown is not written again (writing one starts the same work over).
+// an IntersectionObserver with a screen's margin on every side, and takes the others as they come
+// near. The observer watches the pages where the document is in pages (an item is near when its
+// page is), and the items themselves where a page is as tall as its text (Web Layout, a phone's
+// Mobile View: one long sheet). Chromium works out every target's intersection again on each frame after a change of the
+// page: watching each of the 1,920 items of a 1,500 paragraph paper cost 3.2 ms a keystroke, 7.0 ms at
+// 3,000; its 431 pages (861): 0.7 and 1.5 ms (dev/bench_selsync.py). An item or page the
+// observer has not answered for yet (one just drawn) counts as near. A set whose ranges are those
+// already shown is not written again (writing one starts the same work over).
 //
 // The whole list stays the app's (S.bad, fs.hits, G.bad): only what the page draws is limited.
 
 const sets = new Map(); // name -> the ranges asked for, all of them
-let near = new WeakMap(); // an item -> whether it is within a screen of the view, as last said
-let io = null, root = null, watched = new Set();
+let near = new WeakMap(); // a page or an item -> whether it is within a screen of the view, as last said
+let io = null, root = null, watched = new Set(), paged = false;
 
 const ITEMS = '.it, .fn';
 const itemOf = (n) => { const el = n && (n.nodeType === 1 ? n : n.parentElement); return el ? el.closest(ITEMS) : null; };
-const isNear = (el) => !!el && el.isConnected && near.get(el) !== false;
+// what the observer watches for an item: its page in a paged document, else the item
+const spotOf = (el) => (paged && el.closest('.page')) || el;
+const isNear = (el) => { if (!el || !el.isConnected) return false; const s = spotOf(el); return near.get(s) !== false; };
 
 function watch(app) {
   if (typeof IntersectionObserver !== 'function' || !app.desk || !app.root) return null;
@@ -34,9 +40,15 @@ function watch(app) {
       if (moved) for (const n of sets.keys()) draw(n);
     }, { root: app.desk, rootMargin: '100% 100% 100% 100%' });
   }
-  // (the items drawn since watched; those gone from the page let go)
+  // (in pages or one long sheet, as the view is now: on a change, what was watched is let go)
+  // (Web Layout and Mobile View, body.pg-web: a page as tall as its text, one long sheet)
+  const p = !document.body.classList.contains('pg-web') && app.root.querySelectorAll('.page').length > 1;
+  if (p !== paged) { paged = p; for (const el of watched) io.unobserve(el); watched.clear(); near = new WeakMap(); }
+  // (the pages or items drawn since watched; those gone from the page let go)
   for (const el of watched) if (!el.isConnected) { io.unobserve(el); watched.delete(el); }
-  for (const el of app.root.querySelectorAll(ITEMS)) if (!watched.has(el)) { watched.add(el); io.observe(el); }
+  for (const el of app.root.querySelectorAll(ITEMS)) { const s = spotOf(el); if (!watched.has(s)) { watched.add(s); io.observe(s); } }
+  // (what is watched, for test/spell.py)
+  app.marksWatch = { paged, watched: watched.size };
   return io;
 }
 

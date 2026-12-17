@@ -350,6 +350,18 @@ def run():
         frame(page); settle(page, 200)
         m = page.evaluate(shown)
         check('half way down, gone to by page, its misspelt words on the screen are marked', m['want'] > 0 and not m['missing'], m)
+        # (the observer behind it watches the pages, not each item: Chromium works out every target
+        # again on each frame after a change, about 1 ms a frame for a 1,500 paragraph paper's items;
+        # on one long sheet, Web Layout, the items, and every misspelt word on the screen still marked)
+        w = page.evaluate("[window.rikuy.marksWatch, document.querySelectorAll('#pages .page').length, document.querySelectorAll('#pages .it, #pages .fn').length]")
+        check('in pages, what marks are near the view is watched by page, not by item', bool(w[0]) and w[0]['paged'] and 1 < w[0]['watched'] <= w[1] < w[2], w)
+        page.evaluate("window.rikuy.runCommand('web-layout')"); settle(page, 600, full=True)
+        click_text(page, 'the', 0); page.keyboard.type('x'); spell_settle(page); page.keyboard.press('Backspace'); spell_settle(page)
+        page.evaluate("(() => { const S = window.rikuy.sp, x = S.bad[Math.floor(S.bad.length * 0.7)], r = window.rikuy.index.domRanges(x.f, x.parts)[0]; r.startContainer.parentElement.scrollIntoView({ block: 'center' }); })()"); settle(page, 300)
+        frame(page); settle(page, 200)
+        m = page.evaluate(shown); w = page.evaluate("[window.rikuy.marksWatch, document.querySelectorAll('#pages .page').length]")
+        check('in Web Layout, one long sheet, by item, and the misspelt words on the screen are marked', bool(w[0]) and not w[0]['paged'] and m['want'] > 0 and not m['missing'] and m['held'] < len(page.evaluate(BAD)), (w, m))
+        page.evaluate("window.rikuy.runCommand('print-layout')"); settle(page, 600, full=True)
         # the worst case for the worker: 141 KB of prose where nearly every word is another one
         words = [l.split('/')[0] for l in open(os.path.join(ROOT, 'tex/vendor/hunspell/dict/en_US.dic'), encoding='utf8').read().split('\n')[1:]]
         words = [w for w in words if w.isalpha() and w.islower() and 3 < len(w) < 12][::3]
