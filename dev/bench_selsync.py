@@ -5,7 +5,9 @@ in rounds that take turns between the builds. Per key: the script of its beforei
 selection change in it (restoreCaret's collapse, where Chromium's Editor::SyncSelection reads the
 whole editable page's text again: CachedTextInputInfo), from the key to the next frame, and from a
 Chromium trace the main thread's Editor::SyncSelection, IntersectionObserver work and Commit.
-Usage: python3 dev/bench_selsync.py [--paras 1500,3000] [--against DIR] [--rounds 3] [--keys 12] [--json out.json]"""
+--caret: where the caret is put, the middle of the drawn texts (as before: at 3,000 paragraphs that
+is the heading "Part 76", at 1,500 a paragraph), the middle paragraph's (para) or heading's (heading).
+Usage: python3 dev/bench_selsync.py [--paras 1500,3000] [--caret middle|para|heading] [--against DIR] [--rounds 3] [--keys 12] [--json out.json]"""
 import json, os, statistics, sys
 from collections import Counter, defaultdict
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'test'))
@@ -16,6 +18,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 arg = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
 PARAS = [int(x) for x in arg('--paras', '1500,3000').split(',')]
 AGAINST, ROUNDS, KEYS, OUT = arg('--against', None), int(arg('--rounds', 3)), int(arg('--keys', 12)), arg('--json', None)
+WHERE = {'middle': '#pages span.t', 'para': '#pages .it.p span.t', 'heading': '#pages .it.h span.t'}[arg('--caret', 'middle')]
 HERE = os.environ.get('RIKUY_DIST') or os.path.join(ROOT, 'dist')
 LONG = open(os.path.join(ROOT, 'dev', 'bench', 'long', 'main.tex'), encoding='utf8').read()
 PLAIN = [x.strip() for x in LONG.split('\\begin{document}')[1].split('\n\n') if x.strip() and not x.strip().startswith('\\')]
@@ -34,7 +37,7 @@ PROBE = '''() => { const S = Selection.prototype, st = window.__st = { sel: [], 
   addEventListener('beforeinput', () => { st.in = true; st.first = null; st.t0 = performance.now(); }, true);
   document.addEventListener('beforeinput', () => { st.in = false; st.bi.push(performance.now() - st.t0); st.sel.push(st.first || 0); });
   window.__lat = []; addEventListener('keydown', (e) => { const t0 = e.timeStamp; requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = () => window.__lat.push(performance.now() - t0); c.port2.postMessage(0); }); }, true); }'''
-CARET = '''() => { const sp = [...document.querySelectorAll('#pages span.t')]; const s = sp[Math.floor(sp.length / 2)]; const r = document.createRange(); r.setStart(s.firstChild, Math.min(3, s.firstChild.length)); r.collapse(true);
+CARET = '''(sel) => { const sp = [...document.querySelectorAll(sel)]; const s = sp[Math.floor(sp.length / 2)]; const r = document.createRange(); r.setStart(s.firstChild, Math.min(3, s.firstChild.length)); r.collapse(true);
   document.getElementById('pages').focus(); getSelection().removeAllRanges(); getSelection().addRange(r); s.scrollIntoView({ block: 'center' }); }'''
 TRACED = {'Editor::SyncSelection': 'SyncSelection', 'IntersectionObserverController::computeIntersections': 'IntersectionObserver', 'Commit': 'Commit'}
 
@@ -74,7 +77,7 @@ with sync_playwright() as p:
         got = {k: defaultdict(list) for k in builds}
         for _ in range(ROUNDS):
             for k, (b, page, cdp) in pages.items():
-                page.evaluate(CARET); page.wait_for_timeout(300)
+                page.evaluate(CARET, WHERE); page.wait_for_timeout(300)
                 page.evaluate('() => { const s = window.__st; s.sel.length = 0; s.bi.length = 0; window.__lat.length = 0; }')
                 page.keyboard.type('abcdefghijklmnopqrstuvwxyz'[:KEYS], delay=120); page.wait_for_timeout(300)
                 st = page.evaluate('window.__st'); lat = page.evaluate('window.__lat')
@@ -84,8 +87,10 @@ with sync_playwright() as p:
                 page.wait_for_timeout(300)
         for k, (b, page, cdp) in pages.items():
             size = page.evaluate("[document.querySelectorAll('#pages .page').length, document.querySelectorAll('#pages .it, #pages .fn').length, document.getElementById('pages').textContent.length]")
-            out['%d %s' % (n, k)] = {'pages, items, characters': size, **{m: med(v) for m, v in got[k].items()}}
+            page.evaluate(CARET, WHERE)
+            caret = page.evaluate("() => { const it = getSelection().anchorNode.parentElement.closest('.it'); return it ? it.className.split(' ').slice(0, 2).join(' ') : null; }")
+            out['%d %s' % (n, k)] = {'pages, items, characters': size, 'caret in': caret, **{m: med(v) for m, v in got[k].items()}}
             print(n, k, json.dumps(out['%d %s' % (n, k)]), flush=True)
             b.close()
-out['_'] = {'rounds': ROUNDS, 'keys a round': KEYS, 'against': AGAINST}
+out['_'] = {'rounds': ROUNDS, 'keys a round': KEYS, 'against': AGAINST, 'caret': arg('--caret', 'middle')}
 if OUT: open(OUT, 'w').write(json.dumps(out, indent=1) + '\n')

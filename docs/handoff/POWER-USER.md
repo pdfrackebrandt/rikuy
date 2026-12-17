@@ -112,6 +112,52 @@ against main at 3dbb9bee (Rust B10 in), medians:
 `test/spell.py` checks that pages are watched in Print Layout and items in Web Layout, and that the
 misspelt words on the screen are marked in both (136 checks).
 
+Looked into on 2026-12-17 (branch `fast-3k-beforeinput`): the 185 ms a key at 3,000 paragraphs was
+not a threshold. `dev/bench_selsync.py` puts the caret in the middle of the drawn texts, and at
+3,000 paragraphs that text is the heading "Part 76", at 1,500 a paragraph. The incremental model
+build (`incremental` in `src/model.js`) built again only top level paragraphs of plain text; a key
+in a heading took the full build, and because a heading's words are in `model.headings` (the
+outline, the contents), the second pass saw other headings and built the whole document again, so
+each key there was two full builds. Profiled (CDP Profiler, development build), a key in the
+heading at 3,000 paragraphs: `buildModel` about 160 ms of about 185, most of it `flow`, `inlBody`,
+the word count and the paragraph signatures; in a paragraph, `buildModel` about 19 ms on the fast
+path (a parse of the whole text, 12 ms, and the user's signatures, 3 ms).
+
+Now a key inside the title of one top level heading (`\section` and the others, numbered or
+starred) builds that heading alone again: its number, look, direction and signature are the old
+ones, its title's words the new ones, and its entry in `model.headings` gets the new words (and
+its end moved). It takes the full build as before where the title is not plain words (a
+`\label`, a `\ref`, a footnote, a brace or backslash typed), where it has a short title
+(`\section[short]{...}`), where the edit touches its command, its braces or a paragraph break,
+where it runs into the paragraph after it (`\paragraph`, titlesec's runin), and in a document
+with a table of contents.
+
+Measured against main at 74964240, paired rounds that take turns, 5 rounds (`dev/bench_selsync.py`,
+now with `--caret middle|para|heading`; `caret in` says where the caret stood), medians, ms:
+
+| a key | 1,500 main | 1,500 now | 3,000 main | 3,000 now |
+|---|---|---|---|---|
+| caret as before (middle): where | a paragraph | a paragraph | the heading | the heading |
+| `beforeinput` script | 28.45 | 27.9 | 206.25 | 53.7 |
+| key to next frame | 32.1 | 31.85 | 211.85 | 59.25 |
+| caret in the middle paragraph: `beforeinput` script | 28.55 | 28.4 | 53.95 | 53.75 |
+| key to next frame | 32.8 | 32.5 | 59.7 | 59.95 |
+| caret in the middle heading: `beforeinput` script | 101.85 | 27.0 | 216.7 | 59.65 |
+| key to next frame | 105.6 | 30.65 | 223.4 | 65.95 |
+
+(`SyncSelection`, IntersectionObserver and Commit a key unchanged within the noise: 7.4-8.6 /
+15.6-17.8 ms, 0.6-0.9 / 1.5-1.7 ms, 2.0-2.8 / 3.5-4.6 ms.) Typing in a paragraph was never slower
+at 3,000 than twice 1,500. What a key still costs in a paragraph at 3,000 paragraphs, about 54 ms
+of script: the caret's `collapse` (`SyncSelection`, 18-19 ms), the parse of the whole text on the
+fast path (about 12 ms), the spelling and grammar plan and paint (about 30 ms together, inclusive),
+the layout pass (about 11 ms).
+
+`test/incremental.test.mjs` checks typing in headings of an article, a book and a KOMA-Script
+book, with titlesec looks, against the full build, and which of them take the fast path, and
+random edits in headings' titles (640 edits, 313 on the fast path); `test/outline.py` checks the
+page's heading, its number, a reference to it, the outline's entry, the Navigation pane's row and
+undo after typing in a heading (119 checks).
+
 ## The work, keys only
 
 A two page paper from Alt+Q › Blank document, measured per step (`paper.py`, `paper-ux.json`).

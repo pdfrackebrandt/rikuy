@@ -593,6 +593,10 @@ const INCR_PURE = new Set(['TeX', 'LaTeX', 'LaTeXe', 'BibTeX', 'XeLaTeX', 'pdfLa
 const MATH_WRITES = /\\(?:label|intertext|shortintertext)\b|color/;
 // the most paragraphs one edit may touch and still be built alone
 const INCR_UNITS = 8;
+// A heading whose title an edit of plain words may build again alone: a numbered or starred
+// \section and the others at the top level (not the abstract's or the bibliography's, which have
+// no command), not run into the paragraph after it (which carries its words: Builder.runIns)
+const headUnit = (u) => { const x = u.items.length === 1 ? u.items[0] : null; return !!x && x.type === 'h' && x.ctx === 'h' && typeof x.level === 'number' && x.s === u.s && x.e === u.e && !u.fns.length && !x.runInto; };
 
 // a $ that found no partner: the parse's searches past MATH_BUDGET depend on how many failed, and
 // so on text far from the edit
@@ -772,7 +776,9 @@ function incremental(project, hint) {
   // (B2's settings an environment gives its paragraphs, or the paragraph's own assignments: none of
   // them on a top level paragraph of plain text, where a full build is the answer anyway)
   const plainUnit = (u) => { const x = u.items.length === 1 ? u.items[0] : null; return !!x && x.type === 'p' && !u.fns.length && !x.cls && x.ctx === 'p' && !x.pad && !x.depth && !x.label && !x.lead && !x.li && !(x.mx || x.box || x.keepLines || x.nohy || x.hang != null); };
-  if (!olds.every(plainUnit)) return null;
+  // (or one heading, the edit inside its title: headUnit)
+  const head = olds.length === 1 && headUnit(olds[0]) ? olds[0] : null;
+  if (!head && !olds.every(plainUnit)) return null;
   const U = { s: olds[0].s, e: olds[olds.length - 1].e }, it = olds[0].items[0];
   // the two parse trees: the same nodes before the paragraphs, the same moved by d after them
   // (the last build's, where the edit cannot have changed one: what it took out and put in holds
@@ -807,8 +813,14 @@ function incremental(project, hint) {
   // in the last build, which read the same references (Builder.lookupLabel, citeInfo: the last
   // model's), and adds no citation the last build did not list in the same order
   const macros = hint.textMacros, keptO = [], keptN = [];
-  if (!plainNodes(mine, now, macros, keptN, true) || !plainNodes(oldMine, old, macros, keptO, true)) return null;
-  if (keptO.length !== keptN.length || keptO.some((x, k) => x !== keptN[k])) return null;
+  // (a heading: the same command, starred or not, with no short title, and the edit inside its
+  // title, which holds plain words before and after, and nothing that reads or writes a
+  // reference: a \ref there could read ?? in a first pass, a \label moves a target)
+  const title = (n) => (n.length === 1 && n[0].t === 'cmd' && n[0].name in SECTIONS && !(n[0].args[1] && n[0].args[0] && n[0].args[0].nodes) ? n[0].args[1] || n[0].args[0] : null);
+  const tn = head && title(mine), to = head && title(oldMine);
+  if (head && (!tn || !to || mine[0].name !== oldMine[0].name || mine[0].star !== oldMine[0].star || p < to.is || p + del > to.ie || tn.is !== to.is || tn.ie !== to.ie + d)) return null;
+  if (!plainNodes(head ? tn.nodes : mine, now, macros, keptN, !head) || !plainNodes(head ? to.nodes : oldMine, old, macros, keptO, !head)) return null;
+  if (keptO.length !== keptN.length || keptO.some((x, k) => x !== keptN[k]) || (head && keptN.length)) return null;
   const failed = H.failed - failedDollars(oldMine) + failedDollars(mine);
   if (failed * now.length > MATH_BUDGET) return null;
   // (a $ with no closing $ reads the rest of its paragraph as a formula, citations and references
@@ -836,19 +848,36 @@ function incremental(project, hint) {
   if (H.fontFams) B.fontFams = H.fontFams;
   // (the line spacing a declaration before it set, \onehalfspacing in the body: flow keeps it as
   // it goes, and the old paragraph carries it)
-  const units = B.flow(mine, { f, src: now, pm: null }, { top: true, afterHeading: false, noindent: !it.indent, align: it.align || null, spread: it.spread ?? null });
-  if (!units.length || B.warn.length || !units.every((u) => u.items.length === 1 && u.items[0].type === 'p' && !u.fns.length)) return null;
+  let units, hText = null;
+  if (head) {
+    // A heading built again where it was: its number, look, direction and signature are the old
+    // one's (the counters, the appendix and the preamble before it are unchanged, and what its
+    // title adds to the signature, a formula's or a style's mark, is the same for the old title
+    // and the new), its title's words the new ones (Builder.heading)
+    B.sig = [];
+    B.inl(to.nodes, { f, src: old, pm: null }, []);
+    const sigO = B.sig.join('\u0001');
+    B.sig = [];
+    const fns = [], inl = B.inl(tn.nodes, { f, src: now, pm: null }, fns);
+    if (fns.length || B.warn.length || B.sig.join('\u0001') !== sigO) return null;
+    if (!inl.length) inl.push({ k: 'seg', f, t: '​', map: [tn.is, tn.is], ph: true });
+    hText = { text: B.plain(inl), parts: B.tocParts(inl) };
+    units = [{ f: head.f, s: mine[0].s, e: mine[0].e, items: [{ ...it, inl, s: mine[0].s, e: mine[0].e }], fns: [], sig: head.sig }];
+  } else {
+    units = B.flow(mine, { f, src: now, pm: null }, { top: true, afterHeading: false, noindent: !it.indent, align: it.align || null, spread: it.spread ?? null });
+    if (!units.length || B.warn.length || !units.every((u) => u.items.length === 1 && u.items[0].type === 'p' && !u.fns.length)) return null;
+  }
   // and the old paragraphs made no warning either (\underline with no argument does): a warning
   // made would stay in the model's list after the edit took it away
   // (its mark: the chip an unknown command leaves, the only place a warning is made)
   const unknown = (x) => (Array.isArray(x) ? x.some(unknown) : !!x && typeof x === 'object' && ((x.k === 'chip' && x.title === UNKNOWN) || Object.values(x).some((v) => v && typeof v === 'object' && unknown(v))));
   if (olds.some((u) => unknown(u.items[0]))) return null;
   const nu = units[0], ni = nu.items[0];
-  if (it.cont) ni.cont = true;
+  if (it.cont && !head) ni.cont = true;
   // a heading run into this paragraph (Builder.runIns, which the heading before it decided and an
   // edit of plain text cannot change): the same mark and the same addition to its signature
-  if (it.runIn) { ni.runIn = it.runIn; nu.sig += '\u0001ri' + it.runIn.num + '\u0002' + it.runIn.text + (it.runIn.look ? JSON.stringify(it.runIn.look) : ''); }
-  if (ni.indent !== it.indent || ni.dir !== it.dir) return null;
+  if (it.runIn && !head) { ni.runIn = it.runIn; nu.sig += '\u0001ri' + it.runIn.num + '\u0002' + it.runIn.text + (it.runIn.look ? JSON.stringify(it.runIn.look) : ''); }
+  if (!head && (ni.indent !== it.indent || ni.dir !== it.dir)) return null;
   const count = (inl) => { const c = new Builder(project, hint); c.words = 0; c.countWords(inl); return c.words; };
   // A table of contents lists the last model's headings, as a full build's does (Builder.flow: the
   // entries are prev.headings, where they stood then): taken from hint, never moved.
@@ -861,7 +890,7 @@ function incremental(project, hint) {
   // pass left at ??): its signature, made from them, would be another, and the page would keep
   // drawing the old one. The full build makes it.
   const said = (es) => JSON.stringify(es.map((h) => [h.num, h.text, h.level]));
-  for (const u of hint.blocks) if (types(u).includes('toc')) for (const x of u.items) if (x.type === 'toc' && !x.lof && said(x.entries) !== said(tocEntries)) return null;
+  for (const u of hint.blocks) if (types(u).includes('toc')) for (const x of u.items) if (x.type === 'toc' && !x.lof && (head || said(x.entries) !== said(tocEntries))) return null;
   const blocks = hint.blocks.slice(0, ui).map(toc);
   for (const u of units) blocks.push({ ...u, key: f + '\u0000' + now.slice(u.s, u.e) + '\u0000' + (u.sig || '') + '\u0000' + u.items.map((x) => x.type).join(',') });
   for (let i = uj + 1; i < hint.blocks.length; i++) { const u = hint.blocks[i]; blocks.push(toc(u.f === f && d ? movedUnit(u, f, U.e, d) : u)); }
@@ -871,8 +900,11 @@ function incremental(project, hint) {
   for (const k of H.keys) r[k] = hint[k];
   r.blocks = blocks;
   r.words = hint.words;
-  for (const u of olds) r.words -= count(u.items[0].inl);
-  for (const u of units) r.words += count(u.items[0].inl);
+  // (a heading's words are not counted: Builder.flow counts the paragraphs')
+  if (!head) {
+    for (const u of olds) r.words -= count(u.items[0].inl);
+    for (const u of units) r.words += count(u.items[0].inl);
+  }
   if (d) {
     r.headings = hint.headings.map((h) => (h.f === f && h.s >= U.e ? { ...h, s: h.s + d, ...(h.e != null ? { e: h.e + d } : {}) } : h));
     // (B9: captions, endnotes and index entries after the paragraphs move with them; their plain
@@ -891,6 +923,13 @@ function incremental(project, hint) {
       r.labels = L;
     }
     if (hint.docBody) r.docBody = { ...hint.docBody, e: hint.docBody.e + d };
+  }
+  // (the heading's entry for the outline and the next build's contents: its new words)
+  if (head) {
+    const hs = r.headings || hint.headings, at = hs.findIndex((h) => h.f === f && h.s === U.s);
+    if (at < 0 || hs[at].tocText !== hs[at].text) return null;
+    r.headings = hs.slice();
+    r.headings[at] = { ...hs[at], text: hText.text, parts: hText.parts, tocText: hText.text, ...(hs[at].e != null ? { e: hs[at].e + d } : {}) };
   }
   Object.defineProperty(r, '_incr', { value: { main: f, files: new Map(files), tree: nodes, sigKey: H.sigKey, userSigs, failed, keys: H.keys, bibItems: H.bibItems, refIndex: B._refIndex || H.refIndex, fontFams: H.fontFams || null } });
   return r;

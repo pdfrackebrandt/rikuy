@@ -437,5 +437,83 @@ for (const [what, needle, fastWanted] of [['a paragraph that opens with \\onehal
   check('another main file: no fast path', INCR.reused === before && mc.blocks.length >= 0);
 }
 
+// typing in a heading's title (a 3,000 paragraph document took two full builds a key there, 185 ms
+// of script: the outline's and the contents' headings changed, so the full build ran twice): the
+// heading alone is built again where its title holds plain words, the edit inside it, and the
+// document has no table of contents; everything else takes the full build. Each case once, then
+// random streams of edits in the headings of each document, every one against the full build.
+{
+  const art = (pre, body) => new Map([['main.tex', '\\documentclass{article}\n' + pre + '\\begin{document}\n' + body + '\n\\end{document}\n']]);
+  const words = 'Plain words of a paragraph, long enough to type in, that go on for a while.';
+  const H = art('\\usepackage{amsmath}\n\\setcounter{secnumdepth}{5}\n',
+    ['\\section{Introduction}\\label{sec:intro}', words, '\\section*{Unnumbered heading}', words, '\\subsection{A subsection title}', words,
+      '\\subsubsection{Deeper title}', words, '\\section{Bold \\textbf{inside} and $x^2$ math}', words, '\\section[Short]{Long title with a short one}', words,
+      '\\section{Title with \\label{sec:in} a label}', words, '\\section{Title reading \\ref{sec:intro}}', words, '\\paragraph{Run in title} ' + words,
+      '\\section{Footnote\\footnote{A note.} title}', words, 'See \\ref{sec:intro}.', '\\appendix', '\\section{Appendix title}', words, '\\section{x}', words].join('\n\n'));
+  const toc = art('', ['\\tableofcontents', '\\section{Listed heading}', words, '\\section{Another}', words].join('\n\n'));
+  const book = new Map([['main.tex', '\\documentclass{book}\n\\begin{document}\n' + ['\\chapter{First chapter}', words, '\\section{A section of it}', words, '\\chapter*{Starred chapter}', words].join('\n\n') + '\n\\end{document}\n']]);
+  const looks = art('\\usepackage{titlesec}\n\\titleformat{\\section}{\\Large\\sffamily\\color{blue}}{\\thesection}{1em}{}\n\\usepackage{xcolor}\n', ['\\section{A heading with a look}', words, '\\subsection{Plain look}', words].join('\n\n'));
+  const koma = new Map([['main.tex', '\\documentclass[chapterprefix]{scrbook}\n\\begin{document}\n' + ['\\chapter{KOMA chapter}', words, '\\section{KOMA section}', words].join('\n\n') + '\n\\end{document}\n']]);
+  const once = (files, needle, k, ins, del = 0) => {
+    const t = files.get('main.tex'), prev = buildModel({ files, main: 'main.tex' }, buildModel({ files, main: 'main.tex' }));
+    const at = t.indexOf(needle) + k, next = new Map(files);
+    if (t.indexOf(needle) < 0) throw new Error('no ' + needle);
+    next.set('main.tex', t.slice(0, at) + ins + t.slice(at + del));
+    const before = INCR.reused;
+    const a = buildModel({ files: next, main: 'main.tex' }, prev);
+    const fast = INCR.reused > before;
+    INCR.on = false; const b = buildModel({ files: next, main: 'main.tex' }, prev); INCR.on = true;
+    return [fast, ser(a) === ser(b) && a.blocks.every((u, j) => sharedParts(u) === sharedParts(b.blocks[j])), a, b];
+  };
+  for (const [what, files, needle, k, ins, del, fastWanted] of [
+    ['a numbered section', H, 'Introduction', 5, 'xy', 0, true], ['a starred section', H, 'Unnumbered', 3, 'q', 0, true], ['a subsection', H, 'A subsection', 2, ' new', 0, true],
+    ['a subsubsection, a letter taken out', H, 'Deeper', 2, '', 1, true], ['a section with bold and math, in its plain words', H, 'Bold \\textbf', 2, 'zz', 0, true],
+    ['the end of a title, before its brace', H, 'Deeper title', 12, 's', 0, true], ['the start of a title, after its brace', H, 'Deeper title', 0, 'A ', 0, true],
+    ['an appendix section', H, 'Appendix title', 4, 'e', 0, true], ['a title made empty', H, '\\section{x}', 9, '', 1, true],
+    ['a section with a short title', H, 'Long title with', 3, 'q', 0, false], ['a title holding a \\label', H, 'Title with', 2, 'q', 0, false],
+    ['a title reading a \\ref', H, 'Title reading', 2, 'q', 0, false], ['a heading run into its paragraph', H, 'Run in title', 3, 'q', 0, false],
+    ['a title holding a footnote', H, 'Footnote', 2, 'q', 0, false], ['a brace typed in a title', H, 'Introduction', 3, '{', 0, false],
+    ['a \\label typed in a title', H, 'Introduction', 3, '\\label{z}', 0, false], ['the title\'s brace taken out', H, 'Deeper title}', 12, '', 1, false],
+    ['a heading in a document with a table of contents', toc, 'Listed heading', 3, 'q', 0, false],
+    ['a book\'s chapter', book, 'First chapter', 3, 'q', 0, true], ['a book\'s starred chapter', book, 'Starred chapter', 3, 'q', 0, true], ['a book\'s section', book, 'A section of it', 3, 'q', 0, true],
+    ['a heading with a titlesec look', looks, 'A heading with', 3, 'q', 0, true], ['a KOMA-Script chapter with its prefix', koma, 'KOMA chapter', 3, 'q', 0, true]]) {
+    const [fast, same, a] = once(files, needle, k, ins, del);
+    check('typing in ' + what + ': the full build\'s model, ' + (fastWanted ? 'on the fast path' : 'by the full build'), same && fast === fastWanted, [fast, same]);
+    if (fastWanted && what === 'a numbered section') {
+      const h = a.headings.find((x) => x.text.startsWith('Intro'));
+      check('the outline\'s heading has the new words: ' + (h && h.text), !!h && h.text === 'Introxyduction' && h.tocText === h.text && h.num === '1');
+    }
+  }
+  // random edits in the titles of each document's headings (letters, spaces, a deletion; now and
+  // then what leaves the fast path), each against the full build from the same last model; the
+  // plain ones are kept for the next edit (the others would leave the titles no longer plain)
+  let hs = 0, hf = 0, bad = null;
+  for (const [name, files] of [['headings', H], ['contents', toc], ['book', book], ['looks', looks], ['koma', koma]]) {
+    let cur = new Map(files), prev = buildModel({ files: cur, main: 'main.tex' }, buildModel({ files: cur, main: 'main.tex' }));
+    for (let k = 0; k < 160 && !bad; k++) {
+      const t = cur.get('main.tex');
+      const heads = prev.blocks.filter((u) => u.f === 'main.tex' && u.items.length === 1 && u.items[0].type === 'h' && u.e > u.s);
+      if (!heads.length) break;
+      const u = pick(heads), o = t.indexOf('{', u.s), at = o >= 0 && o < u.e ? o + 1 + Math.floor(rnd() * (u.e - o - 1)) : u.s;
+      const del = rnd() < 0.25 ? 1 : 0, ins = rnd() < 0.9 ? pick(PLAIN) : pick(['{', '}', '\\', '$', '\\label{q}', '\\ref{q}', '\n\n']);
+      const next = new Map(cur); next.set('main.tex', t.slice(0, at) + ins + t.slice(Math.min(t.length, at + del)));
+      const before = INCR.reused;
+      let a, b;
+      try { a = buildModel({ files: next, main: 'main.tex' }, prev); } catch (e) { a = 'throws ' + e.message; }
+      INCR.on = false;
+      try { b = buildModel({ files: next, main: 'main.tex' }, prev); } catch (e) { b = 'throws ' + e.message; }
+      INCR.on = true;
+      // (the contents' document takes the full build at every edit: not in the share)
+      if (name !== 'contents') { hs++; if (INCR.reused > before) hf++; }
+      const sa = typeof a === 'string' ? a : ser(a), sb = typeof b === 'string' ? b : ser(b);
+      if (sa !== sb) bad = name + ' edit ' + k + ' ' + JSON.stringify(ins) + ' -' + del + (INCR.reused > before ? ' (fast path) ' : ' (full) ') + first(sa, sb);
+      else if (typeof a !== 'string' && a.blocks.some((x, j) => sharedParts(x) !== sharedParts(b.blocks[j]))) bad = name + ' edit ' + k + ': shared parts';
+      if (typeof a === 'string' || typeof b === 'string') break;
+      if (PLAIN.includes(ins)) { prev = a; cur = next; }
+    }
+  }
+  check('random edits in headings\' titles: the full build\'s model every time (' + hs + ' edits, ' + hf + ' on the fast path)', !bad && hs > 500 && hf > hs / 3, bad);
+}
+
 console.log('incremental model:', pass, 'passed,', fail, 'failed');
 if (fail) process.exitCode = 1;

@@ -479,12 +479,42 @@ def hunt(page):
     page.evaluate("window.rikuy.toggleNav(false)")
 
 
+def heading_typing(page):
+    """Typing in a heading's title builds that heading alone again (src/model.js, incremental: a
+    3,000 paragraph document's 185 ms a key, POWER-USER.md): the source, the page's heading and its
+    number, the Navigation pane's row, a reference to it, the outline's entry and undo as the full
+    build has them; a title holding a \\label takes the full build, as before."""
+    doc = WRAP('\\section{Alpha}\\label{s:a}\nAlpha text, see Section~\\ref{s:b}.\n\n\\section{Beta}\\label{s:b}\nBeta text.\n\n\\section*{Gamma}\nGamma text.\n\n\\section{Delta \\label{s:d}}\nDelta text.')
+    load_doc(page, doc); settle(page, 200)
+    page.evaluate("window.rikuy.toggleNav(true, 'outline'); window.rikuy.setNavView('headings')"); settle(page, 300)
+    heads = lambda: page.evaluate("[...document.querySelectorAll('#pages .it.h')].map((e) => e.getAttribute('aria-label') || e.textContent.trim())")
+    rows = lambda: page.evaluate("[...document.querySelectorAll('#nav-body [role=treeitem]')].map((e) => e.getAttribute('aria-label') || e.textContent.trim())")
+    n = lambda: page.evaluate('window.rikuy.incr.reused')
+    click_text(page, 'Beta', 2)
+    n0 = n(); page.keyboard.type('xy'); settle(page, 700)
+    check('a heading\'s title typed in: written there, on the fast path', src(page) == doc.replace('\\section{Beta}', '\\section{Bexyta}') and n() > n0, (n0, n(), src(page)[-160:]))
+    check('the page draws the heading\'s new words with its number, the others as they were', heads() == ['1 Alpha', '2 Bexyta', 'Gamma', '3 Delta'], heads())
+    check('the reference to it still reads its number: "see Section 2"', 'see Section 2' in drawn(page).replace('\u00a0', ' '), drawn(page)[:200])
+    check('the outline\'s entry has the new words', page.evaluate('window.rikuy.model.headings.map((h) => h.text)') == ['Alpha', 'Bexyta', 'Gamma', 'Delta '], page.evaluate('window.rikuy.model.headings.map((h) => h.text)'))
+    check('the Navigation pane\'s row has the new words', any('Bexyta' in r for r in rows()) and not any(r.endswith(' Beta') for r in rows()), rows())
+    page.evaluate('window.rikuy.undo()'); settle(page, 500)
+    check('undo: the bytes back, the heading drawn as before', src(page) == doc and heads() == ['1 Alpha', '2 Beta', 'Gamma', '3 Delta'], (src(page)[-160:], heads()))
+    click_text(page, 'Gamma', 3)
+    n0 = n(); page.keyboard.type('q'); settle(page, 500)
+    check('a starred heading typed in: on the fast path, still with no number', src(page) == doc.replace('\\section*{Gamma}', '\\section*{Gamqma}') and n() > n0 and heads()[2] == 'Gamqma', (n0, n(), heads()))
+    page.evaluate('window.rikuy.undo()'); settle(page, 400)
+    click_text(page, 'Delta', 2)
+    n0 = n(); page.keyboard.type('z'); settle(page, 500)
+    check('a title holding a \\label: the full build, the heading drawn with its new words', src(page) == doc.replace('\\section{Delta', '\\section{Dezlta') and n() == n0 and heads()[3] == '3 Dezlta', (n0, n(), heads()))
+    page.evaluate("window.rikuy.toggleNav(false)")
+
+
 def run():
     with sync_playwright() as p:
         browser, page, errors = open_page(p)
         until(page, FONTS); settle(page, 200, full=True)
         os.makedirs(SHOTS, exist_ok=True)
-        for f in (promote_demote, moves, heading_menu, pane, outline_view, outline_words, review, collapse, fold_review, hunt, pdf_check):
+        for f in (promote_demote, moves, heading_menu, pane, outline_view, outline_words, review, collapse, fold_review, hunt, heading_typing, pdf_check):
             try: f(page)
             except Exception as e: check(f.__name__ + ' runs to its end', False, str(e)[:400])
         check('no page errors', not [e for e in errors if 'tree.wasm' not in e and 'TeX' not in e], errors[:4])
