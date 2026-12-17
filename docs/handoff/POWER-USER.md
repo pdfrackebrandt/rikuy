@@ -158,6 +158,45 @@ random edits in headings' titles (640 edits, 313 on the fast path); `test/outlin
 page's heading, its number, a reference to it, the outline's entry, the Navigation pane's row and
 undo after typing in a heading (119 checks).
 
+Looked into on 2026-12-17 (branch `fast-3k-spell-parse`): after PR #175 (`80ba8281`), a paragraph
+keystroke at 3,000 paragraphs cost ~50–54 ms of `beforeinput` script, of which ~18 ms was
+Chromium's `Editor::SyncSelection` (off-limits under review H2) and ~33–35 ms was Rikuy's own JS:
+1. `incremental()` (`src/model.js`) called `parseCached(f, now, ...)`, re-parsing the entire
+   2.3 MB document through Wasm (~11.4 ms/key at 3,000, ~6.0 ms at 1,500) just to obtain the AST
+   of one ~500-byte paragraph or heading. It now parses only the edited unit slice when its left
+   and right boundaries are isolated (balanced braces, no `%` comments, no `\begin`/`\end`/verbatim/
+   catcode commands, no trailing `\` or leading `[`/`{`/`*` after a non-paragraph boundary),
+   shifting the local AST by `U.s` and falling back cleanly to the full build otherwise.
+2. `keepSavedPairs()` (`src/lists.js`) ran `/\bresume\b/.test(src)` over the entire 2.3 MB file on
+   every keystroke (~2.8–4.2 ms/key at 3,000). A single-edit O(1) guard now checks only whether
+   the edit deletes a newline or changes the count of `\rkenum{i..iv}` within ±16 characters.
+3. `layout.apply()` (`src/layout.js`) called `fillFields(P.el, ...)` (`getElementsByClassName`) on
+   all 861 pages on every keystroke (~1.0–1.8 ms/key); it now skips unchanged pages when page
+   number and total page count are unchanged.
+4. Outside `beforeinput`, `spellPaint()` (`src/cmd/review.js`) and `grammarPaint()`
+   (`src/cmd/proofing.js`) built DOM `Range` objects via `index.domRanges` for every misspelt word
+   across all 861 pages (~48.7 ms × 2 at 3,000) before `marks.js` discarded ~98% of offscreen
+   ranges. `setMarks()` now accepts a lazy range builder that passes `marks.js`'s near-view check
+   into `index.domRanges(f, rs, filter)`, cutting `spellPaint` from 48.7 ms to 26.0 ms at 3,000
+   paragraphs (25.1 ms to 11.0 ms at 1,500).
+
+Measured against main at `80ba8281`, paired alternating rounds, 5 rounds (`dev/bench_selsync.py`),
+medians, ms:
+
+| a key | 1,500 main | 1,500 now | 3,000 main | 3,000 now |
+|---|---|---|---|---|
+| caret in the middle paragraph: `beforeinput` script | 25.85 | 18.3 | 50.4 | 35.9 |
+| key to next frame | 29.55 | 22.0 | 55.8 | 41.05 |
+| caret in the middle heading: `beforeinput` script | 23.65 | 16.95 | 51.7 | 35.65 |
+| key to next frame | 26.4 | 19.75 | 56.75 | 41.35 |
+
+(`SyncSelection`, IntersectionObserver and Commit a key unchanged within noise: 7.2–7.6 /
+15.1–16.9 ms, 0.6–0.7 / 1.4–1.6 ms, 1.9–2.1 / 3.4–4.3 ms. Excluding Chromium's ~18 ms
+`SyncSelection`, Rikuy's own JS per keystroke at 3,000 paragraphs dropped from ~33–34 ms to
+~17.6–17.7 ms, nearly 2× faster. What remains in Rikuy's ~17.7 ms JS budget at 3,000 paragraphs:
+`layoutPass` ~7.6 ms, `incremental()` ~6.1 ms (unit shifting + array copies), `renderer.sync`
+~1.5 ms, and misc `commit`/`status`/`chemIn` ~2.5 ms.)
+
 ## The work, keys only
 
 A two page paper from Alt+Q › Blank document, measured per step (`paper.py`, `paper-ux.json`).

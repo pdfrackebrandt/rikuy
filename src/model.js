@@ -727,6 +727,32 @@ function sigsKept(old, now, p, del, ins) {
   return !SIG_WORDS.test(near(old, p, p + del)) && !SIG_WORDS.test(near(now, p, p + ins));
 }
 
+const AST_OFF = ['s', 'e', 'is', 'ie', 'ne', 'bs', 'be', 'es', 'nameEnd'];
+function shiftAst(nodes, off) {
+  if (!off) return nodes;
+  const walk = (list) => {
+    for (const n of list) {
+      if (!n) continue;
+      for (const k of AST_OFF) if (typeof n[k] === 'number') n[k] += off;
+      if (n.nodes) walk(n.nodes);
+      if (n.args) walk(n.args);
+    }
+  };
+  walk(nodes);
+  return nodes;
+}
+const UNSAFE_SLICE = /\\(?:begin|end|verb|lstinline|csname|makeatletter|makeatother|catcode|iffalse|fi)(?![A-Za-z@])/;
+function sliceSafe(s) {
+  if (!s.length || /^\s|\s$/.test(s) || s.endsWith('\\') || s.includes('%') || UNSAFE_SLICE.test(s)) return false;
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c === 92) { i++; continue; }
+    if (c === 123) depth++;
+    else if (c === 125 && --depth < 0) return false;
+  }
+  return depth === 0;
+}
 const UNKNOWN = 'Unknown command. Click to edit its source.';
 function incremental(project, hint) {
   const H = hint._incr;
@@ -790,23 +816,47 @@ function incremental(project, hint) {
     for (const [n, t] of files) if (!WIDGET_FILE.test(n)) scanUserSigs(t, userSigs);
     if (JSON.stringify(userSigs) !== H.sigKey) return null;
   }
-  const nodes = parseCached(f, now, userSigs, H.sigKey);
-  const docO = H.tree.find((n) => n.t === 'env' && n.name === 'document'), docN = nodes.find((n) => n.t === 'env' && n.name === 'document');
-  if (!docO || !docN || docN.s !== docO.s || docN.be !== docO.be || docN.es !== docO.es + d || docN.e !== docO.e + d) return null;
-  // (the count of the old tree, less the old paragraphs', plus the new ones')
-  if (H.failed === undefined) H.failed = failedDollars(H.tree);
-  const Lo = docO.nodes, Ln = docN.nodes;
-  let a = 0;
-  while (a < Lo.length && Lo[a].e <= U.s) a++;
-  let b = a;
-  while (b < Lo.length && Lo[b].s < U.e) b++;
-  if (a === b || Lo[a].s !== U.s || Lo[b - 1].e !== U.e) return null;
-  const after = Lo.length - b;
-  if (Ln.length - after <= a) return null;
-  for (let k = 0; k < a; k++) if (Ln[k].t !== Lo[k].t || Ln[k].s !== Lo[k].s || Ln[k].e !== Lo[k].e) return null;
-  for (let k = 0; k < after; k++) { const x = Lo[b + k], y = Ln[Ln.length - after + k]; if (y.t !== x.t || y.s !== x.s + d || y.e !== x.e + d) return null; }
-  const mine = Ln.slice(a, Ln.length - after), oldMine = Lo.slice(a, b);
-  if (mine[0].s !== U.s || mine[mine.length - 1].e !== U.e + d || mine[0].t === 'par' || mine[mine.length - 1].t === 'par') return null;
+  // Parse only the edited unit slice when its boundaries cannot bleed into the rest of the
+  // document (avoiding a full-document parse on every keystroke); fall back to full parseCached
+  // when H.tree is available and the slice is not locally isolated.
+  const docO = H.doc || (H.tree && H.tree.find((n) => n.t === 'env' && n.name === 'document'));
+  if (!docO) return null;
+  if (H.failed === undefined) { if (!H.tree) return null; H.failed = failedDollars(H.tree); }
+  let nodes = null, mine = null, oldMine = null;
+  const nextDoc = { s: docO.s, be: docO.be, es: docO.es + d, e: docO.e + d };
+  const oldSlice = U.s >= docO.be && U.e <= docO.es && U.s < U.e ? old.slice(U.s, U.e) : '';
+  const newSlice = U.s >= docO.be && U.e <= docO.es && U.s < U.e + d ? now.slice(U.s, U.e + d) : '';
+  const leftPar = U.s >= 2 && (old.slice(U.s - 2, U.s) === '\n\n' || (U.s >= 4 && old.slice(U.s - 4, U.s) === '\r\n\r\n'));
+  const leftOk = U.s === docO.be || ((/\s/.test(old[U.s - 1]) || old[U.s - 1] === '}') && (leftPar || (!/^[[{*]/.test(oldSlice) && !/^[[{*]/.test(newSlice))));
+  const rightPar = now.slice(U.e + d, U.e + d + 2) === '\n\n' || now.slice(U.e + d, U.e + d + 4) === '\r\n\r\n';
+  const rightOk = U.e === docO.es || now[U.e + d] === '\n' || now[U.e + d] === '\r';
+  if (leftOk && rightOk && sliceSafe(oldSlice) && sliceSafe(newSlice)) {
+    const om = shiftAst(parse(oldSlice, { userSigs }), U.s);
+    const nm = shiftAst(parse(newSlice, { userSigs }), U.s);
+    const cmdOk = head || rightPar || U.e === docO.es || (nm.length && nm[nm.length - 1].t !== 'cmd' && om.length && om[om.length - 1].t !== 'cmd');
+    if (cmdOk && om.length && nm.length && om[0].s === U.s && om[om.length - 1].e === U.e && nm[0].s === U.s && nm[nm.length - 1].e === U.e + d && om[0].t !== 'par' && om[om.length - 1].t !== 'par' && nm[0].t !== 'par' && nm[nm.length - 1].t !== 'par') {
+      oldMine = om;
+      mine = nm;
+    }
+  }
+  if (!mine) {
+    if (!H.tree) return null;
+    nodes = parseCached(f, now, userSigs, H.sigKey);
+    const docOTree = H.tree.find((n) => n.t === 'env' && n.name === 'document'), docN = nodes.find((n) => n.t === 'env' && n.name === 'document');
+    if (!docOTree || !docN || docN.s !== docOTree.s || docN.be !== docOTree.be || docN.es !== docOTree.es + d || docN.e !== docOTree.e + d) return null;
+    const Lo = docOTree.nodes, Ln = docN.nodes;
+    let a = 0;
+    while (a < Lo.length && Lo[a].e <= U.s) a++;
+    let b = a;
+    while (b < Lo.length && Lo[b].s < U.e) b++;
+    if (a === b || Lo[a].s !== U.s || Lo[b - 1].e !== U.e) return null;
+    const after = Lo.length - b;
+    if (Ln.length - after <= a) return null;
+    for (let k = 0; k < a; k++) if (Ln[k].t !== Lo[k].t || Ln[k].s !== Lo[k].s || Ln[k].e !== Lo[k].e) return null;
+    for (let k = 0; k < after; k++) { const x = Lo[b + k], y = Ln[Ln.length - after + k]; if (y.t !== x.t || y.s !== x.s + d || y.e !== x.e + d) return null; }
+    mine = Ln.slice(a, Ln.length - after); oldMine = Lo.slice(a, b);
+    if (mine[0].s !== U.s || mine[mine.length - 1].e !== U.e + d || mine[0].t === 'par' || mine[mine.length - 1].t === 'par') return null;
+  }
   // Plain text, the blank lines between paragraphs, and what reads the document's references
   // without changing them (a citation, a cross reference, a formula holding one), each of which
   // must be the same, with the same source, before and after: such a node gives what it gave
@@ -931,7 +981,7 @@ function incremental(project, hint) {
     r.headings = hs.slice();
     r.headings[at] = { ...hs[at], text: hText.text, parts: hText.parts, tocText: hText.text, ...(hs[at].e != null ? { e: hs[at].e + d } : {}) };
   }
-  Object.defineProperty(r, '_incr', { value: { main: f, files: new Map(files), tree: nodes, sigKey: H.sigKey, userSigs, failed, keys: H.keys, bibItems: H.bibItems, refIndex: B._refIndex || H.refIndex, fontFams: H.fontFams || null } });
+  Object.defineProperty(r, '_incr', { value: { main: f, files: new Map(files), tree: nodes, doc: nextDoc, sigKey: H.sigKey, userSigs, failed, keys: H.keys, bibItems: H.bibItems, refIndex: B._refIndex || H.refIndex, fontFams: H.fontFams || null } });
   return r;
 }
 

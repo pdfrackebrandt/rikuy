@@ -874,7 +874,13 @@ export class Layout {
     });
     while (this.pages.length > plan.length) { const P = this.pages.pop(); P.el.remove(); }
     // (R3) the fields in the text (src/fields.js): the number of the page each is on, the pages' count
-    this.pages.forEach((P, k) => { const pg = plan[k]; if (pg) fillFields(P.el, fmtNum(pg.num, pg.fmt), total); });
+    const chSet = changed.length ? new Set(changed) : null;
+    this.pages.forEach((P, k) => {
+      const pg = plan[k];
+      if (!pg) return;
+      const pnum = fmtNum(pg.num, pg.fmt), fSig = pnum + '|' + total;
+      if ((chSet && chSet.has(k)) || P.fSig !== fSig) { P.fSig = fSig; fillFields(P.el, pnum, total); }
+    });
     this.host.flow.replaceChildren();
     this.host.fns.replaceChildren();
     for (const h of this.hosts.values()) h.replaceChildren();

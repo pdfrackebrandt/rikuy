@@ -67,18 +67,35 @@ function draw(name) {
   const HL = window.CSS && CSS.highlights;
   if (!HL || !window.Highlight) return;
   const all = sets.get(name);
-  if (!all || !all.length) { if (HL.has(name)) HL.delete(name); return; }
-  // (where there is no observer, every range: as before)
-  const rs = io ? all.filter((r) => isNear(itemOf(r.startContainer)) || isNear(itemOf(r.endContainer))) : all;
-  if (!rs.length) { if (HL.has(name)) HL.delete(name); return; }
+  if (!all) { if (HL.has(name)) HL.delete(name); return; }
+  let rs;
+  if (typeof all === 'function') {
+    // Lazy range builder: creates DOM Ranges only for spans inside near-view items/pages,
+    // avoiding building thousands of offscreen Ranges on long documents.
+    let lastParent = null, lastOk = false;
+    const nearFn = io ? (el) => {
+      const par = el && el.parentElement;
+      if (par && par === lastParent) return lastOk;
+      lastParent = par;
+      return (lastOk = isNear(itemOf(el)));
+    } : null;
+    rs = all(nearFn);
+  } else {
+    if (!all.length) { if (HL.has(name)) HL.delete(name); return; }
+    // (where there is no observer, every range: as before)
+    rs = io ? all.filter((r) => isNear(itemOf(r.startContainer)) || isNear(itemOf(r.endContainer))) : all;
+  }
+  if (!rs || !rs.length) { if (HL.has(name)) HL.delete(name); return; }
   if (same(HL.get(name), rs)) return;
   HL.set(name, new window.Highlight(...rs));
 }
 
-// The highlight name shows these ranges where they are near the view (none: it goes)
+// The highlight name shows these ranges where they are near the view (none: it goes).
+// ranges may be an array of Range objects or a lazy builder (nearFn) => Range[].
 export function setMarks(app, name, ranges) {
-  if (ranges && ranges.length) sets.set(name, ranges); else sets.delete(name);
+  const has = typeof ranges === 'function' || (ranges && ranges.length);
+  if (has) sets.set(name, ranges); else sets.delete(name);
   watch(app);
   draw(name);
-  if (!ranges || !ranges.length) { const HL = window.CSS && CSS.highlights; if (HL && HL.has(name)) HL.delete(name); }
+  if (!has) { const HL = window.CSS && CSS.highlights; if (HL && HL.has(name)) HL.delete(name); }
 }

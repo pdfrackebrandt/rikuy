@@ -515,5 +515,47 @@ for (const [what, needle, fastWanted] of [['a paragraph that opens with \\onehal
   check('random edits in headings\' titles: the full build\'s model every time (' + hs + ' edits, ' + hf + ' on the fast path)', !bad && hs > 500 && hf > hs / 3, bad);
 }
 
+// Local-slice parse boundary conditions (src/model.js incremental): consecutive local-slice edits
+// (where _incr.tree is null) followed by boundary-bleeding edits (%, unbalanced braces, trailing
+// backslash, \begin/\end, leading [ after a single newline) must match the full build every time.
+{
+  const doc = '\\documentclass{article}\n\\begin{document}\n\\section{First}\nAlpha paragraph with \\{escaped\\} braces.\n\nBeta paragraph with \\textbf{bold} text.\n\nGamma paragraph here.\n\\end{document}\n';
+  const files = new Map([['main.tex', doc]]);
+  let prev = buildModel({ files, main: 'main.tex' }, buildModel({ files, main: 'main.tex' }));
+  let cur = new Map(files);
+  const step = (what, needle, k, ins, del, expectFast) => {
+    const t = cur.get('main.tex');
+    const at = t.indexOf(needle) + k;
+    if (t.indexOf(needle) < 0) throw new Error('missing ' + needle);
+    const next = new Map(cur);
+    next.set('main.tex', t.slice(0, at) + ins + t.slice(at + del));
+    const before = INCR.reused;
+    const a = buildModel({ files: next, main: 'main.tex' }, prev);
+    const usedFast = INCR.reused > before;
+    INCR.on = false;
+    const b = buildModel({ files: next, main: 'main.tex' }, prev);
+    INCR.on = true;
+    const same = ser(a) === ser(b) && a.blocks.every((u, j) => sharedParts(u) === sharedParts(b.blocks[j]));
+    check('local-slice ' + what, same && (expectFast === null || usedFast === expectFast), [usedFast, same]);
+    return { a, next };
+  };
+  // Consecutive local-slice edits across different paragraphs (2nd+ run with _incr.tree === null)
+  let r = step('edit 1 in Beta', 'Beta paragraph', 4, '1', 0, true);
+  prev = r.a; cur = r.next;
+  r = step('edit 2 in Gamma (tree is null)', 'Gamma paragraph', 5, '2', 0, true);
+  prev = r.a; cur = r.next;
+  r = step('edit 3 in Alpha with escaped braces', 'Alpha paragraph', 5, '3', 0, true);
+  prev = r.a; cur = r.next;
+  // Boundary-bleed cases from a tree===null state must match full build exactly
+  step('percent comment inserted', 'Gamma2 paragraph', 6, '%', 0, false);
+  step('unbalanced open brace', 'Gamma2 paragraph', 6, '{', 0, false);
+  step('unbalanced close brace', 'Gamma2 paragraph', 6, '}', 0, false);
+  step('trailing backslash at paragraph end', 'Gamma2 paragraph here.', 22, '\\', 0, false);
+  step('begin env inserted', 'Gamma2 paragraph', 6, '\\begin{quote}', 0, false);
+  step('leading [ after single newline after heading', 'Alpha3 paragraph', 0, '[', 0, false);
+  step('leading [ after blank line (safe par boundary)', 'Beta1 paragraph', 0, '[', 0, true);
+  step('heading edit after tree===null', 'First', 2, 'x', 0, true);
+}
+
 console.log('incremental model:', pass, 'passed,', fail, 'failed');
 if (fail) process.exitCode = 1;
