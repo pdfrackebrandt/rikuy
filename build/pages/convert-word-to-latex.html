@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="{{SITE}}icons/favicon-32.png" sizes="32x32" type="image/png">
+<title>Convert Word (.docx) to LaTeX in the browser: Rikuy</title>
+<meta name="description" content="Open a Word .docx in Rikuy and it becomes a LaTeX project in the browser, with Word equations as LaTeX math. No account, and the file is not uploaded.">
+<link rel="canonical" href="{{SITE}}convert-word-to-latex">
+{{STYLE}}
+<script type="application/ld+json">{{LD}}</script>
+</head>
+<body>
+{{HEADER}}
+<main>
+<h1>Convert Word (.docx) to LaTeX in the browser</h1>
+<p class="answer"><a href="{{SITE}}">Rikuy</a> opens a Word <code>.docx</code> file and turns it into a LaTeX project, in the browser. Use Open, drop the file on the page, or paste it. The conversion is done by pandoc, compiled to WebAssembly, on your device: the Word file is not uploaded, and no account is needed.</p>
+
+<h2>Steps</h2>
+<ol>
+<li>Open <a href="{{SITE}}">rikuy.rackebrandt.pe</a>.</li>
+<li>Open the <code>.docx</code> with Open, or drop it on the page.</li>
+<li>The document opens as a LaTeX project, shown on the typeset page. Edit it there, as in Word, or in the LaTeX source.</li>
+<li>Download the LaTeX source (a <code>.tex</code>, or a <code>.zip</code> when the project has several files) or the PDF that TeX makes.</li>
+</ol>
+
+<h2>What comes across</h2>
+<ul>
+<li>Word equations, as LaTeX math.</li>
+<li>Pictures, copied into a <code>figures/</code> folder.</li>
+<li>Headings, lists, tables, footnotes and links.</li>
+<li>Zotero or Mendeley citations, as a <code>.bib</code> file.</li>
+</ul>
+
+<h2>Back to Word</h2>
+<p>Save as Word writes the document as a <code>.docx</code> with native, editable Word equations, footnotes, tables, figures, numbered cross references and citations set from your <code>.bib</code>. If a coauthor edits that file in Word or LibreOffice and sends it back, opening it writes their edits into the <code>.tex</code> as tracked changes, each one to accept or reject.</p>
+
+<h2>Things to know</h2>
+<ul>
+<li>pandoc loads only when a Word action is used, and it is 16 MB, loaded once.</li>
+<li>Word import is part of the hosted Rikuy. The copy on claude.ai has no room for it.</li>
+<li>Conversion is not a promise that every Word feature has a LaTeX match. Check the result on the page and in the PDF before you send it.</li>
+</ul>
+
+<p class="cta"><a class="button" href="{{SITE}}">Open Rikuy</a> Then open your <code>.docx</code>.</p>
+</main>
+{{FOOTER}}
+</body>
+</html>

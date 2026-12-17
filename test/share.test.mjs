@@ -7,6 +7,7 @@ import { graphShort, graphWhole, graphHtml, readGraph, OTHER_VERSION } from '../
 
 import zlib from 'node:zlib';
 import { llms, llmsFull, robots, sitemap, structured } from '../build/app.mjs';
+import { PAGES } from '../build/pages.mjs';
 import fs from 'node:fs';
 
 // Every merge with a conflict is kept, so test/share.py's merges_compile compiles each result in
@@ -157,8 +158,10 @@ await ok('robots.txt, the sitemap and the page\'s data for search engines', () =
   for (const a of ['GPTBot', 'ChatGPT-User', 'OAI-SearchBot', 'ClaudeBot', 'Claude-User', 'Claude-SearchBot', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'CCBot', 'Bytespider', 'Amazonbot', 'meta-externalagent']) assert.ok(r.includes('\nUser-agent: ' + a + '\nAllow: /\n'), a);
   assert.ok(!/Disallow/i.test(r) && /\nSitemap: https:\/\/\S+\/sitemap\.xml\n$/.test(r));
   const locs = [...sitemap().matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  assert.equal(locs.length, 3);
-  assert.ok(locs[1] === locs[0] + 'llms.txt' && locs[2] === locs[0] + 'llms-full.txt');
+  assert.equal(locs.length, 8);
+  // (llms-full.txt stays last: test/offline.py looks for it in the sitemap's last 200 characters)
+  assert.deepEqual(locs.slice(2, -1), PAGES.map(([slug]) => locs[0] + slug));
+  assert.ok(locs[1] === locs[0] + 'llms.txt' && locs[locs.length - 1] === locs[0] + 'llms-full.txt');
   const s = structured();
   assert.deepEqual([s['@context'], s['@type'], s.name, s.operatingSystem, s.offers.price, s.url], ['https://schema.org', 'SoftwareApplication', 'Rikuy', 'Any (web browser)', '0', locs[0]]);
   assert.ok(/^\d+\.\d+\.\d+$/.test(s.softwareVersion) && /^https:\/\/github\.com\//.test(s.sameAs) && s.description.length > 40 && s.applicationCategory);

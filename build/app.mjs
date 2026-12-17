@@ -24,6 +24,7 @@ import { TOOLS, runnable, argsOf, asks, personOnly, EXAMPLES, BIG } from '../src
 import { TABS } from '../src/ribbon/order.js';
 import { WIDGET_POLICY } from '../src/widget.js';
 
+import { PAGES, pageFiles, writePages, llmsPages } from './pages.mjs';
 const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
 const R = (p) => path.join(root, p);
 const sha = (b, alg = 'sha256') => crypto.createHash(alg).update(b).digest('hex');
@@ -213,6 +214,8 @@ export function appFiles(OUT) {
   fs.writeFileSync(O('sitemap.xml'), sitemap());
   fs.writeFileSync(O('llms.txt'), llms());
   fs.writeFileSync(O('llms-full.txt'), llmsFull());
+  // the question pages and the comparison page (build/pages.mjs), listed in sitemap.xml and llms.txt
+  writePages(OUT, SITE, structured());
   // the card a shared link shows: GitHub's social preview, the logo and the line, made to 1280 by 640
   fs.copyFileSync(R('docs/social.png'), O('og.png'));
 }
@@ -602,7 +605,7 @@ Clearing the site's data deletes the documents; Download LaTeX is the copy to ke
   tested.
 - The same guide with the keyboard shortcuts and the sample document's source:
   ${SITE}llms-full.txt
-`;
+` + llmsPages(SITE);
 }
 
 // llms-full.txt: the same, then what a longer look needs: the keys, the engines and programs,
@@ -969,11 +972,11 @@ export function robots() {
 }
 export function sitemap() {
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    + ['', 'llms.txt', 'llms-full.txt'].map((p) => '  <url><loc>' + SITE + p + '</loc></url>\n').join('') + '</urlset>\n';
+    + ['', 'llms.txt', ...PAGES.map(([slug]) => slug), 'llms-full.txt'].map((p) => '  <url><loc>' + SITE + p + '</loc></url>\n').join('') + '</urlset>\n';
 }
 
 export function cleanApp(OUT) {
-  for (const p of ['lib', 'icons', 'fonts', 'manifest.webmanifest', 'sw.js', '_headers', '404.html', 'robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'og.png']) fs.rmSync(path.join(OUT, p), { recursive: true, force: true });
+  for (const p of ['lib', 'icons', 'fonts', 'manifest.webmanifest', 'sw.js', '_headers', '404.html', 'robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'og.png', ...pageFiles()]) fs.rmSync(path.join(OUT, p), { recursive: true, force: true });
 }
 
 // The hosted page's Content-Security-Policy. test/serve.py and test/browser.py's open_page serve
@@ -1136,7 +1139,8 @@ function walk(dir, pre = '') {
 //     by the worker
 const PACK = /^tex\/[pbtwm]-[0-9a-f]{16}\.wasm$/;
 const ADDRESSED = /-([0-9a-f]{16})\.[A-Za-z0-9]+$/;
-const NOT_SERVED = new Set(['rikuy.html', 'LICENSES.txt', '404.html', '_headers', '_redirects', 'robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'og.png', 'controls.json']);
+//     and the question and comparison pages (build/pages.mjs): read on their own, not by the app
+const NOT_SERVED = new Set(['rikuy.html', 'LICENSES.txt', '404.html', '_headers', '_redirects', 'robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'og.png', 'controls.json', ...pageFiles()]);
 const PRECACHE_MAX = 4 * 1024 * 1024;
 const WORD_PART = /^word\/pandoc-[0-9a-f]+-\d+\.bin$/;
 // the dictionaries of spelling (spell/<name>-<hash>.aff and .dic), the thesauri's index and pieces

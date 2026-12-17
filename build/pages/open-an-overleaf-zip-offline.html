@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="{{SITE}}icons/favicon-32.png" sizes="32x32" type="image/png">
+<title>Open and edit an Overleaf .zip project offline in the browser: Rikuy</title>
+<meta name="description" content="Download an Overleaf project as its source .zip and open it in Rikuy. It is unpacked in the browser, shown as a typeset page you can edit, and compiled by TeX Live 2026 on your device.">
+<link rel="canonical" href="{{SITE}}open-an-overleaf-zip-offline">
+{{STYLE}}
+<script type="application/ld+json">{{LD}}</script>
+</head>
+<body>
+{{HEADER}}
+<main>
+<h1>Open and edit an Overleaf .zip project offline in the browser</h1>
+<p class="answer">Download the project from Overleaf as its source <code>.zip</code>, then open that file in <a href="{{SITE}}">Rikuy</a> or drop it on the page. Rikuy unpacks it in the browser and shows the document as a typeset page you can edit. TeX Live 2026 in the browser compiles it, so the project is not uploaded, and no account is needed.</p>
+
+<h2>Steps</h2>
+<ol>
+<li>In Overleaf, download the project as source (the <code>.zip</code>).</li>
+<li>Open <a href="{{SITE}}">rikuy.rackebrandt.pe</a> and open the <code>.zip</code>, or drop it on the page. Installed from Chrome or Edge on a computer, Rikuy also opens <code>.zip</code> files from the file manager.</li>
+<li>Edit on the typeset page or in the LaTeX source.</li>
+<li>Download the result: the PDF, a plain <code>.tex</code>, or a <code>.zip</code> when the project has several files.</li>
+</ol>
+
+<h2>Working offline</h2>
+<p>After one visit, Rikuy opens with no network and compiles what that browser has compiled before. "Make available offline" in the status bar keeps what a typical paper and the open document need. The first visit, and the first compile of a document that needs files not yet fetched, need the network.</p>
+
+<h2>What the project keeps</h2>
+<ul>
+<li>The project is a folder of files, with its pictures and <code>.bib</code>, kept in the browser's storage on your device.</li>
+<li>Comments written as LaTeX comment lines stay in the source, and Overleaf, Git and TeX keep them and print nothing.</li>
+<li>Git in the browser can commit, keep history and branch. From the hosted address there is no push or pull to a git server, since the page may connect only to its own address.</li>
+</ul>
+
+<h2>Limits</h2>
+<ul>
+<li>Programs a document starts through shell escape run only if Rikuy ships them, such as Ghostscript, gnuplot, Pygments, Asymptote, makeindex, xindy and dvips. Inkscape or R, for example, do not run.</li>
+<li>A compile that takes more than five minutes is stopped.</li>
+</ul>
+
+<p class="cta"><a class="button" href="{{SITE}}">Open Rikuy</a> Then open your Overleaf <code>.zip</code>.</p>
+</main>
+{{FOOTER}}
+</body>
+</html>

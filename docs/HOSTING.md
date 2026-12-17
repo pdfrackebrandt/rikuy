@@ -149,6 +149,10 @@ as its canonical one.
   preview reads, with `og.png` (`docs/screenshot.png`). All carry the site's address:
   `RIKUY_SITE` at build time, by default the hosted copy's. The service worker keeps none of the
   five files.
+  (answer pages: four questions people ask, such as an Overleaf alternative without an account,
+  and a comparison of Rikuy, Overleaf and LyX, are written by `build/pages.mjs` as
+  `<slug>.html`, answered at `/<slug>`, and listed in `sitemap.xml` and `llms.txt`;
+  `test/deploy_check.py` checks them)
 
 ## Updates reach people this way
 

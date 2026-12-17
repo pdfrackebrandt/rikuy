@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="{{SITE}}icons/favicon-32.png" sizes="32x32" type="image/png">
+<title>An Overleaf alternative without an account: Rikuy</title>
+<meta name="description" content="Rikuy is a free LaTeX editor that runs in the browser with no account and no sign in. TeX Live 2026 compiles in the browser, and your document stays on your device.">
+<link rel="canonical" href="{{SITE}}overleaf-alternative-without-an-account">
+{{STYLE}}
+<script type="application/ld+json">{{LD}}</script>
+</head>
+<body>
+{{HEADER}}
+<main>
+<h1>An Overleaf alternative without an account</h1>
+<p class="answer">Yes. <a href="{{SITE}}">Rikuy</a> is a free, open source LaTeX editor that opens in the browser with no account and no sign in. TeX Live 2026 runs inside the browser and makes the PDF, so the document is not sent to a server to be compiled. Documents are kept in the browser's own storage on your device.</p>
+
+<h2>How to start</h2>
+<ol>
+<li>Open <a href="{{SITE}}">rikuy.rackebrandt.pe</a>. A sample document is there to edit.</li>
+<li>Click into a paragraph, formula, table cell or footnote on the typeset page and type. Rikuy keeps the <code>.tex</code> source up to date behind the page.</li>
+<li>Use Preview to see the PDF that TeX makes, then download the PDF, the LaTeX source or a Word file.</li>
+</ol>
+
+<h2>What stays on your device</h2>
+<ul>
+<li>Documents are kept in the browser's storage (IndexedDB), for that browser and that address only. Clearing the site's data deletes them, so keep a copy with Download LaTeX.</li>
+<li>The hosted page may connect only to its own address, which serves the app's files and takes no documents.</li>
+<li>There is no account, no sign in and no tracking.</li>
+<li>A share link carries the document inside the link itself. Nothing is uploaded for it.</li>
+</ul>
+
+<h2>Bringing work from Overleaf</h2>
+<p>Download the project from Overleaf as its source <code>.zip</code> and open it in Rikuy, or drop it on the page. See <a href="{{SITE}}open-an-overleaf-zip-offline">opening an Overleaf .zip offline</a>. From the hosted address, Rikuy cannot hand a project straight to Overleaf, since the page may connect only to its own address; Download LaTeX gives the files to take elsewhere.</p>
+
+<h2>Offline</h2>
+<p>After one visit, Rikuy can be installed as an app and opens with no network. It compiles what that browser has compiled before.</p>
+
+<h2>Where Overleaf is the better choice</h2>
+<ul>
+<li>Several people writing in the same document at the same time. Rikuy has no real time co-editing: two people exchange share links, and their edits come back as tracked changes that merge.</li>
+<li>Keeping projects on a server so they are the same on every computer. Rikuy keeps documents in one browser on one device.</li>
+<li>Comments, chat and a shared version history for a team that works online.</li>
+</ul>
+<p>The <a href="{{SITE}}rikuy-vs-overleaf-vs-lyx">comparison of Rikuy, Overleaf and LyX</a> sets these out side by side.</p>
+
+<h2>Limits to know</h2>
+<ul>
+<li>TeX runs in the browser, which is slower than on a desktop. A run that takes more than five minutes is stopped.</li>
+<li>Rikuy's tests run in Chromium. It is made for current Edge, Firefox and Safari too, where it is less tested.</li>
+</ul>
+
+<p class="cta"><a class="button" href="{{SITE}}">Open Rikuy</a> No account needed.</p>
+</main>
+{{FOOTER}}
+</body>
+</html>
