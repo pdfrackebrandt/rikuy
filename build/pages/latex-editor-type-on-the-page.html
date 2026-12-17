@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="{{SITE}}icons/favicon-32.png" sizes="32x32" type="image/png">
+<title>A LaTeX editor where you type on the typeset page, like Word: Rikuy</title>
+<meta name="description" content="In Rikuy you click into the typeset page and type, as in Word. Rikuy keeps the LaTeX source up to date, and TeX Live 2026 in the browser makes the PDF.">
+<link rel="canonical" href="{{SITE}}latex-editor-type-on-the-page">
+{{STYLE}}
+<script type="application/ld+json">{{LD}}</script>
+</head>
+<body>
+{{HEADER}}
+<main>
+<h1>A LaTeX editor where you type on the typeset page, like Word</h1>
+<p class="answer"><a href="{{SITE}}">Rikuy</a> shows a LaTeX document as its typeset page, and you type on that page as in a word processor. Click into a paragraph, a formula, a table cell or a footnote and edit it there. Rikuy changes the <code>.tex</code> source in the smallest way that makes the edit, and undo gives the source back byte for byte.</p>
+
+<h2>What you can edit on the page</h2>
+<ul>
+<li>Text, with bold and italic and the rest of Word's Font group, each written as the LaTeX you would write by hand.</li>
+<li>Formulas, in a math field that writes them back as LaTeX. Alt+= starts an equation.</li>
+<li>Table cells, footnotes and <code>siunitx</code> quantities.</li>
+<li>Headings, lists, pictures and references, with Word's ribbon: tabs such as Home, Insert, Layout, References and Review, and Word's keys for headings, Normal and bullets.</li>
+</ul>
+
+<h2>The source is still there</h2>
+<ul>
+<li>The source pane shows every change as it lands. The status bar switches between the page, the source and TeX's PDF, at the same place in the document.</li>
+<li>Show LaTeX (Shift+F9) turns one paragraph or equation into its source where it stands.</li>
+<li>The <code>.tex</code> stays ordinary LaTeX: Overleaf, arXiv, Git and any TeX installation open it.</li>
+</ul>
+
+<h2>Who makes the PDF</h2>
+<p>Real TeX Live 2026 (pdfTeX, XeTeX and LuaHBTeX, compiled to WebAssembly) runs in the browser and makes the PDF. The page breaks lines as the browser does, which can differ a little from TeX; the PDF is TeX's own.</p>
+
+<h2>How this differs from LyX</h2>
+<p>LyX is a mature desktop program that also lets you write without looking at LaTeX source most of the time. Rikuy runs in the browser with nothing to install, edits the <code>.tex</code> file itself, and keeps that file clean for other tools. See <a href="{{SITE}}rikuy-vs-overleaf-vs-lyx">Rikuy vs Overleaf vs LyX</a>.</p>
+
+<p class="cta"><a class="button" href="{{SITE}}">Open Rikuy</a> Free, with no account.</p>
+</main>
+{{FOOTER}}
+</body>
+</html>

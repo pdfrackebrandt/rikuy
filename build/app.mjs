@@ -1,192 +1,4 @@
-// The installed app's part of the build: what only the hosted build has (Rikuy on its own site,
-// dist/index.html served as a whole page). build.mjs calls it; RIKUY_SHARE (the copy inside the
-// claude.ai artifact, whose host refuses service workers and installation) builds none of it.
-//
-//   appPage(html)    dist/index.html: the page with the app's head (version, manifest, icons,
-//                    the fonts and the script it needs first) and KaTeX from lib/ instead of jsDelivr
-//   appFiles(OUT)    lib/ (KaTeX, mhchem, CodeMirror, JSZip, MathLive: the npm files the page
-//                    otherwise takes from jsDelivr, each checked against the hash the page pins),
-//                    icons/, manifest.webmanifest, and for Cloudflare Pages _headers and 404.html
-//   finishApp(OUT)   the version (a hash over every file but the content addressed packs),
-//                    stamped into index.html, and sw.js with the list of files and their hashes
-//   cleanApp(OUT)    takes those files out again, for a build of the artifact into a used dist/
-//
-// Usage on its own: node build/app.mjs DIR   (stamps DIR again after its files changed; tests)
-import fs from 'fs';
-import path from 'path';
-import crypto from 'crypto';
-import zlib from 'zlib';
-// the command registry, every control of the page: llms.txt's list and dist/controls.json
-import { describe } from '../src/commands.js';
-import '../src/cmd/index.js';
-// the agent tools (WebMCP, rikuy.api.callTool): llms.txt describes each from the same table
-import { TOOLS, runnable, argsOf, asks, personOnly, EXAMPLES, BIG } from '../src/agent.js';
-import { TABS } from '../src/ribbon/order.js';
-import { WIDGET_POLICY } from '../src/widget.js';
-
-const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
-const R = (p) => path.join(root, p);
-const sha = (b, alg = 'sha256') => crypto.createHash(alg).update(b).digest('hex');
-
-// the colours of the interface (src/app.css): the title bar's (--bar, light and dark), which the
-// installed app's window takes, and the desk behind the pages
-const THEME = { light: '#DCEAF7', dark: '#1C2A3A', background: '#DCE1E7' };
-const DESCRIPTION = 'A LaTeX editor where you type on the typeset page. TeX Live 2026 runs in the browser; nothing is uploaded.';
-// where the hosted copy answers (docs/HOSTING.md): for the page's canonical address, the picture
-// a pasted link shows, robots.txt, sitemap.xml and llms.txt. Another site sets RIKUY_SITE.
-const SITE = (process.env.RIKUY_SITE || 'https://rikuy.rackebrandt.pe/').replace(/\/*$/, '/');
-const SOURCE = 'https://github.com/pdfrackebrandt/rikuy';
-const VERSION = JSON.parse(fs.readFileSync(R('package.json'), 'utf8')).version;
-const ZERO = '0000000000000000';
-const META = /(<meta name="rikuy-app" content=")([0-9a-f]{16})(")/;
-const WORD = !process.env.RIKUY_NO_WORD && !process.env.RIKUY_SHARE;
-const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-
-// The libraries the page loads from jsDelivr (the CDN map in src/app.js, KaTeX's tag in
-// src/template.html), as npm installed them: the same files, which the page checks by the same
-// integrity hashes.
-function libs() {
-  const src = fs.readFileSync(R('src/app.js'), 'utf8') + fs.readFileSync(R('src/template.html'), 'utf8');
-  const urls = [...new Set(src.match(/https:\/\/cdn\.jsdelivr\.net\/npm\/[^'"\s]+\.js/g))];
-  return urls.map((url) => {
-    const [, pkg, ver, file] = /^https:\/\/cdn\.jsdelivr\.net\/npm\/((?:@[^/]+\/)?[^@/]+)@([^/]+)\/(.+)$/.exec(url);
-    const dir = R('node_modules/' + pkg);
-    const have = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version;
-    if (have !== ver) throw new Error(url + ': npm has ' + pkg + ' ' + have + ', the page pins ' + ver);
-    const bytes = fs.readFileSync(path.join(dir, file));
-    const sri = 'sha384-' + crypto.createHash('sha384').update(bytes).digest('base64');
-    if (!src.includes(sri)) throw new Error(url + ': the npm file is not the one whose hash the page pins');
-    return { url, bytes, name: path.basename(file) };
-  });
-}
-
-function treeVersion(OUT) {
-  // the TeX tree's own version (its index's v), so "Available offline" knows which tree it kept
-  try {
-    const b = fs.readFileSync(path.join(OUT, 'tex/tree.wasm'));
-    let i = 9;
-    const leb = () => { let n = 0, s = 0, x; do { x = b[i++]; n += (x & 0x7f) * 2 ** s; s += 7; } while (x & 0x80); return n; };
-    leb();
-    // (not i += leb(): that adds to the i read before leb() moved it, and the index never unpacked)
-    const name = leb();
-    i += name;
-    return JSON.parse(zlib.gunzipSync(b.subarray(i))).v || '';
-  } catch (e) { return ''; }
-}
-
-// What a program that fetches the page reads before any script runs: the app's own markup
-// starts 1.4 MB in, after the fonts. So the head names the language, the title and what the app
-// is as data (schema.org), and the body opens with a few plain lines: what Rikuy is, how it is
-// used, and where the guide for agents and the source are. People with a screen see the app
-// instead (the lines are clipped to a pixel, and their links are out of the Tab order); a screen
-// reader reads them as the page's heading; without JavaScript the last line shows.
-const TITLE = 'Rikuy: a LaTeX editor where you type on the typeset page';
-const HOW = 'Open the page and type: the sample document is there to edit. Open takes .tex, .bib, .zip and Word .docx files, the row of buttons formats and inserts, Preview shows the PDF, and Download gives the PDF, a Word file or the LaTeX source. Its figures can be live: Insert, Interactive graph, or right click an equation and choose Graph this; the page runs the graph, the PDF prints the same graph as vector lines, and File, Export as, Web page with live graphs puts the paper on a website with its graphs live.';
-// text into HTML, and JSON into a script element (no "<" left to end the element with)
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-export const jsonScript = (o) => JSON.stringify(o).replace(/</g, '\\' + 'u003c');
-
-export function structured() {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: 'Rikuy',
-    description: DESCRIPTION,
-    url: SITE,
-    applicationCategory: 'EducationalApplication',
-    applicationSubCategory: 'LaTeX editor',
-    operatingSystem: 'Any (web browser)',
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    softwareVersion: VERSION,
-    isAccessibleForFree: true,
-    license: 'https://www.gnu.org/licenses/agpl-3.0.html',
-    sameAs: SOURCE
-  };
-}
-
-function intro() {
-  const links = 'For AI agents and other programs: <a href="llms.txt" tabindex="-1">llms.txt</a> (<a href="llms-full.txt" tabindex="-1">the long form</a>). Source code: <a href="' + esc(SOURCE) + '" tabindex="-1">' + esc(SOURCE) + '</a>.';
-  return '<div class="rk-intro"><h1>Rikuy</h1><p>' + esc(DESCRIPTION) + ' Free, with no account.</p><p>' + esc(HOW) + ' ' + links + '</p></div>'
-    + '<noscript><p style="margin:2em auto;max-width:34em;padding:0 1em;font:16px/1.5 system-ui,sans-serif">Rikuy is an app that runs in your browser, so it needs JavaScript: turn it on for this site and load the page again. ' + esc(DESCRIPTION) + '</p></noscript>';
-}
-
-export function appPage(OUT, html, skeleton, firstFonts = []) {
-  const tree = treeVersion(OUT);
-  // KaTeX's script stands at the end of the page, after the app's markup, and the browser learned
-  // of it only there: named at the top (with the hash its tag checks it by), it is fetched
-  // beside the page. The same for the fonts the first layout waits for (build.mjs lists them).
-  // A font is always fetched without credentials, so its link says crossorigin. The links stand
-  // at the top of the body, after the lines for programs that read the page (2 kB of file
-  // names would push those out of the first 4 kB), which is as early for a browser.
-  const katex = /<script src="(https:\/\/cdn\.jsdelivr\.net\/npm\/katex@[^"]+\/katex\.min\.js)" integrity="([^"]+)" crossorigin="anonymous">/.exec(html);
-  // (the app's own script, build.mjs APP_JS, first: nothing is drawn before it has run)
-  const app = /<script src="(app-[0-9a-f]{16}\.js)"><\/script>/.exec(html);
-  const first = (app ? '<link rel="preload" as="script" href="' + app[1] + '">' : '')
-    + (katex ? '<link rel="preload" as="script" href="lib/katex.min.js" integrity="' + katex[2] + '" crossorigin="anonymous">' : '')
-    + firstFonts.map((f) => '<link rel="preload" as="font" type="font/woff2" href="' + f + '" crossorigin>').join('');
-  const head = '<title>' + esc(TITLE) + '</title>'
-    + '<meta name="rikuy-app" content="' + ZERO + '"' + (/^[0-9a-f]{16}$/.test(tree) ? ' data-tree="' + tree + '"' : '') + '>'
-    + '<meta name="description" content="' + DESCRIPTION + '">'
-    + '<meta name="theme-color" content="' + THEME.light + '" media="(prefers-color-scheme: light)">'
-    + '<meta name="theme-color" content="' + THEME.dark + '" media="(prefers-color-scheme: dark)">'
-    // with credentials: behind a sign-in wall (Cloudflare Access, docs/HOSTING.md) a manifest
-    // asked for without the cookie gets the sign-in page, and the app cannot be installed
-    + '<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">'
-    + '<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">'
-    + '<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">'
-    + '<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">'
-    // for search engines, link previews and AI agents: what this is and where its guide for
-    // machines is (llms.txt, below)
-    + '<link rel="canonical" href="' + SITE + '">'
-    + '<link rel="alternate" type="text/markdown" href="llms.txt" title="Rikuy for AI agents">'
-    + '<link rel="alternate" type="text/markdown" href="llms-full.txt" title="Rikuy for AI agents, the long form">'
-    + '<meta property="og:type" content="website"><meta property="og:site_name" content="Rikuy">'
-    + '<meta property="og:title" content="' + esc(TITLE) + '">'
-    + '<meta property="og:description" content="' + DESCRIPTION + '">'
-    + '<meta property="og:url" content="' + SITE + '"><meta property="og:image" content="' + SITE + 'og.png">'
-    + '<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">'
-    + '<meta property="og:image:alt" content="Rikuy, Word, PDF and LaTeX in one: the editor with a typeset page and its LaTeX source">'
-    + '<meta name="twitter:card" content="summary_large_image">'
-    // data, not a script the page runs: a Content-Security-Policy has no say over it
-    + '<script type="application/ld+json">' + jsonScript(structured()) + '</script>'
-    + '<style>.rk-intro{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>';
-  if (!skeleton.includes('<meta charset=utf8>')) throw new Error('build.mjs SKELETON changed: no <meta charset=utf8> to put the app head after');
-  if (!skeleton.includes('<html>') || !skeleton.endsWith('<body>')) throw new Error('build.mjs SKELETON changed: no <html> to name the language on, or it does not end with <body>');
-  let page = html;
-  // the title belongs in the head (the template's comes first in the body, after </head>)
-  if (!page.startsWith('<title>Rikuy</title>')) throw new Error('src/template.html no longer starts with its <title>');
-  page = page.slice('<title>Rikuy</title>'.length);
-  for (const l of libs()) page = page.split('src="' + l.url + '"').join('src="lib/' + l.name + '"');
-  if (/<script src="https:/.test(page)) throw new Error('index.html still loads a script from a CDN');
-  return skeleton.replace('<html>', '<html lang="en">').replace('<meta charset=utf8>', '<meta charset=utf8>' + head) + intro() + first + page + '</body></html>';
-}
-
-export function manifest() {
-  return {
-    name: 'Rikuy',
-    short_name: 'Rikuy',
-    description: DESCRIPTION,
-    start_url: './',
-    scope: './',
-    display: 'standalone',
-    background_color: THEME.background,
-    theme_color: THEME.light,
-    icons: [
-      { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-      { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
-    ],
-    // Opening a .tex, .bib or Overleaf .zip from the computer's files opens it in the installed
-    // app (Chromium on the desktop), into the window already open: all of a browser's Rikuy tabs
-    // share one project, so a second window would only show the same one. src/pwa.js takes the
-    // files from launchQueue and opens them as the Open button does.
-    // a Word file too where the build has Word (not RIKUY_NO_WORD): it opens as a project, or
-    // brings a coauthor's edits back
-    file_handlers: [{ action: './', accept: { 'text/x-tex': ['.tex'], 'text/x-bibtex': ['.bib'], 'application/zip': ['.zip'], ...(WORD ? { [DOCX]: ['.docx'] } : {}) } }],
-    launch_handler: { client_mode: ['focus-existing', 'auto'] },
-    // Sharing files to Rikuy from another app (Android): src/sw.js takes the post and hands the
-    // files to the page it opens
-    share_target: {
+[... earlier output omitted: 190 lines, 13394 characters dropped from the start ...]
       action: './share-target', method: 'POST', enctype: 'multipart/form-data',
       params: { files: [{ name: 'files', accept: ['.tex', '.bib', '.zip', 'text/x-tex', 'text/x-bibtex', 'text/plain', 'application/zip', 'application/x-zip-compressed', ...(WORD ? ['.docx', DOCX] : [])] }] }
     }
@@ -213,6 +25,8 @@ export function appFiles(OUT) {
   fs.writeFileSync(O('sitemap.xml'), sitemap());
   fs.writeFileSync(O('llms.txt'), llms());
   fs.writeFileSync(O('llms-full.txt'), llmsFull());
+  // the question pages and the comparison page (build/pages.mjs), listed in sitemap.xml and llms.txt
+  writePages(OUT, SITE, structured());
   // the card a shared link shows: GitHub's social preview, the logo and the line, made to 1280 by 640
   fs.copyFileSync(R('docs/social.png'), O('og.png'));
 }
@@ -602,7 +416,7 @@ Clearing the site's data deletes the documents; Download LaTeX is the copy to ke
   tested.
 - The same guide with the keyboard shortcuts and the sample document's source:
   ${SITE}llms-full.txt
-`;
+` + llmsPages(SITE);
 }
 
 // llms-full.txt: the same, then what a longer look needs: the keys, the engines and programs,
@@ -969,11 +783,11 @@ export function robots() {
 }
 export function sitemap() {
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    + ['', 'llms.txt', 'llms-full.txt'].map((p) => '  <url><loc>' + SITE + p + '</loc></url>\n').join('') + '</urlset>\n';
+    + ['', 'llms.txt', 'llms-full.txt', ...PAGES.map(([slug]) => slug)].map((p) => '  <url><loc>' + SITE + p + '</loc></url>\n').join('') + '</urlset>\n';
 }
 
 export function cleanApp(OUT) {
-  for (const p of ['lib', 'icons', 'fonts', 'manifest.webmanifest', 'sw.js', '_headers', '404.html', 'robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'og.png']) fs.rmSync(path.join(OUT, p), { recursive: true, force: true });
+  for (const p of ['lib', 'icons', 'fonts', 'manifest.webmanifest', 'sw.js', '_headers', '404.html', 'robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'og.png', ...pageFiles()]) fs.rmSync(path.join(OUT, p), { recursive: true, force: true });
 }
 
 // The hosted page's Content-Security-Policy. test/serve.py and test/browser.py's open_page serve
@@ -1136,7 +950,8 @@ function walk(dir, pre = '') {
 //     by the worker
 const PACK = /^tex\/[pbtwm]-[0-9a-f]{16}\.wasm$/;
 const ADDRESSED = /-([0-9a-f]{16})\.[A-Za-z0-9]+$/;
-const NOT_SERVED = new Set(['rikuy.html', 'LICENSES.txt', '404.html', '_headers', '_redirects', 'robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'og.png', 'controls.json']);
+//     and the question and comparison pages (build/pages.mjs): read on their own, not by the app
+const NOT_SERVED = new Set(['rikuy.html', 'LICENSES.txt', '404.html', '_headers', '_redirects', 'robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'og.png', 'controls.json', ...pageFiles()]);
 const PRECACHE_MAX = 4 * 1024 * 1024;
 const WORD_PART = /^word\/pandoc-[0-9a-f]+-\d+\.bin$/;
 // the dictionaries of spelling (spell/<name>-<hash>.aff and .dic), the thesauri's index and pieces

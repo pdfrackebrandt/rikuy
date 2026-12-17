@@ -286,4 +286,89 @@ ok('live check: a deployment\'s address redirected anywhere else fails at once',
 code, out, took = live(EDGE, 'http://rikuy-live-check.invalid/', within=1.5)
 ok('live check: an address that does not resolve is asked again within the bound, then fails with why; never a pass', code == 1 and out.count('no answer') >= 2 and 'live check passed' not in out
    and 'within 2 s' in out and 'no answer' in out.splitlines()[-1], out)
+
+# the question pages and the comparison page (build/pages.mjs): built beside the app, answered at
+# /<slug> under the site's policy, each with its title, description, canonical address and
+# schema.org data, no script that runs, links that lead somewhere, and listed in sitemap.xml and
+# llms.txt (and so llms-full.txt)
+import json, threading, urllib.request, urllib.error
+from html.parser import HTMLParser
+sys.path.insert(0, os.path.join(ROOT, 'build'))
+SLUGS = json.loads(subprocess.run(['node', '--input-type=module', '-e', "import { PAGES } from './build/pages.mjs'; process.stdout.write(JSON.stringify(PAGES.map((p) => p[0])))"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+ok('five answer pages: four questions and the comparison', len(SLUGS) == 5 and 'rikuy-vs-overleaf-vs-lyx' in SLUGS, SLUGS)
+
+class Page(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.tags, self.stack, self.text = [], [], ''
+        self.title, self.in_title, self.ids, self.links, self.ld, self.in_ld, self.h1 = '', False, set(), [], [], False, 0
+        self.meta, self.canonical, self.scripts, self.styles = {}, None, [], 0
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        self.tags.append(tag)
+        if tag == 'title': self.in_title = True
+        if tag == 'h1': self.h1 += 1
+        if 'id' in a: self.ids.add(a['id'])
+        if tag == 'meta' and 'name' in a: self.meta[a['name']] = a.get('content')
+        if tag == 'link' and a.get('rel') == 'canonical': self.canonical = a.get('href')
+        if tag == 'a' and 'href' in a: self.links.append(a['href'])
+        if tag == 'script':
+            self.scripts.append(a.get('type'))
+            self.in_ld = a.get('type') == 'application/ld+json'
+        if tag == 'style': self.styles += 1
+        if tag in ('img', 'iframe', 'form', 'object', 'embed') or any(k.startswith('on') for k in a) or 'style' in a:
+            self.scripts.append('forbidden:' + tag)
+    def handle_endtag(self, tag):
+        if tag == 'title': self.in_title = False
+        if tag == 'script': self.in_ld = False
+    def handle_data(self, d):
+        if self.in_title: self.title += d
+        if self.in_ld: self.ld.append(d)
+
+if os.path.isfile(os.path.join(DIST, '_headers')) and os.path.isfile(os.path.join(DIST, 'index.html')):
+    site = 'https://rikuy.rackebrandt.pe/'
+    smap = open(os.path.join(DIST, 'sitemap.xml'), encoding='utf8').read()
+    guide = open(os.path.join(DIST, 'llms.txt'), encoding='utf8').read()
+    full = open(os.path.join(DIST, 'llms-full.txt'), encoding='utf8').read()
+    sw = open(os.path.join(DIST, 'sw.js'), encoding='utf8').read()
+    ok('the sitemap lists every answer page at the address Pages answers it at', all('<loc>' + site + s + '</loc>' in smap for s in SLUGS) and '.html</loc>' not in smap, smap)
+    ok('llms.txt and llms-full.txt link every answer page', all('(' + site + s + ')' in guide and '(' + site + s + ')' in full for s in SLUGS))
+    port = 18790 + os.getpid() % 500
+    srv = pages.start(port, DIST)
+    base = 'http://127.0.0.1:%d' % port
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a): return None
+    opener = urllib.request.build_opener(NoRedirect)
+    def get(p):
+        try:
+            with opener.open(base + p) as r: return r.status, dict((k.lower(), v) for k, v in r.headers.items()), r.read().decode('utf8')
+        except urllib.error.HTTPError as e:
+            return e.code, dict((k.lower(), v) for k, v in e.headers.items()), ''
+    root_csp = pages.headers_for(DIST, '/')
+    for s in SLUGS:
+        f = os.path.join(DIST, s + '.html')
+        ok('built: ' + s + '.html', os.path.isfile(f))
+        st, h, body = get('/' + s)
+        ok('served at /' + s + ' as HTML, under the site\'s policy and nosniff', st == 200 and h.get('content-type', '').startswith('text/html')
+           and h.get('content-security-policy') == dict((k.lower(), v) for k, v in root_csp).get('content-security-policy') and h.get('x-content-type-options') == 'nosniff', (st, h))
+        ok('/' + s + '.html redirects to /' + s, get('/' + s + '.html')[0] == 308)
+        pg = Page(); pg.feed(body)
+        ok(s + ': language, one title, a description, the canonical address, one h1', body.startswith('<!doctype html>\n<html lang="en">') and pg.h1 == 1
+           and len(pg.title) > 20 and len(pg.meta.get('description') or '') > 50 and pg.canonical == site + s and pg.meta.get('viewport'), (pg.title, pg.canonical, pg.meta))
+        ld = [json.loads(x) for x in pg.ld]
+        ok(s + ': schema.org data naming the page and Rikuy', len(ld) == 1 and ld[0]['@type'] == 'WebPage' and ld[0]['url'] == site + s and ld[0]['about']['@type'] == 'SoftwareApplication', ld)
+        ok(s + ': no script that runs, no inline handlers or style attributes, one style sheet', pg.scripts == ['application/ld+json'] and pg.styles == 1, pg.scripts)
+        hrefs = [l for l in pg.links]
+        ok(s + ': links to the editor and to each other answer page', site in hrefs and all(site + o in hrefs for o in SLUGS if o != s), hrefs)
+        bad = []
+        for l in hrefs:
+            if l.startswith(site):
+                rel = l[len(site):]
+                if rel.startswith('icons/'):
+                    if not os.path.isfile(os.path.join(DIST, rel)): bad.append(l)
+                elif get('/' + rel)[0] != 200: bad.append(l)
+            elif not l.startswith('https://'): bad.append(l)
+        ok(s + ': every link on the site leads to a page that answers', bad == [], bad)
+        ok(s + ': not kept by the service worker', '"' + s + '"' not in sw)
+    srv.shutdown()
 print('%d/%d passed' % (n, n))
