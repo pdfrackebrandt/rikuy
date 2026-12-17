@@ -16,6 +16,7 @@ import { loadCore, coreReady, coreCanRun, coreStats, nativeParse } from './nativ
 import { loadScan } from './scannative.js';
 import { loadRuns, nativeRuns, nativeScripts, runsOn, runsStats } from './runsnative.js';
 import { loadDiff, nativeDiff, diffOn, diffStats } from './diffnative.js';
+import { loadBib, nativeParseBib, bibOn, bibStats } from './bibnative.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
 import { keepCodeSyntax, proseAt, codeRuns } from './codeguard.js';
@@ -30,7 +31,7 @@ import { APP, appInit, asset as appAsset, registerApp, takeLaunches, takeShared,
 const PLACEHOLDER_PDF = 'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAzMjAgMjQwXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCA+PiA+PgplbmRvYmoKNCAwIG9iago8PCAvTGVuZ3RoIDUxID4+CnN0cmVhbQowLjg1IGcgMCAwIDMyMCAyNDAgcmUgZiAwLjYgRyAyIHcgMSAxIDMxOCAyMzggcmUgUwplbmRzdHJlYW0KZW5kb2JqCnhyZWYKMCA1CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMTUgMDAwMDAgbiAKMDAwMDAwMDIxOSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDUgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjMxOQolJUVPRgo=';
 const PLACEHOLDER_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAAAAACRn/EaAAAACXBIWXMAAAAjAAAAIwHV9BZdAAAADklEQVR42mO4CQQMcAIATFkKLSVMoyAAAAAASUVORK5CYII=';
 const PLACEHOLDER_EPS = '%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 320 240\n0.85 setgray 0 0 320 240 rectfill\n0.6 setgray 2 setlinewidth 1 1 318 238 rectstroke\nshowpage\n';
-import { texToPlain, shortAuthors, entryYear, parseBib } from './bib.js';
+import { texToPlain, shortAuthors, entryYear, parseBib, setNativeBib } from './bib.js';
 import { mainLanguage, dictOf, languageSpans, langAt } from './spell/words.js';
 import { kvGet, kvPut, kvDel, kvSwap, decodeText, encodeText, snapAdd, snapPut, snapAll, snapFiles, snapDel, snapPrune, projectRename } from './store.js';
 import { changes, spacingOnly, hunks, setNativeDiff } from './diff.js';
@@ -743,6 +744,7 @@ class App {
     loadScanLater();
     loadRunsLater();
     loadDiffLater();
+    loadBibLater();
     // files the system handed the installed app: opened with Rikuy, or shared to it
     if (__RIKUY_APP__ && APP.on) { await takeShared(this); takeLaunches(this); }
     // TeX fetched and started ahead of the first press of Preview, where the line allows it
@@ -10078,7 +10080,35 @@ function loadDiffLater() {
   return diffLoading;
 }
 
+// The bibliography reader in Rust (rust/bib, RUST-PLAN B5), the same way: fetched when the page is
+// idle, checked against the hash in the bundle, and handed to src/bib.js only then (parseBib). A
+// trap in it turns it off for the session and the JavaScript runs.
+let bibLoading = null;
+function loadBibLater() {
+  if (bibLoading) return bibLoading;
+  bibLoading = new Promise((done) => {
+    const go = async () => {
+      try {
+        if (!(window.crypto && crypto.subtle) || !coreCanRun()) return done(false);
+        const S = __RIKUY_BIB__;
+        const r = await fetch(asset(S.file), { credentials: 'same-origin' });
+        if (!r.ok) return done(false);
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (h !== S.sha256) return done(false);
+        const ok = await loadBib(bytes);
+        if (ok) setNativeBib(nativeParseBib);
+        done(ok);
+      } catch (e) { done(false); }
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
+  });
+  return bibLoading;
+}
+
 const app = new App();
+// (the Rust bibliography reader: whether it runs, and how often, for the tests and the console)
+app.bib = { on: bibOn, stats: bibStats, load: loadBibLater };
 // (the Rust diff: whether it runs, and how often, for the tests and the console)
 app.diff = { on: diffOn, stats: diffStats, load: loadDiffLater };
 // (the Rust text runs: whether they run, and how often, for the tests and the console)

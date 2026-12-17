@@ -3,7 +3,23 @@ import { parse, CHARS, ACCENTS } from './parser.js';
 
 const LOGOS = { TeX: 'TeX', LaTeX: 'LaTeX', LaTeXe: 'LaTeX2\u03B5', BibTeX: 'BibTeX', XeLaTeX: 'XeLaTeX', pdfLaTeX: 'pdfLaTeX' };
 
+// RUST-PLAN B5: parseBib's walk in Rust (src/bibnative.js), handed in by the page once the module
+// is loaded and its hash checked (setNativeBib, from src/app.js loadBibLater). Texts shorter than
+// BIB_MIN units stay with the JavaScript (the crossing costs more than it saves there); a null
+// answer (no module, a trap, a value past the module's limit) is the JavaScript's to give.
+let NATIVE_BIB = null, BIB_MIN = 128;
+export function setNativeBib(f, min) { NATIVE_BIB = typeof f === 'function' ? f : null; if (min !== undefined) BIB_MIN = min; }
+
 export function parseBib(src, file) {
+  if (NATIVE_BIB && typeof src === 'string' && src.length >= BIB_MIN) {
+    const r = NATIVE_BIB(src, file);
+    if (r) return r;
+  }
+  return parseBibJS(src, file);
+}
+
+// The JavaScript, the reference the Rust is held to (test/bib.test.mjs)
+export function parseBibJS(src, file) {
   const entries = new Map();
   const strings = { jan: 'January', feb: 'February', mar: 'March', apr: 'April', may: 'May', jun: 'June', jul: 'July', aug: 'August', sep: 'September', oct: 'October', nov: 'November', dec: 'December' };
   const n = src.length;
@@ -275,7 +291,7 @@ export function titleCase(raw) {
   let out = '', d = 0, first = true, colon = false;
   for (let i = 0; i < raw.length; i++) {
     const c = raw[i];
-    if (c === '\\') { const m = /^\\(?:[A-Za-z@]+|.)/.exec(raw.slice(i)); out += m[0]; i += m[0].length - 1; if (!d) { first = false; colon = false; } continue; }
+    if (c === '\\') { const m = /^\\(?:[A-Za-z@]+|.)/.exec(raw.slice(i)) || ['\\']; out += m[0]; i += m[0].length - 1; if (!d) { first = false; colon = false; } continue; }
     if (c === '{') { d++; out += c; if (d === 1) { first = false; colon = false; } continue; }
     if (c === '}') { d = Math.max(0, d - 1); out += c; continue; }
     if (d || !/\p{L}/u.test(c)) { out += c; if (!d && c === ':' ) colon = 'colon'; else if (!d && colon === 'colon' && /\s/.test(c)) colon = true; else if (!d && !/\s/.test(c)) colon = false; continue; }

@@ -2,7 +2,11 @@
 // entry changed field by field with every other byte kept, and the References tab's preamble and
 // body edits (src/refsrc.js): contents' depth, footnote numbering, the citation style per system,
 // the bibliography's title, makeindex's entries and page lists.
-import { parseBib, bibSpans, bibEntryText, bibFieldEdits, bibDeleteEdit, bibAppendEdit, bibEscape, bibKey, texToPlain, typedInto } from '../src/bib.js';
+import fs from 'fs';
+import path from 'path';
+import { spawnSync } from 'child_process';
+import { parseBib, parseBibJS, setNativeBib, bibSpans, bibEntryText, bibFieldEdits, bibDeleteEdit, bibAppendEdit, bibEscape, bibKey, texToPlain, typedInto, shortAuthors, longAuthors, entryYear, formatEntry, formatPlain } from '../src/bib.js';
+import { loadBib, nativeParseBib, bibOn, bibStats } from '../src/bibnative.js';
 import * as R from '../src/refsrc.js';
 import { buildModel } from '../src/model.js';
 import { filesRead } from '../src/scan.js';
@@ -254,5 +258,187 @@ const ap = (t, ed) => { for (const x of [...ed].sort((a, b) => b.s - a.s || b.e 
   check('W1: in a cell the chip names chap1 and the rest of the name is not text', cs.includes('\\input{chap1}') && cs.some((t) => t.includes('now.')) && !cs.some((t) => /^hap/.test(t)), cs);
 }
 
+// ---- Rust B5 oracle: rust/bib against src/bib.js parseBibJS ----
+{
+  const root = new URL('..', import.meta.url).pathname;
+  const J = JSON.stringify;
+  const ser = (m) => J([...m.entries()]);
+  const fmt = (m) => J([...m.values()].map((e) => [shortAuthors(e), longAuthors(e), entryYear(e), formatEntry(e), formatPlain(e)]));
+
+  check('B5: no module: the JavaScript answers', !bibOn() && nativeParseBib('@article{a, title={x}}', 'a.bib') === null);
+  check('B5: bytes that are no module are refused', (await loadBib(new Uint8Array([0, 1, 2, 3]))) === false && !bibOn());
+
+  const wasmFile = process.env.BIB_WASM || path.join(root, 'tex/vendor/bib/rikuy-bib.wasm.b64');
+  const wasm = Buffer.from(fs.readFileSync(wasmFile, 'utf8'), 'base64');
+  check('B5: the module loads', (await loadBib(wasm)) && bibOn());
+  const realExports = (await WebAssembly.instantiate(wasm, {})).instance.exports;
+
+  const JS = () => setNativeBib(null);
+  const RUST = () => setNativeBib(nativeParseBib, 0);
+  const PAGE = () => setNativeBib(nativeParseBib, 128);
+  let compared = 0, differ = [];
+  const sameBib = (name, text, file = 't.bib', checkFmt = false) => {
+    JS(); const ma = parseBib(text, file);
+    RUST(); const mb = parseBib(text, file);
+    PAGE(); const mc = parseBib(text, file);
+    JS();
+    compared++;
+    const a = ser(ma), b = ser(mb), c = ser(mc);
+    if (a !== b || a !== c) { differ.push(name + (a !== b ? ' (Rust)' : ' (page)')); return false; }
+    if (checkFmt) {
+      const fa = fmt(ma), fb = fmt(mb);
+      if (fa !== fb) { differ.push(name + ' (format)'); return false; }
+    }
+    return true;
+  };
+
+  const repoBibs = ['test/stress/refs.bib', 'sample/refs.bib', 'dev/bench/sample/refs.bib', 'dev/bench/long/refs.bib'];
+  let repoOk = 0;
+  for (const rel of repoBibs) if (sameBib(rel, fs.readFileSync(path.join(root, rel), 'utf8'), rel, true)) repoOk++;
+  check('B5: all ' + repoBibs.length + ' repo .bib files match JS vs Rust vs page (entries + formatting)', repoOk === repoBibs.length, differ.slice(-3));
+
+  const corpusDir = process.argv[2];
+  if (corpusDir && fs.existsSync(corpusDir)) {
+    const corpusBibs = [];
+    const walk = (d) => {
+      for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+        const fp = path.join(d, ent.name);
+        if (ent.isDirectory()) walk(fp);
+        else if (ent.name.endsWith('.bib')) corpusBibs.push(fp);
+      }
+    };
+    walk(corpusDir);
+    let cok = 0;
+    for (const fp of corpusBibs) if (sameBib(path.relative(corpusDir, fp), fs.readFileSync(fp, 'utf8'), path.basename(fp), true)) cok++;
+    check('B5: all ' + corpusBibs.length + ' corpus .bib files match JS vs Rust vs page', corpusBibs.length > 0 && cok === corpusBibs.length, differ.slice(-5));
+  }
+
+  let seed = 20261217;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const types = ['article', 'Book', 'INPROCEEDINGS', 'misc', 'phdthesis', 'techreport', 'unpublished', 'comment', 'preamble', 'string'];
+  const fnames = ['author', 'title', 'year', 'month', 'journal', 'publisher', 'pages', 'doi', 'url', 'note', 'crossref', 'Author', 'TITLE', 'x_1-2:a+b'];
+  const months = ['jan', 'FEB', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const wsChoices = [' ', '  ', '\t', '\n', '\r\n', '\u00A0', '\u2003', '\u3000'];
+  const randVal = (macros) => {
+    const parts = 1 + Math.floor(rnd() * 3);
+    const out = [];
+    for (let p = 0; p < parts; p++) {
+      const k = Math.floor(rnd() * 5);
+      if (k === 0) out.push('{' + pick(['Plain', 'Nested {A {B}}', 'Esc \\} \\{ \\\\', 'Acc {\\"o} {\\\'e}', 'Emoji 😀 café', '']) + '}');
+      else if (k === 1) out.push('"' + pick(['Quoted', 'With {nested "quote"} inside', 'Esc \\" here', '']) + '"');
+      else if (k === 2) out.push(String(1900 + Math.floor(rnd() * 130)));
+      else if (k === 3) out.push(pick(months));
+      else out.push(macros.length ? pick(macros) : 'bare_word-1.2/3:4+5');
+    }
+    return out.join(pick(wsChoices) + '#' + pick(wsChoices));
+  };
+  let rndOk = 0;
+  for (let t = 0; t < 500; t++) {
+    const macros = [], pieces = [];
+    const nEnt = 1 + Math.floor(rnd() * 12);
+    for (let e = 0; e < nEnt; e++) {
+      if (rnd() < 0.2) pieces.push('% comment line\nplain text without at\n');
+      const tp = pick(types);
+      const op = rnd() < 0.8 ? '{' : '(', cl = op === '{' ? '}' : ')';
+      if (tp === 'comment' || tp === 'preamble') {
+        const inner = op === '{' ? 'text (with parens) and {nested} and \\}' : 'text {with braces} and (nested) and \\)';
+        pieces.push('@' + tp + op + inner + cl);
+      } else if (tp === 'string') {
+        const mn = 'm_' + Math.floor(rnd() * 8);
+        macros.push(mn);
+        pieces.push('@string' + op + mn + pick(wsChoices) + '=' + pick(wsChoices) + randVal(macros) + cl);
+      } else {
+        const key = 'k' + Math.floor(rnd() * 6) + (rnd() < 0.2 ? ':2026-a' : '');
+        const nf = Math.floor(rnd() * 6), fs_ = [];
+        for (let f = 0; f < nf; f++) {
+          if (rnd() < 0.1) fs_.push('junk without equals');
+          fs_.push(pick(fnames) + pick(wsChoices) + '=' + pick(wsChoices) + randVal(macros));
+        }
+        pieces.push('@' + tp + pick(['', ' ', '\n']) + op + key + (fs_.length ? ',' + pick(wsChoices) + fs_.join(',' + pick(wsChoices)) : '') + (rnd() < 0.3 ? ',' : '') + cl);
+      }
+    }
+    let text = pieces.join(pick(wsChoices));
+    if (rnd() < 0.15 && text.length > 5) text = text.slice(0, Math.floor(rnd() * text.length));
+    if (sameBib('rand#' + t, text, 'r.bib', t < 40)) rndOk++;
+  }
+  check('B5: 500 seeded random .bib texts (macros, #, nested braces, quotes, junk, truncations) match', rndOk === 500, differ.slice(-5));
+
+  const hostile = [
+    ['empty', ''],
+    ['whitespace only', ' \t\r\n\u00A0\u2028\u2029\u3000\uFEFF'],
+    ['lone @', '@'],
+    ['@ without open', '@article foo bar'],
+    ['@article{ unclosed', '@article{'],
+    ['unclosed brace EOF', '@article{k, title={abc'],
+    ['unclosed brace trailing backslash', '@article{k, title={abc\\'],
+    ['unclosed brace single char', '@article{k, title={'],
+    ['unclosed quote EOF', '@article{k, title="abc'],
+    ['unclosed quote trailing backslash', '@article{k, title="abc\\'],
+    ['lone quote at EOF', '@article{k, title="'],
+    ['comment with parens in braces', '@comment{ ( ( ( } @article{k, title={ok}}'],
+    ['comment with braces in parens', '@comment( { { { ) @article{k, title={ok}}'],
+    ['preamble trailing backslash', '@preamble{abc\\'],
+    ['string missing key', '@string{ = {x}} @article{k, title={ok}}'],
+    ['string override month', '@string{JAN = {Januar}} @article{k, month = jan}'],
+    ['string __proto__ and constructor', '@string{__proto__ = {bad}} @article{k, a = __proto__, b = constructor, __proto__ = {ignored}} @string{constructor = {good}} @article{k2, b = constructor}'],
+    ['digits vs macro', '@string{123 = {no}} @article{k, year = 123, note = 123 # jan}'],
+    ['over-window type > 40', '@' + 'a'.repeat(45) + '{k, title={x}}'],
+    ['over-window key > 300', '@article{' + 'k'.repeat(350) + ', title={x}}'],
+    ['over-window field > 100', '@article{k, ' + 'f'.repeat(110) + ' = {x}, ok = {y}}'],
+    ['over-window bare value > 200', '@article{k, a = ' + 'v'.repeat(250) + '}'],
+    ['lone surrogates and emoji', '@article{k😀, author={A \uD800 B \uDFFF C}, title={🚀 {\\LaTeX}}}'],
+    ['CRLF and CR and BOM', '\uFEFF@book{k1,\r\n  author = "A",\r\n  year = 2020\r\n}\r@misc{k2, note={x}}'],
+    ['duplicate keys and duplicate fields', '@article{dup, a={1}, a={2}} @book{dup, b={3}, a={4}}'],
+    ['crossref and unicode spaces', '@inproceedings{c1,\u00A0crossref\u2003=\u3000{p1}, title={T}}\n@proceedings{p1, title={P}}'],
+    ['non-string input', null],
+  ];
+  let hosOk = 0;
+  for (const [name, txt] of hostile) {
+    if (typeof txt !== 'string') { if (nativeParseBib(txt, 'h.bib') === null) hosOk++; }
+    else if (sameBib('hostile:' + name, txt, 'h.bib', true)) hosOk++;
+  }
+  check('B5: all ' + hostile.length + ' hostile edge cases match JS vs Rust vs page', hosOk === hostile.length, differ.slice(-5));
+
+  {
+    const lines = ['@string{a = "x"}'];
+    let prev = 'a';
+    for (let k = 0; k < 23; k++) { const cur = 'm' + k; lines.push('@string{' + cur + ' = ' + prev + ' # ' + prev + '}'); prev = cur; }
+    lines.push('@article{big, note = ' + prev + '}');
+    const r = nativeParseBib(lines.join('\n'), 'blow.bib');
+    check('B5: macro blowup past PIECE_LIMIT returns null cleanly without trapping', r === null && bibOn());
+  }
+
+  {
+    let caught = false;
+    const buggy = (src, file) => { const m = nativeParseBib(src, file); if (m && m.size) { m.values().next().value.fields.title = 'PLANTED_WRONG'; } return m; };
+    const sample = fs.readFileSync(path.join(root, 'sample/refs.bib'), 'utf8');
+    JS(); const a = ser(parseBib(sample, 's.bib'));
+    setNativeBib(buggy, 0); const b = ser(parseBib(sample, 's.bib'));
+    JS();
+    if (a !== b) caught = true;
+    check('B5: planted wrong answer is caught by the oracle', caught);
+  }
+
+  {
+    const traps0 = bibStats.traps;
+    const trapped = { ...realExports, run() { throw new WebAssembly.RuntimeError('unreachable'); } };
+    check('B5: trapped module installs via test hook', (await loadBib(wasm, { exports: trapped })) && bibOn());
+    setNativeBib(nativeParseBib, 0);
+    const sample = fs.readFileSync(path.join(root, 'sample/refs.bib'), 'utf8');
+    const got = parseBib(sample, 's.bib');
+    const want = parseBibJS(sample, 's.bib');
+    check('B5: trap disables module for session and falls back to JS', !bibOn() && bibStats.traps === traps0 + 1 && ser(got) === ser(want));
+    await loadBib(wasm);
+    JS();
+  }
+
+  {
+    const sub = spawnSync(process.execPath, ['--import', './test/bibrust.mjs', 'test/model.test.mjs'], { cwd: root, encoding: 'utf8' });
+    check('B5: test/model.test.mjs passes with Rust bib answering every parseBib', sub.status === 0 && /rust bib: [1-9]\d* calls, \d+ entries, 0 traps/.test(sub.stderr), sub.stderr + sub.stdout.slice(-400));
+  }
+
+  console.log('B5 oracle: ' + compared + ' comparisons, ' + differ.length + ' differences');
+}
 console.log(`bib.test: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

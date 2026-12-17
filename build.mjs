@@ -88,6 +88,12 @@ const diffWasm = Buffer.from(fs.readFileSync(R('tex/vendor/diff/rikuy-diff.wasm.
 if (diffWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/diff/rikuy-diff.wasm.b64 is no WebAssembly module');
 const diffSha = crypto.createHash('sha256').update(diffWasm).digest('hex');
 const DIFF = { file: 'core/rikuy-diff-' + diffSha.slice(0, 16) + '.wasm', sha256: diffSha };
+// The bibliography reader in Rust (tex/vendor/bib/rikuy-bib.wasm.b64, rust/bib, RUST-PLAN B5): the same way, beside
+// the page under its hash, which the bundle carries (__RIKUY_BIB__); src/app.js loadBibLater checks it
+const bibWasm = Buffer.from(fs.readFileSync(R('tex/vendor/bib/rikuy-bib.wasm.b64'), 'utf8'), 'base64');
+if (bibWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/bib/rikuy-bib.wasm.b64 is no WebAssembly module');
+const bibSha = crypto.createHash('sha256').update(bibWasm).digest('hex');
+const BIB = { file: 'core/rikuy-bib-' + bibSha.slice(0, 16) + '.wasm', sha256: bibSha };
 // Picture Format's picture tools (tex/vendor/pic/rikuy-pic.wasm, built by tex/build_tools.sh pic):
 // beside the core as core/rikuy-pic-<hash>.wasm, fetched the first time Corrections, Color,
 // Transparency or Compress Pictures runs (src/picfx.js), checked against this hash
@@ -158,7 +164,7 @@ const WIDGET_URL = WIDGET_FILE.replace(/\.html$/, '');
 // kilobytes for all of them; the artifact host's page takes pictures no other way)
 const THUMBS = {};
 if (fs.existsSync(R('build/templates'))) for (const f of fs.readdirSync(R('build/templates')).filter((n) => /^[a-z0-9]+\.png$/.test(n)).sort()) THUMBS[f.slice(0, -4)] = 'data:image/png;base64,' + fs.readFileSync(R('build/templates/' + f)).toString('base64');
-const out = await build({ entryPoints: [R('src/app.js')], bundle: true, format: 'iife', minify: process.argv.includes('--dev') ? false : true, write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', define: { __RIKUY_MIRROR__: JSON.stringify(process.env.RIKUY_MIRROR || ''), __RIKUY_SHARE__: JSON.stringify(process.env.RIKUY_SHARE || ''), __RIKUY_APP__: JSON.stringify(APP), __RIKUY_WORD__: JSON.stringify(WORD), __RIKUY_WORD_HOST__: JSON.stringify(process.env.RIKUY_WORD_HOST || ''), __RIKUY_CORE__: JSON.stringify(CORE), __RIKUY_SCAN__: JSON.stringify(SCAN), __RIKUY_RUNS__: JSON.stringify(RUNS), __RIKUY_DIFF__: JSON.stringify(DIFF), __RIKUY_PIC__: JSON.stringify(PIC), __RIKUY_SPELL__: JSON.stringify(SPELL), __RIKUY_TEXNAMES__: JSON.stringify(TEXNAMES), __RIKUY_WIDGET_SHELL__: JSON.stringify(WIDGET_URL), __RIKUY_THUMBS__: JSON.stringify(THUMBS), __RIKUY_DEV__: JSON.stringify(process.argv.includes("--dev")) } });
+const out = await build({ entryPoints: [R('src/app.js')], bundle: true, format: 'iife', minify: process.argv.includes('--dev') ? false : true, write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', define: { __RIKUY_MIRROR__: JSON.stringify(process.env.RIKUY_MIRROR || ''), __RIKUY_SHARE__: JSON.stringify(process.env.RIKUY_SHARE || ''), __RIKUY_APP__: JSON.stringify(APP), __RIKUY_WORD__: JSON.stringify(WORD), __RIKUY_WORD_HOST__: JSON.stringify(process.env.RIKUY_WORD_HOST || ''), __RIKUY_CORE__: JSON.stringify(CORE), __RIKUY_SCAN__: JSON.stringify(SCAN), __RIKUY_RUNS__: JSON.stringify(RUNS), __RIKUY_DIFF__: JSON.stringify(DIFF), __RIKUY_BIB__: JSON.stringify(BIB), __RIKUY_PIC__: JSON.stringify(PIC), __RIKUY_SPELL__: JSON.stringify(SPELL), __RIKUY_TEXNAMES__: JSON.stringify(TEXNAMES), __RIKUY_WIDGET_SHELL__: JSON.stringify(WIDGET_URL), __RIKUY_THUMBS__: JSON.stringify(THUMBS), __RIKUY_DEV__: JSON.stringify(process.argv.includes("--dev")) } });
 let js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 
 // 2b. git, loaded by the page the first time the Git panel opens; the packages it bundles keep
@@ -309,6 +315,7 @@ fs.writeFileSync(O(CORE.file), coreWasm);
 fs.writeFileSync(O(SCAN.file), scanWasm);
 fs.writeFileSync(O(RUNS.file), runsWasm);
 fs.writeFileSync(O(DIFF.file), diffWasm);
+fs.writeFileSync(O(BIB.file), bibWasm);
 fs.writeFileSync(O(PIC.file), picWasm);
 fs.writeFileSync(O(PIC.worker), picWorker);
 fs.rmSync(O('spell'), { recursive: true, force: true });

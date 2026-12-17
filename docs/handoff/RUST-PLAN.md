@@ -88,7 +88,7 @@ JavaScript, and stays. What changes is the language and, from B-UI on, the view.
 | B2 | texts kept in the module; the parse made incremental | **the texts and the scan done here**; the incremental parse is B2b, open |
 | B3 | the model's text runs | **done here** (`CPP-PLAN.md`: about 10 ms of a 25 ms build; measured below) |
 | B4 | diff and three way merge | **done here** (diffSeq's Myers, which merge3, Review's changes and Word's alignment run on; measured below) |
-| B5 | the bibliography | |
+| B5 | the bibliography | **done here** (`parseBib` in Rust, `rust/bib`; measured below) |
 | B6 | the TeX worker's byte work, a second module | SHA-256, synchronous gunzip, the Type 1 ciphers. Not the TeX engine |
 | B7 | zip and XML | Word files, project zips. No JSZip from a CDN |
 | B8 | the small pure functions | kept only when they are not slower, crossing included |
@@ -301,6 +301,49 @@ unchanged (`031249cb…` and `d19ca3a2…`, rebuilt after the workspace gained t
   batch leaves, and the numbering. Where the texts differ in a few places nothing changes, by
   design. Nothing here is on the keystroke path. The next step, if it is wanted, is the cutting
   and the hunks in the module, from texts it already holds (B2's slots), so only offsets cross.
+
+## B5, as it landed (the bibliography reader)
+
+Landed 2026-12-17. `src/bib.js`'s `parseBib` (entries, `@comment`, `@preamble`, `@string` macros,
+the twelve months, `#` joining, nested braces, quoted strings, escapes, unclosed entries, and exact
+`s`/`e` offsets) runs in Rust (`rust/bib`, built to `tex/vendor/bib/rikuy-bib.wasm.b64`, 76-char
+base64 text, rebuilt and SHA-256 diffed by `vendor.yml`'s `bib` job). Texts shorter than 128 UTF-16
+units stay with the JavaScript (`BIB_MIN = 128`).
+
+- **The glue**, `src/bibnative.js`: copies the `.bib`'s UTF-16 units once, calls `run(n)`, and reads
+  back a flat `Int32Array` of offsets into `src` (plus negative indices into `CONSTS` for the twelve
+  months and `Object.prototype`/`Object` strings). Single-piece values slice `src` directly with no
+  extra copy, and the `Map` and field objects are built in the same assignment order as the
+  JavaScript (`src/bib.js` `parseBibJS`). `src/app.js` `loadBibLater` fetches
+  `core/rikuy-bib-<hash>.wasm` when idle, checks its SHA-256 against `__RIKUY_BIB__`, and hands it
+  in via `setNativeBib`. Any trap turns the module off for the session (`bibStats.traps`) and falls
+  back to the JavaScript; `window.rikuy.bib` reports status and counters; `test/refs.py` verifies it
+  loads in Chromium under the hosted CSP and runs its source tests on it.
+- **The module.** 8,330 bytes (`46530189c3011fdd7f01b772c59f9ac8451da8cb74735c004cb6c400368aa3f1`),
+  rustc 1.83.0, `#![no_std]` with a bump allocator over `memory.grow` reset at every `prep`, zero
+  external crates. Built twice here from two different directories: identical bytes.
+- **The oracle**, `test/bib.test.mjs` (in `npm test`, and with the LaTeX-examples corpus in CI's
+  test job): 542 three-way comparisons (JavaScript, Rust forced with `min = 0`, and page setting
+  `min = 128`) with 0 differences across all 4 repository `.bib` files, all 12 LaTeX-examples corpus
+  `.bib` files, 500 seeded random `.bib` texts (macros, `#`, nested braces, quotes, junk, random
+  truncations), 27 hostile edge cases (empty, Unicode whitespace/BOM, unclosed braces/quotes with
+  trailing `\`, `@comment`/`@preamble` bracket rules, month overrides, `__proto__`/`constructor`,
+  over-window tokens, lone surrogates/emoji, CRLF/CR, duplicate keys/fields, crossref, non-string),
+  macro blowup past `PIECE_LIMIT` falling back cleanly without trapping, planted wrong answer
+  caught, planted trap disabling the module and falling back to JS, and `test/model.test.mjs`
+  passing with `--import ./test/bibrust.mjs`.
+- **Measured** with `node dev/bench_bib.mjs /tmp/le` (node 24.22.1, this box, 3 runs, medians):
+
+  | case | JavaScript | Rust | speedup |
+  |---|---|---|---|
+  | `dev/bench/long/refs.bib` (10 KB) | 0.132 to 0.162 ms | 0.068 to 0.074 ms | 1.93 to 2.20× |
+  | macro-heavy `.bib` (250 KB, 1,200 entries) | 4.275 to 4.425 ms | 1.728 to 1.788 ms | 2.39 to 2.56× |
+  | synthetic 2 MB `.bib` (7,872 entries) | 27.138 to 27.685 ms | 11.700 to 11.854 ms | 2.29 to 2.36× |
+  | corpus 12 `.bib` files (276 KB) | 1.935 to 1.997 ms | 1.343 to 1.377 ms | 1.44 to 1.45× |
+
+  A 2 MB `.bib` drops from ~27.5 ms to ~11.8 ms (under `CPP-PLAN.md`'s 15 ms target). `texToPlain`
+  stays in JavaScript (calling `parse()` and `.normalize('NFC')`) so the module needs no NFC table
+  or second TeX parser.
 
 ## B10a, as it landed (the sources kept by splices, and the script count)
 

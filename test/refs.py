@@ -259,6 +259,8 @@ def notes(page):
 BIB = '% my sources\n@Book{knuth84,\n  Author = {Donald E. Knuth},\n  Title  = "The {\\TeX}book",\n  Year   = 1984,\n  Publisher = {Addison-Wesley}\n}\n\n@article{lamport94, author={Leslie Lamport}, title={LaTeX}, journal={J}, year={1994}}\n'
 NAT = D('As shown \\citet{knuth84}, words.\n\n\\bibliographystyle{plainnat}\n\\bibliography{refs}', '\\usepackage{natbib}\n')
 def sources(page):
+    # (RUST-PLAN B5: the Rust bibliography reader fetched, its hash checked, and handed in; the rest of sources runs on it)
+    check('sources: the Rust bibliography reader loads in the page, its hash checked', page.evaluate('window.rikuy.bib.load().then((ok) => ok && window.rikuy.bib.on())') is True)
     doc = D('Words to cite.')
     def add(page):
         cmd(page, 'add-source', {'type': 'book', 'fields': {'author': 'Knuth, Donald', 'title': 'The TeXbook & co', 'year': '1984', 'publisher': 'Addison-Wesley'}})
