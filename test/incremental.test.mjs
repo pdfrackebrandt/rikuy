@@ -550,7 +550,7 @@ for (const [what, needle, fastWanted] of [['a paragraph that opens with \\onehal
   step('percent comment inserted', 'Gamma2 paragraph', 6, '%', 0, false);
   step('unbalanced open brace', 'Gamma2 paragraph', 6, '{', 0, false);
   step('unbalanced close brace', 'Gamma2 paragraph', 6, '}', 0, false);
-  step('trailing backslash at paragraph end', 'Gamma2 paragraph here.', 22, '\\', 0, false);
+  step('trailing backslash at paragraph end', 'Beta1 paragraph with \\textbf{bold} text.', 40, '\\', 0, false);
   step('begin env inserted', 'Gamma2 paragraph', 6, '\\begin{quote}', 0, false);
   step('leading [ after single newline after heading', 'Alpha3 paragraph', 0, '[', 0, false);
   step('leading [ after blank line (safe par boundary)', 'Beta1 paragraph', 0, '[', 0, true);

@@ -662,6 +662,21 @@ function minOffset(x, f, cur) {
 // block it keeps), its items and footnotes together, with one memo, when either is first read
 // (Word's export, the tests).
 const LAZY = Symbol('moved');
+const TOP = Symbol('topUnit');
+function markTopUnits(blocks, f, tree) {
+  const doc = tree && tree.find((n) => n.t === 'env' && n.name === 'document');
+  if (!doc || !doc.nodes) return null;
+  const L = doc.nodes;
+  let a = 0;
+  for (const u of blocks) {
+    if (u.f !== f) continue;
+    while (a < L.length && L[a].e <= u.s) a++;
+    let b = a;
+    while (b < L.length && L[b].s < u.e) b++;
+    if (a < b && L[a].s === u.s && L[b - 1].e === u.e) Object.defineProperty(u, TOP, { value: true });
+  }
+  return { s: doc.s, be: doc.be, es: doc.es, e: doc.e };
+}
 // the unit a moved one was first made from: the same words (src/ui/wordcount.js counts them once and
 // keeps the count by it), read without making the moved copy
 // (through every move since: a moved unit read once is the base of the next move)
@@ -673,7 +688,7 @@ function movedUnit(u, f, at, d) {
   // (an offset before the edit's end in a unit after it, or an object beside the items: moved
   // exactly, step by step, at once)
   const other = Object.keys(base).some((k) => k !== 'items' && k !== 'fns' && base[k] && typeof base[k] === 'object');
-  if (min + D - d < at || other) return shifted(u, f, f, [[at, d]], new Map());
+  if (min + D - d < at || other) { const r = shifted(u, f, f, [[at, d]], new Map()); if (base[TOP]) Object.defineProperty(r, TOP, { value: true }); return r; }
   const steps = [[min, D]], o = {}, lazy = { base, D, done: false };
   let made = null;
   const make = () => {
@@ -686,6 +701,7 @@ function movedUnit(u, f, at, d) {
     o[k] = typeof v === 'number' && OFFSET_KEYS.has(k) ? move(v, steps) : v;
   }
   Object.defineProperty(o, LAZY, { value: lazy });
+  if (base[TOP]) Object.defineProperty(o, TOP, { value: true });
   return o;
 }
 
@@ -742,8 +758,8 @@ function shiftAst(nodes, off) {
   return nodes;
 }
 const UNSAFE_SLICE = /\\(?:begin|end|verb|lstinline|csname|makeatletter|makeatother|catcode|iffalse|fi)(?![A-Za-z@])/;
-function sliceSafe(s) {
-  if (!s.length || /^\s|\s$/.test(s) || s.endsWith('\\') || s.includes('%') || UNSAFE_SLICE.test(s)) return false;
+function sliceSafe(s, allowLeadWs, allowTrailWs) {
+  if (!s.length || (!allowLeadWs && /^\s/.test(s)) || (!allowTrailWs && /\s$/.test(s)) || s.endsWith('\\') || s.includes('%') || UNSAFE_SLICE.test(s)) return false;
   let depth = 0;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
@@ -827,10 +843,13 @@ function incremental(project, hint) {
   const oldSlice = U.s >= docO.be && U.e <= docO.es && U.s < U.e ? old.slice(U.s, U.e) : '';
   const newSlice = U.s >= docO.be && U.e <= docO.es && U.s < U.e + d ? now.slice(U.s, U.e + d) : '';
   const leftPar = U.s >= 2 && (old.slice(U.s - 2, U.s) === '\n\n' || (U.s >= 4 && old.slice(U.s - 4, U.s) === '\r\n\r\n'));
-  const leftOk = U.s === docO.be || ((/\s/.test(old[U.s - 1]) || old[U.s - 1] === '}') && (leftPar || (!/^[[{*]/.test(oldSlice) && !/^[[{*]/.test(newSlice))));
+  const allowLeadWs = U.s > docO.be && !/\s/.test(old[U.s - 1]);
+  const allowTrailWs = U.e === docO.es;
+  const leadCh = (t) => t.replace(/^\s+/, '');
+  const leftOk = U.s === docO.be || ((/\s/.test(old[U.s - 1]) || old[U.s - 1] === '}') && (leftPar || (!/^[[{*]/.test(leadCh(oldSlice)) && !/^[[{*]/.test(leadCh(newSlice)))));
   const rightPar = now.slice(U.e + d, U.e + d + 2) === '\n\n' || now.slice(U.e + d, U.e + d + 4) === '\r\n\r\n';
   const rightOk = U.e === docO.es || now[U.e + d] === '\n' || now[U.e + d] === '\r';
-  if (leftOk && rightOk && sliceSafe(oldSlice) && sliceSafe(newSlice)) {
+  if (olds.every((u) => u[TOP]) && leftOk && rightOk && sliceSafe(oldSlice, allowLeadWs, allowTrailWs) && sliceSafe(newSlice, allowLeadWs, allowTrailWs)) {
     const om = shiftAst(parse(oldSlice, { userSigs }), U.s);
     const nm = shiftAst(parse(newSlice, { userSigs }), U.s);
     const cmdOk = head || rightPar || U.e === docO.es || (nm.length && nm[nm.length - 1].t !== 'cmd' && om.length && om[om.length - 1].t !== 'cmd');
@@ -942,7 +961,7 @@ function incremental(project, hint) {
   const said = (es) => JSON.stringify(es.map((h) => [h.num, h.text, h.level]));
   for (const u of hint.blocks) if (types(u).includes('toc')) for (const x of u.items) if (x.type === 'toc' && !x.lof && (head || said(x.entries) !== said(tocEntries))) return null;
   const blocks = hint.blocks.slice(0, ui).map(toc);
-  for (const u of units) blocks.push({ ...u, key: f + '\u0000' + now.slice(u.s, u.e) + '\u0000' + (u.sig || '') + '\u0000' + u.items.map((x) => x.type).join(',') });
+  for (const u of units) { const bu = { ...u, key: f + '\u0000' + now.slice(u.s, u.e) + '\u0000' + (u.sig || '') + '\u0000' + u.items.map((x) => x.type).join(',') }; Object.defineProperty(bu, TOP, { value: true }); blocks.push(bu); }
   for (let i = uj + 1; i < hint.blocks.length; i++) { const u = hint.blocks[i]; blocks.push(toc(u.f === f && d ? movedUnit(u, f, U.e, d) : u)); }
   // (the model's own fields, as the full build makes them: not what the app wrote on the last one,
   // a cache of a build that would go stale)
@@ -5191,7 +5210,7 @@ class Builder {
     };
     // what the next keystroke's incremental build compares against (not part of the model)
     // (with the \bibitem list a citation reads, which the model does not carry)
-    if (this.parsed && this.parsed.has(this.project.main)) Object.defineProperty(r, '_incr', { value: { main: this.project.main, files: new Map(this.files), tree: this.parsed.get(this.project.main), sigKey: this.userSigKey, userSigs: this.userSigs, keys: Object.keys(r), bibItems: this.bibItems || null, fontFams: this.fontFamsPre ? this.fontFams : null } });
+    if (this.parsed && this.parsed.has(this.project.main)) { const tree = this.parsed.get(this.project.main), doc = markTopUnits(r.blocks, this.project.main, tree); Object.defineProperty(r, '_incr', { value: { main: this.project.main, files: new Map(this.files), tree, doc, sigKey: this.userSigKey, userSigs: this.userSigs, keys: Object.keys(r), bibItems: this.bibItems || null, fontFams: this.fontFamsPre ? this.fontFams : null } }); }
     return r;
   }
 }
