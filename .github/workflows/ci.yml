@@ -43,6 +43,9 @@ jobs:
       # B4: the Rust diff against the JavaScript's on every document of the corpus too
       - name: Rust diff and merge against the JavaScript (the corpus)
         run: node test/diff.test.mjs "$RUNNER_TEMP/le"
+      # B5: the Rust bibliography reader against the JavaScript's on every .bib of the corpus too
+      - name: Rust bibliography reader against the JavaScript (the corpus)
+        run: node test/bib.test.mjs "$RUNNER_TEMP/le"
   # The editor in Chromium, in shards that run side by side. These tests need only the page (npm
   # run build), not the TeX tree's packs; pdf.py and engines.py compile with TeX and need them, and
   # stress.py holds keystroke times to limits a shared runner may miss, so those are left out

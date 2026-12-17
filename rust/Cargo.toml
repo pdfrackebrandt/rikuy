@@ -1,5 +1,5 @@
 [workspace]
-members = ["scan", "runs", "diff"]
+members = ["scan", "runs", "diff", "bib"]
 resolver = "2"
 
 [profile.release]

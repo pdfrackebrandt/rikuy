@@ -22,7 +22,9 @@ counts, is a second module (`rust/runs`, `tex/vendor/runs/rikuy-runs.wasm.b64`, 
 16.0 pinned in `rust/runs/src/unitables.rs`; oracle `test/runs.test.mjs`; RUST-PLAN.md, "B3, as
 it landed"). B4, the diff that Review's marks, merge3 and Word's alignment run on, is a third
 (`rust/diff`, `tex/vendor/diff/rikuy-diff.wasm.b64`, 2,980 bytes; oracle `test/diff.test.mjs`; RUST-PLAN.md,
-"B4, as it landed"). The
+"B4, as it landed"). B5, the bibliography reader (`parseBib`), is a fourth
+(`rust/bib`, `tex/vendor/bib/rikuy-bib.wasm.b64`, 8,330 bytes; oracle `test/bib.test.mjs`; RUST-PLAN.md,
+"B5, as it landed"). The
 choice of UI is a Rust core and a thin DOM layer, argued in the plan: not a Rust web framework.
 
 Merged since the last version of this file: 78 (ribbon tabs), 79 (UX outside the ribbon), 81
