@@ -85,7 +85,7 @@ JavaScript, and stays. What changes is the language and, from B-UI on, the view.
 | batch | what | note |
 |---|---|---|
 | B1 | the source scanner | **done here** |
-| B2 | texts kept in the module; the parse made incremental | removes the copy that makes B1 slower |
+| B2 | texts kept in the module; the parse made incremental | **the texts and the scan done here**; the incremental parse is B2b, open |
 | B3 | the model's text runs | the largest pure win after B0 (`CPP-PLAN.md`: about 10 ms of a 25 ms build) |
 | B4 | diff and three way merge | off the keystroke path |
 | B5 | the bibliography | |
@@ -114,6 +114,55 @@ from its engine are generated into a committed table, and `npm test` regenerates
   `build.mjs` puts in the bundle, and does not wait for it on the first paint.
 - `test/scan.test.mjs` holds it to the JavaScript on the repository's documents and on the cases
   the comment scanner treats specially, and rejects a planted wrong answer.
+
+## B2, as it landed (the texts kept; the scan made incremental)
+
+Landed 2026-12-17. What `CPP-PLAN.md` B2 calls the parse made incremental is in two parts here.
+This one is done: the texts are kept in the module and an edit crosses as a splice, and the
+comment scan is incremental. The parse tree made incremental in Rust (the parser's state across
+the `document` environment's children) is **B2b, still open**; it needs the parser in Rust first,
+which is B3's ground.
+
+- `rust/scan`: eight slots, each a text and its comments made spaces, the same length.
+  `slot_text` and `slot_set` put a text once; `slot_splice(slot, start, deleted, inserted)`
+  moves the tail, writes what was put in, and scans again only the lines the edit touched (from
+  the line start before it to the newline after what it put in). That is exact because a comment
+  ends at its line's newline and the unit after a newline is never escaped (a backslash before
+  it takes the newline). `slot_cut` answers a cut text (`blank(t, n)`, n below the length) from
+  the kept answer by scanning the cut's line alone; `slot_end` reads the preamble's end from the
+  kept answer. No allocator: regions from `memory.grow` and a free list of 32 so a buffer that
+  grew gives its old region to the next. B1's calls stay, for short texts.
+- `src/scannative.js` keeps each slot's text and answer as strings. A text that is not a slot's
+  is compared with the slots' (most recently used first, natively, 4096 units at a time, as
+  `src/model.js` `incremental` finds an edit); when one stretch changed (at most 8,192 units or
+  an eighth of the text), only the inserted units cross in and only the rescanned lines cross
+  back, spliced into the answer it holds. A new text crosses once. Texts under 4,096 units go
+  whole, as in B1. Any throw from the module (a trap) turns it off for the session and the
+  JavaScript answers. Fetched when idle and checked against the hash in the bundle, as before
+  (`loadScanLater` in `src/app.js`, unchanged).
+- `tex/vendor/scan/rikuy-scan.wasm.b64`, the module as base64 text (76 to a line), so it can be
+  committed through the GitHub API, which takes text; `build.mjs` and the tests decode it. 5,164 bytes (`031249cb532c3330…`), rustc 1.83.0; built
+  twice here, from this checkout and from a copy in another folder, the same bytes.
+- The oracle, `test/scan.test.mjs`: 1,200 random edits over ten streams in turns (four of the
+  repository's documents and six random texts; ten streams for eight slots), every step the
+  JavaScript's answer whole, cut at a random place, and the preamble's end; a 144,608 unit document
+  typed into 300 times; 15 hostile edits (a backslash before an escaped `%`, a comment escaped,
+  a comment's newline taken, `\begin{document}` commented out, back, and split over a line,
+  an unclosed comment and a backslash at the end, lone surrogates, CRLF, the first line made a
+  comment, everything taken out and put back), each cut at every place; a planted incremental
+  scan that starts at the edit and not at its line must fail; a module whose splice traps answers
+  null, is off, and the JavaScript answers. Three bugs planted in the Rust (no line start, the
+  answer's tail not moved, the cut's line not scanned) each failed the test.
+- Measured with `node dev/bench_scan.mjs` (node 24.22.1, this box, 8 cores of an Intel Xeon; 188,000
+  units of `dev/bench/long/main.tex` repeated, 40 keys at random places, 7 rounds, the median
+  per key of the comments made spaces and the preamble's end, the answer read once by a regular
+  expression; three runs): JavaScript 0.189 to 0.217 ms, B1 (the whole text in and out) 2.583 to
+  2.733 ms, B2 0.262 to 0.275 ms. With the answer not read (`noread`): JavaScript 0.128 to
+  0.142 ms, B1 2.437 to 2.583 ms, B2 0.215 to 0.294 ms. So B2 removes about nine tenths of what
+  B1 cost per key and is still a little slower than the JavaScript on this text: what is left is
+  joining the strings, not the scan. As the bar above says, it lands, and the JavaScript stays the
+  fallback; the gain the plan is after comes when later batches read the kept text in the module
+  instead of a string (B2b, B3).
 
 ## WordCraft
 
