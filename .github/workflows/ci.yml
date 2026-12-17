@@ -34,6 +34,9 @@ jobs:
       # npm test runs its short streams; here the long ones, and every document of the corpus
       - name: Incremental model against the full build (long streams, the corpus)
         run: INCR_FULL=1 node test/incremental.test.mjs "$RUNNER_TEMP/le"
+      # the Rust text runs (RUST-PLAN B3) against the JavaScript on every document of the corpus too
+      - name: Rust text runs against the JavaScript (the corpus)
+        run: node test/runs.test.mjs "$RUNNER_TEMP/le"
   # The editor in Chromium, in shards that run side by side. These tests need only the page (npm
   # run build), not the TeX tree's packs; pdf.py and engines.py compile with TeX and need them, and
   # stress.py holds keystroke times to limits a shared runner may miss, so those are left out
