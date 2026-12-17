@@ -94,6 +94,12 @@ const bibWasm = Buffer.from(fs.readFileSync(R('tex/vendor/bib/rikuy-bib.wasm.b64
 if (bibWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/bib/rikuy-bib.wasm.b64 is no WebAssembly module');
 const bibSha = crypto.createHash('sha256').update(bibWasm).digest('hex');
 const BIB = { file: 'core/rikuy-bib-' + bibSha.slice(0, 16) + '.wasm', sha256: bibSha };
+// The TeX worker's byte work in Rust (tex/vendor/bytes/rikuy-bytes.wasm.b64, rust/bytes, RUST-PLAN B6):
+// beside the core under its hash; stamped into dist/tex/engine.js and checked by loadBytesLater()
+const bytesWasm = Buffer.from(fs.readFileSync(R('tex/vendor/bytes/rikuy-bytes.wasm.b64'), 'utf8'), 'base64');
+if (bytesWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/bytes/rikuy-bytes.wasm.b64 is no WebAssembly module');
+const bytesSha = crypto.createHash('sha256').update(bytesWasm).digest('hex');
+const BYTES = { file: 'core/rikuy-bytes-' + bytesSha.slice(0, 16) + '.wasm', sha256: bytesSha };
 // Picture Format's picture tools (tex/vendor/pic/rikuy-pic.wasm, built by tex/build_tools.sh pic):
 // beside the core as core/rikuy-pic-<hash>.wasm, fetched the first time Corrections, Color,
 // Transparency or Compress Pictures runs (src/picfx.js), checked against this hash
@@ -164,7 +170,7 @@ const WIDGET_URL = WIDGET_FILE.replace(/\.html$/, '');
 // kilobytes for all of them; the artifact host's page takes pictures no other way)
 const THUMBS = {};
 if (fs.existsSync(R('build/templates'))) for (const f of fs.readdirSync(R('build/templates')).filter((n) => /^[a-z0-9]+\.png$/.test(n)).sort()) THUMBS[f.slice(0, -4)] = 'data:image/png;base64,' + fs.readFileSync(R('build/templates/' + f)).toString('base64');
-const out = await build({ entryPoints: [R('src/app.js')], bundle: true, format: 'iife', minify: process.argv.includes('--dev') ? false : true, write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', define: { __RIKUY_MIRROR__: JSON.stringify(process.env.RIKUY_MIRROR || ''), __RIKUY_SHARE__: JSON.stringify(process.env.RIKUY_SHARE || ''), __RIKUY_APP__: JSON.stringify(APP), __RIKUY_WORD__: JSON.stringify(WORD), __RIKUY_WORD_HOST__: JSON.stringify(process.env.RIKUY_WORD_HOST || ''), __RIKUY_CORE__: JSON.stringify(CORE), __RIKUY_SCAN__: JSON.stringify(SCAN), __RIKUY_RUNS__: JSON.stringify(RUNS), __RIKUY_DIFF__: JSON.stringify(DIFF), __RIKUY_BIB__: JSON.stringify(BIB), __RIKUY_PIC__: JSON.stringify(PIC), __RIKUY_SPELL__: JSON.stringify(SPELL), __RIKUY_TEXNAMES__: JSON.stringify(TEXNAMES), __RIKUY_WIDGET_SHELL__: JSON.stringify(WIDGET_URL), __RIKUY_THUMBS__: JSON.stringify(THUMBS), __RIKUY_DEV__: JSON.stringify(process.argv.includes("--dev")) } });
+const out = await build({ entryPoints: [R('src/app.js')], bundle: true, format: 'iife', minify: process.argv.includes('--dev') ? false : true, write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', define: { __RIKUY_MIRROR__: JSON.stringify(process.env.RIKUY_MIRROR || ''), __RIKUY_SHARE__: JSON.stringify(process.env.RIKUY_SHARE || ''), __RIKUY_APP__: JSON.stringify(APP), __RIKUY_WORD__: JSON.stringify(WORD), __RIKUY_WORD_HOST__: JSON.stringify(process.env.RIKUY_WORD_HOST || ''), __RIKUY_CORE__: JSON.stringify(CORE), __RIKUY_SCAN__: JSON.stringify(SCAN), __RIKUY_RUNS__: JSON.stringify(RUNS), __RIKUY_DIFF__: JSON.stringify(DIFF), __RIKUY_BIB__: JSON.stringify(BIB), __RIKUY_BYTES__: JSON.stringify(BYTES), __RIKUY_PIC__: JSON.stringify(PIC), __RIKUY_SPELL__: JSON.stringify(SPELL), __RIKUY_TEXNAMES__: JSON.stringify(TEXNAMES), __RIKUY_WIDGET_SHELL__: JSON.stringify(WIDGET_URL), __RIKUY_THUMBS__: JSON.stringify(THUMBS), __RIKUY_DEV__: JSON.stringify(process.argv.includes("--dev")) } });
 let js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 
 // 2b. git, loaded by the page the first time the Git panel opens; the packages it bundles keep
@@ -316,6 +322,7 @@ fs.writeFileSync(O(SCAN.file), scanWasm);
 fs.writeFileSync(O(RUNS.file), runsWasm);
 fs.writeFileSync(O(DIFF.file), diffWasm);
 fs.writeFileSync(O(BIB.file), bibWasm);
+fs.writeFileSync(O(BYTES.file), bytesWasm);
 fs.writeFileSync(O(PIC.file), picWasm);
 fs.writeFileSync(O(PIC.worker), picWorker);
 fs.rmSync(O('spell'), { recursive: true, force: true });
@@ -331,7 +338,12 @@ console.log(O('rikuy.html'), (html.length / 1024).toFixed(0) + ' KB', 'js', (js.
 
 // 7. the TeX engine's own files (the packs and wasm chunks come from tex/build_tree.py)
 fs.mkdirSync(O('tex'), { recursive: true });
-fs.copyFileSync(R('tex/engine.js'), O('tex/engine.js'));
+{
+  const engSrc = fs.readFileSync(R('tex/engine.js'), 'utf8');
+  const stamped = engSrc.replace('/* __RIKUY_BYTES__ */ null', JSON.stringify(BYTES));
+  if (stamped === engSrc) throw new Error('tex/engine.js: no /* __RIKUY_BYTES__ */ placeholder to stamp');
+  fs.writeFileSync(O('tex/engine.js'), stamped);
+}
 fs.copyFileSync(R('tex/vendor/busytex.js'), O('tex/busytex.js'));
 fs.copyFileSync(R('node_modules/fflate/umd/index.js'), O('tex/fflate.js'));
 fs.copyFileSync(R('tex/vendor/biber.js'), O('tex/biber.js'));
