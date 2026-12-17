@@ -68,6 +68,50 @@ the pages away from the caret have `content-visibility: hidden`. Every page is d
 the accessibility tree (`LAZY` in `src/app.js`, review H2), so making pages away from the caret
 skippable needs its own change that keeps agents and screen readers whole.
 
+Looked into on 2026-12-17 (branch `fast-long-typing`), Chromium in Playwright, documents of N
+paragraphs of dev/bench/long's prose, a section every 20 (`dev/bench_selsync.py`: this build against
+main's, rounds that take turns). `Editor::SyncSelection` is not the selection's geometry: a
+`collapse` outside an input event costs under 1 ms at 3,000 paragraphs. It is the browser keeping
+the input method's copy of the editable text up to date (`CachedTextInputInfo`): on the first
+selection change of each input event it reads the whole text of the editable root (`#pages`) with a
+`TextIterator`, and a text node changed since the last layout throws its cache away, so every
+keystroke reads all of it again. The cost follows the characters in `#pages` (1.15 million at 1,500
+paragraphs, 2.3 million at 3,000), not which pages are near the view. Measured by taking pages out
+of that walk, at 1,500 / 3,000 paragraphs, `SyncSelection` a key (trace):
+
+| pages away from the caret | 1,500 | 3,000 | accessibility tree |
+|---|---|---|---|
+| as drawn (main) | 7-10 ms | 16-20 ms | whole |
+| `content-visibility: hidden` the whole time | 1.1-1.3 ms | 1.9-2.4 ms | gone: of 20 headings 1 left, of 1,184 texts 92 (a 400 paragraph document, Chromium's full tree) |
+| `content-visibility: hidden` only around the `collapse` call | about 5 ms | about 9.5 ms | whole, but key to next frame +13 / +27 ms: the pages are laid out again after |
+| `content-visibility: auto` (`#pages.lazy`) | unchanged | unchanged | gone for pages out of view |
+| `contenteditable` moved from `#pages` to the caret's page | 3.4 ms | 5.6 ms | not checked; a selection across pages then spans two editables |
+
+Every way to skip pages away from the caret skips them because Chromium does not lay them out, and
+that is the same reason the accessibility tree leaves them out (review H2). Hiding them only for
+the sync loses more after the key than the sync saves. No mechanism was found that cuts
+`SyncSelection` and keeps the accessibility tree whole, so the pages stay as they are. What would
+cut it: a Chromium that caches that text across edits (or reads only the text around the caret), or
+fewer characters drawn in `#pages`.
+
+What did cost time a key on those documents, and is cut: the spelling, grammar and Find marks keep
+only what is near the view, and their IntersectionObserver watched every item (1,920 at 1,500
+paragraphs), which Chromium works out again on each frame after a change. It now watches the pages
+(431) where the document is in pages, an item counting as near when its page is; in Web Layout and
+Mobile View (`body.pg-web`, a page as tall as its text) it watches the items as before. Measured
+against main at 3dbb9bee (Rust B10 in), medians:
+
+| a key | 1,500 main | 1,500 now | 3,000 main | 3,000 now |
+|---|---|---|---|---|
+| IntersectionObserver, ms a key (trace) | 3.17 | 0.67 | 6.95 | 1.51 |
+| Commit, ms a key (trace) | 4.46 | 1.93 | 9.31 | 4.21 |
+| key to next frame, ms | 26.7 | 24.9 | 203.0 | 191.7 |
+| `beforeinput` script, ms | 23.2 | 22.2 | 194.9 | 185.2 |
+| `SyncSelection`, ms a key (trace) | 6.7 | 7.1 | 15.8 | 15.4 |
+
+`test/spell.py` checks that pages are watched in Print Layout and items in Web Layout, and that the
+misspelt words on the screen are marked in both (136 checks).
+
 ## The work, keys only
 
 A two page paper from Alt+Q › Blank document, measured per step (`paper.py`, `paper-ux.json`).
