@@ -9,7 +9,7 @@
 # change that moves a binary without it being committed, fails here. Mesa has no job of its own:
 # it is a library only asy links, and asy's job builds it from scratch with GSL, FFTW and Eigen.
 # scan is the Rust source scanner (rust/scan): its own job, rustc 1.83.0, no Emscripten. It
-# rebuilds tex/vendor/scan/rikuy-scan.wasm and diffs the hash.
+# rebuilds tex/vendor/scan/rikuy-scan.wasm.b64 (the module as base64 text) and diffs the hash.
 # Runs when the programs, their patches or the script change, and by hand: about an hour of
 # runner time, 42 minutes of it asy's (Mesa alone 30). A difference is reported, never fixed by
 # copying the rebuilt file over the committed one: find what moved it.

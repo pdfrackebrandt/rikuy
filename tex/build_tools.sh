@@ -11,7 +11,7 @@
 # core is no program: the editor's own C++ (native/core/), one module with no JavaScript glue,
 # vendor/core/rikuy-core.wasm, which build.mjs puts inside the page and src/native.js loads.
 # scan is the Rust source scanner (../rust/scan, RUST-PLAN B1): rustc 1.83.0, no Emscripten,
-# vendor/scan/rikuy-scan.wasm. The pinned toolchain is rust/rust-toolchain.toml.
+# vendor/scan/rikuy-scan.wasm.b64 (the module as base64 text). The pinned toolchain is rust/rust-toolchain.toml.
 #
 # Usage: build_tools.sh [dvips] [asy] [xindy] [gnuplot] [core] [pic] [hunspell] [harper] [scan] [mesa] [gsl] [fftw] [eigen]
 #   (default: the four programs, core, pic, hunspell and harper; mesa, gsl, fftw and eigen build only asy's libraries,
@@ -485,8 +485,11 @@ scan() {
   ROOT=$(cd "$HERE/.." && pwd)
   (cd "$ROOT/rust" && CARGO_INCREMENTAL=0 RUSTFLAGS="--remap-path-prefix=$ROOT/rust=rikuy" \
     cargo build --release --target wasm32-unknown-unknown --locked)
-  cp "$ROOT/rust/target/wasm32-unknown-unknown/release/rikuy_scan.wasm" "$VENDOR/scan/rikuy-scan.wasm"
-  chmod 644 "$VENDOR/scan/rikuy-scan.wasm"
+  # (kept as base64 text, 76 to a line: a text file goes through the GitHub API, which takes
+  # text, where a binary would not; build.mjs and the tests decode it)
+  base64 -w 76 "$ROOT/rust/target/wasm32-unknown-unknown/release/rikuy_scan.wasm" > "$VENDOR/scan/rikuy-scan.wasm.b64"
+  rm -f "$VENDOR/scan/rikuy-scan.wasm"
+  chmod 644 "$VENDOR/scan/rikuy-scan.wasm.b64"
   ls -l "$VENDOR/scan"
 }
 

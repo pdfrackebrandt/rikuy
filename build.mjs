@@ -67,11 +67,12 @@ const coreWasm = fs.readFileSync(R('tex/vendor/core/rikuy-core.wasm'));
 if (coreWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/core/rikuy-core.wasm is no WebAssembly module');
 const coreSha = crypto.createHash('sha256').update(coreWasm).digest('hex');
 const CORE = { file: 'core/rikuy-core-' + coreSha.slice(0, 16) + '.wasm', sha256: coreSha };
-// The Rust source scanner (tex/vendor/scan/rikuy-scan.wasm, rust/scan, RUST-PLAN B1): beside the
+// The Rust source scanner (tex/vendor/scan/rikuy-scan.wasm.b64, rust/scan, RUST-PLAN B1 and B2): beside the
 // core, fetched when the page is idle, checked against this hash. 2 KB. The JavaScript runs until
 // it has arrived.
-const scanWasm = fs.readFileSync(R('tex/vendor/scan/rikuy-scan.wasm'));
-if (scanWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/scan/rikuy-scan.wasm is no WebAssembly module');
+// (committed as base64 text, tex/build_tools.sh scan)
+const scanWasm = Buffer.from(fs.readFileSync(R('tex/vendor/scan/rikuy-scan.wasm.b64'), 'utf8'), 'base64');
+if (scanWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/scan/rikuy-scan.wasm.b64 is no WebAssembly module');
 const scanSha = crypto.createHash('sha256').update(scanWasm).digest('hex');
 const SCAN = { file: 'core/rikuy-scan-' + scanSha.slice(0, 16) + '.wasm', sha256: scanSha };
 // Picture Format's picture tools (tex/vendor/pic/rikuy-pic.wasm, built by tex/build_tools.sh pic):

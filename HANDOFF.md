@@ -15,7 +15,9 @@ measurements stay, and `docs/handoff/RUST-PLAN.md` is the plan. The TeX engine a
 vendored C programs stay as they are. UI rules are in `docs/handoff/UI-PRINCIPLES.md`.
 
 B1, the source scanner, is the first Rust batch: `rust/scan`, `tex/vendor/scan/rikuy-scan.wasm`
-(2,024 bytes), the JavaScript kept as the fallback and the oracle (`test/scan.test.mjs`). The
+(2,024 bytes), the JavaScript kept as the fallback and the oracle (`test/scan.test.mjs`).
+B2 keeps the texts in the module and sends an edit as a splice (5,164 bytes; RUST-PLAN.md,
+"B2, as it landed"); the incremental parse, B2b, is open. The
 choice of UI is a Rust core and a thin DOM layer, argued in the plan: not a Rust web framework.
 
 Merged since the last version of this file: 78 (ribbon tabs), 79 (UX outside the ribbon), 81

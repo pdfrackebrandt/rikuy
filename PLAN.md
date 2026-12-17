@@ -3897,6 +3897,10 @@ Tests:
     2,024 bytes, rustc 1.83.0, two builds identical. Blanking 188,000 characters is 0.56 ms in
     JavaScript and 1.51 ms in Rust with the copy in and out, so the module is fetched when the
     page is idle and the JavaScript stays the fallback. The oracle is `test/scan.test.mjs`.
+    *B2 done (texts and scan)*: the texts kept in the module in slots, an edit sent as a splice,
+    only the touched lines scanned again; 5,164 bytes. Per key on 188,000 units (node 24, the
+    answer read): JavaScript 0.19 to 0.22 ms, B1 2.6 to 2.7 ms, B2 0.26 to 0.28 ms (RUST-PLAN.md,
+    "B2, as it landed"). The incremental parse is B2b, open.
     The November measurements, still the ones the later batches use:
     `docs/handoff/CPP-PLAN.md` has the inventory of `src/` and `tex/` by module, the batches B0 to
     B11 in order (each with its files, C++ layout, oracle, benchmark, size and risks), the size
