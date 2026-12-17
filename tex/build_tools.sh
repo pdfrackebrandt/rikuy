@@ -541,5 +541,18 @@ bib() {
   ls -l "$VENDOR/bib"
 }
 
+# The TeX worker's byte work (RUST-PLAN B6), the same toolchain and profile as scan, runs, diff and bib (vendor.yml's bytes job).
+bytes() {
+  command -v cargo >/dev/null || { echo "build_tools.sh: cargo is not installed (rustup, 1.83.0)" >&2; exit 1; }
+  mkdir -p "$VENDOR/bytes"
+  ROOT=$(cd "$HERE/.." && pwd)
+  (cd "$ROOT/rust" && CARGO_INCREMENTAL=0 RUSTFLAGS="--remap-path-prefix=$ROOT/rust=rikuy" \
+    cargo build --release --target wasm32-unknown-unknown --locked -p rikuy-bytes)
+  base64 -w 76 "$ROOT/rust/target/wasm32-unknown-unknown/release/rikuy_bytes.wasm" > "$VENDOR/bytes/rikuy-bytes.wasm.b64"
+  rm -f "$VENDOR/bytes/rikuy-bytes.wasm"
+  chmod 644 "$VENDOR/bytes/rikuy-bytes.wasm.b64"
+  ls -l "$VENDOR/bytes"
+}
+
 [ $# -gt 0 ] || set -- dvips asy xindy gnuplot core pic hunspell harper
 for t in "$@"; do "$t"; done
