@@ -2,6 +2,7 @@
 // numbering, cross references and citations resolved. Every editable
 // character keeps a pointer to its exact source range.
 import { parse, scanUserSigs, CHARS, ACCENTS, splitRows, MATH_BUDGET } from './parser.js';
+import { nativeParse } from './native.js';
 import { filesRead, resolveIn, commandFile, commandSpan } from './scan.js';
 import { refsSetup, readIndexArg, indexKey, istRight } from './refsrc.js';
 import { parseBib, texToPlain, shortAuthors, entryYear, formatEntry, formatPlain, PLAIN_BST } from './bib.js';
@@ -743,6 +744,7 @@ function sigsKept(old, now, p, del, ins) {
   return !SIG_WORDS.test(near(old, p, p + del)) && !SIG_WORDS.test(near(now, p, p + ins));
 }
 
+function parseSlice(t, userSigs) { return nativeParse(t, userSigs, true) || parse(t, { userSigs }); }
 const AST_OFF = ['s', 'e', 'is', 'ie', 'ne', 'bs', 'be', 'es', 'nameEnd'];
 function shiftAst(nodes, off) {
   if (!off) return nodes;
@@ -850,8 +852,8 @@ function incremental(project, hint) {
   const rightPar = now.slice(U.e + d, U.e + d + 2) === '\n\n' || now.slice(U.e + d, U.e + d + 4) === '\r\n\r\n';
   const rightOk = U.e === docO.es || now[U.e + d] === '\n' || now[U.e + d] === '\r';
   if (olds.every((u) => u[TOP]) && leftOk && rightOk && sliceSafe(oldSlice, allowLeadWs, allowTrailWs) && sliceSafe(newSlice, allowLeadWs, allowTrailWs)) {
-    const om = shiftAst(parse(oldSlice, { userSigs }), U.s);
-    const nm = shiftAst(parse(newSlice, { userSigs }), U.s);
+    const om = shiftAst(parseSlice(oldSlice, userSigs), U.s);
+    const nm = shiftAst(parseSlice(newSlice, userSigs), U.s);
     const cmdOk = head || rightPar || U.e === docO.es || (nm.length && nm[nm.length - 1].t !== 'cmd' && om.length && om[om.length - 1].t !== 'cmd');
     if (cmdOk && om.length && nm.length && om[0].s === U.s && om[om.length - 1].e === U.e && nm[0].s === U.s && nm[nm.length - 1].e === U.e + d && om[0].t !== 'par' && om[om.length - 1].t !== 'par' && nm[0].t !== 'par' && nm[nm.length - 1].t !== 'par') {
       oldMine = om;
