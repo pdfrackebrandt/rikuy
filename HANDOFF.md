@@ -20,7 +20,9 @@ B2 keeps the texts in the module and sends an edit as a splice (5,164 bytes; RUS
 "B2, as it landed"); the incremental parse, B2b, is open. B3, the model's text runs and word
 counts, is a second module (`rust/runs`, `tex/vendor/runs/rikuy-runs.wasm.b64`, 11,055 bytes, Unicode
 16.0 pinned in `rust/runs/src/unitables.rs`; oracle `test/runs.test.mjs`; RUST-PLAN.md, "B3, as
-it landed"). The
+it landed"). B4, the diff that Review's marks, merge3 and Word's alignment run on, is a third
+(`rust/diff`, `tex/vendor/diff/rikuy-diff.wasm.b64`, 2,980 bytes; oracle `test/diff.test.mjs`; RUST-PLAN.md,
+"B4, as it landed"). The
 choice of UI is a Rust core and a thin DOM layer, argued in the plan: not a Rust web framework.
 
 Merged since the last version of this file: 78 (ribbon tabs), 79 (UX outside the ribbon), 81

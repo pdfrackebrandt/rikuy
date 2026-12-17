@@ -15,6 +15,7 @@ import { isTallDef, fitBrackets, tallTest } from './fences.js';
 import { loadCore, coreReady, coreCanRun, coreStats, nativeParse } from './native.js';
 import { loadScan } from './scannative.js';
 import { loadRuns, nativeRuns, nativeScripts, runsOn, runsStats } from './runsnative.js';
+import { loadDiff, nativeDiff, diffOn, diffStats } from './diffnative.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
 import { keepCodeSyntax, proseAt, codeRuns } from './codeguard.js';
@@ -32,7 +33,7 @@ const PLACEHOLDER_EPS = '%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 320 240\n0.
 import { texToPlain, shortAuthors, entryYear, parseBib } from './bib.js';
 import { mainLanguage, dictOf, languageSpans, langAt } from './spell/words.js';
 import { kvGet, kvPut, kvDel, kvSwap, decodeText, encodeText, snapAdd, snapPut, snapAll, snapFiles, snapDel, snapPrune, projectRename } from './store.js';
-import { changes, spacingOnly, hunks } from './diff.js';
+import { changes, spacingOnly, hunks, setNativeDiff } from './diff.js';
 import { TeXEngine, parseTeXLog, issueText } from './tex.js';
 import { PdfView } from './pdfview.js';
 import { collab, installCollab, cleanProjectName } from './collab.js';
@@ -741,6 +742,7 @@ class App {
     loadCoreLater();
     loadScanLater();
     loadRunsLater();
+    loadDiffLater();
     // files the system handed the installed app: opened with Rikuy, or shared to it
     if (__RIKUY_APP__ && APP.on) { await takeShared(this); takeLaunches(this); }
     // TeX fetched and started ahead of the first press of Preview, where the line allows it
@@ -10050,7 +10052,35 @@ function loadRunsLater() {
   return runsLoading;
 }
 
+// The diff in Rust (rust/diff, RUST-PLAN B4), the same way: fetched when the page is idle, checked
+// against the hash in the bundle, and handed to src/diff.js only then (Review's marks, merge3, Word's
+// alignment). A trap in it turns it off for the session and the JavaScript runs.
+let diffLoading = null;
+function loadDiffLater() {
+  if (diffLoading) return diffLoading;
+  diffLoading = new Promise((done) => {
+    const go = async () => {
+      try {
+        if (!(window.crypto && crypto.subtle) || !coreCanRun()) return done(false);
+        const S = __RIKUY_DIFF__;
+        const r = await fetch(asset(S.file), { credentials: 'same-origin' });
+        if (!r.ok) return done(false);
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (h !== S.sha256) return done(false);
+        const ok = await loadDiff(bytes);
+        if (ok) setNativeDiff(nativeDiff);
+        done(ok);
+      } catch (e) { done(false); }
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
+  });
+  return diffLoading;
+}
+
 const app = new App();
+// (the Rust diff: whether it runs, and how often, for the tests and the console)
+app.diff = { on: diffOn, stats: diffStats, load: loadDiffLater };
 // (the Rust text runs: whether they run, and how often, for the tests and the console)
 app.runs = { on: runsOn, stats: runsStats, load: loadRunsLater };
 // (for the tests and a look in the console: whether the core runs, what it has parsed, and
