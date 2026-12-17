@@ -69,6 +69,8 @@ def r4(p):
     browser, page, errors = open_page(p, width=1366, height=900)
     fresh(page)
     page.evaluate("window.rikuy.prefs.who = 'Pedro'; window.rikuy.setTracking(true)")
+    # (RUST-PLAN B4: the Rust diff fetched, its hash checked, and handed in; the rest of R4 runs on it)
+    check('R4: the Rust diff loads in the page, its hash checked', page.evaluate("window.rikuy.diff.load().then((ok) => ok && window.rikuy.diff.on())") is True)
     edit(page, 'some words', 'a few words')
     # a coauthor's copy coming in (src/collab.js takeBack names them for the step)
     page.evaluate("(() => { const g = window.rikuy, f = g.main, s = g.files.get(f), at = s.indexOf('ends here'); g.rvBy = 'Ana'; g.closeGroup(); g.commit([{ f, s: 0, e: s.length, t: s.slice(0, at) + 'stops here' + s.slice(at + 9) }], null, 'merge'); g.closeGroup(); g.rvBy = null; })()")

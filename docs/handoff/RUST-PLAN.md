@@ -87,7 +87,7 @@ JavaScript, and stays. What changes is the language and, from B-UI on, the view.
 | B1 | the source scanner | **done here** |
 | B2 | texts kept in the module; the parse made incremental | **the texts and the scan done here**; the incremental parse is B2b, open |
 | B3 | the model's text runs | **done here** (`CPP-PLAN.md`: about 10 ms of a 25 ms build; measured below) |
-| B4 | diff and three way merge | off the keystroke path |
+| B4 | diff and three way merge | **done here** (diffSeq's Myers, which merge3, Review's changes and Word's alignment run on; measured below) |
 | B5 | the bibliography | |
 | B6 | the TeX worker's byte work, a second module | SHA-256, synchronous gunzip, the Type 1 ciphers. Not the TeX engine |
 | B7 | zip and XML | Word files, project zips. No JSZip from a CDN |
@@ -223,6 +223,84 @@ scanner's bytes unchanged (`031249cb…`, checked after the workspace gained the
   pays later in its patterns, and the rest of the build (`inl`, `cmd`, the collector) is untouched.
   `CPP-PLAN.md`'s estimate (19 to 13 ms) is not reached by B3 alone; the Builder (B10) is where
   the rest is.
+
+## B4, as it landed (the diff, under the three way merge)
+
+Landed 2026-12-17. A third module, `rust/diff` to `tex/vendor/diff/rikuy-diff.wasm.b64`, beside the scanner and
+the runs: its own fetch and hash, its own `vendor.yml` job (`diff`), and the other two modules' bytes
+unchanged (`031249cb…` and `d19ca3a2…`, rebuilt after the workspace gained the third crate).
+
+- **What it does.** `src/diff.js` `myers` and `backtrack`, the middle of `diffSeq`: Myers' O(ND) diff with
+  every step's 2d + 3 diagonals kept for the way back, the same choice on every tie, `MAXD` (1500)
+  and the whole replacement past it, and the empty sides. Everything built on `diffSeq` runs on it:
+  `hunks`, `wordDiff`, `changes` (Review's marks), `src/share.js` `merge3`'s line and word edits (a
+  coauthor's copy, a git pull, `mergeProjects`), `src/wordsync.js` `alignRuns` and `textHunks` (Word).
+  `diffSeq` still cuts the texts and takes off what both share at the ends; `src/diffnative.js` gives
+  each distinct string one number (a `Map`, so the module's equality is JavaScript's `===`, with no
+  hash that could collide; an item only the new side has needs none), the numbers cross, and the
+  ops come back a byte each. Items that are not all strings stay with the JavaScript.
+  `merge3`'s own logic (`clash`, `glued`, the words cut by `Intl.Segmenter`, the pairs' balance and
+  the widening of a conflict) stays JavaScript: it is regular expressions, the browser's word
+  segmenter and a few comparisons per hunk, not where the time is.
+- **The JavaScript's first steps.** Numbering every item costs about what the JavaScript's whole
+  diff costs where two texts differ in a few places (most of a 6,000 line file hashed, against a
+  walk down one diagonal), so `diffSeq` runs the JavaScript first, up to 4 diagonals visited per
+  item (`setNativeDiff(f, min, js)`, `js` = 4), and asks the module only when that is not enough.
+  Those first steps are the module's first steps, so the answer is the same either way; the oracle
+  checks both settings. Chosen with `dev/bench_diff.mjs`: at 1 the paper's Review (36 changes)
+  went from 1.25 to 1.75 ms, the line diff numbered at a loss; at 4 and 8 nothing is slower, and 8
+  left the rewrite of 64,000 tokens to the JavaScript longer.
+- **Hooks.** `setNativeDiff(f)` in `src/diff.js`, which never imports the module. The page
+  (`loadDiffLater` in `src/app.js`) fetches it when idle, checks the SHA-256 `build.mjs` puts in the
+  bundle (`__RIKUY_DIFF__`), and only then hands it in. A trap turns it off for the session
+  (`diffStats.traps`) and the JavaScript answers; nothing is kept between calls. `window.rikuy.diff`
+  says whether it runs and how often; `test/review.py` R4 loads it in the page under the hosted
+  policy and runs the rest of R4 on it.
+- **The module.** 2,980 bytes (`687b5a4acb7c3d05cb927a6c24f1fcab1e15c2bf2828a94c09ca3e3b6588212a`), rustc
+  1.83.0, the same profile as the others, no allocator (one region taken with `memory.grow`; the
+  trace at most (MAXD + 1)(MAXD + 3) numbers, 9 MB, as the JavaScript's). Built twice here, from
+  this checkout and from a copy in another folder: the same bytes.
+- **The oracle**, `test/diff.test.mjs` (in `npm test`, and with the LaTeX-examples corpus in CI's test
+  job), each answer three ways (the JavaScript; the module answering every diff; the page's
+  setting) and compared as JSON: 20,000 random pairs of 1 to 5 symbols (ties everywhere) against
+  `myers` op for op; MAXD's edge (1500 edits a diff that keeps the one item in common, 1501 the
+  whole replacement, and both inside a longer text through `diffSeq`); 15 hostile pairs (empty
+  sides, identical, CRLF against LF, CR alone, lone surrogates, a surrogate pair cut, `__proto__`
+  and `constructor` as lines, a 10,000 unit line, blank lines, repeated lines, a paragraph joined
+  and one split, TeX) through `hunks`, `changes`, `wordDiff`, `textHunks` and a character diff; items that
+  are not strings (NaN) left to the JavaScript; every document of the repository with 1 to 2000
+  random edits (words, lines doubled, dropped, moved, line ends changed), its lines shuffled, and
+  `merge3` on random three way edits (by words and by lines, both ways round, a side emptied, line
+  ends changed: the text, the clean flag and how wide a conflict was taken); a rewrite of 160,000
+  tokens; a 2 MB text with 30 edits; `alignRuns` of a text against its reverse. `test/share.test.mjs`,
+  `test/review.test.mjs` and `test/word.test.mjs` pass again with the module answering every diff
+  (297, 49,227 and 2,491 diffs; `test/diffrust.mjs` preloaded). A module whose ops break one tie the
+  other way (every op still valid) must make Review's changes differ; a module whose `run` traps
+  gives the JavaScript's answer, is off after one trap, and answers again when loaded again. On
+  the corpus here: 911 documents, 1,852 edited pairs and 1,902 merges (1,179 with a conflict, taken
+  by lines, paragraph, environment and file), 3,783 answers the same three ways, 69,676 diffs the
+  module answered. Three bugs planted in the Rust each failed it: the forward step's tie (`<` as
+  `<=`), the way back's tie, and MAXD one short.
+- **Measured** with `node dev/bench_diff.mjs 15` (node 24.22.1, this box, 8 cores of an Intel Xeon
+  shared with other work; medians of 15, three runs; the page's setting):
+
+  | case | JavaScript | Rust |
+  |---|---|---|
+  | `changes()`, the paper (`dev/bench/long`), 36 changes | 1.15 to 1.27 ms | 1.12 to 1.28 ms |
+  | `changes()`, a generated document of 3000 paragraphs, 443 changes | 7.67 to 8.74 ms | 7.14 to 7.74 ms |
+  | `merge3`, the paper, 1 % of the lines a side | 0.34 to 0.36 ms | 0.32 to 0.37 ms |
+  | `merge3`, generated, 1 % a side (61 lines) | 1.68 to 1.81 ms | 1.63 to 1.87 ms |
+  | `merge3`, generated, 1648 lines a side | 31.1 to 33.6 ms | 18.3 to 19.0 ms |
+  | `diffSeq`, the paper's 526 lines shuffled (past MAXD) | 2.22 to 2.90 ms | 1.26 to 1.43 ms |
+  | `wordDiff`, a rewrite of 64,000 tokens | 26.6 to 26.8 ms | 19.7 to 20.2 ms |
+  | `wordDiff`, one short line (30 tokens), 1000 times | 2.24 to 2.44 ms | 2.18 to 2.54 ms |
+
+  So the worst merge is 1.7 times faster and a diff past MAXD about twice, where the plan
+  estimated three: the rest of those cases is the JavaScript around the diff (the texts cut by
+  regular expressions, the ops made into `[op, item]` pairs, hunks joined into strings), which this
+  batch leaves, and the numbering. Where the texts differ in a few places nothing changes, by
+  design. Nothing here is on the keystroke path. The next step, if it is wanted, is the cutting
+  and the hunks in the module, from texts it already holds (B2's slots), so only offsets cross.
 
 ## B10a, as it landed (the sources kept by splices, and the script count)
 
