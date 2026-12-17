@@ -1,6 +1,19 @@
 // Myers diff over arrays (lines or words), and hunks with character offsets so one change
 // can be reverted on its own.
 
+// RUST-PLAN B4: diffSeq's Myers in Rust (src/diffnative.js), handed in by the page once the module
+// is loaded and its hash checked (src/app.js loadDiffLater); null: the JavaScript. min: the fewest
+// items (both sides' middles together) the module is asked about. js: how far the JavaScript goes
+// first, in diagonals visited per item: the module numbers every item (a Map of the strings), which
+// costs about what the JavaScript's whole diff costs where the two differ in a few places, so the
+// JavaScript answers those, and the module the ones that differ in many (dev/bench_diff.mjs). Its
+// first steps are the module's first steps, so the answer is the same either way; 0: the module
+// answers every diff (the tests).
+let NATIVE_DIFF = null, DIFF_MIN = 0, DIFF_JS = 4;
+export function setNativeDiff(f, min, js) { NATIVE_DIFF = typeof f === 'function' ? f : null; if (min !== undefined) DIFF_MIN = min; if (js !== undefined) DIFF_JS = js; }
+// (the tests: the JavaScript's own middle, what the Rust is held to)
+export const myersJS = (a, b) => myers(a, b);
+
 export function diffSeq(a, b) {
   // returns list of [op, value] with op in ' ', '-', '+'
   const n = a.length, m = b.length;
@@ -9,7 +22,9 @@ export function diffSeq(a, b) {
   let ea = n, eb = m;
   while (ea > s && eb > s && a[ea - 1] === b[eb - 1]) { ea--; eb--; }
   const A = a.slice(s, ea), B = b.slice(s, eb);
-  const mid = myers(A, B);
+  // (RUST-PLAN B4: the middle in Rust where the page has loaded it and both sides have items left,
+  // the JavaScript where it has not or cannot answer; test/diff.test.mjs holds them the same)
+  const mid = (NATIVE_DIFF && A.length && B.length && A.length + B.length >= DIFF_MIN && (myers(A, B, DIFF_JS * (A.length + B.length)) || NATIVE_DIFF(A, B))) || myers(A, B);
   const out = [];
   for (let i = 0; i < s; i++) out.push([' ', a[i]]);
   // (a loop, not push(...mid): spreading a list of a few hundred thousand overflows the stack)
@@ -20,8 +35,9 @@ export function diffSeq(a, b) {
 
 // Myers' O(ND) diff. Each step keeps only the diagonals it reached (2d+3 of them), and past
 // MAXD edits the rest is treated as one replacement, so a huge paste cannot stall the page.
+// (work: the diagonals it may visit before it gives up, null, and the Rust module answers)
 const MAXD = 1500;
-function myers(a, b) {
+function myers(a, b, work = Infinity) {
   const n = a.length, m = b.length, max = n + m;
   if (!n) return b.map((x) => ['+', x]);
   if (!m) return a.map((x) => ['-', x]);
@@ -31,6 +47,7 @@ function myers(a, b) {
   const trace = [];
   for (let d = 0; d <= max; d++) {
     if (d > MAXD) return whole();
+    if ((work -= d + 1) < 0) return null;
     trace.push(v.slice(o - d - 1, o + d + 2)); // diagonals -d-1 .. d+1 before step d
     for (let k = -d; k <= d; k += 2) {
       let x;

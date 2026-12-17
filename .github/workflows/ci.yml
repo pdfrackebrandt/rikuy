@@ -40,6 +40,9 @@ jobs:
       # B10a: the runs' sources kept by splices and the script count, on every document of the corpus
       - name: Rust splices and script count against the JavaScript (the corpus)
         run: node test/runskeep.test.mjs "$RUNNER_TEMP/le"
+      # B4: the Rust diff against the JavaScript's on every document of the corpus too
+      - name: Rust diff and merge against the JavaScript (the corpus)
+        run: node test/diff.test.mjs "$RUNNER_TEMP/le"
   # The editor in Chromium, in shards that run side by side. These tests need only the page (npm
   # run build), not the TeX tree's packs; pdf.py and engines.py compile with TeX and need them, and
   # stress.py holds keystroke times to limits a shared runner may miss, so those are left out
