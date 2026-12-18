@@ -218,10 +218,13 @@ export const methods = {
     if (HL && window.Highlight && this.index) {
       const byF = new Map();
       for (const x of bad) { if (!byF.has(x.f)) byF.set(x.f, []); byF.get(x.f).push([x.s, Math.max(x.e, x.s + 1)]); }
-      const ranges = [];
-      for (const [f, rs] of byF) { rs.sort((a, b) => a[0] - b[0]); ranges.push(...this.index.domRanges(f, rs)); }
-      // (on the pages near the view: src/marks.js)
-      setMarks(this, 'rk-grammar', ranges);
+      for (const rs of byF.values()) rs.sort((a, b) => a[0] - b[0]);
+      // (on the pages near the view: src/marks.js; build DOM Ranges lazily for near items only)
+      setMarks(this, 'rk-grammar', byF.size ? (nearFn) => {
+        const ranges = [];
+        for (const [f, rs] of byF) ranges.push(...this.index.domRanges(f, rs, nearFn));
+        return ranges;
+      } : null);
     }
     spellPaneRefresh(this);
   },

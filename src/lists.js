@@ -1077,8 +1077,20 @@ export function keepSavedPairs(files, edits, joins = true, drop = false) {
   const shifts = new Map();
   for (const [f, E] of byF) {
     const src = files.get(f);
+    if (typeof src !== 'string') continue;
+    // Fast O(1) check for single-edit typing without line breaks: keepSavedPairs only acts when an
+    // edit changes the count of \rkenum{i..iv} or deletes a line break (words -> x.w). Checking a
+    // ±16-char window around the edit avoids scanning the whole file with /\bresume\b/ on every key.
+    if (E.length === 1) {
+      const ed = E[0];
+      if (!src.slice(ed.s, ed.e).includes('\n')) {
+        const lo = Math.max(0, ed.s - 16), hi = Math.min(src.length, ed.e + 16);
+        const cnt = (t) => (t.match(/\\rkenum(?:iv|i{1,3})(?![A-Za-z])/g) || []).length;
+        if (cnt(src.slice(lo, hi)) === cnt(src.slice(lo, ed.s) + (ed.t || '') + src.slice(ed.e, hi))) continue;
+      }
+    }
     // (a split continued by a save, or by enumitem's resume, whose halves join the same way)
-    if (typeof src !== 'string' || (!src.includes('\\rkenum') && !/\bresume\b/.test(src) && !E.some((ed) => (ed.t || '').includes('\\rkenum')))) continue;
+    if (!src.includes('\\rkenum') && !/\bresume\b/.test(src) && !E.some((ed) => (ed.t || '').includes('\\rkenum'))) continue;
     // (the edits applied as src/app.js commit applies them: from the text's end, of two at one
     // place the longer first, so a paste's deletion and its insertion at one start. Read in the
     // order of their starts, a paste over a selection wrote the text after it twice: W1)

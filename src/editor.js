@@ -247,7 +247,7 @@ export class CaretIndex {
   }
   // DOM ranges over the visible characters of file f whose source lies in any of the sorted,
   // disjoint ranges rs = [[s, e], ...] (for showing changes on the page).
-  domRanges(f, rs) {
+  domRanges(f, rs, filter) {
     if (this.dirty) this.build();
     const arr = this.byFile.get(f) || [];
     const out = [];
@@ -257,6 +257,7 @@ export class CaretIndex {
       let lo = 0, hi = rs.length;
       while (lo < hi) { const m = (lo + hi) >> 1; if (rs[m][1] <= E.a) lo = m + 1; else hi = m; }
       if (lo >= rs.length || rs[lo][0] >= E.b) continue;
+      if (filter && !filter(E.span)) continue;
       const node = E.span.firstChild;
       if (!node || node.nodeType !== 3) continue;
       let k0 = -1;

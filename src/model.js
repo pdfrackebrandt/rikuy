@@ -2,6 +2,7 @@
 // numbering, cross references and citations resolved. Every editable
 // character keeps a pointer to its exact source range.
 import { parse, scanUserSigs, CHARS, ACCENTS, splitRows, MATH_BUDGET } from './parser.js';
+import { nativeParse } from './native.js';
 import { filesRead, resolveIn, commandFile, commandSpan } from './scan.js';
 import { refsSetup, readIndexArg, indexKey, istRight } from './refsrc.js';
 import { parseBib, texToPlain, shortAuthors, entryYear, formatEntry, formatPlain, PLAIN_BST } from './bib.js';
@@ -662,6 +663,21 @@ function minOffset(x, f, cur) {
 // block it keeps), its items and footnotes together, with one memo, when either is first read
 // (Word's export, the tests).
 const LAZY = Symbol('moved');
+const TOP = Symbol('topUnit');
+function markTopUnits(blocks, f, tree) {
+  const doc = tree && tree.find((n) => n.t === 'env' && n.name === 'document');
+  if (!doc || !doc.nodes) return null;
+  const L = doc.nodes;
+  let a = 0;
+  for (const u of blocks) {
+    if (u.f !== f) continue;
+    while (a < L.length && L[a].e <= u.s) a++;
+    let b = a;
+    while (b < L.length && L[b].s < u.e) b++;
+    if (a < b && L[a].s === u.s && L[b - 1].e === u.e) Object.defineProperty(u, TOP, { value: true });
+  }
+  return { s: doc.s, be: doc.be, es: doc.es, e: doc.e };
+}
 // the unit a moved one was first made from: the same words (src/ui/wordcount.js counts them once and
 // keeps the count by it), read without making the moved copy
 // (through every move since: a moved unit read once is the base of the next move)
@@ -673,7 +689,7 @@ function movedUnit(u, f, at, d) {
   // (an offset before the edit's end in a unit after it, or an object beside the items: moved
   // exactly, step by step, at once)
   const other = Object.keys(base).some((k) => k !== 'items' && k !== 'fns' && base[k] && typeof base[k] === 'object');
-  if (min + D - d < at || other) return shifted(u, f, f, [[at, d]], new Map());
+  if (min + D - d < at || other) { const r = shifted(u, f, f, [[at, d]], new Map()); if (base[TOP]) Object.defineProperty(r, TOP, { value: true }); return r; }
   const steps = [[min, D]], o = {}, lazy = { base, D, done: false };
   let made = null;
   const make = () => {
@@ -686,6 +702,7 @@ function movedUnit(u, f, at, d) {
     o[k] = typeof v === 'number' && OFFSET_KEYS.has(k) ? move(v, steps) : v;
   }
   Object.defineProperty(o, LAZY, { value: lazy });
+  if (base[TOP]) Object.defineProperty(o, TOP, { value: true });
   return o;
 }
 
@@ -727,6 +744,33 @@ function sigsKept(old, now, p, del, ins) {
   return !SIG_WORDS.test(near(old, p, p + del)) && !SIG_WORDS.test(near(now, p, p + ins));
 }
 
+function parseSlice(t, userSigs) { return nativeParse(t, userSigs, true) || parse(t, { userSigs }); }
+const AST_OFF = ['s', 'e', 'is', 'ie', 'ne', 'bs', 'be', 'es', 'nameEnd'];
+function shiftAst(nodes, off) {
+  if (!off) return nodes;
+  const walk = (list) => {
+    for (const n of list) {
+      if (!n) continue;
+      for (const k of AST_OFF) if (typeof n[k] === 'number') n[k] += off;
+      if (n.nodes) walk(n.nodes);
+      if (n.args) walk(n.args);
+    }
+  };
+  walk(nodes);
+  return nodes;
+}
+const UNSAFE_SLICE = /\\(?:begin|end|verb|lstinline|csname|makeatletter|makeatother|catcode|iffalse|fi)(?![A-Za-z@])/;
+function sliceSafe(s, allowLeadWs, allowTrailWs) {
+  if (!s.length || (!allowLeadWs && /^\s/.test(s)) || (!allowTrailWs && /\s$/.test(s)) || s.endsWith('\\') || s.includes('%') || UNSAFE_SLICE.test(s)) return false;
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c === 92) { i++; continue; }
+    if (c === 123) depth++;
+    else if (c === 125 && --depth < 0) return false;
+  }
+  return depth === 0;
+}
 const UNKNOWN = 'Unknown command. Click to edit its source.';
 function incremental(project, hint) {
   const H = hint._incr;
@@ -790,23 +834,50 @@ function incremental(project, hint) {
     for (const [n, t] of files) if (!WIDGET_FILE.test(n)) scanUserSigs(t, userSigs);
     if (JSON.stringify(userSigs) !== H.sigKey) return null;
   }
-  const nodes = parseCached(f, now, userSigs, H.sigKey);
-  const docO = H.tree.find((n) => n.t === 'env' && n.name === 'document'), docN = nodes.find((n) => n.t === 'env' && n.name === 'document');
-  if (!docO || !docN || docN.s !== docO.s || docN.be !== docO.be || docN.es !== docO.es + d || docN.e !== docO.e + d) return null;
-  // (the count of the old tree, less the old paragraphs', plus the new ones')
-  if (H.failed === undefined) H.failed = failedDollars(H.tree);
-  const Lo = docO.nodes, Ln = docN.nodes;
-  let a = 0;
-  while (a < Lo.length && Lo[a].e <= U.s) a++;
-  let b = a;
-  while (b < Lo.length && Lo[b].s < U.e) b++;
-  if (a === b || Lo[a].s !== U.s || Lo[b - 1].e !== U.e) return null;
-  const after = Lo.length - b;
-  if (Ln.length - after <= a) return null;
-  for (let k = 0; k < a; k++) if (Ln[k].t !== Lo[k].t || Ln[k].s !== Lo[k].s || Ln[k].e !== Lo[k].e) return null;
-  for (let k = 0; k < after; k++) { const x = Lo[b + k], y = Ln[Ln.length - after + k]; if (y.t !== x.t || y.s !== x.s + d || y.e !== x.e + d) return null; }
-  const mine = Ln.slice(a, Ln.length - after), oldMine = Lo.slice(a, b);
-  if (mine[0].s !== U.s || mine[mine.length - 1].e !== U.e + d || mine[0].t === 'par' || mine[mine.length - 1].t === 'par') return null;
+  // Parse only the edited unit slice when its boundaries cannot bleed into the rest of the
+  // document (avoiding a full-document parse on every keystroke); fall back to full parseCached
+  // when H.tree is available and the slice is not locally isolated.
+  const docO = H.doc || (H.tree && H.tree.find((n) => n.t === 'env' && n.name === 'document'));
+  if (!docO) return null;
+  if (H.failed === undefined) { if (!H.tree) return null; H.failed = failedDollars(H.tree); }
+  let nodes = null, mine = null, oldMine = null;
+  const nextDoc = { s: docO.s, be: docO.be, es: docO.es + d, e: docO.e + d };
+  const oldSlice = U.s >= docO.be && U.e <= docO.es && U.s < U.e ? old.slice(U.s, U.e) : '';
+  const newSlice = U.s >= docO.be && U.e <= docO.es && U.s < U.e + d ? now.slice(U.s, U.e + d) : '';
+  const leftPar = U.s >= 2 && (old.slice(U.s - 2, U.s) === '\n\n' || (U.s >= 4 && old.slice(U.s - 4, U.s) === '\r\n\r\n'));
+  const allowLeadWs = U.s > docO.be && !/\s/.test(old[U.s - 1]);
+  const allowTrailWs = U.e === docO.es;
+  const leadCh = (t) => t.replace(/^\s+/, '');
+  const leftOk = U.s === docO.be || ((/\s/.test(old[U.s - 1]) || old[U.s - 1] === '}') && (leftPar || (!/^[[{*]/.test(leadCh(oldSlice)) && !/^[[{*]/.test(leadCh(newSlice)))));
+  const rightPar = now.slice(U.e + d, U.e + d + 2) === '\n\n' || now.slice(U.e + d, U.e + d + 4) === '\r\n\r\n';
+  const rightOk = U.e === docO.es || now[U.e + d] === '\n' || now[U.e + d] === '\r';
+  if (olds.every((u) => u[TOP]) && leftOk && rightOk && sliceSafe(oldSlice, allowLeadWs, allowTrailWs) && sliceSafe(newSlice, allowLeadWs, allowTrailWs)) {
+    const om = shiftAst(parseSlice(oldSlice, userSigs), U.s);
+    const nm = shiftAst(parseSlice(newSlice, userSigs), U.s);
+    const cmdOk = head || rightPar || U.e === docO.es || (nm.length && nm[nm.length - 1].t !== 'cmd' && om.length && om[om.length - 1].t !== 'cmd');
+    if (cmdOk && om.length && nm.length && om[0].s === U.s && om[om.length - 1].e === U.e && nm[0].s === U.s && nm[nm.length - 1].e === U.e + d && om[0].t !== 'par' && om[om.length - 1].t !== 'par' && nm[0].t !== 'par' && nm[nm.length - 1].t !== 'par') {
+      oldMine = om;
+      mine = nm;
+    }
+  }
+  if (!mine) {
+    if (!H.tree) return null;
+    nodes = parseCached(f, now, userSigs, H.sigKey);
+    const docOTree = H.tree.find((n) => n.t === 'env' && n.name === 'document'), docN = nodes.find((n) => n.t === 'env' && n.name === 'document');
+    if (!docOTree || !docN || docN.s !== docOTree.s || docN.be !== docOTree.be || docN.es !== docOTree.es + d || docN.e !== docOTree.e + d) return null;
+    const Lo = docOTree.nodes, Ln = docN.nodes;
+    let a = 0;
+    while (a < Lo.length && Lo[a].e <= U.s) a++;
+    let b = a;
+    while (b < Lo.length && Lo[b].s < U.e) b++;
+    if (a === b || Lo[a].s !== U.s || Lo[b - 1].e !== U.e) return null;
+    const after = Lo.length - b;
+    if (Ln.length - after <= a) return null;
+    for (let k = 0; k < a; k++) if (Ln[k].t !== Lo[k].t || Ln[k].s !== Lo[k].s || Ln[k].e !== Lo[k].e) return null;
+    for (let k = 0; k < after; k++) { const x = Lo[b + k], y = Ln[Ln.length - after + k]; if (y.t !== x.t || y.s !== x.s + d || y.e !== x.e + d) return null; }
+    mine = Ln.slice(a, Ln.length - after); oldMine = Lo.slice(a, b);
+    if (mine[0].s !== U.s || mine[mine.length - 1].e !== U.e + d || mine[0].t === 'par' || mine[mine.length - 1].t === 'par') return null;
+  }
   // Plain text, the blank lines between paragraphs, and what reads the document's references
   // without changing them (a citation, a cross reference, a formula holding one), each of which
   // must be the same, with the same source, before and after: such a node gives what it gave
@@ -892,7 +963,7 @@ function incremental(project, hint) {
   const said = (es) => JSON.stringify(es.map((h) => [h.num, h.text, h.level]));
   for (const u of hint.blocks) if (types(u).includes('toc')) for (const x of u.items) if (x.type === 'toc' && !x.lof && (head || said(x.entries) !== said(tocEntries))) return null;
   const blocks = hint.blocks.slice(0, ui).map(toc);
-  for (const u of units) blocks.push({ ...u, key: f + '\u0000' + now.slice(u.s, u.e) + '\u0000' + (u.sig || '') + '\u0000' + u.items.map((x) => x.type).join(',') });
+  for (const u of units) { const bu = { ...u, key: f + '\u0000' + now.slice(u.s, u.e) + '\u0000' + (u.sig || '') + '\u0000' + u.items.map((x) => x.type).join(',') }; Object.defineProperty(bu, TOP, { value: true }); blocks.push(bu); }
   for (let i = uj + 1; i < hint.blocks.length; i++) { const u = hint.blocks[i]; blocks.push(toc(u.f === f && d ? movedUnit(u, f, U.e, d) : u)); }
   // (the model's own fields, as the full build makes them: not what the app wrote on the last one,
   // a cache of a build that would go stale)
@@ -931,7 +1002,7 @@ function incremental(project, hint) {
     r.headings = hs.slice();
     r.headings[at] = { ...hs[at], text: hText.text, parts: hText.parts, tocText: hText.text, ...(hs[at].e != null ? { e: hs[at].e + d } : {}) };
   }
-  Object.defineProperty(r, '_incr', { value: { main: f, files: new Map(files), tree: nodes, sigKey: H.sigKey, userSigs, failed, keys: H.keys, bibItems: H.bibItems, refIndex: B._refIndex || H.refIndex, fontFams: H.fontFams || null } });
+  Object.defineProperty(r, '_incr', { value: { main: f, files: new Map(files), tree: nodes, doc: nextDoc, sigKey: H.sigKey, userSigs, failed, keys: H.keys, bibItems: H.bibItems, refIndex: B._refIndex || H.refIndex, fontFams: H.fontFams || null } });
   return r;
 }
 
@@ -5141,7 +5212,7 @@ class Builder {
     };
     // what the next keystroke's incremental build compares against (not part of the model)
     // (with the \bibitem list a citation reads, which the model does not carry)
-    if (this.parsed && this.parsed.has(this.project.main)) Object.defineProperty(r, '_incr', { value: { main: this.project.main, files: new Map(this.files), tree: this.parsed.get(this.project.main), sigKey: this.userSigKey, userSigs: this.userSigs, keys: Object.keys(r), bibItems: this.bibItems || null, fontFams: this.fontFamsPre ? this.fontFams : null } });
+    if (this.parsed && this.parsed.has(this.project.main)) { const tree = this.parsed.get(this.project.main), doc = markTopUnits(r.blocks, this.project.main, tree); Object.defineProperty(r, '_incr', { value: { main: this.project.main, files: new Map(this.files), tree, doc, sigKey: this.userSigKey, userSigs: this.userSigs, keys: Object.keys(r), bibItems: this.bibItems || null, fontFams: this.fontFamsPre ? this.fontFams : null } }); }
     return r;
   }
 }
