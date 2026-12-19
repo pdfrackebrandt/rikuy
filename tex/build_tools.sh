@@ -20,7 +20,7 @@
 # bib is the Rust bibliography reader (../rust/bib, RUST-PLAN B5: src/bib.js parseBib), the same
 # way: vendor/bib/rikuy-bib.wasm.b64.
 #
-# Usage: build_tools.sh [dvips] [asy] [xindy] [gnuplot] [core] [pic] [hunspell] [harper] [scan] [runs] [diff] [bib] [mesa] [gsl] [fftw] [eigen]
+# Usage: build_tools.sh [dvips] [asy] [xindy] [gnuplot] [core] [pic] [hunspell] [harper] [scan] [runs] [diff] [bib] [bytes] [zip] [mesa] [gsl] [fftw] [eigen]
 #   (default: the four programs, core, pic, hunspell and harper; mesa, gsl, fftw and eigen build only asy's libraries,
 #   into $RIKUY_SRC)   env: RIKUY_SRC, RIKUY_VENDOR, UBUNTU_POOL
 # Needs: Ubuntu's emscripten 3.1.6 and node; git, curl, make, pkg-config, xz and bzip2; meson,
@@ -552,6 +552,20 @@ bytes() {
   rm -f "$VENDOR/bytes/rikuy-bytes.wasm"
   chmod 644 "$VENDOR/bytes/rikuy-bytes.wasm.b64"
   ls -l "$VENDOR/bytes"
+}
+
+
+# Zip and XML (RUST-PLAN B7), the same toolchain and profile as scan, runs, diff, bib and bytes (vendor.yml's zip job).
+zip() {
+  command -v cargo >/dev/null || { echo "build_tools.sh: cargo is not installed (rustup, 1.83.0)" >&2; exit 1; }
+  mkdir -p "$VENDOR/zip"
+  ROOT=$(cd "$HERE/.." && pwd)
+  (cd "$ROOT/rust" && CARGO_INCREMENTAL=0 RUSTFLAGS="--remap-path-prefix=$ROOT/rust=rikuy" \
+    cargo build --release --target wasm32-unknown-unknown --locked -p rikuy-zip)
+  base64 -w 76 "$ROOT/rust/target/wasm32-unknown-unknown/release/rikuy_zip.wasm" > "$VENDOR/zip/rikuy-zip.wasm.b64"
+  rm -f "$VENDOR/zip/rikuy-zip.wasm"
+  chmod 644 "$VENDOR/zip/rikuy-zip.wasm.b64"
+  ls -l "$VENDOR/zip"
 }
 
 [ $# -gt 0 ] || set -- dvips asy xindy gnuplot core pic hunspell harper

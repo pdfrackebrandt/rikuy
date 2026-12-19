@@ -6,9 +6,27 @@
 // cache is the whole site's, so a later Word action needs no network.
 import { createPandoc } from './pandoc.js';
 import { exportDocx, readDocx, openDocx, exportAs } from './wordjobs.js';
+import { setNativeZip } from './docx.js';
+import { loadZip, nativeUnzipRaw, nativeZipRaw, nativeParseXml } from './zipnative.js';
 
 const BASE = self.__rikuyWordBase || './';
 let pandocP = null;
+let zipP = null;
+
+async function loadWorkerZip() {
+  try {
+    if (typeof __RIKUY_ZIP__ === 'undefined' || !__RIKUY_ZIP__) return false;
+    const S = __RIKUY_ZIP__;
+    const url = new URL('../' + S.file, new URL(BASE, self.location && self.location.href ? self.location.href : 'http://localhost/')).href;
+    const r = await fetch(url, { credentials: 'same-origin' });
+    if (!r.ok) return false;
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    if (await sha256(bytes) !== S.sha256) return false;
+    const ok = await loadZip(bytes);
+    if (ok) setNativeZip({ unzipRaw: nativeUnzipRaw, zipRaw: nativeZipRaw, parseXml: nativeParseXml });
+    return ok;
+  } catch (e) { return false; }
+}
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 async function sha256(bytes) { return hex(await crypto.subtle.digest('SHA-256', bytes)); }
@@ -90,7 +108,9 @@ async function load() {
 self.onmessage = async ({ data }) => {
   const { id, op } = data || {};
   try {
+    if (!zipP) zipP = loadWorkerZip();
     if (!pandocP) pandocP = load();
+    await zipP;
     const { P, version } = await pandocP;
     let result;
     if (op === 'ping') result = { version };

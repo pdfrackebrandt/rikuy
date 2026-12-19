@@ -17,6 +17,7 @@ import { loadScan } from './scannative.js';
 import { loadRuns, nativeRuns, nativeScripts, runsOn, runsStats } from './runsnative.js';
 import { loadDiff, nativeDiff, diffOn, diffStats } from './diffnative.js';
 import { loadBib, nativeParseBib, bibOn, bibStats } from './bibnative.js';
+import { loadZip, nativeUnzipRaw, nativeZipRaw, zipOn, zipStats } from './zipnative.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
 import { keepCodeSyntax, proseAt, codeRuns } from './codeguard.js';
@@ -745,6 +746,7 @@ class App {
     loadRunsLater();
     loadDiffLater();
     loadBibLater();
+    loadZipLater();
     // files the system handed the installed app: opened with Rikuy, or shared to it
     if (__RIKUY_APP__ && APP.on) { await takeShared(this); takeLaunches(this); }
     // TeX fetched and started ahead of the first press of Preview, where the line allows it
@@ -3995,8 +3997,7 @@ removeGhost(drop) {
   ghostKept() {
     const k = this.ghost && this.ghost.keepAt, sel = getSelection();
     return !!k && sel.rangeCount > 0 && sel.isCollapsed && sel.anchorNode === k.startContainer && sel.anchorOffset === k.startOffset;
-  }
-  // From that caret into the empty paragraph above it (Shift+Left, Shift+Up): its mark selected,
+  }  // From that caret into the empty paragraph above it (Shift+Left, Shift+Up): its mark selected,
   // as Word's, which Backspace or Delete takes away alone (review V3). The empty paragraph went
   // as the selection left the caret, and the Backspace after it joined the two paragraphs.
   // (Chromium gives the selection's ends as places in the page's blocks, not in their text: a
@@ -7995,8 +7996,7 @@ srcHint() {
     let ch = at && at.ch !== undefined ? at.ch : null;
     if (ch === null && this.webOn && this.webOn() && document.caretRangeFromPoint) {
       const r0 = document.caretRangeFromPoint(x, y);
-      const A = r0 && r0.startContainer.nodeType === 3 && this.root.contains(r0.startContainer) ? posFromDom(r0.startContainer, r0.startOffset, this.root) : null;
-      if (A && !A.ghost && A.f != null) ch = A;
+      const A = r0 && r0.startContainer.nodeType === 3 && this.root.contains(r0.startContainer) ? posFromDom(r0.startContainer, r0.startOffset, this.root) : null;      if (A && !A.ghost && A.f != null) ch = A;
     }
     this.prefs.zoom = z;
     clearTimeout(this.zoomSave);
@@ -8099,39 +8099,98 @@ srcHint() {
       if (/\.zip$/i.test(nm)) {
         zipName = nm.replace(/\.zip$/i, '');
         try {
-          if (!window.JSZip) await loadScript(CDN.zip);
-          const z = await window.JSZip.loadAsync(file);
-          // a zip bomb is refused by the sizes it declares, before anything is inflated
-          let total = 0;
-          for (const n of Object.keys(z.files)) total += (z.files[n]._data && z.files[n]._data.uncompressedSize) || 0;
-          if (total > MAX_ZIP) throw new Error('it would unpack to ' + fmtMB(total) + ', more than this page can hold');
+          await loadZipNow();
+          let zEntries = null, zPartial = false;
+          if (zipOn()) {
+            const rawBytes = new Uint8Array(await file.arrayBuffer());
+            try {
+              const raw = nativeUnzipRaw(rawBytes, { maxEntries: 50000, maxTotal: MAX_ZIP, partial: true });
+              if (raw !== null) {
+                zPartial = !!raw.partial;
+                // Match JSZip's forward-slash path resolution (../a -> a, /a -> a), while leaving
+                // backslashes intact so cleanPath catches and reports backslash traversal.
+                const resolveFwd = (p) => {
+                  const parts = [];
+                  for (const seg of p.split('/')) {
+                    if (!seg || seg === '.') continue;
+                    if (seg === '..') parts.pop(); else parts.push(seg);
+                  }
+                  return parts.join('/');
+                };
+                zEntries = new Map();
+                for (const e of raw) {
+                  if (e.dir) continue;
+                  const rn = resolveFwd(e.name);
+                  if (rn) zEntries.set(rn, e.data);
+                }
+              }
+            } catch (ze) {
+              if (ze && ze.name === 'ZipError' && ze.code === 'TOO_LARGE_TOTAL') {
+                throw new Error('it would unpack to more than ' + fmtMB(MAX_ZIP) + ', more than this page can hold');
+              }
+              throw ze;
+            }
+          }
           // (a hidden file is left out, a Mac's or an editor's, but not the two kinds a LaTeX
           // project needs: latexmk's .latexmkrc, and a .keep or .gitkeep that is there only so its
           // folder exists, as \tikzexternalize[prefix=figures/] needs figures/ to write into)
           const hidden = (n) => /(^|\/)(__MACOSX|\.(?!(?:latexmkrc|keep|gitkeep)$))/.test(n);
-          const names = Object.keys(z.files).filter((n) => !z.files[n].dir && !hidden(n));
-          if (!names.length) unread.push(file.name + ' has no files in it.');
-          const prefix = commonDir(names);
-          for (const n of Object.keys(z.files)) {
-            if (z.files[n].dir || !n.startsWith(prefix)) continue;
-            const rel = n.slice(prefix.length);
-            if (rel.startsWith('.git/')) { if (gitOk(rel)) gitFiles.set(rel, await z.files[n].async('uint8array')); else skipped.push(rel); }
-          }
-          for (const n of names) {
-            const rel = cleanPath(n.slice(prefix.length));
-            if (rel === null) { skipped.push(n); continue; }
-            // (again on the name as cleanPath made it, \ read as /: figs\.htaccess is figs/.htaccess, review N6)
-            if (hidden(rel)) continue;
-            if (TEXT_EXT.test(rel)) {
-              const bytes = await z.files[n].async('uint8array');
-              const d = decodeText(bytes);
-              // not text, whatever its name says: kept as the file it is, not shown as a page of noise
-              zipAdded.add(rel);
-              if (d.text.includes('\0')) { extra.set(rel, new Blob([bytes])); continue; }
-              texts.set(rel, d.text);
-              orig.set(rel, { bytes, enc: d.enc, bom: d.bom, text: d.text });
-            } else if (IMG_EXT.test(rel) || /\.(pdf|eps)$/i.test(rel)) { blobs.set(rel, await z.files[n].async('blob')); zipAdded.add(rel); }
-            else { extra.set(rel, await z.files[n].async('blob')); zipAdded.add(rel); }
+          if (zEntries !== null) {
+            const allNames = [...zEntries.keys()];
+            const names = allNames.filter((n) => !hidden(n));
+            if (!names.length) unread.push(file.name + ' has no files in it.');
+            const prefix = commonDir(names);
+            for (const n of allNames) {
+              if (!n.startsWith(prefix)) continue;
+              const rel = n.slice(prefix.length);
+              if (rel.startsWith('.git/')) { if (gitOk(rel)) gitFiles.set(rel, zEntries.get(n)); else skipped.push(rel); }
+            }
+            for (const n of names) {
+              const rel = cleanPath(n.slice(prefix.length));
+              if (rel === null) { skipped.push(n); continue; }
+              if (hidden(rel)) continue;
+              const bytes = zEntries.get(n);
+              if (TEXT_EXT.test(rel)) {
+                const d = decodeText(bytes);
+                zipAdded.add(rel);
+                if (d.text.includes('\0')) { extra.set(rel, new Blob([bytes])); continue; }
+                texts.set(rel, d.text);
+                orig.set(rel, { bytes, enc: d.enc, bom: d.bom, text: d.text });
+              } else if (IMG_EXT.test(rel) || /\.(pdf|eps)$/i.test(rel)) { blobs.set(rel, new Blob([bytes])); zipAdded.add(rel); }
+              else { extra.set(rel, new Blob([bytes])); zipAdded.add(rel); }
+            }
+            if (zPartial) throw new Error('corrupt zip entry');
+          } else {
+            if (!window.JSZip) await loadScript(CDN.zip);
+            const z = await window.JSZip.loadAsync(file);
+            // a zip bomb is refused by the sizes it declares, before anything is inflated
+            let total = 0;
+            for (const n of Object.keys(z.files)) total += (z.files[n]._data && z.files[n]._data.uncompressedSize) || 0;
+            if (total > MAX_ZIP) throw new Error('it would unpack to ' + fmtMB(total) + ', more than this page can hold');
+            const names = Object.keys(z.files).filter((n) => !z.files[n].dir && !hidden(n));
+            if (!names.length) unread.push(file.name + ' has no files in it.');
+            const prefix = commonDir(names);
+            for (const n of Object.keys(z.files)) {
+              if (z.files[n].dir || !n.startsWith(prefix)) continue;
+              const rel = n.slice(prefix.length);
+              if (rel.startsWith('.git/')) { if (gitOk(rel)) gitFiles.set(rel, await z.files[n].async('uint8array')); else skipped.push(rel); }
+            }
+            for (const n of names) {
+              const rel = cleanPath(n.slice(prefix.length));
+              if (rel === null) { skipped.push(n); continue; }
+              // (again on the name as cleanPath made it, \ read as /: figs\.htaccess is figs/.htaccess, review N6)
+              if (hidden(rel)) continue;
+              if (TEXT_EXT.test(rel)) {
+                const bytes = await z.files[n].async('uint8array');
+                const d = decodeText(bytes);
+                // not text, whatever its name says: kept as the file it is, not shown as a page of noise
+                zipAdded.add(rel);
+                if (d.text.includes('\0')) { extra.set(rel, new Blob([bytes])); continue; }
+                texts.set(rel, d.text);
+                orig.set(rel, { bytes, enc: d.enc, bom: d.bom, text: d.text });
+              } else if (IMG_EXT.test(rel) || /\.(pdf|eps)$/i.test(rel)) { blobs.set(rel, await z.files[n].async('blob')); zipAdded.add(rel); }
+              else { extra.set(rel, await z.files[n].async('blob')); zipAdded.add(rel); }
+            }
           }
         } catch (e) {
           // the reason stays in the message shown at the end (it used to be replaced at once by
@@ -8970,15 +9029,14 @@ srcHint() {
   // the project as a .zip: text in the encoding it came in (untouched files byte for byte),
   // figures and other files as they were; with git, its .git folder too
   async zipBlob(o = {}) {
-    if (!window.JSZip) await loadScript(CDN.zip);
-    const z = new window.JSZip();
+    const items = [];
     for (const [n, t] of this.files) {
       const o2 = this.orig.get(n);
       const out = /\.tex$/i.test(n) ? this.exportText(t) : t;
-      z.file(n, o2 && o2.text === out ? o2.bytes : encodeText(out, o2 ? o2.enc : 'utf-8', o2 ? o2.bom : false));
+      items.push([n, o2 && o2.text === out ? o2.bytes : encodeText(out, o2 ? o2.enc : 'utf-8', o2 ? o2.bom : false)]);
     }
-    for (const [n, b] of this.assetBlobs) z.file(n, b);
-    for (const [n, b] of this.extra) if (!this.files.has(n) && !this.assetBlobs.has(n)) z.file(n, b);
+    for (const [n, b] of this.assetBlobs) items.push([n, b]);
+    for (const [n, b] of this.extra) if (!this.files.has(n) && !this.assetBlobs.has(n)) items.push([n, b]);
     // a project kept in git leaves as a clone: its .git folder goes into the .zip too
     let withGit = false;
     if (o.git !== false && (this.gitP || (await this.hasGitRepo()))) {
@@ -8987,11 +9045,28 @@ srcHint() {
         const dir = G.dirFor(this.name);
         if (await G.isRepo(dir)) {
           await G.writeTree(dir, await this.gitFiles());
-          for (const [n, b] of await G.exportAll(dir)) if (n.startsWith('.git/')) z.file(n, b);
+          for (const [n, b] of await G.exportAll(dir)) if (n.startsWith('.git/')) items.push([n, b]);
           withGit = true;
         }
       } catch (e) { /* the .zip without history is still a good .zip */ }
     }
+    await loadZipNow();
+    if (zipOn()) {
+      const entries = [];
+      for (const [n, v] of items) {
+        const data = v instanceof Uint8Array ? v : (v && typeof v.arrayBuffer === 'function' ? new Uint8Array(await v.arrayBuffer()) : new Uint8Array(v));
+        entries.push({ name: n, data, level: /\.(png|jpe?g|gif|webp|zip)$/i.test(n) ? 0 : 6 });
+      }
+      const bytes = nativeZipRaw(entries, { mtime: new Date() });
+      if (bytes) {
+        const blob = new Blob([bytes], { type: 'application/zip' });
+        blob.withGit = withGit;
+        return blob;
+      }
+    }
+    if (!window.JSZip) await loadScript(CDN.zip);
+    const z = new window.JSZip();
+    for (const [n, v] of items) z.file(n, v);
     const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE' });
     blob.withGit = withGit;
     return blob;
@@ -10106,7 +10181,49 @@ function loadBibLater() {
   return bibLoading;
 }
 
+// Zip and XML in Rust (rust/zip, RUST-PLAN B7): fetched when idle (or immediately on first
+// project .zip import/export via loadZipNow), checked against the hash in the bundle. Eliminates
+// runtime JSZip CDN fetches; a trap turns it off for the session and the JS fallback runs.
+let zipLoading = null, zipIdleCancel = null;
+function fetchZipWasm() {
+  return (async () => {
+    try {
+      if (!(window.crypto && crypto.subtle) || !coreCanRun()) return false;
+      const S = __RIKUY_ZIP__;
+      const r = await fetch(asset(S.file), { credentials: 'same-origin' });
+      if (!r.ok) return false;
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      if (h !== S.sha256) return false;
+      return await loadZip(bytes);
+    } catch (e) { return false; }
+  })();
+}
+function loadZipNow() {
+  if (zipOn()) return Promise.resolve(true);
+  if (zipIdleCancel) { zipIdleCancel(); zipIdleCancel = null; }
+  if (!zipLoading) zipLoading = fetchZipWasm();
+  return zipLoading;
+}
+function loadZipLater() {
+  if (zipLoading || zipOn()) return zipLoading || Promise.resolve(true);
+  let resolveIdle;
+  const p = new Promise((r) => { resolveIdle = r; });
+  const go = () => { zipIdleCancel = null; fetchZipWasm().then(resolveIdle); };
+  if (typeof requestIdleCallback === 'function') {
+    const id = requestIdleCallback(go, { timeout: 4000 });
+    zipIdleCancel = () => { cancelIdleCallback(id); zipLoading = null; };
+  } else {
+    const id = setTimeout(go, 1500);
+    zipIdleCancel = () => { clearTimeout(id); zipLoading = null; };
+  }
+  zipLoading = p;
+  return p;
+}
+
 const app = new App();
+// (the Rust zip/XML core: whether it runs, and how often, for the tests and the console)
+app.zip = { on: zipOn, stats: zipStats, load: loadZipNow };
 // (the Rust bibliography reader: whether it runs, and how often, for the tests and the console)
 app.bib = { on: bibOn, stats: bibStats, load: loadBibLater };
 // (the Rust diff: whether it runs, and how often, for the tests and the console)
