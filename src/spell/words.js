@@ -84,7 +84,13 @@ export const MAX_WORD = 64;
 // The words of a text to check: [{i, j, w}] (w as written, i and j in the text). Not words: a
 // single letter, one in capitals (NASA, PDE), one touching a digit (x2, 3D), and every word of
 // an address or a file name.
+let nativeWords = null;
+export function setNativeWords(fn) { nativeWords = fn || null; }
 export function wordsIn(text) {
+  if (nativeWords) { const r = nativeWords(text); if (r) return r; }
+  return wordsInJS(text);
+}
+export function wordsInJS(text) {
   const out = [];
   if (!text) return out;
   // the chunks between spaces that are addresses, by their ranges

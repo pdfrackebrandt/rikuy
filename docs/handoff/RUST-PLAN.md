@@ -91,7 +91,7 @@ JavaScript, and stays. What changes is the language and, from B-UI on, the view.
 | B5 | the bibliography | **done here** (`parseBib` in Rust, `rust/bib`; measured below) |
 | B6 | the TeX worker's byte work, a second module | **done here** (SHA-256, synchronous gunzip, Type 1 ciphers in `rust/bytes`; measured below) |
 | B7 | zip and XML | **done here** (hardened ZIP reader/writer + XML reader in `rust/zip`, Word `.docx` and project `.zip` without JSZip CDN; measured below) |
-| B8 | the small pure functions | kept only when they are not slower, crossing included |
+| B8 | the small pure functions | **done here** (`findProblems`/`missingFigures`, `parseTeXLog`, `wordsIn`, `scriptsIn` in `rust/pure`; sub-ms/per-short-call candidates kept in JS; measured below) |
 | B9 | the edits on strings | hosted only if the size does not fit the artifact, as in `CPP-PLAN.md` |
 | B10 | the Builder | decided after B3 with a profile: **B10a done here** (the runs' sources kept by splices, documentLang's script count); the Builder itself has no one hot path yet. The model is the file the UI batches edit |
 | B11 | line breaking | research, not a port. The largest gain left, and the largest risk |
@@ -571,3 +571,51 @@ project `.zip` import/export (`src/app.js`) now run in Rust (`rust/zip`, built b
   | `unzip` (1 MB docx, vs fflate, with CRC-32) | 1.42 ms | 1.70 ms | 0.83× |
   | `zip` (1 MB docx, vs fflate) | 10.27 ms | 3.10 ms | 3.32× |
   | `zip` (1 MB docx, vs JSZip) | 10.43 ms | 3.10 ms | 3.37× |
+
+## B8, as it landed (the small pure functions)
+
+Landed 2026-12-19. Every B8 candidate from `CPP-PLAN.md` was benchmarked in Node 24 with
+crossing included, and only the functions that are faster with crossing included were ported
+to Rust (`rust/pure`, built by `sh tex/build_tools.sh pure` to
+`tex/vendor/pure/rikuy-pure.wasm.b64`, checked by `vendor.yml`'s `pure` job).
+
+- **How it loads.** `build.mjs` decodes the module to `dist/core/rikuy-pure-<hash>.wasm` and
+  embeds its SHA-256 (`__RIKUY_PURE__`) in the page bundle. The page fetches it when idle
+  (`loadPureLater` in `src/app.js`), verifies its SHA-256, and wires `nativeScanProblems`,
+  `nativeParseTeXLog`, `nativeWordsIn`, and `nativeCountScripts` into `src/problems.js`,
+  `src/tex.js`, `src/spell/words.js`, and `src/scripts.js`. A WebAssembly trap disables the
+  module for the session (`pureStats.traps`) and falls back cleanly to JavaScript.
+- **The module.** 46,574 bytes (`d4b031580875da40624bfed01c72da745f0c115ea0c7581f2f63b61774b268ec`),
+  rustc 1.83.0, `#![no_std]`, zero external crates, bump allocator reclaimed on every `prep()`,
+  sharing the committed Unicode class table `rust/runs/src/unitables.rs`. Built twice from two
+  different directories: identical bytes.
+- **The oracle**, `test/pure.test.mjs` (in `npm test`): 1,045 JSON-for-JSON (key-order-preserving)
+  oracle checks across every sample `.tex` document in the repository, edge cases and hostile
+  inputs for all four functions, 850 seeded random fuzz cases (150 multi-file TeX documents for
+  `findProblems`/`missingFigures`, 200 TeX logs for `parseTeXLog`, 300 mixed-Unicode strings for
+  `wordsIn`, 200 mixed-script documents for `scriptsIn`), a planted wrong answer caught, and a
+  planted WebAssembly trap disabling the module and falling back to JavaScript. All existing
+  unit suites (`texlog`, `spell`, `scripts`, `scriptplan`, `graphs-review`) pass.
+- **Measured** with `node dev/bench_pure.mjs` (node 24.22.1, this box, medians, crossing included):
+
+  | ported function | JavaScript | Rust | speedup |
+  |---|---|---|---|
+  | `findProblems` (330 KB doc, 0 problems) | 4.07 ms | 3.39 ms | 1.20× |
+  | `findProblems` (330 KB doc, 20 problems) | 5.50 ms | 3.56 ms | 1.54× |
+  | `findProblems` (180 KB doc, 1,500 problems) | 135.37 ms | 3.51 ms | 38.52× |
+  | `parseTeXLog` (223 KB compile log) | 3.21 ms | 3.10 ms | 1.04× |
+  | `wordsIn` (330 KB single call) | 6.80 ms | 1.73 ms | 3.94× |
+  | `wordsIn` (190-char paragraph × 1,500 calls) | 8.38 ms | 2.46 ms | 3.41× |
+  | `scriptsIn` (72 KB mixed-script doc; ASCII stays 0.001 ms JS fast path) | 5.65 ms | 1.20 ms | 4.72× |
+
+- **Kept in JavaScript** (crossing cost exceeds JS runtime on realistic workloads):
+
+  | candidate | realistic workload | JS median | why kept in JS |
+  |---|---|---|---|
+  | `Layout.plan` (`src/layout.js`) | 3,000 items → 194 pages | 0.27 ms | Packing 3,000 item structs + reconstructing 194 page objects across Wasm exceeds 0.27 ms |
+  | `hashText` (`src/widget.js`) | 330 KB string | 0.43 ms | Tight JS FNV-1a `charCodeAt`/`Math.imul` loop matches UTF-16 copy-in cost |
+  | `textSig` (`src/ui/dom.js`) | 330 KB project | 0.67 ms | Same tight FNV-1a loop across files |
+  | `siunitx` (`src/siunitx.js`) | 200 `\qty` calls | 0.04 ms (0.2 µs/call) | Per-call string crossing is slower than JS |
+  | `fenceSource` / `unfence` (`src/fences.js`) | 100 real 75–100 char equations | 0.53 ms (5.3 µs/call) | Per-equation crossing + JS `isTall` callback is slower |
+  | `hfRuns` (`src/layout.js`) | 100 header/footer runs | 1.23 ms (12 µs/call) | Short header strings called per page style |
+  | `wordbidi.resolve` (`src/wordbidi.js`) | 100 × 500-char paragraphs | 0.41 ms (4.1 µs/call) | Per-paragraph array crossing is slower |
