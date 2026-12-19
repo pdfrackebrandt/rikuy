@@ -190,7 +190,13 @@ export function issueText(x, lineText) {
   return x.msg + (at ? ' (at ' + at.slice(0, 60) + ')' : '');
 }
 
+let nativeTeXLog = null;
+export function setNativeTeXLog(fn) { nativeTeXLog = fn || null; }
 export function parseTeXLog(log) {
+  if (nativeTeXLog) { const r = nativeTeXLog(log); if (r) return dedupe(r); }
+  return parseTeXLogJS(log);
+}
+export function parseTeXLogJS(log) {
   const out = [];
   if (!log) return out;
   const raw = log.split('\n');

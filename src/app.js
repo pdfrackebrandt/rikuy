@@ -18,12 +18,13 @@ import { loadRuns, nativeRuns, nativeScripts, runsOn, runsStats } from './runsna
 import { loadDiff, nativeDiff, diffOn, diffStats } from './diffnative.js';
 import { loadBib, nativeParseBib, bibOn, bibStats } from './bibnative.js';
 import { loadZip, nativeUnzipRaw, nativeZipRaw, zipOn, zipStats } from './zipnative.js';
+import { loadPure, nativeScanProblems, nativeParseTeXLog, nativeWordsIn, nativeCountScripts, pureOn, pureStats } from './purenative.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
 import { keepCodeSyntax, proseAt, codeRuns } from './codeguard.js';
 import { chainAt, needsOf, preambleFor, hlTakesColor } from './charfmt.js';
 import { mapPos } from './wrap.js';
-import { findProblems, missingFigures } from './problems.js';
+import { findProblems, missingFigures, setNativeProblems } from './problems.js';
 import { WidgetLayer } from './widget.js';
 import { APP, appInit, asset as appAsset, registerApp, takeLaunches, takeShared, warmTeX } from './pwa.js';
 
@@ -33,10 +34,10 @@ const PLACEHOLDER_PDF = 'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXM
 const PLACEHOLDER_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAAAAACRn/EaAAAACXBIWXMAAAAjAAAAIwHV9BZdAAAADklEQVR42mO4CQQMcAIATFkKLSVMoyAAAAAASUVORK5CYII=';
 const PLACEHOLDER_EPS = '%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 320 240\n0.85 setgray 0 0 320 240 rectfill\n0.6 setgray 2 setlinewidth 1 1 318 238 rectstroke\nshowpage\n';
 import { texToPlain, shortAuthors, entryYear, parseBib, setNativeBib } from './bib.js';
-import { mainLanguage, dictOf, languageSpans, langAt } from './spell/words.js';
+import { mainLanguage, dictOf, languageSpans, langAt, setNativeWords } from './spell/words.js';
 import { kvGet, kvPut, kvDel, kvSwap, decodeText, encodeText, snapAdd, snapPut, snapAll, snapFiles, snapDel, snapPrune, projectRename } from './store.js';
 import { changes, spacingOnly, hunks, setNativeDiff } from './diff.js';
-import { TeXEngine, parseTeXLog, issueText } from './tex.js';
+import { TeXEngine, parseTeXLog, issueText, setNativeTeXLog } from './tex.js';
 import { PdfView } from './pdfview.js';
 import { collab, installCollab, cleanProjectName } from './collab.js';
 import { word, installWord, isDocx } from './word.js';
@@ -72,7 +73,7 @@ import { readLists, allLists } from './lists.js';
 import { shareParam, texParam, commentOnly, cleanPath, mergeProjects, merge3, vvJoin, vvHas, wideSaid } from './share.js';
 import { version as VERSION } from '../package.json';
 import { savedToken, keepToken, dropReplaced, canonicalRemote, remoteHost, legacyChoice } from './gitauth.js';
-import { scriptNeeds, scriptLines, addScriptSetup, scriptName, scriptSetup, MORE, setNativeScripts } from './scripts.js';
+import { scriptNeeds, scriptLines, addScriptSetup, scriptName, scriptSetup, MORE, setNativeScripts, setNativeScriptsIn } from './scripts.js';
 // the character formats that carry a value (src/charfmt.js CHAR_KINDS): one is not another of its kind
 const VALUED = new Set(['color', 'highlight', 'shading', 'size', 'family', 'spacing', 'scale', 'position', 'border', 'enclose']);
 
@@ -747,6 +748,7 @@ class App {
     loadDiffLater();
     loadBibLater();
     loadZipLater();
+    loadPureLater();
     // files the system handed the installed app: opened with Rikuy, or shared to it
     if (__RIKUY_APP__ && APP.on) { await takeShared(this); takeLaunches(this); }
     // TeX fetched and started ahead of the first press of Preview, where the line allows it
@@ -10221,7 +10223,41 @@ function loadZipLater() {
   return p;
 }
 
+// Small pure functions in Rust (tex/vendor/pure/rikuy-pure.wasm.b64, rust/pure, RUST-PLAN B8):
+// fetched when idle, checked against __RIKUY_PURE__'s SHA-256, then wired into problems, texlog,
+// spell/words, and scripts. JavaScript runs until then and on any trap.
+let pureLoading = null;
+function loadPureLater() {
+  if (pureLoading || pureOn()) return pureLoading || Promise.resolve(true);
+  pureLoading = new Promise((resolve) => {
+    const go = async () => {
+      try {
+        if (!(window.crypto && crypto.subtle) || !coreCanRun()) { resolve(false); return; }
+        const S = __RIKUY_PURE__;
+        const r = await fetch(asset(S.file), { credentials: 'same-origin' });
+        if (!r.ok) { resolve(false); return; }
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (h !== S.sha256) { resolve(false); return; }
+        const ok = await loadPure(bytes);
+        if (ok) {
+          setNativeProblems(nativeScanProblems);
+          setNativeTeXLog(nativeParseTeXLog);
+          setNativeWords(nativeWordsIn);
+          setNativeScriptsIn(nativeCountScripts);
+        }
+        resolve(ok);
+      } catch (e) { resolve(false); }
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 4000 });
+    else setTimeout(go, 1500);
+  });
+  return pureLoading;
+}
+
 const app = new App();
+// (the Rust zip/XML core: whether it runs, and how often, for the tests and the console)
+app.pure = { on: pureOn, stats: pureStats, load: loadPureLater };
 // (the Rust zip/XML core: whether it runs, and how often, for the tests and the console)
 app.zip = { on: zipOn, stats: zipStats, load: loadZipNow };
 // (the Rust bibliography reader: whether it runs, and how often, for the tests and the console)

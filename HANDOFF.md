@@ -28,7 +28,10 @@ it landed"). B4, the diff that Review's marks, merge3 and Word's alignment run o
 ciphers), is a fifth (`rust/bytes`, `tex/vendor/bytes/rikuy-bytes.wasm.b64`, 16,039 bytes; oracle
 `test/bytes.test.mjs`; RUST-PLAN.md, "B6, as it landed"). B7, zip and XML for Word `.docx` files and project `.zip` archives (no JSZip CDN at runtime),
 is a sixth (`rust/zip`, `tex/vendor/zip/rikuy-zip.wasm.b64`, 27,390 bytes; oracle
-`test/zip.test.mjs`; RUST-PLAN.md, "B7, as it landed"). The
+`test/zip.test.mjs`; RUST-PLAN.md, "B7, as it landed"). B8, the small pure functions that beat JS
+with crossing included (`findProblems`/`missingFigures`, `parseTeXLog`, `wordsIn`, `scriptsIn`),
+is a seventh (`rust/pure`, `tex/vendor/pure/rikuy-pure.wasm.b64`, 46,574 bytes; oracle
+`test/pure.test.mjs`; RUST-PLAN.md, "B8, as it landed"). The
 choice of UI is a Rust core and a thin DOM layer, argued in the plan: not a Rust web framework.
 
 Merged since the last version of this file: 78 (ribbon tabs), 79 (UX outside the ribbon), 81

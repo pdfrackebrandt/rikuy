@@ -101,8 +101,15 @@ function count(text) {
 
 // How many letters of each script a text has: {chinese, arabic, letters}. A text with no
 // character of either script is not read: all three are 0 then.
+let nativeScriptsIn = null;
+export function setNativeScriptsIn(fn) { nativeScriptsIn = fn || null; }
+export function scriptsInJS(text) {
+  if (!EITHER.test(text)) return { chinese: 0, arabic: 0, letters: 0 };
+  return count(text);
+}
 export function scriptsIn(text) {
   if (!EITHER.test(text)) return { chinese: 0, arabic: 0, letters: 0 };
+  if (nativeScriptsIn) { const r = nativeScriptsIn(text); if (r) return r; }
   return count(text);
 }
 
