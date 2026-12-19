@@ -214,3 +214,24 @@ jobs:
           sums "$RUNNER_TEMP/vendor/bytes" > "$RUNNER_TEMP/rebuilt.sha256"
           cat "$RUNNER_TEMP/rebuilt.sha256"
           diff -u "$RUNNER_TEMP/committed.sha256" "$RUNNER_TEMP/rebuilt.sha256"
+  zip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Rust 1.83.0
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.83.0 --profile minimal --target wasm32-unknown-unknown
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustc" --version
+      - name: Build the zip and XML module
+        run: RIKUY_VENDOR="$RUNNER_TEMP/vendor" sh tex/build_tools.sh zip
+      - name: Compare with tex/vendor/zip
+        run: |
+          sums() { (cd "$1" && find . ! -type d -print0 | LC_ALL=C sort -z | xargs -0 sha256sum); }
+          sums tex/vendor/zip > "$RUNNER_TEMP/committed.sha256"
+          sums "$RUNNER_TEMP/vendor/zip" > "$RUNNER_TEMP/rebuilt.sha256"
+          cat "$RUNNER_TEMP/rebuilt.sha256"
+          diff -u "$RUNNER_TEMP/committed.sha256" "$RUNNER_TEMP/rebuilt.sha256"

@@ -24,9 +24,51 @@ export const OBJ = '\uFFFC';
 const dec = new TextDecoder('utf-8', { fatal: false });
 const enc = new TextEncoder();
 
+// RUST-PLAN B7: zip and XML in Rust (src/zipnative.js), handed in by the Word worker or tests
+// once the module is loaded and its hash checked (setNativeZip). A null answer (no module, OOM,
+// or a trap) falls back cleanly to the JavaScript (unzipJS, zipJS, parseXmlJS).
+let NATIVE_ZIP = null;
+export function setNativeZip(api) { NATIVE_ZIP = api && typeof api === 'object' ? api : null; }
+
 // ---- zip ---------------------------------------------------------------------------------
 
 export function unzip(bytes, lim = LIMITS) {
+  if (!(bytes instanceof Uint8Array)) bytes = new Uint8Array(bytes);
+  if (bytes.length > lim.file) throw new Error('The file is larger than ' + Math.round(lim.file / 1e6) + ' MB.');
+  if (bytes.length < 22 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error(notDocx(bytes));
+  if (NATIVE_ZIP && NATIVE_ZIP.unzipRaw) {
+    let entries;
+    try {
+      entries = NATIVE_ZIP.unzipRaw(bytes, { maxEntries: lim.entries, maxTotal: lim.total });
+    } catch (e) {
+      if (e && e.name === 'ZipError') {
+        if (e.code === 'BAD_ZIP64') throw new Error('The file is damaged or not a Word file (a ZIP64 size with no ZIP64 field).');
+        if (e.code === 'TOO_MANY_ENTRIES') throw new Error('The file holds too many parts.');
+        if (e.code === 'TOO_LARGE_TOTAL') throw new Error('The file would unpack to more than ' + Math.round(lim.total / 1e6) + ' MB.');
+        throw new Error('The file is damaged or not a Word file (' + e.message + ').');
+      }
+      throw e;
+    }
+    if (entries !== null) {
+      const m = new Map();
+      for (const e of entries) {
+        if (e.dir || e.name.endsWith('/')) continue;
+        const name = e.name.replace(/\\/g, '/');
+        if (name.split('/').some((part) => part === '..') || name.startsWith('/')) continue;
+        m.set(name, e.data);
+      }
+      if (!m.has('[Content_Types].xml') || !m.has('word/document.xml')) throw new Error(notDocx(bytes, m));
+      for (const [n, b] of m) {
+        if (!/\.(xml|rels)$/i.test(n)) continue;
+        if (/<!(DOCTYPE|ENTITY)/i.test(text(b))) throw new Error('The file declares a DTD (in ' + n + '), which a Word file never needs; it is refused.');
+      }
+      return m;
+    }
+  }
+  return unzipJS(bytes, lim);
+}
+
+export function unzipJS(bytes, lim = LIMITS) {
   if (!(bytes instanceof Uint8Array)) bytes = new Uint8Array(bytes);
   if (bytes.length > lim.file) throw new Error('The file is larger than ' + Math.round(lim.file / 1e6) + ' MB.');
   if (bytes.length < 22 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error(notDocx(bytes));
@@ -121,6 +163,20 @@ function notDocx(bytes, parts) {
 
 // the parts as a zip again: fixed dates, so the same parts make the same bytes
 export function zip(parts) {
+  if (NATIVE_ZIP && NATIVE_ZIP.zipRaw) {
+    const mtime = new Date(Date.UTC(2000, 0, 1));
+    const names = [...parts.keys()].sort((a, b) => (a === '[Content_Types].xml' ? -1 : b === '[Content_Types].xml' ? 1 : 0));
+    const entries = names.map((n) => {
+      const v = parts.get(n);
+      return { name: n, data: typeof v === 'string' ? enc.encode(v) : v, level: /\.(png|jpe?g|gif|zip)$/i.test(n) ? 0 : 6 };
+    });
+    const out = NATIVE_ZIP.zipRaw(entries, { mtime });
+    if (out) return out;
+  }
+  return zipJS(parts);
+}
+
+export function zipJS(parts) {
   const o = {};
   const mtime = new Date(Date.UTC(2000, 0, 1));
   // [Content_Types].xml first, as Word writes it; some readers look there first
@@ -160,6 +216,14 @@ export const escAttr = (s) => escText(s).replace(/"/g, '&quot;');
 // for where the tree is written back (premark), so a part cut short is never mended into a
 // shorter document that reads as whole.
 export function parseXml(src, lim = LIMITS, strict = false) {
+  if (NATIVE_ZIP && NATIVE_ZIP.parseXml && typeof src === 'string') {
+    const r = NATIVE_ZIP.parseXml(src, lim, strict);
+    if (r) return r;
+  }
+  return parseXmlJS(src, lim, strict);
+}
+
+export function parseXmlJS(src, lim = LIMITS, strict = false) {
   if (src.length > lim.xml) throw new Error('A part of the file is too large.');
   const root = { n: '#doc', a: {}, c: [] };
   const stack = [root];

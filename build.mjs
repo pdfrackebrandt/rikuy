@@ -100,6 +100,12 @@ const bytesWasm = Buffer.from(fs.readFileSync(R('tex/vendor/bytes/rikuy-bytes.wa
 if (bytesWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/bytes/rikuy-bytes.wasm.b64 is no WebAssembly module');
 const bytesSha = crypto.createHash('sha256').update(bytesWasm).digest('hex');
 const BYTES = { file: 'core/rikuy-bytes-' + bytesSha.slice(0, 16) + '.wasm', sha256: bytesSha };
+// Zip and XML in Rust (tex/vendor/zip/rikuy-zip.wasm.b64, rust/zip, RUST-PLAN B7):
+// beside the page and Word worker under its hash (__RIKUY_ZIP__)
+const zipWasm = Buffer.from(fs.readFileSync(R('tex/vendor/zip/rikuy-zip.wasm.b64'), 'utf8'), 'base64');
+if (zipWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/zip/rikuy-zip.wasm.b64 is no WebAssembly module');
+const zipSha = crypto.createHash('sha256').update(zipWasm).digest('hex');
+const ZIP = { file: 'core/rikuy-zip-' + zipSha.slice(0, 16) + '.wasm', sha256: zipSha };
 // Picture Format's picture tools (tex/vendor/pic/rikuy-pic.wasm, built by tex/build_tools.sh pic):
 // beside the core as core/rikuy-pic-<hash>.wasm, fetched the first time Corrections, Color,
 // Transparency or Compress Pictures runs (src/picfx.js), checked against this hash
@@ -170,7 +176,7 @@ const WIDGET_URL = WIDGET_FILE.replace(/\.html$/, '');
 // kilobytes for all of them; the artifact host's page takes pictures no other way)
 const THUMBS = {};
 if (fs.existsSync(R('build/templates'))) for (const f of fs.readdirSync(R('build/templates')).filter((n) => /^[a-z0-9]+\.png$/.test(n)).sort()) THUMBS[f.slice(0, -4)] = 'data:image/png;base64,' + fs.readFileSync(R('build/templates/' + f)).toString('base64');
-const out = await build({ entryPoints: [R('src/app.js')], bundle: true, format: 'iife', minify: process.argv.includes('--dev') ? false : true, write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', define: { __RIKUY_MIRROR__: JSON.stringify(process.env.RIKUY_MIRROR || ''), __RIKUY_SHARE__: JSON.stringify(process.env.RIKUY_SHARE || ''), __RIKUY_APP__: JSON.stringify(APP), __RIKUY_WORD__: JSON.stringify(WORD), __RIKUY_WORD_HOST__: JSON.stringify(process.env.RIKUY_WORD_HOST || ''), __RIKUY_CORE__: JSON.stringify(CORE), __RIKUY_SCAN__: JSON.stringify(SCAN), __RIKUY_RUNS__: JSON.stringify(RUNS), __RIKUY_DIFF__: JSON.stringify(DIFF), __RIKUY_BIB__: JSON.stringify(BIB), __RIKUY_BYTES__: JSON.stringify(BYTES), __RIKUY_PIC__: JSON.stringify(PIC), __RIKUY_SPELL__: JSON.stringify(SPELL), __RIKUY_TEXNAMES__: JSON.stringify(TEXNAMES), __RIKUY_WIDGET_SHELL__: JSON.stringify(WIDGET_URL), __RIKUY_THUMBS__: JSON.stringify(THUMBS), __RIKUY_DEV__: JSON.stringify(process.argv.includes("--dev")) } });
+const out = await build({ entryPoints: [R('src/app.js')], bundle: true, format: 'iife', minify: process.argv.includes('--dev') ? false : true, write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', define: { __RIKUY_MIRROR__: JSON.stringify(process.env.RIKUY_MIRROR || ''), __RIKUY_SHARE__: JSON.stringify(process.env.RIKUY_SHARE || ''), __RIKUY_APP__: JSON.stringify(APP), __RIKUY_WORD__: JSON.stringify(WORD), __RIKUY_WORD_HOST__: JSON.stringify(process.env.RIKUY_WORD_HOST || ''), __RIKUY_CORE__: JSON.stringify(CORE), __RIKUY_SCAN__: JSON.stringify(SCAN), __RIKUY_RUNS__: JSON.stringify(RUNS), __RIKUY_DIFF__: JSON.stringify(DIFF), __RIKUY_BIB__: JSON.stringify(BIB), __RIKUY_BYTES__: JSON.stringify(BYTES), __RIKUY_ZIP__: JSON.stringify(ZIP), __RIKUY_PIC__: JSON.stringify(PIC), __RIKUY_SPELL__: JSON.stringify(SPELL), __RIKUY_TEXNAMES__: JSON.stringify(TEXNAMES), __RIKUY_WIDGET_SHELL__: JSON.stringify(WIDGET_URL), __RIKUY_THUMBS__: JSON.stringify(THUMBS), __RIKUY_DEV__: JSON.stringify(process.argv.includes("--dev")) } });
 let js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 
 // 2b. git, loaded by the page the first time the Git panel opens; the packages it bundles keep
@@ -323,6 +329,7 @@ fs.writeFileSync(O(RUNS.file), runsWasm);
 fs.writeFileSync(O(DIFF.file), diffWasm);
 fs.writeFileSync(O(BIB.file), bibWasm);
 fs.writeFileSync(O(BYTES.file), bytesWasm);
+fs.writeFileSync(O(ZIP.file), zipWasm);
 fs.writeFileSync(O(PIC.file), picWasm);
 fs.writeFileSync(O(PIC.worker), picWorker);
 fs.rmSync(O('spell'), { recursive: true, force: true });
@@ -388,7 +395,7 @@ let wordInfo = null;
 if (WORD) {
   const W = (p) => path.join(O('word'), p);
   fs.mkdirSync(O('word'), { recursive: true });
-  const wbuild = await build({ entryPoints: [R('src/wordworker.js')], bundle: true, format: 'iife', minify: !process.argv.includes('--dev'), write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', banner: { js: '/* Rikuy\'s Word worker, with fflate and @bjorn3/browser_wasi_shim; pandoc runs in it. Licenses: LICENSES.txt beside the page. */' } });
+  const wbuild = await build({ entryPoints: [R('src/wordworker.js')], bundle: true, format: 'iife', minify: !process.argv.includes('--dev'), write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', define: { __RIKUY_ZIP__: JSON.stringify(ZIP) }, banner: { js: '/* Rikuy\'s Word worker, with fflate and @bjorn3/browser_wasi_shim; pandoc runs in it. Licenses: LICENSES.txt beside the page. */' } });
   fs.writeFileSync(W('word.js'), escapeCtl(wbuild.outputFiles[0].text));
   const wasm = fs.readFileSync(R('node_modules/pandoc-wasm/src/pandoc.wasm'));
   const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');

@@ -26,7 +26,9 @@ it landed"). B4, the diff that Review's marks, merge3 and Word's alignment run o
 (`rust/bib`, `tex/vendor/bib/rikuy-bib.wasm.b64`, 8,330 bytes; oracle `test/bib.test.mjs`; RUST-PLAN.md,
 "B5, as it landed"). B6, the TeX worker's byte work (SHA-256, synchronous gunzip, Type 1
 ciphers), is a fifth (`rust/bytes`, `tex/vendor/bytes/rikuy-bytes.wasm.b64`, 16,039 bytes; oracle
-`test/bytes.test.mjs`; RUST-PLAN.md, "B6, as it landed"). The
+`test/bytes.test.mjs`; RUST-PLAN.md, "B6, as it landed"). B7, zip and XML for Word `.docx` files and project `.zip` archives (no JSZip CDN at runtime),
+is a sixth (`rust/zip`, `tex/vendor/zip/rikuy-zip.wasm.b64`, 27,390 bytes; oracle
+`test/zip.test.mjs`; RUST-PLAN.md, "B7, as it landed"). The
 choice of UI is a Rust core and a thin DOM layer, argued in the plan: not a Rust web framework.
 
 Merged since the last version of this file: 78 (ribbon tabs), 79 (UX outside the ribbon), 81
@@ -148,27 +150,3 @@ Fixed in the review-lows change: R2 L5 (link colours in an `\input` preamble are
 ends in a control symbol keeps a space before the next word), R5 L1 (a break at the first word
 of `{\bfseries ...}` stays inside the group), R5 L5 (a deletion across a collapsed heading keeps
 the hidden text), R5 L6 (ruler markers are 44 px on a touch screen, and the ruler shows on a
-wide touch screen; the arrows already moved them).
-
-R1 L4 and R2 L4 are fixed, and checked on the deploy of `e3f045c1`. A landscape page's footnotes
-are measured at the turned page's text width, and the page shard compares each page's first words
-with TeX (162). A highlight in a `.docx` title, author or abstract keeps its colour, and two
-adjacent colours stay two spans (161; ECMA-376 17.18.40, `w:highlight`). A table row whose
-insertion starts just after the row's leading newline is an inserted row (160). A paragraph
-dragged into `\texttt` closes the command before the blank line (163). None of those lows is
-still open.
-
-## Background an agent needs
-
-- `docs/handoff/ROUND3.md`: round 3 by batch (R0 and R1 merged; R2 to R5 above; R6 the arXiv
-  corpus) and what stays undone by design.
-- `docs/handoff/GAP.md`: every Word and WordCraft feature, Rikuy's status per row, the rules
-  each BUILD row obeys (section 0, the round trip rule). The master list behind rounds 1 to 3.
-- `docs/handoff/BATCH-BRIEF.md`: the brief each batch author got; `B0-REPORT.md` and
-  `FOLD-SPEC.md`: the ribbon frame every batch builds on.
-- `docs/reviews/`: the round 3 reviews. `docs/REVIEW_PROCESS.md`: how a change is reviewed.
-- Pedro's standing wishes for Rikuy: everything works on phones (390 and 360 px, touch);
-  Rust compiled to WebAssembly for Rikuy's own code, the UI included (`docs/handoff/RUST-PLAN.md`;
-  the TeX engine and the other vendored C programs stay); "strictly better" than
-  Word, with clean standard LaTeX underneath; interactive graphs move only on Rikuy's page, the
-  PDF and Word get the static picture.

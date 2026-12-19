@@ -90,7 +90,7 @@ JavaScript, and stays. What changes is the language and, from B-UI on, the view.
 | B4 | diff and three way merge | **done here** (diffSeq's Myers, which merge3, Review's changes and Word's alignment run on; measured below) |
 | B5 | the bibliography | **done here** (`parseBib` in Rust, `rust/bib`; measured below) |
 | B6 | the TeX worker's byte work, a second module | **done here** (SHA-256, synchronous gunzip, Type 1 ciphers in `rust/bytes`; measured below) |
-| B7 | zip and XML | Word files, project zips. No JSZip from a CDN |
+| B7 | zip and XML | **done here** (hardened ZIP reader/writer + XML reader in `rust/zip`, Word `.docx` and project `.zip` without JSZip CDN; measured below) |
 | B8 | the small pure functions | kept only when they are not slower, crossing included |
 | B9 | the edits on strings | hosted only if the size does not fit the artifact, as in `CPP-PLAN.md` |
 | B10 | the Builder | decided after B3 with a profile: **B10a done here** (the runs' sources kept by splices, documentLang's script count); the Builder itself has no one hot path yet. The model is the file the UI batches edit |
@@ -529,3 +529,45 @@ The TeX engine, biber, dvips, Asymptote, gnuplot, Ghostscript, xindy, Hunspell, 
 and Python: already native, or not Rikuy's. The binder, the service worker, IndexedDB, and the
 worker glue. KaTeX, MathLive, pdf.js, CodeMirror and isomorphic-git. `CPP-PLAN.md` section 7
 lists them; the reasons hold, with the UI now scheduled as B-UI instead of "stays".
+
+## B7, as it landed (zip and XML: Word files and project zips)
+
+Landed 2026-12-19. Word `.docx` zip/XML handling (`src/docx.js` `unzip`, `zip`, `parseXml`) and
+project `.zip` import/export (`src/app.js`) now run in Rust (`rust/zip`, built by
+`sh tex/build_tools.sh zip` to `tex/vendor/zip/rikuy-zip.wasm.b64`, checked by `vendor.yml`'s
+`zip` job).
+
+- **How it loads.** `build.mjs` decodes the module to `dist/core/rikuy-zip-<hash>.wasm` and
+  embeds its SHA-256 (`__RIKUY_ZIP__`) in both the page bundle and the Word worker
+  (`src/wordworker.js`). The page fetches it when idle (`loadZipLater`) or immediately on first
+  project `.zip` import/export (`loadZipNow`), verifies its SHA-256, and runs `nativeUnzipRaw` /
+  `nativeZipRaw` without fetching JSZip from a CDN. The Word worker loads and verifies the same
+  module and wires it into `src/docx.js` via `setNativeZip`. A WebAssembly trap disables the
+  module for the session (`zipStats.traps`) and falls back cleanly to JavaScript (`unzipJS`,
+  `zipJS`, `parseXmlJS` in `src/docx.js`; JSZip fallback in `src/app.js`). Hostile or malformed
+  inputs return negative error codes and throw cleanly without disabling the module.
+- **The module.** 27,390 bytes (`664545759f10baf5280cd949ec003edd7d9e2c3606a17d3aa57b90996534aa06`),
+  rustc 1.83.0, `#![no_std]`, zero external crates, three growable linear-memory regions
+  (`IN`, `OUT`, `AUX`), slicing-by-4 IEEE CRC-32, 9-bit primary + secondary RFC 1951 DEFLATE
+  inflater, 32 KiB LZ77 hash-chain + fixed Huffman RFC 1951 DEFLATE compressor with stored
+  fallback, central directory pre-inflation size/count/ZIP64 (GHSA-px8p-9vwx-vf98) validation,
+  optional partial recovery for damaged project zips, and UTF-16 XML reader with DTD refusal and
+  depth cap. Built twice from two different directories: identical bytes.
+- **The oracle**, `test/zip.test.mjs` (in `npm test`): CRC-32 against Node `zlib.crc32`; ZIP
+  read/write interop against `fflate` and `JSZip` across empty, stored, deflated, UTF-8, and
+  directories; 80 seeded random multi-file round-trips; hostile/malformed zips (bad CRC,
+  truncated, unsupported method, encrypted, GHSA-px8p-9vwx-vf98 ZIP64 bomb, declared size bomb,
+  entry cap, path traversal, DTD) with 0 traps; XML parser parity against `parseXmlJS` across edge
+  cases, hostile XML (DTD, 401 depth, size cap, strict malformed), and 300 seeded random documents;
+  planted wrong answer and planted Wasm trap fallback. Full `test/word.test.mjs` (87 groups with
+  real pandoc, 2,946 Rust zip/XML calls, 0 traps) and full Chromium `test/files.py` pass.
+- **Measured** with `node dev/bench_zip.mjs` (node 24.22.1, this box, medians):
+
+  | case | JavaScript | Rust | speedup |
+  |---|---|---|---|
+  | `parseXml` (1 MB `document.xml`) | 23.15 ms | 12.58 ms | 1.84× |
+  | `parseXml` (5 MB `document.xml`) | 104.74 ms | 63.60 ms | 1.65× |
+  | `unzip` (1 MB docx, vs JSZip) | 2.21 ms | 1.68 ms | 1.31× |
+  | `unzip` (1 MB docx, vs fflate, with CRC-32) | 1.42 ms | 1.70 ms | 0.83× |
+  | `zip` (1 MB docx, vs fflate) | 10.27 ms | 3.10 ms | 3.32× |
+  | `zip` (1 MB docx, vs JSZip) | 10.43 ms | 3.10 ms | 3.37× |
