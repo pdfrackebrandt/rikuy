@@ -35,7 +35,9 @@ is a seventh (`rust/pure`, `tex/vendor/pure/rikuy-pure.wasm.b64`, 46,574 bytes; 
 readers (`packages`, `parseKV`, `docClass`, `lastCall`, `defines`, `geometryPlaces`,
 `titleLines`, `readFormat`, `thmMakersIn`, `listSetup`, `cmdCalls`), is an eighth
 (`rust/edits`, `tex/vendor/edits/rikuy-edits.wasm.b64`, 42,309 bytes; oracle
-`test/edits_rust.test.mjs`; RUST-PLAN.md, "B9 (Phase 1), as it landed"). On 2026-12-20, the 3,000-paragraph typing pass (`fast-3k-layout-incremental`) cut Rikuy-side `beforeinput` JS at 3,000 paragraphs from 20.50 ms to 10.00 ms (paragraph, 2.05×) and 21.30 ms to 8.85 ms (heading, 2.41×) via `Layout.trySwap()`, `MovedUnit`, exact edit-hint propagation, `CaretIndex.local` scoping, and `emptyGhost`/`runInOverFloats`/`renderer.sync` fixes (all 861 pages kept drawn per review H2; full paired Chromium A/B medians in `docs/handoff/POWER-USER.md`). The
+`test/edits_rust.test.mjs`; RUST-PLAN.md, "B9 (Phase 1), as it landed"). On 2026-12-20, the 3,000-paragraph typing pass (`fast-3k-layout-incremental`) cut Rikuy-side `beforeinput` JS at 3,000 paragraphs from 20.50 ms to 10.00 ms (paragraph, 2.05×) and 21.30 ms to 8.85 ms (heading, 2.41×) via `Layout.trySwap()`, `MovedUnit`, exact edit-hint propagation, `CaretIndex.local` scoping, and `emptyGhost`/`runInOverFloats`/`renderer.sync` fixes (all 861 pages kept drawn per review H2; full paired Chromium A/B medians in `docs/handoff/POWER-USER.md`). B-UI Phase 1, the ribbon state &
+paint-list engine, is an eighth (`rust/ui`, `tex/vendor/ui/rikuy-ui.wasm.b64`, 27,004 bytes;
+oracle `test/ui_rust.test.mjs`; RUST-PLAN.md, "B-UI Phase 1, as it landed"). The
 choice of UI is a Rust core and a thin DOM layer, argued in the plan: not a Rust web framework.
 
 Merged since the last version of this file: 78 (ribbon tabs), 79 (UX outside the ribbon), 81

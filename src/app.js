@@ -22,6 +22,7 @@ import { loadPure, nativeScanProblems, nativeParseTeXLog, nativeWordsIn, nativeC
 import { loadParse, nativeParseRust, parseOn, parseStats } from './parsenative.js';
 import { loadLine, breakParagraphs, breakParagraphsJS, nativeBreakParagraphs, measureFontCanvas, lineOn, lineStats } from './linenative.js';
 import { loadEdits, nativePackages, nativeParseKV, nativeDocClass, nativeLastCall, nativeDefines, nativeGeometryPlaces, nativeTitleLines, nativeReadFormat, nativeThmMakersIn, nativeListSetup, nativeCmdCalls, editsOn, editsStats } from './editsnative.js';
+import { loadUi, uiOn, uiStats, setUiForceJs } from './uinative.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
 import { keepCodeSyntax, proseAt, codeRuns } from './codeguard.js';
@@ -755,7 +756,7 @@ class App {
     loadDiffLater();
     loadBibLater();
     loadZipLater();
-    loadPureLater();
+    loadPureLater(); loadUiLater();
     loadParseLater();
     loadLineLater();
     loadEditsLater();
@@ -10401,6 +10402,36 @@ function loadParseLater() {
   return parseLoading;
 }
 app.parse = { on: parseOn, stats: parseStats, load: loadParseLater, same: (t) => { const u = scanUserSigs(t, {}), c = nativeParseRust(t, u, true); return !!c && JSON.stringify(c) === JSON.stringify(parseJS(t, u)); } };
+// Ribbon state & paint-list engine in Rust (tex/vendor/ui/rikuy-ui.wasm.b64, rust/ui, RUST-PLAN B-UI Phase 1):
+// fetched when idle, checked against __RIKUY_UI__'s SHA-256; src/ribbon/paint.js uses it once loaded
+// and falls back to JS before load, on trap, or when app.ui.forceJs(true) is set for dual-mode tests.
+let uiLoading = null;
+function loadUiLater() {
+  if (uiLoading) return uiLoading;
+  uiLoading = new Promise((resolve) => {
+    const go = async () => {
+      try {
+        // (a host that compiles no WebAssembly, which also forbids requests: nothing is asked for)
+        if (!(window.crypto && crypto.subtle) || !coreCanRun()) { resolve(false); return; }
+        const S = __RIKUY_UI__;
+        if (!S || !S.file) { resolve(false); return; }
+        const r = await fetch(asset(S.file), { credentials: 'same-origin' });
+        if (!r.ok) { resolve(false); return; }
+        const buf = await r.arrayBuffer();
+        const dig = await crypto.subtle.digest('SHA-256', buf);
+        const hex = Array.from(new Uint8Array(dig), (b) => b.toString(16).padStart(2, '0')).join('');
+        if (hex !== S.sha256) { resolve(false); return; }
+        const ok = await loadUi(buf);
+        if (ok && app.rbBuilt) { app.ribbonSync(); }
+        resolve(ok);
+      } catch (e) { resolve(false); }
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => go(), { timeout: 2000 });
+    else setTimeout(go, 400);
+  });
+  return uiLoading;
+}
+app.ui = { on: uiOn, stats: uiStats, load: loadUiLater, forceJs: setUiForceJs };
 // (the Rust zip/XML core: whether it runs, and how often, for the tests and the console)
 app.zip = { on: zipOn, stats: zipStats, load: loadZipNow };
 // (the Rust bibliography reader: whether it runs, and how often, for the tests and the console)

@@ -14,6 +14,7 @@ import { openMenu } from './kit.js';
 import { WHY, SLOT_EL } from '../cmd/styles.js';
 import { isEnvStyle, isHeading } from '../styles.js';
 import { command, enabled } from '../commands.js';
+import { planGallery } from '../ribbon/paint.js';
 
 // a control the toolbar's arrows skip: disabled, or a tile that cannot apply here
 const isOff = (x) => x.disabled || x.getAttribute('aria-disabled') === 'true';
@@ -69,6 +70,61 @@ export const methods = {
 
   // what the gallery and the list show for where the caret is now: the style, the styles it may
   // take, the LaTeX paragraph the caret is in marked so
+  galleryInput(st, sel) {
+    const K = this.styleCatalog(), M = this.model;
+    const val = { p: 'p', title: 'title', latex: 'latex', quote: 'quote' };
+    K.levels.forEach((c, k) => { val['h' + (k + 1)] = c; });
+    const hidden = hiddenSlots();
+    let hasValMask = 0, hiddenMask = 0, inToMask = 0, currentSlot = -1;
+    for (let s = 0; s < SLOTS.length; s++) {
+      const sl = SLOTS[s], v = val[sl] || '';
+      if (v) {
+        hasValMask |= (1 << s);
+        if (v === st.v) currentSlot = s;
+        if (st.to && st.to.has(v)) inToMask |= (1 << s);
+      }
+      if (hidden.has(sl)) hiddenMask |= (1 << s);
+    }
+    let usedLevelsMask = 0;
+    if (M && M.headings) for (const h of M.headings) if (h.level >= -1 && h.level <= 5) usedLevelsMask |= (1 << (h.level + 1));
+    const levelCodes = [-99, -99, -99, -99, -99, -99];
+    for (let k = 0; k < Math.min(6, K.levels.length); k++) {
+      const lv = LEVEL[K.levels[k]];
+      if (lv !== undefined) levelCodes[k] = lv;
+    }
+    const W = this.rbW;
+    const widths = W ? SLOTS.map((s) => W[s] || 0) : null;
+    const options = [];
+    if (sel) {
+      for (const o of sel.options) {
+        const v = o.value;
+        const kind = v.startsWith('__') ? 3 : v === 'title' ? 1 : v === '' ? 2 : 0;
+        options.push({ kind, isCurrent: v === st.v, inTo: !!(st.to && st.to.has(v)) });
+      }
+    }
+    return {
+      val,
+      input: {
+        on: !!st.on,
+        code: !!(this.codeArmed && this.codeArmed()),
+        rbFollow: !!this.rbFollow,
+        hasWidths: !!W,
+        nTiles: this.rbTiles || 6,
+        rbStart: this.rbStart || 0,
+        prevListN: this.rbListN == null ? -1 : this.rbListN,
+        toSize: st.to ? st.to.size : 0,
+        currentSlot,
+        hasValMask,
+        hiddenMask,
+        inToMask,
+        usedLevelsMask,
+        levelCodes,
+        widths,
+        options,
+      },
+    };
+  },
+
   styleSync(at) {
     // (the focus in the Styles pane: the caret it came from is still the one its styles are for)
     if (!at && this.rbStyle && this.rbStyle.on && document.activeElement && document.activeElement.closest && document.activeElement.closest('#stylespane')) return;
@@ -80,17 +136,18 @@ export const methods = {
     if (key !== this.rbKey) { this.rbKey = key; this.rbFollow = true; }
     const sel = $('#rb-style');
     this.fillStyleList(sel);
-    for (const o of sel.options) {
-      if (o.value.startsWith('__')) continue;
-      // (Title on a paragraph where the document has none, R2)
-      // (each written where it changes: src/ui/dom.js setProp)
-      if (o.value === 'title') { const x = st.v !== 'title' && !st.to.has('title'); setProp(o, 'hidden', x); setProp(o, 'disabled', x); }
-      else if (o.value === '') { const x = st.v !== ''; setProp(o, 'hidden', x); setProp(o, 'disabled', x); }
-      else setProp(o, 'disabled', o.value !== st.v && !st.to.has(o.value));
+    const { val, input } = this.galleryInput(this.rbStyle, sel);
+    const plan = planGallery(input);
+    for (let i = 0; i < sel.options.length; i++) {
+      const p = plan.options[i];
+      if (p.skip) continue;
+      const o = sel.options[i];
+      if (p.writeHidden) setProp(o, 'hidden', p.hidden);
+      setProp(o, 'disabled', p.disabled);
     }
     setProp(sel, 'value', st.v);
-    setProp(sel, 'disabled', (!at && !code) || !st.to.size);
-    this.paintGallery();
+    setProp(sel, 'disabled', plan.selectDisabled);
+    this.paintGallery(val, plan);
     if (this.paneSync) this.paneSync(at, st);
     // the LaTeX paragraph the caret is in shows so
     const box = at && at.ctx === 'tex' && at.it ? at.it : this.ghost && this.ghost.tex ? this.ghost.el.closest('.it.tex') : null;
@@ -122,42 +179,38 @@ export const methods = {
   // current style's tile pressed, those that cannot apply here marked so, with the reason in
   // their tooltip. The row keeps one width while it pages, the width of its widest page: a
   // toolbar that moved under the mouse sent a second click to another button.
-  paintGallery() {
+  paintGallery(preVal, prePlan) {
     const gal = $('#rb-gallery');
     if (!gal) return;
-    const st = this.rbStyle || { v: 'p', to: new Set(), on: false }, n = this.rbTiles || 6;
-    const { val, show } = this.gallerySlots(st.v);
-    const list = tileOrder(n, show), starts = pageStarts(list.length, n);
-    let start = Math.min(this.rbStart || 0, starts[starts.length - 1]);
-    if (!starts.includes(start)) start = starts.filter((x) => x <= start).pop();
-    const at = list.findIndex((s) => val[s] === st.v);
-    if (this.rbFollow && at >= 0 && (at < start || at >= start + n)) start = starts.filter((x) => x <= at).pop();
+    const st = this.rbStyle || { v: 'p', to: new Set(), on: false };
+    let val = preVal, plan = prePlan;
+    if (!plan) {
+      const built = this.galleryInput(st, null);
+      val = built.val;
+      plan = planGallery(built.input);
+    }
     this.rbFollow = false;
-    this.rbStart = start;
-    const view = list.slice(start, start + n), row = gal.querySelector('.rb-tiles');
+    this.rbStart = plan.newStart;
+    const row = gal.querySelector('.rb-tiles');
     // the tiles stand in the order they are seen in, which the arrow keys follow
-    const order = [...list, ...SLOTS.filter((s) => !list.includes(s))];
+    const order = plan.order.map((idx) => SLOTS[idx]);
     if ([...row.children].map((b) => b.dataset.slot).join() !== order.join()) for (const s of order) row.append($('#' + SLOT_EL[s]));
     for (const b of row.children) {
-      const s = b.dataset.slot, v = val[s] || '', can = !!v && st.on && (st.to.has(v) || (v === st.v && st.to.size > 0));
+      const s = b.dataset.slot, si = SLOTS.indexOf(s), v = val[s] || '', tp = plan.tiles[si];
       setAttr(b, 'data-style', v);
-      setProp(b, 'hidden', !view.includes(s));
-      setAttr(b, 'aria-pressed', v && v === st.v ? 'true' : 'false');
-      setAttr(b, 'aria-disabled', can ? null : 'true');
-      setProp(b, 'title', b.dataset.tip + (can || v === st.v ? '' : '\n' + this.whyNot(st, v)));
+      setProp(b, 'hidden', tp.hidden);
+      setAttr(b, 'aria-pressed', tp.ariaPressed ? 'true' : 'false');
+      setAttr(b, 'aria-disabled', tp.ariaDisabled ? 'true' : null);
+      setProp(b, 'title', b.dataset.tip + (tp.showWhy ? '\n' + this.whyNot(st, v) : ''));
     }
-    const W = this.rbW;
-    if (W) row.style.width = Math.max(...starts.map((k) => list.slice(k, k + n).reduce((sum, s) => sum + (W[s] || 0), 0))) + 2 * (n - 1) + 'px';
-    // the arrows only where there is more than one page
-    const paged = starts.length > 1;
+    if (plan.rowWidth >= 0) row.style.width = plan.rowWidth + 'px';
     // (and the row fitted again when a style comes or goes, Heading 4 once a Heading 3 is in use:
     // the arrows' room had taken a tile, and with the style gone again the six tiles stayed on two
     // pages, Quote behind the arrows, though all six fitted without them)
-    const changed = this.rbListN != null && this.rbListN !== list.length;
-    this.rbListN = list.length;
-    if (gal.classList.contains('paged') !== paged || changed) { gal.classList.toggle('paged', paged); if (!this.rbFitting) requestAnimationFrame(() => this.ribbonFit()); }
-    setProp($('#rb-st-up'), 'disabled', !paged || start === starts[0]);
-    setProp($('#rb-st-down'), 'disabled', !paged || start === starts[starts.length - 1]);
+    this.rbListN = plan.listLen;
+    if (gal.classList.contains('paged') !== plan.paged || plan.listChanged) { gal.classList.toggle('paged', plan.paged); if (!this.rbFitting) requestAnimationFrame(() => this.ribbonFit()); }
+    setProp($('#rb-st-up'), 'disabled', plan.upDisabled);
+    setProp($('#rb-st-down'), 'disabled', plan.downDisabled);
   },
   whyNot(st, v) {
     if (st.whyTo && st.whyTo[v]) return st.whyTo[v];
