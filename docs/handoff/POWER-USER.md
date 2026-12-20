@@ -197,6 +197,45 @@ medians, ms:
 `layoutPass` ~7.6 ms, `incremental()` ~6.1 ms (unit shifting + array copies), `renderer.sync`
 ~1.5 ms, and misc `commit`/`status`/`chemIn` ~2.5 ms.)
 
+Looked into again on 2026-12-20 (branch `fast-3k-layout-incremental`, off `da7bf92a`): targeting
+the remaining Rikuy-side JS inside `layoutPass` and `incremental()` while keeping all 861 pages
+drawn (review H2):
+1. `incremental()` (`src/model.js`): replaced 4× `Object.defineProperty` + `Object.keys` per unit
+   in `movedUnit` with a `MovedUnit` class (prototype getters + `toJSON`), cached per-base
+   metadata (`BASE_META`), eliminated O(N) `types(u).includes('toc')` scans when the document has
+   no TOC (tracking `tocIdx` and `mono` in `_incr`), added binary search in `touched()`, and
+   passed `commit()`'s exact `{ f, old, now, p, del, d }` edit hint (verified by strict string
+   reference equality) into `buildModel`, `chemIn()`, and `cjkOrder()`.
+2. `layoutPass` (`src/layout.js`, `src/app.js`): added `Layout.trySwap()` — when a few simple
+   unsplit items change and their measured height, spacing, and line boxes are unchanged, it swaps
+   only those DOM elements in place and updates only their pages (skipping full `plan()` and
+   861-page `apply()`). Optimized `apply()` / `fillOf()` / `wrapPairs()` for reflows, replaced
+   3,150 DOM `classList.contains('runin')` calls in `runInOverFloats()` with a JS flag, and
+   replaced `querySelectorAll('span.t')` across all 861 pages in `emptyGhost()` with O(1)
+   `querySelector()`.
+3. `renderer.sync` (`src/render.js`) & `CaretIndex.local` (`src/editor.js`): cached `--lk-*`
+   CSS custom properties on `#pages` so they are only written when `model.opts.links` changes
+   (avoiding full-document style invalidation per keystroke), stored unique blocks directly in
+   `pool` without 3,150 array allocations, and scoped `CaretIndex.local` queries to the matched
+   block's own DOM elements instead of `#pages`.
+
+Measured against `main` at `da7bf92a`, paired alternating rounds, 5 rounds × 12 keys
+(`dev/bench_selsync.py`), medians, ms:
+
+| a key | 1,500 main | 1,500 now | 3,000 main | 3,000 now |
+|---|---|---|---|---|
+| middle paragraph: `beforeinput` script | 21.30 | 16.10 | 41.60 | 30.05 |
+| middle paragraph: key to next frame | 24.95 | 19.95 | 47.70 | 35.90 |
+| middle heading: `beforeinput` script | 21.75 | 15.00 | 39.90 | 28.80 |
+| middle heading: key to next frame | 25.40 | 18.80 | 45.00 | 34.85 |
+
+(Excluding Chromium's ~19–21 ms `Selection.collapse` / `Editor::SyncSelection`, Rikuy's own JS
+per keystroke at 3,000 paragraphs dropped from 20.50 ms to 10.00 ms in a paragraph (2.05× faster)
+and from 21.30 ms to 8.85 ms in a heading (2.41× faster); `SyncSelection`, `IntersectionObserver`,
+and `Commit` unchanged within noise with all 861 pages / 3,840 items drawn. Debounced
+`spellPaint` at 3,000 paragraphs also dropped from 29.65 ms to 20.55 ms; Enter/reflow stayed at
+parity: 36.9 ms → 36.4 ms.)
+
 ## The work, keys only
 
 A two page paper from Alt+Q › Blank document, measured per step (`paper.py`, `paper-ux.json`).
