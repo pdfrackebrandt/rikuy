@@ -1,0 +1,69 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Rikuy",
+  "version": "0.26.0",
+  "identifier": "pe.rackebrandt.rikuy",
+  "build": {
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Rikuy",
+        "width": 1280,
+        "height": 840,
+        "minWidth": 640,
+        "minHeight": 480,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "shortDescription": "LaTeX editor where you type on the typeset page",
+    "longDescription": "Rikuy is an offline-first LaTeX editor where you type directly on the typeset page, with built-in TeX Live 2026 compilation.",
+    "icon": [
+      "../../build/icons/favicon-32.png",
+      "../../build/icons/icon-192.png",
+      "../../build/icons/icon-512.png"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "tex"
+        ],
+        "name": "LaTeX Document",
+        "description": "LaTeX Source Document",
+        "mimeType": "text/x-tex",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "bib"
+        ],
+        "name": "BibTeX Bibliography",
+        "description": "BibTeX Bibliography Database",
+        "mimeType": "text/x-bibtex",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "docx"
+        ],
+        "name": "Word Document",
+        "description": "Microsoft Word Document",
+        "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "role": "Editor"
+      }
+    ]
+  }
+}

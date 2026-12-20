@@ -9,7 +9,7 @@
 // servers do) never starts it either.
 
 import { warmShell } from './widget.js';
-export const APP = { on: false, v: '', tree: '', reg: null, updating: false };
+export const APP = { on: false, v: '', tree: '', reg: null, updating: false, installPrompt: null };
 
 export function appInit() {
   const m = document.querySelector('meta[name="rikuy-app"]');
@@ -149,7 +149,27 @@ const mb = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
 // Registers the service worker and wires the status bar: the offline mark, "Update ready" and
 // "Make available offline". `app` is the editor (src/app.js).
 export function registerApp(app) {
-  const net = $('#st-net'), upd = $('#st-update'), keep = $('#b-offline');
+  const net = $('#st-net'), upd = $('#st-update'), keep = $('#b-offline'), inst = $('#b-install');
+  const standalone = () => {
+    try { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || !!navigator.standalone; } catch (e) { return false; }
+  };
+  const showInstall = () => {
+    if (inst) inst.hidden = !APP.installPrompt || standalone();
+  };
+  app.canInstall = () => !!APP.installPrompt && !standalone();
+  app.promptInstall = () => promptInstall(app);
+  if (inst) inst.addEventListener('click', () => promptInstall(app));
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    APP.installPrompt = e;
+    showInstall();
+  });
+  window.addEventListener('appinstalled', () => {
+    APP.installPrompt = null;
+    showInstall();
+    if (app && app.toast) app.toast('Rikuy is installed on this device.', 5000);
+  });
+  showInstall();
   if (keep) {
     keep.hidden = false;
     if (APP.tree && app.prefs.offlineTree === APP.tree) keep.textContent = 'Available offline';
@@ -316,4 +336,24 @@ export async function keepOffline(app) {
     keep.textContent = label;
     app.toast('Could not keep everything for offline use: ' + e.message, 9000);
   } finally { keep.disabled = false; }
+}
+
+// Prompts the browser's native install dialog when beforeinstallprompt has fired.
+// Hidden and never nagging when already installed or on browsers without install prompts.
+export async function promptInstall(app) {
+  const ev = APP.installPrompt;
+  if (!ev || typeof ev.prompt !== 'function') return null;
+  APP.installPrompt = null;
+  const inst = $('#b-install');
+  if (inst) inst.hidden = true;
+  try {
+    await ev.prompt();
+    const choice = await ev.userChoice;
+    if (choice && choice.outcome === 'accepted' && app && app.toast) {
+      app.toast('Installing Rikuy…', 4000);
+    }
+    return choice ? choice.outcome : null;
+  } catch (e) {
+    return null;
+  }
 }
