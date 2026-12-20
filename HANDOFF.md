@@ -17,7 +17,7 @@ vendored C programs stay as they are. UI rules are in `docs/handoff/UI-PRINCIPLE
 B1, the source scanner, is the first Rust batch: `rust/scan`, `tex/vendor/scan/rikuy-scan.wasm`
 (2,024 bytes), the JavaScript kept as the fallback and the oracle (`test/scan.test.mjs`).
 B2 keeps the texts in the module and sends an edit as a splice (5,164 bytes; RUST-PLAN.md,
-"B2, as it landed"); the incremental parse, B2b, is open. B3, the model's text runs and word
+"B2, as it landed"); B2b, the incremental LaTeX parser (`rust/parse`, `tex/vendor/parse/rikuy-parse.wasm.b64`, 72,133 bytes; oracle `test/parse_rust.test.mjs`; RUST-PLAN.md, "B2b, as it landed"), keeps 8 spliced document slots and re-parses only touched top-level `document` children (13–25× faster than `parseJS`, 5–7× faster than the C++ core). B3, the model's text runs and word
 counts, is a second module (`rust/runs`, `tex/vendor/runs/rikuy-runs.wasm.b64`, 11,055 bytes, Unicode
 16.0 pinned in `rust/runs/src/unitables.rs`; oracle `test/runs.test.mjs`; RUST-PLAN.md, "B3, as
 it landed"). B4, the diff that Review's marks, merge3 and Word's alignment run on, is a third
