@@ -31,7 +31,11 @@ is a sixth (`rust/zip`, `tex/vendor/zip/rikuy-zip.wasm.b64`, 27,390 bytes; oracl
 `test/zip.test.mjs`; RUST-PLAN.md, "B7, as it landed"). B8, the small pure functions that beat JS
 with crossing included (`findProblems`/`missingFigures`, `parseTeXLog`, `wordsIn`, `scriptsIn`),
 is a seventh (`rust/pure`, `tex/vendor/pure/rikuy-pure.wasm.b64`, 46,574 bytes; oracle
-`test/pure.test.mjs`; RUST-PLAN.md, "B8, as it landed"). The
+`test/pure.test.mjs`; RUST-PLAN.md, "B8, as it landed"). B9 (Phase 1), pure preamble and source
+readers (`packages`, `parseKV`, `docClass`, `lastCall`, `defines`, `geometryPlaces`,
+`titleLines`, `readFormat`, `thmMakersIn`, `listSetup`, `cmdCalls`), is an eighth
+(`rust/edits`, `tex/vendor/edits/rikuy-edits.wasm.b64`, 42,309 bytes; oracle
+`test/edits_rust.test.mjs`; RUST-PLAN.md, "B9 (Phase 1), as it landed"). The
 choice of UI is a Rust core and a thin DOM layer, argued in the plan: not a Rust web framework.
 
 Merged since the last version of this file: 78 (ribbon tabs), 79 (UX outside the ribbon), 81

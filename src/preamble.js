@@ -10,6 +10,9 @@
 
 import { commentsBlanked, preambleEnd } from './scan.js';
 
+let NATIVE_PREAMBLE = null;
+export function setNativePreamble(api) { NATIVE_PREAMBLE = api && typeof api === 'object' ? api : null; }
+
 const MAX = 200000; // the most of a preamble read
 const GROUP = 4000; // the most of one argument read
 
@@ -48,6 +51,7 @@ const skipWs = (t, i) => { let nl = 0; while (i < t.length && /\s/.test(t[i])) {
 // Every \usepackage and \RequirePackage of the preamble, comments left out:
 // [{ cmd, s, e, line: [ls, le), opts: [os, oe) or null, names: [{ name, s, e }], list: [ns, ne) }]
 export function packages(src, end) {
+  if (NATIVE_PREAMBLE && NATIVE_PREAMBLE.packages) { const r = NATIVE_PREAMBLE.packages(src, end); if (r !== null) return r; }
   if (end == null) end = preambleEnd(src);
   const pre = stripComments(src.slice(0, end < 0 ? Math.min(src.length, MAX) : end));
   const out = [], re = /\\(usepackage|RequirePackage)(?![A-Za-z@])/g;
@@ -90,6 +94,7 @@ export const hasPackage = (src, name, end, others) => !!packageLine(src, name, e
 // brackets stay inside their value. Comments are read as comments: [%\n 11pt,%\n a4paper%\n] holds
 // 11pt and a4paper, and an item's range ends before a comment after it.
 export function parseKV(t, s = 0, e = t.length) {
+  if (NATIVE_PREAMBLE && NATIVE_PREAMBLE.parseKV) { const r = NATIVE_PREAMBLE.parseKV(t, s, e); if (r !== null) return r; }
   const u = stripComments(t.slice(s, e)), out = [];
   let start = 0;
   const push = (z) => {
@@ -348,6 +353,7 @@ export function packageOptions(src, name, end, others) {
 // ---- the class --------------------------------------------------------------------------------
 // { name, s, e, opts: [os, oe) or null, nameAt: [ns, ne), options: { key: value or true } } or null
 export function docClass(src) {
+  if (NATIVE_PREAMBLE && NATIVE_PREAMBLE.docClass) { const r = NATIVE_PREAMBLE.docClass(src); if (r !== undefined) return r; }
   const end = preambleEnd(src);
   const pre = stripComments(src.slice(0, end < 0 ? Math.min(src.length, MAX) : end));
   const m = /\\documentclass(?![A-Za-z@])/.exec(pre);
@@ -377,6 +383,7 @@ export function setClass(src, name) {
 // ---- a command's key=value argument in the preamble: \geometry{...}, \hypersetup{...}, \setlist[...]{...}
 // The last such command (the one TeX applies last) and its argument, or null
 export function lastCall(src, cmd, end) {
+  if (NATIVE_PREAMBLE && NATIVE_PREAMBLE.lastCall) { const r = NATIVE_PREAMBLE.lastCall(src, cmd, end); if (r !== undefined) return r; }
   if (end == null) end = preambleEnd(src);
   const pre = stripComments(src.slice(0, end < 0 ? Math.min(src.length, MAX) : end));
   const re = new RegExp('\\\\' + cmd + '(?![A-Za-z@])', 'g');
@@ -416,6 +423,7 @@ const DEFINERS = {
 // whether the preamble defines a command (name without its backslash), an environment, a colour,
 // a counter or a length
 export function defines(src, name, kind = 'command', end) {
+  if (NATIVE_PREAMBLE && NATIVE_PREAMBLE.defines) { const r = NATIVE_PREAMBLE.defines(src, name, kind, end); if (r !== null) return r; }
   if (end == null) end = preambleEnd(src);
   const pre = stripComments(src.slice(0, end < 0 ? Math.min(src.length, MAX) : end));
   const want = String(name).replace(/^\\/, ''), re = new RegExp(DEFINERS[kind].source, 'g');

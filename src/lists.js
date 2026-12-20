@@ -439,7 +439,11 @@ export function bulletGlyph(code) {
 // What the preamble says of every list: \setlist (enumitem), \renewcommand of \labelitemi,
 // \labelenumi and \theenumi; { setlist: [{ names, levels, kv, s, e, arg }], labelitem: { 1: code },
 // labelenum: { 1: code }, theenum: { 1: code } } (names, levels: null for all). end: where it ends.
+let NATIVE_LISTS = null;
+export function setNativeLists(api) { NATIVE_LISTS = api && typeof api === 'object' ? api : null; }
+
 export function listSetup(src, end) {
+  if (NATIVE_LISTS && NATIVE_LISTS.listSetup) { const r = NATIVE_LISTS.listSetup(src, end); if (r !== null) return r; }
   const out = { setlist: [], labelitem: {}, labelenum: {}, theenum: {}, pos: { labelitem: {}, labelenum: {}, theenum: {} }, newlist: Object.create(null), newlistDepth: Object.create(null) };
   if (end == null) end = preambleEnd(src);
   if (end < 0) return out;

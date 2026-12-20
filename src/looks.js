@@ -11,6 +11,9 @@ export const LOOK_CMDS = ['chapter', 'section', 'subsection', 'subsubsection', '
 import { parseKV, kvEdits } from './preamble.js';
 import { commentsBlanked, preambleEnd } from './scan.js';
 
+let NATIVE_LOOKS = null;
+export function setNativeLooks(api) { NATIVE_LOOKS = api && typeof api === 'object' ? api : null; }
+
 const MAX = 200000, ARG = 2000;
 
 // LaTeX's own look of each heading (article, report, book): what titlesec starts from
@@ -54,6 +57,7 @@ export { preambleEnd };
 // A format's tokens into the look's fields; what is no font, size, colour or alignment is kept
 // as it is (extra), so Modify Style writes it back
 export function readFormat(fmt, base) {
+  if (NATIVE_LOOKS && NATIVE_LOOKS.readFormat) { const r = NATIVE_LOOKS.readFormat(fmt, base); if (r !== null) return r; }
   const L = { ...base, extra: '' };
   let i = 0, n = 0;
   const t = fmt;
@@ -95,6 +99,7 @@ export function readFormat(fmt, base) {
 // source), or null where it is not there, so a change to one field rewrites that argument alone
 // and every other character of a hand written line stays. Lines past the 300th are not read.
 export function titleLines(src, end) {
+  if (NATIVE_LOOKS && NATIVE_LOOKS.titleLines) { const r = NATIVE_LOOKS.titleLines(src, end); if (r !== null) return r; }
   if (end == null) end = preambleEnd(src);
   const pre = stripComments(src.slice(0, end < 0 ? Math.min(src.length, MAX) : end));
   const out = {};
