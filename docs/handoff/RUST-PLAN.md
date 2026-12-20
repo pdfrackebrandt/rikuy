@@ -94,7 +94,7 @@ JavaScript, and stays. What changes is the language and, from B-UI on, the view.
 | B8 | the small pure functions | **done here** (`findProblems`/`missingFigures`, `parseTeXLog`, `wordsIn`, `scriptsIn` in `rust/pure`; sub-ms/per-short-call candidates kept in JS; measured below) |
 | B9 | the edits on strings | hosted only if the size does not fit the artifact, as in `CPP-PLAN.md` |
 | B10 | the Builder | decided after B3 with a profile: **B10a done here** (the runs' sources kept by splices, documentLang's script count); the Builder itself has no one hot path yet. The model is the file the UI batches edit |
-| B11 | line breaking | research, not a port. The largest gain left, and the largest risk |
+| B11 | line breaking | **research engine & oracle done here** (`rust/line`, greedy + Knuth-Plass, 14–18.5× faster than Chromium DOM; see `docs/handoff/RUST-B11-LINE.md`) |
 | B-UI | the view, one surface at a time | Rust returns the paint list; the binder applies it. The ribbon, then a dialog, then the page's blocks. The JavaScript view stays until that surface's browser tests pass both ways |
 
 Each batch: `rust/<area>` in the workspace, a `cdylib` with no dependency that is not pinned,
@@ -619,3 +619,32 @@ to Rust (`rust/pure`, built by `sh tex/build_tools.sh pure` to
   | `fenceSource` / `unfence` (`src/fences.js`) | 100 real 75–100 char equations | 0.53 ms (5.3 µs/call) | Per-equation crossing + JS `isTall` callback is slower |
   | `hfRuns` (`src/layout.js`) | 100 header/footer runs | 1.23 ms (12 µs/call) | Short header strings called per page style |
   | `wordbidi.resolve` (`src/wordbidi.js`) | 100 × 500-char paragraphs | 0.41 ms (4.1 µs/call) | Per-paragraph array crossing is slower |
+
+## B11, as it landed (line-breaking & paragraph height engine, research)
+
+Landed 2026-12-20. See `docs/handoff/RUST-B11-LINE.md` for full measurements, divergence
+analysis, and the follow-up hybrid layout strategy.
+
+- **The module**, `rust/line` (`tex/vendor/line/rikuy-line.wasm.b64`, rebuilt and SHA-256 diffed by
+  `vendor.yml`'s `line` job): **14,979 bytes**
+  (`659d9213768fffe17890f29a5f0c5fbe8e257f7f7a156ac325cd3c78f6e664fa`), `#![no_std]`, zero
+  external crates, `rustc 1.83.0`, verified byte-for-byte identical across two build directories.
+  Takes a persistent `f64` font advance table (ASCII, Latin-1, sorted Unicode extras, fallback/CJK/
+  tab/stretch/shrink) and a flat batch of UTF-16 paragraphs, returning line counts, pixel heights,
+  and optional UTF-16 line break offsets in one crossing. Implements both fast greedy (CSS
+  `overflow-wrap: break-word` / `anywhere`, normal and `pre-wrap`) and Knuth-Plass optimal line
+  breaking.
+- **The glue**, `src/linenative.js` + `src/app.js` (`loadLineLater`, `__RIKUY_LINE__`,
+  `window.rikuy.line`): loads when idle, SHA-256 verified, bit-exact JS fallback
+  (`breakParagraphsJS`), Wasm trap disables module (`lineStats.traps`). `src/layout.js` DOM
+  `measure()` stays unchanged by default.
+- **The oracle**, `test/line_rust.test.mjs` (in `npm test`): 1,059 bit-exact checks across greedy,
+  Knuth-Plass, `pre-wrap`, edge cases, repo samples, 360 seeded random paragraphs, planted wrong
+  answer, and planted Wasm trap.
+- **Measured** with `node dev/bench_line_rust.mjs --chromium` (Node 24.22.1 + headless Chromium):
+  - Node 24 (Wasm crossing included): 3,000 paras (919 KB) Greedy 26.62 → 9.22 ms (**2.89×**),
+    Knuth-Plass 66.04 → 21.73 ms (**3.04×**).
+  - Headless Chromium DOM `measure()` vs `rust/line`: 1,500 paras default `.flow` 87.0 → 4.7 ms
+    (**18.5×**), 3,000 paras default `.flow` 131.4 → 9.4 ms (**14.0×** Greedy, 96.67% exact / 100%
+    within ±1 line) and 19.2 ms (**6.8×** Knuth-Plass, **100.00% exact**); plain CSS and `.it.tex`
+    `pre-wrap` match **100.00% exact** (0.00 px error).
