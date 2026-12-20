@@ -10302,14 +10302,16 @@ function loadUiLater() {
   uiLoading = new Promise((resolve) => {
     const go = async () => {
       try {
+        // (a host that compiles no WebAssembly, which also forbids requests: nothing is asked for)
+        if (!(window.crypto && crypto.subtle) || !coreCanRun()) { resolve(false); return; }
         const S = __RIKUY_UI__;
         if (!S || !S.file) { resolve(false); return; }
-        const r = await fetch(appAsset(S.file));
+        const r = await fetch(asset(S.file), { credentials: 'same-origin' });
         if (!r.ok) { resolve(false); return; }
         const buf = await r.arrayBuffer();
         const dig = await crypto.subtle.digest('SHA-256', buf);
         const hex = Array.from(new Uint8Array(dig), (b) => b.toString(16).padStart(2, '0')).join('');
-        if (hex !== S.sha256) { console.error('rikuy-ui: digest mismatch'); resolve(false); return; }
+        if (hex !== S.sha256) { resolve(false); return; }
         const ok = await loadUi(buf);
         if (ok && app.rbBuilt) { app.ribbonSync(); }
         resolve(ok);
