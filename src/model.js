@@ -639,7 +639,8 @@ function shifted(x, f, cur, steps, memo) {
 // The smallest offset into file f a unit holds (none below 0: -1 is a character with no source of
 // its own), found once per unit: a unit all of whose offsets lie at or after an edit's end moves
 // as a whole, by the sum of the edits, however many came before anyone read it.
-const MIN_OFF = new WeakMap();
+const BASE_META = new WeakMap();
+const STD_UNIT_KEYS = new Set(['f', 's', 'e', 'items', 'fns', 'sig', 'plain', 'key']);
 function minOffset(x, f, cur) {
   let m = Infinity;
   const seen = new Set();
@@ -659,11 +660,58 @@ function minOffset(x, f, cur) {
   walk(x, cur);
   return m;
 }
+function baseMeta(base, f) {
+  let meta = BASE_META.get(base);
+  if (meta && meta.f === f) return meta;
+  let other = false, std = base.f === f, hasPlain = false;
+  for (const k in base) {
+    if (k === 'plain') hasPlain = true;
+    if (k !== 'items' && k !== 'fns' && base[k] && typeof base[k] === 'object') other = true;
+    if (std && !STD_UNIT_KEYS.has(k)) std = false;
+  }
+  meta = { f, min: minOffset(base, f, base.f), other, std, hasPlain };
+  BASE_META.set(base, meta);
+  return meta;
+}
 // A unit after the edit, moved: its own range at once (the page's renderer reads only that of a
 // block it keeps), its items and footnotes together, with one memo, when either is first read
 // (Word's export, the tests).
 const LAZY = Symbol('moved');
 const TOP = Symbol('topUnit');
+function materializeMoved(u) {
+  const L = u[LAZY];
+  if (!L.made) {
+    const memo = new Map(), steps = [[L.min, L.D]];
+    L.made = { items: shifted(L.base.items, L.f, L.base.f, steps, memo), fns: shifted(L.base.fns, L.f, L.base.f, steps, memo) };
+    L.done = true;
+  }
+  return L.made;
+}
+class MovedUnit {
+  constructor(base, f, D, min, hasPlain, top, orig) {
+    this.f = base.f;
+    this.s = base.s >= min ? base.s + D : base.s;
+    this.e = base.e >= min ? base.e + D : base.e;
+    this.sig = base.sig;
+    if (hasPlain) this.plain = base.plain;
+    this.key = base.key;
+    this[LAZY] = { base, orig: orig || base, f, D, min, done: false, made: null };
+    if (top) this[TOP] = true;
+  }
+  toJSON() {
+    const orig = this[LAZY].orig, m = materializeMoved(this), out = {};
+    for (const k in orig) {
+      if (k === 'items') out.items = m.items;
+      else if (k === 'fns') out.fns = m.fns;
+      else out[k] = this[k];
+    }
+    return out;
+  }
+}
+Object.defineProperties(MovedUnit.prototype, {
+  items: { enumerable: true, configurable: true, get() { return materializeMoved(this).items; } },
+  fns: { enumerable: true, configurable: true, get() { return materializeMoved(this).fns; } }
+});
 function markTopUnits(blocks, f, tree) {
   const doc = tree && tree.find((n) => n.t === 'env' && n.name === 'document');
   if (!doc || !doc.nodes) return null;
@@ -674,7 +722,7 @@ function markTopUnits(blocks, f, tree) {
     while (a < L.length && L[a].e <= u.s) a++;
     let b = a;
     while (b < L.length && L[b].s < u.e) b++;
-    if (a < b && L[a].s === u.s && L[b - 1].e === u.e) Object.defineProperty(u, TOP, { value: true });
+    if (a < b && L[a].s === u.s && L[b - 1].e === u.e) u[TOP] = true;
   }
   return { s: doc.s, be: doc.be, es: doc.es, e: doc.e };
 }
@@ -684,13 +732,12 @@ function markTopUnits(blocks, f, tree) {
 export function unitBase(u) { let x = u; for (let n = 0; n < 1e4 && x && x[LAZY] && x[LAZY].base && x[LAZY].base !== x; n++) x = x[LAZY].base; return x; }
 function movedUnit(u, f, at, d) {
   const L = u[LAZY], base = L && !L.done ? L.base : u, D = (L && !L.done ? L.D : 0) + d;
-  let min = MIN_OFF.get(base);
-  if (min === undefined) { min = minOffset(base, f, base.f); MIN_OFF.set(base, min); }
+  const meta = baseMeta(base, f), min = meta.min;
   // (an offset before the edit's end in a unit after it, or an object beside the items: moved
   // exactly, step by step, at once)
-  const other = Object.keys(base).some((k) => k !== 'items' && k !== 'fns' && base[k] && typeof base[k] === 'object');
-  if (min + D - d < at || other) { const r = shifted(u, f, f, [[at, d]], new Map()); if (base[TOP]) Object.defineProperty(r, TOP, { value: true }); return r; }
-  const steps = [[min, D]], o = {}, lazy = { base, D, done: false };
+  if (min + D - d < at || meta.other) { const r = shifted(u, f, f, [[at, d]], new Map()); if (base[TOP]) r[TOP] = true; return r; }
+  if (meta.std) return new MovedUnit(base, f, D, min, meta.hasPlain, base[TOP], L ? L.orig : base);
+  const steps = [[min, D]], o = {}, lazy = { base, f, D, min, done: false, made: null };
   let made = null;
   const make = () => {
     if (!made) { const memo = new Map(); made = { items: shifted(base.items, f, base.f, steps, memo), fns: shifted(base.fns, f, base.f, steps, memo) }; lazy.done = true; }
@@ -701,8 +748,8 @@ function movedUnit(u, f, at, d) {
     const v = base[k];
     o[k] = typeof v === 'number' && OFFSET_KEYS.has(k) ? move(v, steps) : v;
   }
-  Object.defineProperty(o, LAZY, { value: lazy });
-  if (base[TOP]) Object.defineProperty(o, TOP, { value: true });
+  o[LAZY] = lazy;
+  if (base[TOP]) o[TOP] = true;
   return o;
 }
 
@@ -710,6 +757,7 @@ function movedUnit(u, f, at, d) {
 // incremental build must give as the full build gives it (the self check below, the tests).
 export const modelText = (m) => JSON.stringify(m, (k, v) => (v instanceof Map ? [...v] : v instanceof Set ? [...v] : v));
 export function sharedParts(u) {
+  if (u instanceof MovedUnit) u = u.toJSON();
   // (objects numbered in the order a walk meets them, which the same JSON makes the same: each
   // meeting of one already met is written down as the pair)
   const seen = new Map(), out = [];
@@ -783,28 +831,46 @@ function incremental(project, hint) {
   const now = files.get(f);
   // the edit: [p, p + del) of the old text became [p, p + ins) of the new (compared 4096 code units
   // at a time, which the engine does natively, then one by one)
-  let p = 0;
-  const m = Math.min(old.length, now.length);
-  const C = 4096;
-  while (p + C <= m && old.slice(p, p + C) === now.slice(p, p + C)) p += C;
-  while (p < m && old.charCodeAt(p) === now.charCodeAt(p)) p++;
-  let q = 0;
-  while (q + C <= m - p && old.slice(old.length - q - C, old.length - q) === now.slice(now.length - q - C, now.length - q)) q += C;
-  while (q < m - p && old.charCodeAt(old.length - 1 - q) === now.charCodeAt(now.length - 1 - q)) q++;
-  const del = old.length - q - p, d = now.length - old.length;
+  const E = project.edit;
+  let p, del, d;
+  if (E && E.f === f && E.old === old && E.now === now) {
+    p = E.p; del = E.del; d = E.d;
+  } else {
+    p = 0;
+    const m = Math.min(old.length, now.length);
+    const C = 16384;
+    while (p + C <= m && old.slice(p, p + C) === now.slice(p, p + C)) p += C;
+    while (p < m && old.charCodeAt(p) === now.charCodeAt(p)) p++;
+    let q = 0;
+    while (q + C <= m - p && old.slice(old.length - q - C, old.length - q) === now.slice(now.length - q - C, now.length - q)) q += C;
+    while (q < m - p && old.charCodeAt(old.length - 1 - q) === now.charCodeAt(now.length - 1 - q)) q++;
+    del = old.length - q - p; d = now.length - old.length;
+  }
   // the units of the main file that hold it: one top level paragraph of plain text, or a few such
   // paragraphs next to each other (Enter splits one paragraph into two, a Backspace at a
   // paragraph's start joins two, a selection over a paragraph break takes it out)
   const touched = (lo, hi) => {
+    const B = hint.blocks, n = B.length;
     let i0 = -1, i1 = -1;
-    for (let i = 0; i < hint.blocks.length; i++) {
-      const u = hint.blocks[i];
-      if (u.f !== f || u.e < lo || u.s > hi) continue;
-      if (i0 >= 0 && i !== i1 + 1) return null;
-      if (i0 < 0) i0 = i;
-      i1 = i;
+    if (H.mono) {
+      let a = 0, b = n;
+      while (a < b) { const m = (a + b) >> 1; if (B[m].e < lo) a = m + 1; else b = m; }
+      for (let i = a; i < n && B[i].s <= hi; i++) {
+        if (B[i].e < lo) continue;
+        if (i0 >= 0 && i !== i1 + 1) return null;
+        if (i0 < 0) i0 = i;
+        i1 = i;
+      }
+    } else {
+      for (let i = 0; i < n; i++) {
+        const u = B[i];
+        if (u.f !== f || u.e < lo || u.s > hi) continue;
+        if (i0 >= 0 && i !== i1 + 1) return null;
+        if (i0 < 0) i0 = i;
+        i1 = i;
+      }
     }
-    return i0 < 0 || i1 - i0 >= INCR_UNITS || hint.blocks[i0].s > p || p + del > hint.blocks[i1].e ? null : [i0, i1];
+    return i0 < 0 || i1 - i0 >= INCR_UNITS || B[i0].s > p || p + del > B[i1].e ? null : [i0, i1];
   };
   // (a Backspace that took the blank line between two paragraphs leaves the spaces around it,
   // which are neither's: the paragraphs on either side of them)
@@ -949,22 +1015,40 @@ function incremental(project, hint) {
   // edit of plain text cannot change): the same mark and the same addition to its signature
   if (it.runIn && !head) { ni.runIn = it.runIn; nu.sig += '\u0001ri' + it.runIn.num + '\u0002' + it.runIn.text + (it.runIn.look ? JSON.stringify(it.runIn.look) : ''); }
   if (!head && (ni.indent !== it.indent || ni.dir !== it.dir)) return null;
-  const count = (inl) => { const c = new Builder(project, hint); c.words = 0; c.countWords(inl); return c.words; };
+  const count = (inl) => { B.words = 0; B.countWords(inl); return B.words; };
   // A table of contents lists the last model's headings, as a full build's does (Builder.flow: the
   // entries are prev.headings, where they stood then): taken from hint, never moved.
-  const tocEntries = tocList(hint, hint.opts);
-  // (whether a unit holds one is read from its key, whose last part is its items' types: reading
-  // u.items would make every moved unit's items)
-  const types = (u) => u.key.slice(u.key.lastIndexOf('\u0000') + 1).split(',');
-  const toc = (u) => (types(u).includes('toc') ? { ...u, items: u.items.map((x) => (x.type === 'toc' && !x.lof ? { ...x, entries: tocEntries } : x)) } : u);
-  // A table of contents whose entries say other things than these (a \ref in a heading the first
-  // pass left at ??): its signature, made from them, would be another, and the page would keep
-  // drawing the old one. The full build makes it.
-  const said = (es) => JSON.stringify(es.map((h) => [h.num, h.text, h.level]));
-  for (const u of hint.blocks) if (types(u).includes('toc')) for (const x of u.items) if (x.type === 'toc' && !x.lof && (head || said(x.entries) !== said(tocEntries))) return null;
-  const blocks = hint.blocks.slice(0, ui).map(toc);
-  for (const u of units) { const bu = { ...u, key: f + '\u0000' + now.slice(u.s, u.e) + '\u0000' + (u.sig || '') + '\u0000' + u.items.map((x) => x.type).join(',') }; Object.defineProperty(bu, TOP, { value: true }); blocks.push(bu); }
-  for (let i = uj + 1; i < hint.blocks.length; i++) { const u = hint.blocks[i]; blocks.push(toc(u.f === f && d ? movedUnit(u, f, U.e, d) : u)); }
+  let tocEntries = null, tocSet = null;
+  if (H.tocIdx) {
+    tocEntries = tocList(hint, hint.opts);
+    const said = (es) => JSON.stringify(es.map((h) => [h.num, h.text, h.level]));
+    const want = said(tocEntries);
+    tocSet = new Set(H.tocIdx);
+    for (const ti of H.tocIdx) {
+      const u = hint.blocks[ti];
+      for (const x of u.items) if (x.type === 'toc' && !x.lof && (head || said(x.entries) !== want)) return null;
+    }
+  }
+  const toc = (u) => {
+    const raw = u instanceof MovedUnit ? u.toJSON() : u;
+    return { ...raw, items: raw.items.map((x) => (x.type === 'toc' && !x.lof ? { ...x, entries: tocEntries } : x)) };
+  };
+  const nOld = hint.blocks.length, blocks = new Array(ui + units.length + (nOld - uj - 1));
+  let bi = 0;
+  for (let i = 0; i < ui; i++) blocks[bi++] = tocSet && tocSet.has(i) ? toc(hint.blocks[i]) : hint.blocks[i];
+  for (const u of units) {
+    const bu = { ...u, key: f + '\u0000' + now.slice(u.s, u.e) + '\u0000' + (u.sig || '') + '\u0000' + u.items.map((x) => x.type).join(',') };
+    bu[TOP] = true;
+    blocks[bi++] = bu;
+  }
+  for (let i = uj + 1; i < nOld; i++) {
+    const u = hint.blocks[i];
+    const m = u.f === f && d ? movedUnit(u, f, U.e, d) : u;
+    blocks[bi++] = tocSet && tocSet.has(i) ? toc(m) : m;
+  }
+  const dIdx = units.length - (uj - ui + 1);
+  const nextTocIdx = H.tocIdx ? (dIdx ? H.tocIdx.map((ti) => (ti > uj ? ti + dIdx : ti)) : H.tocIdx) : null;
+  const nextMono = !!(H.mono && units.every((u, k) => u.f === f && (k === 0 || (u.s >= units[k - 1].s && u.e >= units[k - 1].e))));
   // (the model's own fields, as the full build makes them: not what the app wrote on the last one,
   // a cache of a build that would go stale)
   const r = {};
@@ -1002,7 +1086,7 @@ function incremental(project, hint) {
     r.headings = hs.slice();
     r.headings[at] = { ...hs[at], text: hText.text, parts: hText.parts, tocText: hText.text, ...(hs[at].e != null ? { e: hs[at].e + d } : {}) };
   }
-  Object.defineProperty(r, '_incr', { value: { main: f, files: new Map(files), tree: nodes, doc: nextDoc, sigKey: H.sigKey, userSigs, failed, keys: H.keys, bibItems: H.bibItems, refIndex: B._refIndex || H.refIndex, fontFams: H.fontFams || null } });
+  Object.defineProperty(r, '_incr', { value: { main: f, files: new Map(files), tree: nodes, doc: nextDoc, sigKey: H.sigKey, userSigs, failed, keys: H.keys, bibItems: H.bibItems, refIndex: B._refIndex || H.refIndex, fontFams: H.fontFams || null, tocIdx: nextTocIdx, mono: nextMono } });
   return r;
 }
 
@@ -5212,7 +5296,17 @@ class Builder {
     };
     // what the next keystroke's incremental build compares against (not part of the model)
     // (with the \bibitem list a citation reads, which the model does not carry)
-    if (this.parsed && this.parsed.has(this.project.main)) { const tree = this.parsed.get(this.project.main), doc = markTopUnits(r.blocks, this.project.main, tree); Object.defineProperty(r, '_incr', { value: { main: this.project.main, files: new Map(this.files), tree, doc, sigKey: this.userSigKey, userSigs: this.userSigs, keys: Object.keys(r), bibItems: this.bibItems || null, fontFams: this.fontFamsPre ? this.fontFams : null } }); }
+    if (this.parsed && this.parsed.has(this.project.main)) {
+      const f = this.project.main, tree = this.parsed.get(f), doc = markTopUnits(r.blocks, f, tree);
+      const tocIdx = [];
+      let mono = true;
+      for (let i = 0; i < r.blocks.length; i++) {
+        const u = r.blocks[i];
+        if (mono && (u.f !== f || (i > 0 && (u.s < r.blocks[i - 1].s || u.e < r.blocks[i - 1].e)))) mono = false;
+        for (const x of u.items) if (x.type === 'toc' && !x.lof) { tocIdx.push(i); break; }
+      }
+      Object.defineProperty(r, '_incr', { value: { main: f, files: new Map(this.files), tree, doc, sigKey: this.userSigKey, userSigs: this.userSigs, keys: Object.keys(r), bibItems: this.bibItems || null, fontFams: this.fontFamsPre ? this.fontFams : null, tocIdx: tocIdx.length ? tocIdx : null, mono } });
+    }
     return r;
   }
 }
