@@ -164,6 +164,7 @@ export function appPage(OUT, html, skeleton, firstFonts = []) {
 
 export function manifest() {
   return {
+    id: './',
     name: 'Rikuy',
     short_name: 'Rikuy',
     description: DESCRIPTION,
@@ -176,6 +177,10 @@ export function manifest() {
       { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
       { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+    ],
+    categories: ['productivity', 'education', 'utilities'],
+    shortcuts: [
+      { name: 'New blank document', short_name: 'New', description: 'Open Rikuy with a blank LaTeX document', url: './' }
     ],
     // Opening a .tex, .bib or Overleaf .zip from the computer's files opens it in the installed
     // app (Chromium on the desktop), into the window already open: all of a browser's Rikuy tabs
