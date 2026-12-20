@@ -19,6 +19,7 @@ import { loadDiff, nativeDiff, diffOn, diffStats } from './diffnative.js';
 import { loadBib, nativeParseBib, bibOn, bibStats } from './bibnative.js';
 import { loadZip, nativeUnzipRaw, nativeZipRaw, zipOn, zipStats } from './zipnative.js';
 import { loadPure, nativeScanProblems, nativeParseTeXLog, nativeWordsIn, nativeCountScripts, pureOn, pureStats } from './purenative.js';
+import { loadParse, nativeParseRust, parseOn, parseStats } from './parsenative.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
 import { keepCodeSyntax, proseAt, codeRuns } from './codeguard.js';
@@ -749,6 +750,7 @@ class App {
     loadBibLater();
     loadZipLater();
     loadPureLater();
+    loadParseLater();
     // files the system handed the installed app: opened with Rikuy, or shared to it
     if (__RIKUY_APP__ && APP.on) { await takeShared(this); takeLaunches(this); }
     // TeX fetched and started ahead of the first press of Preview, where the line allows it
@@ -10258,6 +10260,31 @@ function loadPureLater() {
 const app = new App();
 // (the Rust zip/XML core: whether it runs, and how often, for the tests and the console)
 app.pure = { on: pureOn, stats: pureStats, load: loadPureLater };
+
+// Incremental LaTeX parser in Rust (tex/vendor/parse/rikuy-parse.wasm.b64, rust/parse, RUST-PLAN B2b):
+// fetched when idle, checked against __RIKUY_PARSE__'s SHA-256, then wired into src/parser.js
+// via setRustParse (preferred over C++/JS; falls back on short texts or Wasm trap).
+let parseLoading = null;
+function loadParseLater() {
+  if (parseLoading) return parseLoading;
+  parseLoading = new Promise((done) => {
+    const go = async () => {
+      try {
+        if (!(window.crypto && crypto.subtle) || !coreCanRun()) return done(false);
+        const S = __RIKUY_PARSE__;
+        const r = await fetch(asset(S.file), { credentials: 'same-origin' });
+        if (!r.ok) return done(false);
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (h !== S.sha256) return done(false);
+        done(await loadParse(bytes));
+      } catch (e) { done(false); }
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
+  });
+  return parseLoading;
+}
+app.parse = { on: parseOn, stats: parseStats, load: loadParseLater, same: (t) => { const u = scanUserSigs(t, {}), c = nativeParseRust(t, u, true); return !!c && JSON.stringify(c) === JSON.stringify(parseJS(t, u)); } };
 // (the Rust zip/XML core: whether it runs, and how often, for the tests and the console)
 app.zip = { on: zipOn, stats: zipStats, load: loadZipNow };
 // (the Rust bibliography reader: whether it runs, and how often, for the tests and the console)

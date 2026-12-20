@@ -215,10 +215,13 @@ export function scanUserSigs(src, into = {}) {
 // times faster on a long file. It answers null where it cannot (no core, a short text, nesting
 // past its depth), and parseJS, which it is tested against, does the work.
 let nativeParse = null;
+let rustParse = null;
 export function setNativeParse(f) { nativeParse = f; }
+export function setRustParse(f) { rustParse = f; }
 
 export function parse(src, opts = {}) {
   const userSigs = opts.userSigs || scanUserSigs(src);
+  if (rustParse) { const r = rustParse(src, userSigs); if (r) return r; }
   if (nativeParse) { const r = nativeParse(src, userSigs); if (r) return r; }
   return parseJS(src, userSigs);
 }
