@@ -122,31 +122,49 @@ export class Renderer {
   sync(model, prefix) {
     // (R2, D1) hyperref's colorlinks: the colours links, citations and addresses print in
     const L = model.opts.links, R = this.app && this.app.root;
-    if (R) { R.classList.toggle('colorlinks', !!L); for (const k of ['link', 'cite', 'url']) R.style.setProperty('--lk-' + k, (L && L[k]) || 'inherit'); }
+    if (R) {
+      const lsig = L ? (L.link || '') + '|' + (L.cite || '') + '|' + (L.url || '') : '';
+      if (lsig !== this._linkSig) {
+        this._linkSig = lsig;
+        R.classList.toggle('colorlinks', !!L);
+        for (const k of ['link', 'cite', 'url']) R.style.setProperty('--lk-' + k, (L && L[k]) || 'inherit');
+      }
+    }
     const pool = new Map();
     for (const b of this.blocks) {
-      if (!pool.has(b.key)) pool.set(b.key, []);
-      pool.get(b.key).push(b);
+      const prev = pool.get(b.key);
+      if (prev === undefined) pool.set(b.key, b);
+      else if (Array.isArray(prev)) prev.push(b);
+      else pool.set(b.key, [prev, b]);
     }
-    const next = [];
+    const mBlocks = model.blocks, next = new Array(mBlocks.length);
     const fresh = [];
-    for (const mb of model.blocks) {
-      const key = prefix + mb.key;
+    for (let i = 0; i < mBlocks.length; i++) {
+      const mb = mBlocks[i], key = prefix + mb.key;
       // (a list of references is kept as any block: its key holds everything drawn of it, each
       // entry's words, italics and place in its .bib, src/model.js refsBlock; drawn every time, it
       // was 81 elements made, measured and placed again at every keystroke of dev/bench/long)
       const q = pool.get(key);
-      if (q && q.length) {
-        const b = q.shift();
+      let b;
+      if (q !== undefined) {
+        if (Array.isArray(q)) {
+          b = q.shift();
+          if (!q.length) pool.delete(key);
+        } else {
+          b = q;
+          pool.delete(key);
+        }
         b.base = mb.s; b.s = mb.s; b.e = mb.e;
-        next.push(b);
       } else {
-        const b = this.renderBlock(mb, key, model);
-        next.push(b);
+        b = this.renderBlock(mb, key, model);
         fresh.push(b);
       }
+      next[i] = b;
     }
-    for (const q of pool.values()) for (const b of q) BLOCKS.delete(b.id);
+    for (const q of pool.values()) {
+      if (Array.isArray(q)) for (const b of q) BLOCKS.delete(b.id);
+      else BLOCKS.delete(q.id);
+    }
     this.blocks = next;
     return fresh;
   }
@@ -362,7 +380,7 @@ export class Renderer {
         headLook(el, it.look, false);
         // a heading that runs into its paragraph takes no height of its own: drawn over the room
         // its paragraph keeps for it at its first line's start
-        if (it.runIn) el.classList.add('runin');
+        if (it.runIn) { el.classList.add('runin'); item.runin = true; }
         item.keepNext = true;
         item.level = it.level;
         // (its number and label apart from its words: a running head's mark, src/layout.js)
