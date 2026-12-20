@@ -19,6 +19,10 @@ name = "rikuy-edits"
 version = "0.1.0"
 
 [[package]]
+name = "rikuy-parse"
+version = "0.1.0"
+
+[[package]]
 name = "rikuy-pure"
 version = "0.1.0"
 
