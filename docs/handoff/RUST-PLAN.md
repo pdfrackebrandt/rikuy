@@ -663,3 +663,51 @@ analysis, and the follow-up hybrid layout strategy.
     (**18.5×**), 3,000 paras default `.flow` 131.4 → 9.4 ms (**14.0×** Greedy, 96.67% exact / 100%
     within ±1 line) and 19.2 ms (**6.8×** Knuth-Plass, **100.00% exact**); plain CSS and `.it.tex`
     `pre-wrap` match **100.00% exact** (0.00 px error).
+
+## B-UI Phase 1, as it landed (the ribbon state & paint-list engine)
+
+Landed 2026-12-20. First UI surface ported under the "Rust core + thin JS DOM binder" architecture:
+all pure ribbon state & paint-list decisions moved into `rust/ui` (built by `sh tex/build_tools.sh ui`
+to `tex/vendor/ui/rikuy-ui.wasm.b64`, checked by `vendor.yml`'s `ui` job), behind the pure-data
+interface in `src/ribbon/paint.js` and `src/uinative.js`.
+
+- **What moved to Rust (`rust/ui`).**
+  - `plan_sync` & `plan_rove`: contextual tab visibility & fallback detection, command button
+    `disabled` / split-arrow `disabled` / `aria-pressed` states, and roving `tabIndex` target.
+  - `plan_gallery`: `gallerySlots`, `tileOrder`, `pageStarts`, full 10-tile paint list
+    (DOM order, `hidden`, `aria-pressed`, `aria-disabled`, tooltip-reason flag, `rowWidth`,
+    paging arrows), and `#rb-style` narrow `<select>` option states.
+  - `plan_pack` & `plan_two_lines`: laid-out group column packing and optimal two-line button
+    label wrapping.
+  - `plan_fit` & `plan_fold_sets`: responsive `ribbonFit` step planner / fold order and the
+    2^N touch-screen fold-set subset search.
+- **How it loads.** `build.mjs` decodes the module to `dist/core/rikuy-ui-<hash>.wasm` and
+  embeds its SHA-256 (`__RIKUY_UI__`) in the page bundle. The page fetches it when idle
+  (`loadUiLater` in `src/app.js`), verifies its SHA-256, and exposes `window.rikuy.ui`
+  (`{ on, stats, load, forceJs }`). A WebAssembly trap disables the module for the session
+  (`uiStats.traps`) and falls back cleanly to JavaScript; `app.ui.forceJs(true)` switches to
+  the JS reference on demand so browser tests verify both ways.
+- **The module.** 27,004 bytes (`5ac7b3b7e8873bbd0690331bd2e3242d9c4c6ece460a6820fa6cad67fac4b719`),
+  rustc 1.83.0, `#![no_std]`, zero external crates, bump allocator reclaimed on every `prep()`.
+  Built twice from two different directories: identical bytes.
+- **The oracle & browser tests.** `test/ui_rust.test.mjs` (in `npm test` & `.github/ci-shards.json`):
+  1,252 JSON-for-JSON oracle checks across all ribbon tabs, formatting/cursor contexts, gallery
+  states, every real layout group & label, all viewport flag combinations, and 600+ seeded random
+  state vectors, plus `forceJs` toggle, planted wrong answer caught, and planted Wasm trap fallback.
+  Chromium suites pass with Rust active (`test/tabs.py` 167/167, `test/consistency.py` 23/23 with
+  0 violations, `test/power.py` 263/263), and dual-mode browser verification confirms 18/18
+  tab × width DOM snapshots are identical between Rust-active and JS-fallback modes (251 Wasm calls,
+  0 traps).
+- **Measured** with `node dev/bench_ui_rust.mjs` (node 24.22.1, this box, medians of 21 runs, Wasm crossing included):
+
+  | function | JavaScript | Rust | speedup |
+  |---|---|---|---|
+  | `planSync` (51 open-tab buttons) | 0.60 µs | 1.26 µs | 0.48× |
+  | `planSync` (336 all-tab buttons) | 2.63 µs | 3.89 µs | 0.68× |
+  | `planRove` (90 controls) | 0.09 µs | 0.34 µs | 0.26× |
+  | `planGallery` (10 tiles + 16 opts) | 0.94 µs | 1.27 µs | 0.74× |
+  | `planPack` (18 items, small) | 0.18 µs | 0.33 µs | 0.53× |
+  | `planTwoLines` ("Table of Contents") | 0.05 µs | 0.10 µs | 0.50× |
+  | `planFit` (9 groups, laid-out) | 1.61 µs | 1.07 µs | 1.51× |
+  | `planFoldSets` (8 groups, 2^8) | 16.91 µs | 7.02 µs | 2.41× |
+  | `planFoldSets` (10 groups, 2^10) | 123.88 µs | 45.93 µs | 2.70× |

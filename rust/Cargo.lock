@@ -35,5 +35,9 @@ name = "rikuy-scan"
 version = "0.1.0"
 
 [[package]]
+name = "rikuy-ui"
+version = "0.1.0"
+
+[[package]]
 name = "rikuy-zip"
 version = "0.1.0"
