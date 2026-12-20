@@ -53,6 +53,13 @@ function fillHome(app) {
   if (blank) tiles.append(tile('Blank document', 'New blank document', blank.title, () => app.runCommand('new-blank'), 'blank'));
   for (const it of (tpl && tpl.menuItems ? tpl.menuItems(app) : [])) tiles.append(tile(it.name, it.name + ' template', it.title, it.run, '', it.tid));
   home.append(tiles);
+  if (typeof __RIKUY_APP__ !== 'undefined' && __RIKUY_APP__ && app.canInstall && app.canInstall()) {
+    const ib = mk('button', 'btn ghost', 'Install Rikuy app');
+    ib.type = 'button'; ib.id = 'rf-install';
+    ib.title = 'Install Rikuy as an app on this device so it opens in its own window and handles .tex files';
+    ib.addEventListener('click', () => { if (app.promptInstall) app.promptInstall(); ib.remove(); });
+    home.append(ib);
+  }
   home.append(mk('h2', 'rf-h', 'Recent'));
   const list = mk('div', 'rf-recent-list');
   list.setAttribute('role', 'list');
