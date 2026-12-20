@@ -594,5 +594,18 @@ parse() {
   ls -l "$VENDOR/parse"
 }
 
+# Ribbon state & paint-list engine (RUST-PLAN B-UI Phase 1), the same toolchain and profile as scan, runs, diff, bib, bytes, zip and pure (vendor.yml's ui job).
+ui() {
+  command -v cargo >/dev/null || { echo "build_tools.sh: cargo is not installed (rustup, 1.83.0)" >&2; exit 1; }
+  mkdir -p "$VENDOR/ui"
+  ROOT=$(cd "$HERE/.." && pwd)
+  (cd "$ROOT/rust" && CARGO_INCREMENTAL=0 RUSTFLAGS="--remap-path-prefix=$ROOT/rust=rikuy" \
+    cargo build --release --target wasm32-unknown-unknown --locked -p rikuy-ui)
+  base64 -w 76 "$ROOT/rust/target/wasm32-unknown-unknown/release/rikuy_ui.wasm" > "$VENDOR/ui/rikuy-ui.wasm.b64"
+  rm -f "$VENDOR/ui/rikuy-ui.wasm"
+  chmod 644 "$VENDOR/ui/rikuy-ui.wasm.b64"
+  ls -l "$VENDOR/ui"
+}
+
 [ $# -gt 0 ] || set -- dvips asy xindy gnuplot core pic hunspell harper
 for t in "$@"; do "$t"; done
