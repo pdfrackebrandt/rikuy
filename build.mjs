@@ -260,7 +260,8 @@ let html = fs.readFileSync(R('src/template.html'), 'utf8');
 // the installed app's marks in the status bar (src/pwa.js shows them); the artifact has none
 const appStatus = APP ? '<span id="st-net" hidden title="No network. Typing works and is kept in this browser; compiling uses the TeX files this browser has kept.">Offline</span>'
   + '<button id="st-update" class="linkish" type="button" hidden>Update ready</button>'
-  + '<button id="b-offline" class="linkish" type="button" hidden title="Keep the TeX engine and the packages a typical paper needs in this browser, so compiling works without a network">Make available offline</button>' : '';
+  + '<button id="b-offline" class="linkish" type="button" hidden title="Keep the TeX engine and the packages a typical paper needs in this browser, so compiling works without a network">Make available offline</button>'
+  + '<button id="b-install" class="linkish" type="button" hidden title="Install Rikuy as an app on this device so it opens in its own window and handles .tex files">Install app</button>' : '';
 html = html.replace('/*FONTS*/', () => fonts + '\n' + uiFonts + '\n' + extInline).replace('/*KATEX*/', () => katexCss).replace('/*CODEMIRROR*/', () => cmCss).replace('/*APP*/', () => css).replace('/*APPJS*/', () => js).replace('<!--APPSTATUS-->', () => appStatus);
 html += '\n<!-- Rikuy is free software under the GNU AGPL 3.0 or later: https://github.com/pdfrackebrandt/rikuy (SOURCES.md says where the source of every part is). Licenses of what it ships: LICENSES.txt beside this page. -->\n';
 fs.mkdirSync(OUT, { recursive: true });
