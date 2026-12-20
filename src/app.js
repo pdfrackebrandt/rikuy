@@ -20,7 +20,7 @@ import { loadBib, nativeParseBib, bibOn, bibStats } from './bibnative.js';
 import { loadZip, nativeUnzipRaw, nativeZipRaw, zipOn, zipStats } from './zipnative.js';
 import { loadPure, nativeScanProblems, nativeParseTeXLog, nativeWordsIn, nativeCountScripts, pureOn, pureStats } from './purenative.js';
 import { loadParse, nativeParseRust, parseOn, parseStats } from './parsenative.js';
-import { loadEdits, nativePackages, nativeParseKV, nativeDocClass, nativeLastCall, nativeDefines, nativeGeometryPlaces, nativeTitleLines, nativeReadFormat, nativeThmMakersIn, nativeListSetup, nativeCmdCalls, editsOn, editsStats } from './editsnative.js';
+import { loadLine, breakParagraphs, breakParagraphsJS, nativeBreakParagraphs, measureFontCanvas, lineOn, lineStats } from './linenative.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
 import { keepCodeSyntax, proseAt, codeRuns } from './codeguard.js';
@@ -67,12 +67,9 @@ import { installCaret } from './caret.js';
 import { installWebMcp } from './webmcp.js';
 import { TOOLS, agentTools, callTool as callAgentTool, describeCommand } from './agent.js';
 import * as kit from './ui/kit.js';
-import { usePackages, hasPackage, usePackage, preambleEnd, stripComments, packages, docClass, pickMain, groupEnd, setNativePreamble } from './preamble.js';
-import { setNativePageSrc } from './pagesrc.js';
-import { setNativeLooks } from './looks.js';
-import { setNativeRefSrc } from './refsrc.js';
-import { keepSavedPairs, keepItemsFirst, setNativeLists } from './lists.js';
-import { LATEX_MARK, lineStart as lineAt, isEnvStyle, envOf, THM_STYLES, titleInfo, setNativeStyles } from './styles.js';
+import { usePackages, hasPackage, usePackage, preambleEnd, stripComments, packages, docClass, pickMain, groupEnd } from './preamble.js';
+import { keepSavedPairs, keepItemsFirst } from './lists.js';
+import { LATEX_MARK, lineStart as lineAt, isEnvStyle, envOf, THM_STYLES, titleInfo } from './styles.js';
 import { tableAt, cellAt as tableCellAt, colAlign, clipToCell, clearCells, blockTabular } from './table.js';
 import { eolAt } from './blockenv.js';
 import { readLists, allLists } from './lists.js';
@@ -756,7 +753,7 @@ class App {
     loadZipLater();
     loadPureLater();
     loadParseLater();
-    loadEditsLater();
+    loadLineLater();
     // files the system handed the installed app: opened with Rikuy, or shared to it
     if (__RIKUY_APP__ && APP.on) { await takeShared(this); takeLaunches(this); }
     // TeX fetched and started ahead of the first press of Preview, where the line allows it
@@ -10307,44 +10304,36 @@ function loadPureLater() {
   return pureLoading;
 }
 
-// Pure preamble and source readers in Rust (tex/vendor/edits/rikuy-edits.wasm.b64, rust/edits, RUST-PLAN B9):
-// fetched when idle, checked against __RIKUY_EDITS__'s SHA-256, then wired into preamble, pagesrc,
-// looks, styles, lists, and refsrc. JavaScript runs until then and on any trap.
-let editsLoading = null;
-function loadEditsLater() {
-  if (editsLoading || editsOn()) return editsLoading || Promise.resolve(true);
-  editsLoading = new Promise((resolve) => {
+// Line-breaking & paragraph height engine in Rust (tex/vendor/line/rikuy-line.wasm.b64, rust/line, RUST-PLAN B11):
+// fetched when idle, checked against __RIKUY_LINE__'s SHA-256. DOM measure() remains default;
+// app.line exposes the engine for benchmarking, oracle verification, and future hybrid layout.
+let lineLoading = null;
+function loadLineLater() {
+  if (lineLoading || lineOn()) return lineLoading || Promise.resolve(true);
+  lineLoading = new Promise((resolve) => {
     const go = async () => {
       try {
         if (!(window.crypto && crypto.subtle) || !coreCanRun()) { resolve(false); return; }
-        const S = __RIKUY_EDITS__;
+        const S = __RIKUY_LINE__;
         const r = await fetch(asset(S.file), { credentials: 'same-origin' });
         if (!r.ok) { resolve(false); return; }
         const bytes = new Uint8Array(await r.arrayBuffer());
         const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
         if (h !== S.sha256) { resolve(false); return; }
-        const ok = await loadEdits(bytes);
-        if (ok) {
-          setNativePreamble({ packages: nativePackages, parseKV: nativeParseKV, docClass: nativeDocClass, lastCall: nativeLastCall, defines: nativeDefines });
-          setNativePageSrc({ geometryPlaces: nativeGeometryPlaces });
-          setNativeLooks({ titleLines: nativeTitleLines, readFormat: nativeReadFormat });
-          setNativeStyles({ thmMakersIn: nativeThmMakersIn });
-          setNativeLists({ listSetup: nativeListSetup });
-          setNativeRefSrc({ cmdCalls: nativeCmdCalls });
-        }
+        const ok = await loadLine(bytes);
         resolve(ok);
       } catch (e) { resolve(false); }
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 4000 });
     else setTimeout(go, 1500);
   });
-  return editsLoading;
+  return lineLoading;
 }
 
 const app = new App();
-// (the Rust preamble/source readers: whether it runs, and how often, for the tests and the console)
-app.edits = { on: editsOn, stats: editsStats, load: loadEditsLater };
-// (the Rust small pure functions: whether it runs, and how often, for the tests and the console)
+// (the Rust line-breaking engine: whether it runs, and how often, for the tests and the console)
+app.line = { on: lineOn, stats: lineStats, load: loadLineLater, breakParagraphs, breakParagraphsJS, nativeBreakParagraphs, measureFontCanvas };
+// (the Rust pure functions: whether they run, and how often, for the tests and the console)
 app.pure = { on: pureOn, stats: pureStats, load: loadPureLater };
 
 // Incremental LaTeX parser in Rust (tex/vendor/parse/rikuy-parse.wasm.b64, rust/parse, RUST-PLAN B2b):

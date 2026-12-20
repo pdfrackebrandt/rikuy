@@ -15,7 +15,7 @@ name = "rikuy-diff"
 version = "0.1.0"
 
 [[package]]
-name = "rikuy-edits"
+name = "rikuy-line"
 version = "0.1.0"
 
 [[package]]
