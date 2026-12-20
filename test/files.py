@@ -223,6 +223,23 @@ def marks():
         same = git('Pulled', [['main.tex', MINE], ['run.py', 'print("hello")\n']])
         f = git('Pulled', [['main.tex', MINE], ['run.py', 'import os;os.E\n']])
         check('marks: a pull that changes run.py to other bytes of the same size takes the Allow back (X1)', same['se'] is True and same['mark']['allowed'] is True and restricted(f), (same, f))
+        # DOGFOOD-LATEX: a pull that changes a picture named outside \includegraphics (e.g. \input{logo.png}) takes the Allow back
+        PIC_TEX = '\\documentclass{article}\n\\begin{document}\n\\input{logo.png}\n\\end{document}\n'
+        page.evaluate("async (fs) => { await window.rikuy.openRepoFiles('picrepo', new Map(fs.map(([n, t]) => [n, new TextEncoder().encode(t)]))); }", [['main.tex', PIC_TEX], ['logo.png', 'safe']]); settle(page, 300)
+        page.evaluate('window.rikuy.allowShellHere()'); settle(page, 200)
+        pic_same = git('Pulled', [['main.tex', PIC_TEX], ['logo.png', 'safe']])
+        pic_changed = git('Pulled', [['main.tex', PIC_TEX], ['logo.png', '\\immediate\\write18{echo pwned}']])
+        check('marks: a pull that changes a picture named in \\input takes the Allow back (DOGFOOD-LATEX)', pic_same['se'] is True and pic_same['mark']['allowed'] is True and restricted(pic_changed), (pic_same, pic_changed))
+        # PLAN task 71: "From another tab" versions carry the mark id they were saved under
+        tab_ver = page.evaluate('''async () => {
+          const g = window.rikuy;
+          const li = await g.linkInfo();
+          await g.keepOtherTab({ name: g.name, main: g.main, pid: g.projectId(), files: [['main.tex', 'other tab v1']], markId: 'stale-mark' });
+          await g.keepOtherTab({ name: g.name, main: g.main, pid: g.projectId(), files: [['main.tex', 'other tab v2']], markId: li ? li.id : null });
+          const snaps = (await g.allSnaps()).filter((x) => x.label === 'From another tab' && x.name === g.name);
+          return snaps.slice(0, 2).map((x) => x.markId);
+        }''')
+        check('marks: From another tab versions carry their markId (PLAN task 71)', 'stale-mark' in tab_ver and any(x and x != 'stale-mark' for x in tab_ver), tab_ver)
         # W2: tabs A and B on one .zip project; an archive dropped in A marks it anew; Allow in B, which
         # still shows the text from before, is refused, and A compiles restricted
         PAPER = '\\documentclass{article}\n\\usepackage{defs}\n\\begin{document}\nTheirs.\n\\end{document}\n'
