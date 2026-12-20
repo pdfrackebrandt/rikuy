@@ -69,18 +69,19 @@ UI and agents first, in this order:
    letters that follow it, so they are not drawn (`docs/reviews/BUGS-1208.md`).
 2. **dogfood-word's leftovers** (PR 95's body; the verification text is `/tmp/word-verify.md` on
    the machine that ran it, so it may be gone): tracked changes inside equations are accepted
-   silently; a tracked table row; the typing path's attribution loop. Its N1 to N5 lows: changes
-   past the 20000 segment cap show as "You" (`rvName('')`); `diff.js` `joinBlank` sometimes lists a
-   coarser change; `rvAuthorStep` still runs the per span loop on the main thread (0.9 s for Reject
-   by Bo on 3000 changes); `src/word.js:280` has two statements on one line; `chainAt` does not
-   know `\usefont`.
+   silently; a tracked table row; the typing path's attribution loop. Its N1 to N5 lows are fixed
+   (`MAX_SEGS` `rest: true` in `src/authors.js`, `joinBlank` character cost & break guard in
+   `src/diff.js`, `layerStep`/`stepEdit` one-pass in `src/authors.js` + `rAF` in `src/review.js`,
+   `\usefont` in `src/charfmt.js` `46085048`, verified in `test/review.test.mjs` and `test/font.test.mjs`).
 3. **DOGFOOD-LATEX leftovers** (`docs/reviews/DOGFOOD-LATEX.md`):
-   - a pull that changes only a picture keeps the Allow;
+   - ~~a pull that changes only a picture keeps the Allow~~ (fixed: `pullFileIsCode` in `src/markver.js` + `src/app.js` compares pictures named outside `\includegraphics`);
    - there is no file tree to create, rename or delete project files;
    - beamer overlays (`\only<2>`, `\uncover`, `\alert<2>`): the parser still stops at `<`; the page skips that specification and draws the text (`src/model.js`, `test/edge.test.mjs`);
    - code listings on the page.
-4. **PLAN task 71, marks per version** (DOGFOOD-LATEX): versions should carry the mark's id, for
-   another tab's text kept as a "From another tab" version and for the residual from before the fix.
+4. **PLAN task 71, marks per version** (DOGFOOD-LATEX): fixed — `snapshot`, `persist`,
+   `keepOtherTab`, and `undoUnder` carry `markId` on versions (including "From another tab"), and
+   `versionMarkClash` restricts on missing or mismatched `markId` (`src/markver.js`, `src/review.js`,
+   `src/app.js`).
 5. **AGENTS-MOTION**: the typing latency check is flaky on loaded machines (its L5 and H2 notes
    give the numbers); typing on long documents wants its own task, and `LAZY` could count pages as
    well as elements.
