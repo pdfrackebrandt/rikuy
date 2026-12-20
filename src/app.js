@@ -20,6 +20,7 @@ import { loadBib, nativeParseBib, bibOn, bibStats } from './bibnative.js';
 import { loadZip, nativeUnzipRaw, nativeZipRaw, zipOn, zipStats } from './zipnative.js';
 import { loadPure, nativeScanProblems, nativeParseTeXLog, nativeWordsIn, nativeCountScripts, pureOn, pureStats } from './purenative.js';
 import { loadParse, nativeParseRust, parseOn, parseStats } from './parsenative.js';
+import { loadLine, breakParagraphs, breakParagraphsJS, nativeBreakParagraphs, measureFontCanvas, lineOn, lineStats } from './linenative.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
 import { keepCodeSyntax, proseAt, codeRuns } from './codeguard.js';
@@ -752,6 +753,7 @@ class App {
     loadZipLater();
     loadPureLater();
     loadParseLater();
+    loadLineLater();
     // files the system handed the installed app: opened with Rikuy, or shared to it
     if (__RIKUY_APP__ && APP.on) { await takeShared(this); takeLaunches(this); }
     // TeX fetched and started ahead of the first press of Preview, where the line allows it
@@ -10302,8 +10304,36 @@ function loadPureLater() {
   return pureLoading;
 }
 
+// Line-breaking & paragraph height engine in Rust (tex/vendor/line/rikuy-line.wasm.b64, rust/line, RUST-PLAN B11):
+// fetched when idle, checked against __RIKUY_LINE__'s SHA-256. DOM measure() remains default;
+// app.line exposes the engine for benchmarking, oracle verification, and future hybrid layout.
+let lineLoading = null;
+function loadLineLater() {
+  if (lineLoading || lineOn()) return lineLoading || Promise.resolve(true);
+  lineLoading = new Promise((resolve) => {
+    const go = async () => {
+      try {
+        if (!(window.crypto && crypto.subtle) || !coreCanRun()) { resolve(false); return; }
+        const S = __RIKUY_LINE__;
+        const r = await fetch(asset(S.file), { credentials: 'same-origin' });
+        if (!r.ok) { resolve(false); return; }
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (h !== S.sha256) { resolve(false); return; }
+        const ok = await loadLine(bytes);
+        resolve(ok);
+      } catch (e) { resolve(false); }
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 4000 });
+    else setTimeout(go, 1500);
+  });
+  return lineLoading;
+}
+
 const app = new App();
-// (the Rust zip/XML core: whether it runs, and how often, for the tests and the console)
+// (the Rust line-breaking engine: whether it runs, and how often, for the tests and the console)
+app.line = { on: lineOn, stats: lineStats, load: loadLineLater, breakParagraphs, breakParagraphsJS, nativeBreakParagraphs, measureFontCanvas };
+// (the Rust pure functions: whether they run, and how often, for the tests and the console)
 app.pure = { on: pureOn, stats: pureStats, load: loadPureLater };
 
 // Incremental LaTeX parser in Rust (tex/vendor/parse/rikuy-parse.wasm.b64, rust/parse, RUST-PLAN B2b):
