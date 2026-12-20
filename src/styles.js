@@ -543,7 +543,11 @@ export const TAKEN = new Set(('box mark char count dimen skip toks output day mo
 // \newmdtheoremenv[…]{env}[shared]{Title} and llncs' \spnewtheorem(*){env}[shared]{Title}. Boxes
 // (tcolorbox, mdframed's \newmdenv) and \newtcbtheorem, which takes arguments, are none: the page
 // draws no label for them and the gallery offers none of them. Bounded scans.
+let NATIVE_STYLES = null;
+export function setNativeStyles(api) { NATIVE_STYLES = api && typeof api === 'object' ? api : null; }
+
 export function thmMakersIn(text) {
+  if (NATIVE_STYLES && NATIVE_STYLES.thmMakersIn) { const r = NATIVE_STYLES.thmMakersIn(text); if (r !== null) return r; }
   const end = preambleEndOf(text);
   const pre = stripCommentsOf(String(text).slice(0, end < 0 ? Math.min(String(text).length, 200000) : end));
   const out = [];

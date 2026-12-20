@@ -295,3 +295,21 @@ jobs:
           sums "$RUNNER_TEMP/vendor/parse" > "$RUNNER_TEMP/rebuilt.sha256"
           cat "$RUNNER_TEMP/rebuilt.sha256"
           diff -u "$RUNNER_TEMP/committed.sha256" "$RUNNER_TEMP/rebuilt.sha256"
+  edits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.83.0 and wasm32 target
+        run: |
+          rustup toolchain install 1.83.0 --profile minimal --target wasm32-unknown-unknown
+          rustc --version
+      - name: Build edits into an empty RIKUY_VENDOR
+        run: RIKUY_VENDOR="$RUNNER_TEMP/vendor" sh tex/build_tools.sh edits
+      - name: Compare with tex/vendor/edits
+        run: |
+          sums() { (cd "$1" && find . ! -type d -print0 | LC_ALL=C sort -z | xargs -0 sha256sum); }
+          sums tex/vendor/edits > "$RUNNER_TEMP/committed.sha256"
+          sums "$RUNNER_TEMP/vendor/edits" > "$RUNNER_TEMP/rebuilt.sha256"
+          cat "$RUNNER_TEMP/rebuilt.sha256"
+          diff -u "$RUNNER_TEMP/committed.sha256" "$RUNNER_TEMP/rebuilt.sha256"

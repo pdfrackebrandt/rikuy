@@ -15,7 +15,11 @@ const CAP = 2000;       // the most calls of one command read
 
 // The calls of \name with n arguments in t (comments already blanked) from a to b: each argument
 // a braced group or a lone control word (\renewcommand\thefootnote{...}); [{ s, e, star, args }]
+let NATIVE_REFSRC = null;
+export function setNativeRefSrc(api) { NATIVE_REFSRC = api && typeof api === 'object' ? api : null; }
+
 export function cmdCalls(t, name, n, a = 0, b = t.length, opt = false) {
+  if (NATIVE_REFSRC && NATIVE_REFSRC.cmdCalls) { const r = NATIVE_REFSRC.cmdCalls(t, name, n, a, b, opt); if (r !== null) return r; }
   const out = [], re = new RegExp('\\\\' + name + '(?![A-Za-z@])', 'g');
   re.lastIndex = a;
   const sp = (i) => { for (let k = 0; k < 200 && i < b && /[ \t\r\n]/.test(t[i]); k++) i++; return i; };

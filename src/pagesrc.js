@@ -56,7 +56,11 @@ export const FAMILY = {
 // Every place the preamble sets geometry's keys: the options of its \usepackage line and each
 // \geometry{…} line, in the order TeX reads them: [{ kind: 'pkg'|'call', s, e, at: [ks, ke) or
 // null (a \usepackage with no options), keys: [{ key, value, s, e }] }]
+let NATIVE_PAGESRC = null;
+export function setNativePageSrc(api) { NATIVE_PAGESRC = api && typeof api === 'object' ? api : null; }
+
 export function geometryPlaces(src, end) {
+  if (NATIVE_PAGESRC && NATIVE_PAGESRC.geometryPlaces) { const r = NATIVE_PAGESRC.geometryPlaces(src, end); if (r !== null) return r; }
   if (end == null) end = preambleEnd(src);
   if (end < 0) return [];
   const out = [];
