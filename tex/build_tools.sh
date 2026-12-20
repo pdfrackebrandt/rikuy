@@ -594,5 +594,18 @@ parse() {
   ls -l "$VENDOR/parse"
 }
 
+# Pure preamble and source readers (RUST-PLAN B9), the same toolchain and profile as pure (vendor.yml's edits job).
+edits() {
+  command -v cargo >/dev/null || { echo "build_tools.sh: cargo is not installed (rustup, 1.83.0)" >&2; exit 1; }
+  mkdir -p "$VENDOR/edits"
+  ROOT=$(cd "$HERE/.." && pwd)
+  (cd "$ROOT/rust" && CARGO_INCREMENTAL=0 RUSTFLAGS="--remap-path-prefix=$ROOT/rust=rikuy" \
+    cargo build --release --target wasm32-unknown-unknown --locked -p rikuy-edits)
+  base64 -w 76 "$ROOT/rust/target/wasm32-unknown-unknown/release/rikuy_edits.wasm" > "$VENDOR/edits/rikuy-edits.wasm.b64"
+  rm -f "$VENDOR/edits/rikuy-edits.wasm"
+  chmod 644 "$VENDOR/edits/rikuy-edits.wasm.b64"
+  ls -l "$VENDOR/edits"
+}
+
 [ $# -gt 0 ] || set -- dvips asy xindy gnuplot core pic hunspell harper
 for t in "$@"; do "$t"; done
