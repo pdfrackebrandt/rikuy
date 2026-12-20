@@ -865,7 +865,8 @@ class App {
     let model;
     // (views: the blocks shown as their LaTeX for a while, src/cmd/view.js Show LaTeX)
     // (pageFiles: Display for Review's Original draws the base's text, src/review.js)
-    try { const files = this.pageFiles(); model = buildModel({ files, main: this.main, views: this.viewKeys() }, this.model && this.model.main === this.main && this.model.pageFiles === files ? this.model : null); model.main = this.main; Object.defineProperty(model, 'pageFiles', { value: files, configurable: true }); }
+    const edit = this.lastEdit; this.lastEdit = null;
+    try { const files = this.pageFiles(); model = buildModel({ files, main: this.main, views: this.viewKeys(), edit }, this.model && this.model.main === this.main && this.model.pageFiles === files ? this.model : null); model.main = this.main; Object.defineProperty(model, 'pageFiles', { value: files, configurable: true }); }
     catch (e) {
       // The pages still show the text before this change, and their offsets no longer match it:
       // a keystroke there would land in the wrong place. They take no typing until a build works.
@@ -913,14 +914,19 @@ class App {
       if (was === t) continue;
       seen.set(n, t);
       if (typeof was !== 'string') { if (RX.test(t)) hit = true; continue; }
-      // (the edit: what the two texts share at their start and at their end, compared a block at
-      // a time; the command and its spaces may reach into either side, so a margin goes with it)
-      const m = Math.min(was.length, t.length), C = 4096;
+      const E = this.cjkEdit;
       let p = 0, q = 0;
-      while (p + C <= m && was.slice(p, p + C) === t.slice(p, p + C)) p += C;
-      while (p < m && was.charCodeAt(p) === t.charCodeAt(p)) p++;
-      while (q + C <= m - p && was.slice(was.length - q - C, was.length - q) === t.slice(t.length - q - C, t.length - q)) q += C;
-      while (q < m - p && was.charCodeAt(was.length - 1 - q) === t.charCodeAt(t.length - 1 - q)) q++;
+      if (E && E.f === n && E.old === was && E.now === t) {
+        p = E.p; q = t.length - (E.p + E.del + E.d);
+      } else {
+        // (the edit: what the two texts share at their start and at their end, compared a block at
+        // a time; the command and its spaces may reach into either side, so a margin goes with it)
+        const m = Math.min(was.length, t.length), C = 16384;
+        while (p + C <= m && was.slice(p, p + C) === t.slice(p, p + C)) p += C;
+        while (p < m && was.charCodeAt(p) === t.charCodeAt(p)) p++;
+        while (q + C <= m - p && was.slice(was.length - q - C, was.length - q) === t.slice(t.length - q - C, t.length - q)) q += C;
+        while (q < m - p && was.charCodeAt(was.length - 1 - q) === t.charCodeAt(t.length - 1 - q)) q++;
+      }
       if (RX.test(t.slice(Math.max(0, p - 256), Math.min(t.length, t.length - q + 256)))) hit = true;
     }
     for (const n of [...seen.keys()]) if (!this.files.has(n)) seen.delete(n);
@@ -934,8 +940,9 @@ class App {
   // takes no height, is drawn over its paragraph's first line, past the float.
   runInOverFloats(items) {
     for (let i = 0; i + 2 < items.length; i++) {
+      if (!items[i].runin) continue;
       const h = items[i].el;
-      if (!h || !h.classList.contains('runin')) continue;
+      if (!h) continue;
       h.style.transform = '';
       let j = i + 1;
       while (j < items.length && items[j].el && items[j].el.classList.contains('flt')) j++;
@@ -951,7 +958,8 @@ class App {
     const items = [], fns = [];
     for (const B of this.renderer.blocks) { for (const it of B.items) items.push(it); for (const f of B.fns) fns.push(f); }
     // (a wrapfigure goes into the paragraph it wraps: src/layout.js wrapPairs)
-    items.splice(0, items.length, ...this.layout.wrapPairs(items));
+    const wrapped = this.layout.wrapPairs(items);
+    if (wrapped !== items) items.splice(0, items.length, ...wrapped);
     // (the sheet of the PDF TeX made of this set up, where there is one: src/layout.js sheetSize)
     const ps = this.pdfSheet, mk = model.opts.page && model.opts.page.mediaKey;
     model.opts.pdfSheet = ps && mk && ps.key === mk ? ps : null;
@@ -960,7 +968,8 @@ class App {
     // (whose fonts draw the Chinese characters is part of it: other fonts, other widths)
     const cjk = this.cjkOrder();
     const gsig = JSON.stringify(g) + '|' + this.px + '|' + model.opts.spread + '|' + model.opts.parindent + '|' + model.opts.pt + '|' + model.opts.font + '|' + cjk + '|' + model.opts.bcp + '|' + model.opts.lang;
-    if (gsig !== this.gsig || force) {
+    const geomChanged = gsig !== this.gsig || !!force;
+    if (geomChanged) {
       this.gsig = gsig;
       if (cjk) document.documentElement.dataset.cjk = cjk; else delete document.documentElement.dataset.cjk;
       this.layout.setGeometry(g, this.px, this.sheet, model.sizes, model.opts);
@@ -979,9 +988,12 @@ class App {
     this.foldFilter(items);
     // (every page drawn, or only those near the view in a document too big for that)
     const lazy = this.lazyPages(items);
-    this.layout.measure(items, fns);
-    const plan = this.layout.plan(items);
-    this.layout.apply(plan);
+    let plan = !geomChanged && !lazy && !this.root.classList.contains('lazy') && this.items && this.plan ? this.layout.trySwap(this.items, items, fns) : null;
+    if (!plan) {
+      this.layout.measure(items, fns);
+      plan = this.layout.plan(items);
+      this.layout.apply(plan);
+    }
     if (!lazy) this.root.classList.remove('lazy');
     this.runInOverFloats(items);
     this.items = items;
@@ -1007,15 +1019,27 @@ class App {
   // Looked at with every build of the page, so by a pattern's one pass over each file.
   cjkOrder() {
     const ja = MORE.find((x) => x[0] === 'japanese')[2], ko = MORE.find((x) => x[0] === 'korean')[2];
+    const cache = this.cjkCache || (this.cjkCache = new Map());
     let j = 0, k = 0, han = false;
     const texts = [];
     for (const [n, t] of this.files) {
       if (n !== this.main && !/\.tex$/i.test(n)) continue;
       texts.push(t);
-      if (!j && ja.test(t)) j = 1;
-      if (!k && ko.test(t)) k = 1;
-      if (!han && /[\u3400-\u9FFF]/.test(t)) han = true;
+      let c = cache.get(n);
+      if (!c || c.t !== t) {
+        if (c && !c.j && !c.k && !c.han && this.cjkEdit && this.cjkEdit.f === n && this.cjkEdit.old === c.t && this.cjkEdit.now === t) {
+          const ins = t.slice(this.cjkEdit.p, this.cjkEdit.p + this.cjkEdit.del + this.cjkEdit.d);
+          c = { t, j: ja.test(ins) ? 1 : 0, k: ko.test(ins) ? 1 : 0, han: /[\u3400-\u9FFF]/.test(ins) };
+        } else {
+          c = { t, j: ja.test(t) ? 1 : 0, k: ko.test(t) ? 1 : 0, han: /[\u3400-\u9FFF]/.test(t) };
+        }
+        cache.set(n, c);
+      }
+      if (c.j) j = 1;
+      if (c.k) k = 1;
+      if (c.han) han = true;
     }
+    for (const n of [...cache.keys()]) if (!this.files.has(n)) cache.delete(n);
     if (j && k) {
       // both: the one the text has more of
       const count = (re) => texts.reduce((sum, t) => sum + (t.match(new RegExp(re.source, 'g')) || []).length, 0);
@@ -1087,6 +1111,9 @@ class App {
   emptyGhost() {
     // a title block does not count: its text is \title's, and below it there is still nowhere
     // to put a first paragraph
+    const first = this.root.querySelector('span.t');
+    if (first && !first.closest('.it.ttl')) return;
+    if (this.root.querySelector('.it:not(.ttl) span.t')) return;
     for (const t of this.root.querySelectorAll('span.t')) if (!t.closest('.it.ttl')) return;
     const flows = this.root.querySelectorAll('.page .flow');
     const flow = flows[flows.length - 1];
@@ -1714,6 +1741,17 @@ class App {
     this.record(before, kind, cb && cb.f != null ? (cb.collapsed === false && !cb.ghost ? { f: cb.f, p: cb.p, selA: cb.a, selB: cb.b } : { f: cb.f, p: cb.p }) : caret, caret, swaps, win);
     if (made.length) { const top = this.hist[this.hist.length - 1]; if (top) for (const d of top.files) if (made.includes(d.f)) d.made = true; }
     this.zipDirty = true;
+    this.lastEdit = this.cjkEdit = null;
+    if (byFile.size === 1 && byFile.has(this.main) && win.has(this.main)) {
+      const old = before.get(this.main), now = this.files.get(this.main), w = win.get(this.main);
+      if (old != null && now != null && old !== now) {
+        let p = w.pre, q = w.suf;
+        const m = Math.min(old.length, now.length);
+        while (p < m - q && old.charCodeAt(p) === now.charCodeAt(p)) p++;
+        while (q < m - p && old.charCodeAt(old.length - 1 - q) === now.charCodeAt(now.length - 1 - q)) q++;
+        this.lastEdit = this.cjkEdit = { f: this.main, old, now, p, del: old.length - q - p, d: now.length - old.length };
+      }
+    }
     this.rebuild(caret);
     this.pushToSource();
     this.saveSoon();

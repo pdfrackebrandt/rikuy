@@ -263,6 +263,12 @@ export class Layout {
   // empty float of what is left (wrapGhosts). Returns the items to lay out (the figure is in its
   // paragraph's); pairs that no longer stand (the figure gone, a paragraph changed) part.
   wrapPairs(items) {
+    let any = false;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.wrapSide || it.wrapOf || it.wrapIn) { any = true; break; }
+    }
+    if (!any) return items;
     const unpair = (P) => {
       if (P.wrapOf && P.wrapOf.el.parentNode === P.el) P.wrapOf.el.remove();
       P.wrapOf = null; P.wrapFloat = null; P.overhang = 0; P.measured = false; P.pieces = null;
@@ -807,6 +813,97 @@ export class Layout {
     return map;
   }
 
+  pageSig(pg, k, fill) {
+    let s = '';
+    const es = pg.entries;
+    for (let i = 0; i < es.length; i++) {
+      const e = es[i];
+      if (i) s += ',';
+      s += e.it.uid + ':' + (e.it.mv || 0) + ':' + e.a + ':' + (e.b ?? '') + ':' + e.sb.toFixed(1);
+      if (e.band) s += ':' + e.col + ':' + e.band.h.toFixed(1);
+    }
+    s += '|';
+    const fs = pg.fns;
+    for (let i = 0; i < fs.length; i++) { if (i) s += ','; s += fs[i].uid; }
+    return s + '|' + (k + 1) + '|' + fill.toFixed(1);
+  }
+
+  layoutKey() {
+    const o = this.opts || {};
+    return JSON.stringify([this.page, o.numbering, o.titlepage, o.cls, o.chapters, this.docInfo()]) + '|' + this.chromeBase();
+  }
+
+  // Incremental in-place fast path when a few simple unsplit items changed and their measured
+  // height, spacing and line boxes are identical: swaps only those DOM elements on their pages,
+  // skipping full plan() and 861-page apply(). Returns null to fall back whenever anything differs.
+  trySwap(prevItems, items, fns) {
+    const plan = this.lastPlan;
+    if (!plan || !prevItems || prevItems.length !== items.length || this.pages.length !== plan.length) return null;
+    if (this.page && this.page.lineno && this.page.lineno.on) return null;
+    for (let i = 0; i < fns.length; i++) if (!fns[i].measured) return null;
+    const diff = [];
+    for (let i = 0; i < items.length; i++) {
+      const a = prevItems[i], b = items[i];
+      if (a !== b) {
+        if (diff.length >= 4) return null;
+        diff.push(i);
+      } else if (!b.measured) return null;
+    }
+    if (!diff.length) return null;
+    if (this.layoutKey() !== this.lastLayoutKey) return null;
+    const needsMarks = this.needsMarks();
+    const simple = (it) => !it.isFloat && !it.fill && it.fillShare == null && !it.wrapSide && !it.wrapOf && !it.wrapFloat && !it.ghost && !it.land && !it.region && !it.rowSplit && it.kind !== 'mark' && it.kind !== 'break' && !(it.fnIdx && it.fnIdx.length) && !(it.overhang > 1);
+    const todo = [];
+    for (let j = 0; j < diff.length; j++) {
+      const i = diff[j], oldIt = prevItems[i], newIt = items[i];
+      if (!simple(oldIt) || !simple(newIt)) return null;
+      if (oldIt.kind !== newIt.kind || oldIt.level !== newIt.level || !!oldIt.keepNext !== !!newIt.keepNext) return null;
+      if (needsMarks && (oldIt.kind === 'h' || oldIt.kind === 'title')) return null;
+      const c = this.colsOf(oldIt);
+      if (c !== this.colsOf(newIt) || (c !== 'L' && c > 1)) return null;
+      const pgIdx = oldIt._pg, eIdx = oldIt._ei;
+      if (pgIdx == null || pgIdx < 0 || pgIdx >= plan.length) return null;
+      const pg = plan[pgIdx], P = this.pages[pgIdx];
+      if (!pg || !P || !pg.entries || eIdx < 0 || eIdx >= pg.entries.length) return null;
+      const e = pg.entries[eIdx];
+      if (e.it !== oldIt || e.a !== 0 || e.b != null || e.band) return null;
+      if (!oldIt.el || oldIt.el.parentNode !== P.flow) return null;
+      if (!newIt.measured) todo.push(newIt);
+    }
+    if (todo.length) this.measure(todo, [], true);
+    const sameLines = (la, lb) => {
+      if (!la && !lb) return true;
+      if (!la || !lb || la.length !== lb.length) return false;
+      for (let k = 0; k < la.length; k++) if (Math.abs(la[k].t - lb[k].t) >= 0.01) return false;
+      return true;
+    };
+    for (let j = 0; j < diff.length; j++) {
+      const i = diff[j], oldIt = prevItems[i], newIt = items[i];
+      if (Math.abs(newIt.h - oldIt.h) >= 0.01) return null;
+      if (newIt.sb0 !== oldIt.sb0 || newIt.padAfter !== oldIt.padAfter) return null;
+      if (!sameLines(oldIt.lines, newIt.lines)) return null;
+      if (newIt.late && newIt.late.size) return null;
+    }
+    const total = plan.length ? fmtNum(plan[plan.length - 1].num, plan[plan.length - 1].fmt) : '1';
+    for (let j = 0; j < diff.length; j++) {
+      const i = diff[j], oldIt = prevItems[i], newIt = items[i];
+      const pgIdx = oldIt._pg, eIdx = oldIt._ei;
+      const pg = plan[pgIdx], P = this.pages[pgIdx], e = pg.entries[eIdx];
+      e.it = newIt;
+      newIt._pg = pgIdx;
+      newIt._ei = eIdx;
+      newIt.sb = oldIt.sb;
+      newIt.el.style.marginTop = e.sb ? e.sb.toFixed(2) + 'px' : '';
+      oldIt.el.replaceWith(newIt.el);
+      P.sig = this.pageSig(pg, pgIdx, this.fillOf(pg));
+      const pnum = fmtNum(pg.num, pg.fmt);
+      P.fSig = pnum + '|' + total;
+      fillFields(P.el, pnum, total);
+    }
+    if (this.host.flow.firstChild) this.host.flow.replaceChildren();
+    return plan;
+  }
+
   apply(plan) {
     // cut lists per item
     const cuts = new Map();
@@ -828,10 +925,16 @@ export class Layout {
     this.info = this.docInfo();
     const base = this.chromeBase();
     plan.forEach((pg, k) => {
+      const es = pg.entries;
+      for (let ei = 0; ei < es.length; ei++) {
+        const e = es[ei];
+        if (e.a === 0 && e.b == null && !e.band) { e.it._pg = k; e.it._ei = ei; }
+        else { e.it._pg = -1; e.it._ei = -1; }
+      }
       const fill = this.fillOf(pg);
       // (mv: how often the item was measured, which takes its element out of the page it was on:
       // a page of the same items is drawn again when one of them was measured since)
-      const sig = pg.entries.map((e) => e.it.uid + ':' + (e.it.mv || 0) + ':' + e.a + ':' + (e.b ?? '') + ':' + e.sb.toFixed(1) + (e.band ? ':' + e.col + ':' + e.band.h.toFixed(1) : '')).join(',') + '|' + pg.fns.map((f) => f.uid).join(',') + '|' + (k + 1) + '|' + fill.toFixed(1);
+      const sig = this.pageSig(pg, k, fill);
       let P = this.pages[k];
       if (!P) { P = this.makePage(); this.pages.push(P); this.root.appendChild(P.el); }
       // (the header, the footer and the page's numbers are drawn again on their own)
@@ -843,10 +946,11 @@ export class Layout {
       changed.push(k);
       const els = [];
       let band = null;
-      for (const e of pg.entries) {
+      for (const e of es) {
         const el = pieceEl(e);
         el.style.marginTop = e.sb ? e.sb.toFixed(2) + 'px' : '';
-        const fh = e.it.fillShare != null ? fill * pg.entries.filter((x) => x.it.fill).length * e.it.fillShare : fill;
+        let fh = fill;
+        if (e.it.fillShare != null) { let fc = 0; for (let j = 0; j < es.length; j++) if (es[j].it.fill) fc++; fh = fill * fc * e.it.fillShare; }
         el.style.height = e.it.fill && fh ? fh.toFixed(2) + 'px' : e.it.fill ? '' : el.style.height;
         if (!e.band) { els.push(el); band = null; continue; }
         if (band !== e.band) {
@@ -868,7 +972,7 @@ export class Layout {
       placeChildren(P.flow, els);
       if (pg.fns.length) { P.fns.hidden = false; P.fns.replaceChildren(P.rule, ...pg.fns.map((f) => f.el)); }
       else { P.fns.hidden = true; P.fns.replaceChildren(); }
-      P.entries = pg.entries;
+      P.entries = es;
       if (ln) this.lineNumbers(P, pg, ln[k]);
       else if (P.ln) { P.ln.remove(); P.ln = null; }
     });
@@ -885,14 +989,18 @@ export class Layout {
     this.host.fns.replaceChildren();
     for (const h of this.hosts.values()) h.replaceChildren();
     this.lastPlan = plan;
+    this.lastLayoutKey = this.layoutKey();
     return changed;
   }
 
   // what \vspace*{\fill} gets on a page: what the page has left, shared among its fills
   fillOf(pg) {
-    const n = pg.entries.filter((e) => e.it.fill).length;
+    if (this.g.web) return 0;
+    let n = 0;
+    const es = pg.entries;
+    for (let i = 0; i < es.length; i++) if (es[i].it.fill) n++;
     // (Web Layout's one long sheet has no foot for a fill to reach: src/cmd/view.js)
-    if (!n || this.g.web) return 0;
+    if (!n) return 0;
     return Math.max(0, ((pg.land ? this.g.tw : this.g.th) * this.px - pg.used - pg.fnH) / n);
   }
   // (R1) A page of pdflscape's landscape as a reader sees it (pdflscape turns it a quarter to the
