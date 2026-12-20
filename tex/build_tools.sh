@@ -581,6 +581,19 @@ pure() {
   ls -l "$VENDOR/pure"
 }
 
+# Incremental LaTeX parser (RUST-PLAN B2b), the same toolchain and profile as scan..pure (vendor.yml's parse job).
+parse() {
+  command -v cargo >/dev/null || { echo "build_tools.sh: cargo is not installed (rustup, 1.83.0)" >&2; exit 1; }
+  mkdir -p "$VENDOR/parse"
+  ROOT=$(cd "$HERE/.." && pwd)
+  (cd "$ROOT/rust" && CARGO_INCREMENTAL=0 RUSTFLAGS="--remap-path-prefix=$ROOT/rust=rikuy" \
+    cargo build --release --target wasm32-unknown-unknown --locked -p rikuy-parse)
+  base64 -w 76 "$ROOT/rust/target/wasm32-unknown-unknown/release/rikuy_parse.wasm" > "$VENDOR/parse/rikuy-parse.wasm.b64"
+  rm -f "$VENDOR/parse/rikuy-parse.wasm"
+  chmod 644 "$VENDOR/parse/rikuy-parse.wasm.b64"
+  ls -l "$VENDOR/parse"
+}
+
 # Pure preamble and source readers (RUST-PLAN B9), the same toolchain and profile as pure (vendor.yml's edits job).
 edits() {
   command -v cargo >/dev/null || { echo "build_tools.sh: cargo is not installed (rustup, 1.83.0)" >&2; exit 1; }
