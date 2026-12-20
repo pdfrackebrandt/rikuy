@@ -620,6 +620,21 @@ to Rust (`rust/pure`, built by `sh tex/build_tools.sh pure` to
   | `hfRuns` (`src/layout.js`) | 100 header/footer runs | 1.23 ms (12 µs/call) | Short header strings called per page style |
   | `wordbidi.resolve` (`src/wordbidi.js`) | 100 × 500-char paragraphs | 0.41 ms (4.1 µs/call) | Per-paragraph array crossing is slower |
 
+## B2b, as it landed (incremental LaTeX parser in Rust)
+
+Landed 2026-12-20. Full `parseJS` parity plus 8 persistent spliced slots in `rust/parse` (`#![no_std]`, zero external crates, segregated power-of-2 free-list allocator over `wasm32::memory_grow`).
+
+- **The module.** `tex/vendor/parse/rikuy-parse.wasm.b64`, 72,133 bytes Wasm (`4f5dcf504c2e657c…`), rustc 1.83.0 (`rust/rust-toolchain.toml`), LTO, 1 codegen unit, `--remap-path-prefix`. Built twice from two independent directories: identical bytes. `sh tex/build_tools.sh parse` reproduces it; `vendor.yml`'s `parse` job checks it.
+- **How incremental parsing works.** Each of the 8 slots keeps its UTF-16 source text and the top-level child spans (`ChildMeta`) of the `document` environment. On a single-stretch edit inside `document` (detected via 4096-unit chunk diff in `src/parsenative.js`), only the inserted UTF-16 code units cross into Wasm (`slot_splice`). Rust splices the text in place, backs up to the safe boundary before the edit, re-parses only the touched top-level `document` children until exact resync (checking text/par/comment-newline boundaries, `failedScan == 0`, `had_unclosed == false`, and intact `\end{document}`), shifts downstream child spans in place, and returns only the newly parsed children. `src/parsenative.js` reuses untouched prefix nodes and immutably clones-and-shifts downstream nodes (including `def.bs`/`def.be` on in-document `\newcommand`/`\def`), so previously returned ASTs stay immutable. Any preamble edit, `userSigs` change, unclosed construct, or `\begin{document}`/`\end{document}` edit falls back cleanly to a full slot re-parse.
+- **Wiring.** `src/parsenative.js` wires into `src/parser.js` via `setRustParse` (preferred over C++ core / `parseJS` once loaded), fetched when idle in `src/app.js` (`loadParseLater`) and SHA-256 verified against `__RIKUY_PARSE__`. A Wasm trap disables the module for the session (`parseStats.traps`) and falls back to JS/C++.
+- **The oracle.** `test/parse_rust.test.mjs` (in `npm test`): all repository documents + 1,500-paragraph generated doc, 3,000 seeded random TeX inputs, 200 UTF-8/UTF-16 round-trips incl. lone surrogates, CRLF, depth > 200 fallback, `MATH_BUDGET` exhaustion, 1,200 incremental splice edits across 10 streams (exercising 8-slot LRU eviction and verifying immutability at every step), 200-keystroke typing burst on `dev/bench/long/main.tex`, 13 targeted tricky transitions, planted wrong answer rejection, and planted Wasm trap fallback (4,441 oracle checks, 36/36 assertions).
+- **Measurements** (`dev/bench_parse_rust.mjs`, Node 24.22.1 medians, Wasm crossing + JS AST construction included):
+
+  | workload | `parseJS` | C++ core | Rust full | Rust incr (50% mid) | Rust incr (95% end) |
+  |---|---|---|---|---|---|
+  | 141 KB paper (`dev/bench/long/main.tex`) | 1.89 ms | 0.76 ms (2.49×) | 0.79 ms (2.38×) | 0.14 ms (**13.36×** vs JS, **5.35×** vs C++) | 0.10 ms (**18.49×** vs JS, **7.41×** vs C++) |
+  | 330 KB doc | 4.45 ms | 1.31 ms (3.40×) | 1.94 ms (2.30×) | 0.26 ms (**16.93×** vs JS, **4.98×** vs C++) | 0.18 ms (**24.85×** vs JS, **7.30×** vs C++) |
+
 ## B11, as it landed (line-breaking & paragraph height engine, research)
 
 Landed 2026-12-20. See `docs/handoff/RUST-B11-LINE.md` for full measurements, divergence

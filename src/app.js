@@ -19,6 +19,7 @@ import { loadDiff, nativeDiff, diffOn, diffStats } from './diffnative.js';
 import { loadBib, nativeParseBib, bibOn, bibStats } from './bibnative.js';
 import { loadZip, nativeUnzipRaw, nativeZipRaw, zipOn, zipStats } from './zipnative.js';
 import { loadPure, nativeScanProblems, nativeParseTeXLog, nativeWordsIn, nativeCountScripts, pureOn, pureStats } from './purenative.js';
+import { loadParse, nativeParseRust, parseOn, parseStats } from './parsenative.js';
 import { loadLine, breakParagraphs, breakParagraphsJS, nativeBreakParagraphs, measureFontCanvas, lineOn, lineStats } from './linenative.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
@@ -41,6 +42,7 @@ import { changes, spacingOnly, hunks, setNativeDiff } from './diff.js';
 import { TeXEngine, parseTeXLog, issueText, setNativeTeXLog } from './tex.js';
 import { PdfView } from './pdfview.js';
 import { collab, installCollab, cleanProjectName } from './collab.js';
+import { pullFileIsCode } from './markver.js';
 import { word, installWord, isDocx } from './word.js';
 import { ribbon } from './ribbon.js';
 import { nav } from './nav.js';
@@ -750,6 +752,7 @@ class App {
     loadBibLater();
     loadZipLater();
     loadPureLater();
+    loadParseLater();
     loadLineLater();
     // files the system handed the installed app: opened with Rikuy, or shared to it
     if (__RIKUY_APP__ && APP.on) { await takeShared(this); takeLaunches(this); }
@@ -7771,7 +7774,7 @@ srcHint() {
     // dropped archive's: a clone allowed once compiled every later pull with full shell escape.
     // Every such file is compared byte for byte (a run.py padded to its old size kept the Allow,
     // X1); only while the project is allowed, the one case where it matters.
-    const code = (n) => !/\.(png|jpe?g|gif|webp|pdf)$/i.test(n);
+    const code = (n) => pullFileIsCode(n, texts);
     const sameBytes = async (blob, bytes) => {
       if (!blob || !bytes || blob.size !== bytes.length) return false;
       const a = new Uint8Array(await blob.arrayBuffer());
@@ -8584,6 +8587,8 @@ srcHint() {
     // (which project this is, whatever its name, and when that name was given: mergeOtherTab)
     meta.pid = this.projectId();
     meta.nameT = this.nameT || 0;
+    const mkKey = this.name + '|' + this.main;
+    if (this.linkCache && this.linkCache.has(mkKey)) { const li = this.linkCache.get(mkKey); meta.markId = li && li.id ? li.id : null; }
     // when this browser keeps nothing (storage turned off, as in some private windows, or
     // full) or keeps the text but not the figures, the user hears it once, not only in the
     // status line, so nobody closes the page trusting a copy that is not there
@@ -8673,6 +8678,7 @@ srcHint() {
       const last = other ? (await this.allSnaps()).find((x) => (cur.pid ? x.pid === cur.pid : x.name === other) && x.main === cur.main) : null;
       if (last && last.sig === sig) return;
       const v = { t: Date.now(), label: 'From another tab', named: !other, name: cur.name || cur.main, main: cur.main, pid: cur.pid, sig, files: cur.files };
+      if (Object.prototype.hasOwnProperty.call(cur, 'markId')) v.markId = cur.markId;
       if (last && last.label === 'From another tab' && !last.named && typeof last.id === 'number') await snapPut({ ...v, id: last.id });
       else await snapAdd(v);
     } catch (e) { return; }
@@ -8855,7 +8861,10 @@ srcHint() {
     while (k >= 0 && H[k].kind === 'other-tab') k--;
     const keep = () => {
       const files = [...this.files.entries()];
-      snapAdd({ t: Date.now(), label: 'From another tab', named: true, name: this.name, main: this.main, pid: this.projectId(), sig: textSig(this.main, files), files }).then(() => { this.snapList = null; }).catch(() => {});
+      const mkKey = this.name + '|' + this.main;
+      const v = { t: Date.now(), label: 'From another tab', named: true, name: this.name, main: this.main, pid: this.projectId(), sig: textSig(this.main, files), files };
+      if (this.linkCache && this.linkCache.has(mkKey)) { const li = this.linkCache.get(mkKey); v.markId = li && li.id ? li.id : null; }
+      snapAdd(v).then(() => { this.snapList = null; }).catch(() => {});
       this.toast('Undone: what another tab typed. Its text is kept under Review, Versions, as “From another tab”.', 7000);
       return false;
     };
@@ -10288,6 +10297,31 @@ const app = new App();
 app.line = { on: lineOn, stats: lineStats, load: loadLineLater, breakParagraphs, breakParagraphsJS, nativeBreakParagraphs, measureFontCanvas };
 // (the Rust pure functions: whether they run, and how often, for the tests and the console)
 app.pure = { on: pureOn, stats: pureStats, load: loadPureLater };
+
+// Incremental LaTeX parser in Rust (tex/vendor/parse/rikuy-parse.wasm.b64, rust/parse, RUST-PLAN B2b):
+// fetched when idle, checked against __RIKUY_PARSE__'s SHA-256, then wired into src/parser.js
+// via setRustParse (preferred over C++/JS; falls back on short texts or Wasm trap).
+let parseLoading = null;
+function loadParseLater() {
+  if (parseLoading) return parseLoading;
+  parseLoading = new Promise((done) => {
+    const go = async () => {
+      try {
+        if (!(window.crypto && crypto.subtle) || !coreCanRun()) return done(false);
+        const S = __RIKUY_PARSE__;
+        const r = await fetch(asset(S.file), { credentials: 'same-origin' });
+        if (!r.ok) return done(false);
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (h !== S.sha256) return done(false);
+        done(await loadParse(bytes));
+      } catch (e) { done(false); }
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
+  });
+  return parseLoading;
+}
+app.parse = { on: parseOn, stats: parseStats, load: loadParseLater, same: (t) => { const u = scanUserSigs(t, {}), c = nativeParseRust(t, u, true); return !!c && JSON.stringify(c) === JSON.stringify(parseJS(t, u)); } };
 // (the Rust zip/XML core: whether it runs, and how often, for the tests and the console)
 app.zip = { on: zipOn, stats: zipStats, load: loadZipNow };
 // (the Rust bibliography reader: whether it runs, and how often, for the tests and the console)

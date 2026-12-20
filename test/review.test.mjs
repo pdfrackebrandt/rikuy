@@ -18,7 +18,7 @@ const { buildModel } = await import('../src/model.js');
 const { changes, hunks, hunkChanges } = await import('../src/diff.js');
 const { setLanguageEdits } = await import('../src/ui/wordcount.js');
 const { usePackages } = await import('../src/preamble.js');
-const { versionMarkClash } = await import('../src/markver.js');
+const { versionMarkClash, pullFileIsCode } = await import('../src/markver.js');
 const { mathTerms, underlineTerms, mathMarkMode, rowFlags } = await import('../src/reviewpaint.js');
 
 let groups = 0;
@@ -536,6 +536,22 @@ group('a version keeps an Allow only under the mark id it was saved with', () =>
   assert.equal(versionMarkClash({}, allowed), true);
   assert.equal(versionMarkClash({ markId: null }, null), false);
   assert.equal(versionMarkClash({}, { id: 'old', allowed: false }), true);
+});
+
+group('git pull treats a picture as code when project text names it outside \\includegraphics', () => {
+  const onlyImg = new Map([['main.tex', '\\documentclass{article}\n\\begin{document}\n\\includegraphics[width=0.5\\linewidth]{figures/logo.png}\n\\end{document}\n']]);
+  assert.equal(pullFileIsCode('figures/logo.png', onlyImg), false);
+  assert.equal(pullFileIsCode('other.pdf', onlyImg), false);
+  assert.equal(pullFileIsCode('defs.sty', onlyImg), true);
+  assert.equal(pullFileIsCode('run.py', onlyImg), true);
+  const inputPic = new Map([['main.tex', '\\documentclass{article}\n\\begin{document}\n\\input{logo.png}\n\\end{document}\n']]);
+  assert.equal(pullFileIsCode('logo.png', inputPic), true);
+  assert.equal(pullFileIsCode('figures/logo.png', inputPic), true);
+  assert.equal(pullFileIsCode('unused.png', inputPic), false);
+  const luaPic = new Map([['main.tex', '\\directlua{dofile("figures/logo.png")}\n']]);
+  assert.equal(pullFileIsCode('figures/logo.png', luaPic), true);
+  const both = new Map([['main.tex', '\\includegraphics{logo.png}\n\\input{logo.png}\n']]);
+  assert.equal(pullFileIsCode('logo.png', both), true);
 });
 
 group('a change inside a formula underlines its term, and a whole row is a row', () => {
