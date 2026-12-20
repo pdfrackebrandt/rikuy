@@ -557,5 +557,46 @@ for (const [what, needle, fastWanted] of [['a paragraph that opens with \\onehal
   step('heading edit after tree===null', 'First', 2, 'x', 0, true);
 }
 
+// MovedUnit + project.edit fast path: consecutive edits across moved units (with and without TOC)
+// must match the full build byte-for-byte and preserve sharedParts identity.
+{
+  for (const withToc of [false, true]) {
+    const parts = [];
+    if (withToc) parts.push('\\tableofcontents');
+    for (let i = 0; i < 30; i++) {
+      if (i % 6 === 0) parts.push('\\section{Section ' + (i / 6 + 1) + '}');
+      parts.push('Paragraph ' + i + ' with plain words to test shifted offsets across edits.');
+    }
+    const baseDoc = '\\documentclass{article}\n\\begin{document}\n' + parts.join('\n\n') + '\n\\end{document}\n';
+    let cur = new Map([['main.tex', baseDoc]]);
+    let prev = buildModel({ files: cur, main: 'main.tex' }, buildModel({ files: cur, main: 'main.tex' }));
+    let ok = true, fast = 0;
+    let seed = withToc ? 1337 : 4242;
+    const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+    for (let step = 0; step < 30; step++) {
+      const old = cur.get('main.tex');
+      const pi = 2 + rnd(20);
+      const needle = 'Paragraph ' + pi + ' with';
+      const idx = old.indexOf(needle);
+      if (idx < 0) continue;
+      const p = idx + needle.length + 1;
+      const del = step % 4 === 0 ? 2 : 0;
+      const ins = step % 3 === 0 ? 'xyz' : 'a';
+      const now = old.slice(0, p) + ins + old.slice(p + del);
+      const next = new Map([['main.tex', now]]);
+      const edit = { f: 'main.tex', old, now, p, del, d: ins.length - del };
+      const b0 = INCR.reused;
+      const a = buildModel({ files: next, main: 'main.tex', edit }, prev);
+      if (INCR.reused > b0) fast++;
+      INCR.on = false;
+      const b = buildModel({ files: next, main: 'main.tex' }, prev);
+      INCR.on = true;
+      if (ser(a) !== ser(b) || !a.blocks.every((u, j) => sharedParts(u) === sharedParts(b.blocks[j]))) { ok = false; break; }
+      prev = a; cur = next;
+    }
+    check('MovedUnit + project.edit 30 random edits (toc=' + withToc + ')', ok && fast >= 20, [ok, fast]);
+  }
+}
+
 console.log('incremental model:', pass, 'passed,', fail, 'failed');
 if (fail) process.exitCode = 1;

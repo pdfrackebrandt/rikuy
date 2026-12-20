@@ -193,14 +193,29 @@ export class CaretIndex {
     for (const B of blocks) if (B.f === f && B.base <= p && p <= B.e) hits.push(B);
     if (!hits.length || hits.length > 3) return null;
     const arr = [];
-    for (const B of hits) {
-      for (const span of this.root.querySelectorAll('span.t[data-g^="' + B.id + '."]')) {
+    const sel = (id) => 'span.t[data-g^="' + id + '."]';
+    const take = (root, B) => {
+      for (const span of root.querySelectorAll(sel(B.id))) {
         if (span.closest('.ghostp')) continue;
         const info = segOfSpan(span);
         if (!info || info.seg.f !== f) continue;
         const { seg, o, len } = info;
         arr.push({ span, B, seg, o, len, a: boundary(B, seg, o), b: boundary(B, seg, o + len) });
       }
+    };
+    for (const B of hits) {
+      let scoped = false;
+      const seen = new Set();
+      const visit = (el) => {
+        if (!el || seen.has(el) || !el.isConnected || !this.root.contains(el)) return;
+        seen.add(el); scoped = true; take(el, B);
+      };
+      if (B.items) for (const it of B.items) {
+        if (it.pieces && it.pieces.map) for (const pel of it.pieces.map.values()) visit(pel);
+        visit(it.el);
+      }
+      if (B.fns) for (const fn of B.fns) visit(fn.el);
+      if (!scoped) take(this.root, B);
     }
     arr.sort((x, y) => x.a - y.a || x.b - y.b);
     return arr.some((E) => E.a <= p && p <= E.b) ? arr : null;
