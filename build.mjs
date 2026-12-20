@@ -118,12 +118,6 @@ const parseWasm = Buffer.from(fs.readFileSync(R('tex/vendor/parse/rikuy-parse.wa
 if (parseWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/parse/rikuy-parse.wasm.b64 is no WebAssembly module');
 const parseSha = crypto.createHash('sha256').update(parseWasm).digest('hex');
 const PARSE = { file: 'core/rikuy-parse-' + parseSha.slice(0, 16) + '.wasm', sha256: parseSha };
-// Pure preamble and source readers in Rust (tex/vendor/edits/rikuy-edits.wasm.b64, rust/edits, RUST-PLAN B9):
-// beside the page under its hash (__RIKUY_EDITS__); src/app.js loadEditsLater checks it
-const editsWasm = Buffer.from(fs.readFileSync(R('tex/vendor/edits/rikuy-edits.wasm.b64'), 'utf8'), 'base64');
-if (editsWasm.subarray(0, 4).toString('hex') !== '0061736d') throw new Error('tex/vendor/edits/rikuy-edits.wasm.b64 is no WebAssembly module');
-const editsSha = crypto.createHash('sha256').update(editsWasm).digest('hex');
-const EDITS = { file: 'core/rikuy-edits-' + editsSha.slice(0, 16) + '.wasm', sha256: editsSha };
 // Picture Format's picture tools (tex/vendor/pic/rikuy-pic.wasm, built by tex/build_tools.sh pic):
 // beside the core as core/rikuy-pic-<hash>.wasm, fetched the first time Corrections, Color,
 // Transparency or Compress Pictures runs (src/picfx.js), checked against this hash
@@ -194,7 +188,7 @@ const WIDGET_URL = WIDGET_FILE.replace(/\.html$/, '');
 // kilobytes for all of them; the artifact host's page takes pictures no other way)
 const THUMBS = {};
 if (fs.existsSync(R('build/templates'))) for (const f of fs.readdirSync(R('build/templates')).filter((n) => /^[a-z0-9]+\.png$/.test(n)).sort()) THUMBS[f.slice(0, -4)] = 'data:image/png;base64,' + fs.readFileSync(R('build/templates/' + f)).toString('base64');
-const out = await build({ entryPoints: [R('src/app.js')], bundle: true, format: 'iife', minify: process.argv.includes('--dev') ? false : true, write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', define: { __RIKUY_MIRROR__: JSON.stringify(process.env.RIKUY_MIRROR || ''), __RIKUY_SHARE__: JSON.stringify(process.env.RIKUY_SHARE || ''), __RIKUY_APP__: JSON.stringify(APP), __RIKUY_WORD__: JSON.stringify(WORD), __RIKUY_WORD_HOST__: JSON.stringify(process.env.RIKUY_WORD_HOST || ''), __RIKUY_CORE__: JSON.stringify(CORE), __RIKUY_SCAN__: JSON.stringify(SCAN), __RIKUY_RUNS__: JSON.stringify(RUNS), __RIKUY_DIFF__: JSON.stringify(DIFF), __RIKUY_BIB__: JSON.stringify(BIB), __RIKUY_BYTES__: JSON.stringify(BYTES), __RIKUY_ZIP__: JSON.stringify(ZIP), __RIKUY_PURE__: JSON.stringify(PURE), __RIKUY_EDITS__: JSON.stringify(EDITS), __RIKUY_PARSE__: JSON.stringify(PARSE), __RIKUY_PIC__: JSON.stringify(PIC), __RIKUY_SPELL__: JSON.stringify(SPELL), __RIKUY_TEXNAMES__: JSON.stringify(TEXNAMES), __RIKUY_WIDGET_SHELL__: JSON.stringify(WIDGET_URL), __RIKUY_THUMBS__: JSON.stringify(THUMBS), __RIKUY_DEV__: JSON.stringify(process.argv.includes("--dev")) } });
+const out = await build({ entryPoints: [R('src/app.js')], bundle: true, format: 'iife', minify: process.argv.includes('--dev') ? false : true, write: false, target: ['chrome100', 'firefox100', 'safari15'], legalComments: 'none', charset: 'utf8', define: { __RIKUY_MIRROR__: JSON.stringify(process.env.RIKUY_MIRROR || ''), __RIKUY_SHARE__: JSON.stringify(process.env.RIKUY_SHARE || ''), __RIKUY_APP__: JSON.stringify(APP), __RIKUY_WORD__: JSON.stringify(WORD), __RIKUY_WORD_HOST__: JSON.stringify(process.env.RIKUY_WORD_HOST || ''), __RIKUY_CORE__: JSON.stringify(CORE), __RIKUY_SCAN__: JSON.stringify(SCAN), __RIKUY_RUNS__: JSON.stringify(RUNS), __RIKUY_DIFF__: JSON.stringify(DIFF), __RIKUY_BIB__: JSON.stringify(BIB), __RIKUY_BYTES__: JSON.stringify(BYTES), __RIKUY_ZIP__: JSON.stringify(ZIP), __RIKUY_PURE__: JSON.stringify(PURE), __RIKUY_PARSE__: JSON.stringify(PARSE), __RIKUY_PIC__: JSON.stringify(PIC), __RIKUY_SPELL__: JSON.stringify(SPELL), __RIKUY_TEXNAMES__: JSON.stringify(TEXNAMES), __RIKUY_WIDGET_SHELL__: JSON.stringify(WIDGET_URL), __RIKUY_THUMBS__: JSON.stringify(THUMBS), __RIKUY_DEV__: JSON.stringify(process.argv.includes("--dev")) } });
 let js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 
 // 2b. git, loaded by the page the first time the Git panel opens; the packages it bundles keep
@@ -350,7 +344,6 @@ fs.writeFileSync(O(BYTES.file), bytesWasm);
 fs.writeFileSync(O(ZIP.file), zipWasm);
 fs.writeFileSync(O(PURE.file), pureWasm);
 fs.writeFileSync(O(PARSE.file), parseWasm);
-fs.writeFileSync(O(EDITS.file), editsWasm);
 fs.writeFileSync(O(PIC.file), picWasm);
 fs.writeFileSync(O(PIC.worker), picWorker);
 fs.rmSync(O('spell'), { recursive: true, force: true });
