@@ -18,6 +18,7 @@
 // open tab), and the arrows move between them. Ctrl+F1 folds the ribbon to its tabs and back.
 
 import { TABS, tabById, CONTEXTS, KEYTIPS } from './order.js';
+import { planSync, planRove, planPack, planTwoLines, planFit, planFoldSets } from './paint.js';
 import { keyTitle, firstKey, macUA, setKeyOverrides } from '../keys.js';
 
 // the shortcut in the tooltip, as this computer has it (src/keys.js keyTitle)
@@ -87,33 +88,15 @@ function laidOut(tab, group) {
 // a column it starts the next (smallBreak marks it, for the style sheet).
 const isBig = (l) => l.size === 'L' || l.size === 'T';
 function packed(items, small) {
-  let n = 0, row = 3;
-  const brk = new Set();
-  items.forEach(({ l }, i) => {
-    if (l.brk) row = 3;
-    if (!small && isBig(l)) { n++; row = 3; return; }
-    if (small && !isBig(l) && (i === 0 || isBig(items[i - 1].l) || l.brk) && row < 3) {
-      let len = 0;
-      for (let j = i; j < items.length && !isBig(items[j].l) && (j === i || !items[j].l.brk); j++) len++;
-      if (row + Math.min(len, 3) > 3) { brk.add(i); row = 3; }
-    }
-    if (row >= 3) { n++; row = 0; }
-    row++;
-  });
-  return { n: Math.max(n, 1), brk };
+  const p = planPack(items.map(({ l }) => ({ big: isBig(l), brk: !!l.brk })), small);
+  return { n: p.n, brk: new Set(p.brk) };
 }
 const columns = (items, small) => packed(items, small).n;
 // A large button's name over two lines, as Word breaks them: at the space that leaves the longer
 // line shortest ("Table of" over "Contents")
 function twoLines(t) {
-  const w = t.split(' ');
-  if (w.length < 2) return [t];
-  let best = null;
-  for (let k = 1; k < w.length; k++) {
-    const a = w.slice(0, k).join(' '), b = w.slice(k).join(' '), m = Math.max(a.length, b.length);
-    if (!best || m < best.m) best = { m, a, b };
-  }
-  return [best.a, best.b];
+  const i = planTwoLines(t);
+  return i < 0 ? [t] : [t.slice(0, i), t.slice(i + 1)];
 }
 // a control the toolbar's arrows skip: disabled, or a tile that cannot apply here
 const isOff = (x) => x.disabled || x.getAttribute('aria-disabled') === 'true';
@@ -381,18 +364,24 @@ export const tabs = {
   // the contextual tabs: shown while their object has the caret; the open one, when its object
   // goes, gives way to the tab that was open before it
   ribbonContexts(at) {
-    let gone = false;
+    const nodes = [], ctxTabs = [];
+    let activeCtxIdx = -1;
     for (const T of TABS) {
       if (!T.ctx || !this.rbTabs.includes(T.id)) continue;
       let on = false;
       try { on = !!CONTEXTS[T.ctx](this, at); } catch (e) { on = false; }
       const t = $('#rt-' + T.id), o = $('#rb-tabsel').querySelector('option[value="' + T.id + '"]');
-      setProp(o, 'hidden', !on); setProp(o, 'disabled', !on);
-      if (t.hidden === !on) continue;
-      t.hidden = !on;
-      if (!on && this.rbTab === T.id) gone = true;
+      if (this.rbTab === T.id) activeCtxIdx = nodes.length;
+      nodes.push({ t, o });
+      ctxTabs.push({ currentlyHidden: !!t.hidden, active: on });
     }
-    if (gone) this.selectTab(this.rbTabBefore || 'home');
+    const plan = planSync({ activeCtxIdx, ctxTabs, buttons: [], rove: [] });
+    for (let i = 0; i < nodes.length; i++) {
+      const { t, o } = nodes[i], p = plan.ctx[i];
+      setProp(o, 'hidden', p.optHidden); setProp(o, 'disabled', p.optDisabled);
+      if (p.tabChanged) t.hidden = p.tabHidden;
+    }
+    if (plan.gone) this.selectTab(this.rbTabBefore || 'home');
   },
 
   // What the ribbon shows for where the caret is now: the contextual tabs, the pressed buttons,
@@ -411,15 +400,25 @@ export const tabs = {
     const at = this.ribbonAt();
     if (at) at.memo = {};
     this.ribbonContexts(at);
+    const bNodes = [], buttons = [];
     for (const b of rb.querySelectorAll(lite ? '.rb-panel:not([hidden]) button[data-cmd]' : '.rb-panel button[data-cmd]')) {
       const c = command(b.dataset.cmd);
       if (!c || c.static) continue;
-      const off = !enabled(this, c, at);
-      setProp(b, 'disabled', off);
       const x = b.nextElementSibling && b.nextElementSibling.classList.contains('rb-x') ? b.nextElementSibling : null;
-      if (x) setProp(x, 'disabled', off && !c.menuWhenOff);
-      const on = pressed(this, c, at);
-      if (on !== null) setAttr(b, 'aria-pressed', on ? 'true' : 'false');
+      bNodes.push({ b, x });
+      buttons.push({
+        enabled: !!enabled(this, c, at),
+        hasSplit: !!x,
+        menuWhenOff: !!c.menuWhenOff,
+        pressed: pressed(this, c, at),
+      });
+    }
+    const plan = planSync({ activeCtxIdx: -1, ctxTabs: [], buttons, rove: [] });
+    for (let i = 0; i < bNodes.length; i++) {
+      const { b, x } = bNodes[i], p = plan.buttons[i];
+      setProp(b, 'disabled', p.disabled);
+      if (x) setProp(x, 'disabled', p.splitDisabled);
+      if (p.ariaPressed !== null) setAttr(b, 'aria-pressed', p.ariaPressed);
     }
     for (const c of commands()) if (c.sync) { try { c.sync(this, at); } catch (e) { console.error(e); } }
     // (the title reads every file for a live graph: once for each build of the page, not for each move of the caret)
@@ -468,46 +467,24 @@ export const tabs = {
     // (Home's spare Insert comes back only with the Styles gallery: opened beside the style list, it
     // showed more controls than a row a little wider, with the gallery and Insert folded)
     const spareFold = (g) => ({ ...fold(g), spare: true });
-    const spare = foldsGroups() ? groups.filter((g) => g.dataset.spare).sort((x, y) => x.dataset.rank - y.dataset.rank || groups.indexOf(y) - groups.indexOf(x)) : [];
-    const steps = [...spare.map(spareFold), flag('rb-nolab')];
-    // (a laid out group, from 900 px with a mouse, gives way as Word's do: its large buttons small,
-    // the least needed group first; then its names, the same way. Neither takes a control, so all
-    // of it goes before any group folds. src/ribbon/layout.js)
-    const lay = wideLay() ? groups.filter((g) => g.classList.contains('lay')).sort((x, y) => x.dataset.rank - y.dataset.rank || groups.indexOf(y) - groups.indexOf(x)) : [];
-    // (a group's large buttons made small only where that is narrower: one large button with a
-    // name over two lines is narrower than the same as a small one, and every step must take room)
-    // (one chain with the names: a group's large buttons come back only once every name taken after
-    // them has, so no group is smaller at a wider width, test/consistency.py collapse)
     const small = (g) => ({ chain: 'names', do: () => { const w = g.offsetWidth; g.classList.add('sm'); if (g.offsetWidth >= w) g.classList.remove('sm'); }, undo: () => g.classList.remove('sm') });
     const bare = (g) => ({ chain: 'names', do: () => g.classList.add('nm'), undo: () => g.classList.remove('nm') });
-    // (and a group of one large button keeps its name: it would save next to nothing, and Word
-    // keeps such a group large until it folds)
-    const named = lay.filter((g) => g.querySelectorAll(':scope > [data-size]').length > 1);
-    steps.push(...lay.map(small));
-    // One chain, given back from its last step only (ribbonFit's pass back): a step comes back
-    // only once every later step of the chain has, so a group of higher rank is never smaller than
-    // one of lower rank, no group is smaller at a wider width and a wider window never shows fewer
-    // names. First the large buttons made small; then the names: the less needed groups' names (below rank 4),
-    // then the gallery's tiles one at a time down to three (Home), then the three downloads as one
-    // Download button (Word spends no room on them), then the names of the groups that matter
-    // most, then every button's name (rb-fold).
-    // (Home with its gallery, all in the chain: the tiles down to three, its names, the style list in
-    // the gallery's place, then its downloads, so a download in one press stays the longest and a
-    // wider window never shows fewer names or controls: given back on their own, after the chain,
-    // the list and the downloads came back where the names then could not. Where no group is laid
-    // out and there is no gallery, a narrower row, the downloads go after the names on their own:
-    // below 861 px the style sheet takes the names for nothing, and a row a little wider that gave
-    // two downloads for the names would show fewer controls.)
-    const home = !lay.length && gal && wide;
-    steps.push(...named.filter((g) => g.dataset.rank < 4).map(bare));
-    if (gal && wide) for (const n of [5, 4, 3]) steps.push({ do: () => tiles(n), undo: () => tiles(n + 1), chain: 'names' });
-    if (lay.length) steps.push({ ...flag('rb-dl1'), chain: 'names' });
-    steps.push(...named.filter((g) => g.dataset.rank >= 4).map(bare));
-    steps.push({ ...flag('rb-fold'), chain: 'names' });
-    if (gal && wide) steps.push({ ...flag('rb-narrow'), chain: 'names' });
-    if (home) steps.push({ ...flag('rb-dl1'), chain: 'names' });
-    else if (!lay.length) steps.push(flag('rb-dl1'));
-    const order = foldsGroups() ? [...groups].filter((g) => !g.dataset.spare).sort((x, y) => x.dataset.rank - y.dataset.rank || groups.indexOf(y) - groups.indexOf(x)) : [];
+    const fitSpec = groups.map((g) => ({
+      rank: +g.dataset.rank || 0,
+      spare: !!g.dataset.spare,
+      lay: g.classList.contains('lay'),
+      itemCount: g.querySelectorAll(':scope > [data-size]').length,
+    }));
+    const fp = planFit(fitSpec, { gal, wide, wideLay: wideLay(), foldsGroups: foldsGroups() });
+    const steps = fp.steps.map((st) => {
+      if (st.kind === 'spareFold') return spareFold(groups[st.arg]);
+      if (st.kind === 'small') return small(groups[st.arg]);
+      if (st.kind === 'bare') return bare(groups[st.arg]);
+      if (st.kind === 'tiles') return { do: () => tiles(st.arg), undo: () => tiles(st.arg + 1), chain: st.chain };
+      const fl = flag(st.kind);
+      return st.chain ? { ...fl, chain: st.chain } : fl;
+    });
+    const order = fp.order.map((i) => groups[i]);
     let k = 0;
     while (k < steps.length && !fits()) steps[k++].do();
     const held = new Set();
@@ -600,23 +577,8 @@ export const tabs = {
       // (a group that folds to a wider button is not worth a fold)
       if (gain > 0) gs.push({ g, gain, c: open.c - shut.c, n: open.n - shut.n, at: order.indexOf(g) });
     }
-    if (gs.length > 12) return [];
-    // (the widths add up to within a few pixels: the sets that fit by that much more as well, in case
-    // the first do not)
-    const seen = new Set(), sets = [];
-    for (const slack of [0, 24]) {
-      const out = [];
-      for (let m = 1; m < 1 << gs.length; m++) {
-        let gain = 0, c = 0, n = 0, k = 0, at = 0;
-        for (let i = 0; i < gs.length; i++) if (m & (1 << i)) { gain += gs[i].gain; c += gs[i].c; n += gs[i].n; k++; at += gs[i].at; }
-        if (gain >= need + slack) out.push({ m, c, n, k, at, gain });
-      }
-      // (only the sets with no group to spare: the same with one more is no better, ribbonFit takes each fold back that has room)
-      const lean = out.filter((x) => gs.every((y, i) => !(x.m & (1 << i)) || x.gain - y.gain < need + slack));
-      lean.sort((x, y) => x.c - y.c || x.n - y.n || x.k - y.k || x.at - y.at);
-      for (const x of lean.slice(0, 24)) if (!seen.has(x.m)) { seen.add(x.m); sets.push(x); }
-    }
-    return sets.map((x) => gs.filter((_, i) => x.m & (1 << i)).map((y) => y.g));
+    const masks = planFoldSets(gs, need);
+    return masks.map((m) => gs.filter((_, i) => m & (1 << i)).map((y) => y.g));
   },
 
   // one tab stop for the whole toolbar: the control the arrows last reached, or the first that works
@@ -627,11 +589,17 @@ export const tabs = {
     // every control of every tab read and written after each keystroke took 2 to 3 ms)
     const rb = $('#ribbon');
     for (const x of rb.querySelectorAll('.rb-panel[hidden] :is(select, button, input):not([tabindex="-1"])')) x.tabIndex = -1;
-    const every = [...rb.querySelectorAll('select, button, input')].filter((x) => { const p = x.closest('.rb-panel'); return !p || !p.hidden; }), all = every.filter((x) => x.offsetParent !== null);
+    const every = [...rb.querySelectorAll('select, button, input')].filter((x) => { const p = x.closest('.rb-panel'); return !p || !p.hidden; });
+    const all = [];
     if (to) this.rbStop = to;
-    const cur = this.rbStop && !isOff(this.rbStop) && all.includes(this.rbStop) ? this.rbStop : all.find((x) => !isOff(x));
+    const spec = every.map((x) => {
+      const visible = x.offsetParent !== null;
+      if (visible) all.push(x);
+      return { visible, off: isOff(x), isStop: x === this.rbStop };
+    });
+    const curIdx = planRove(spec);
     // (written where it changes only: a written attribute is a style to work out again)
-    for (const x of every) { const v = x === cur ? '0' : '-1'; if (x.getAttribute('tabindex') !== v) x.tabIndex = +v; }
+    for (let i = 0; i < every.length; i++) { const x = every[i], v = i === curIdx ? '0' : '-1'; if (x.getAttribute('tabindex') !== v) x.tabIndex = +v; }
     return all;
   },
 
