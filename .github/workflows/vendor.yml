@@ -255,7 +255,7 @@ jobs:
           sums "$RUNNER_TEMP/vendor/pure" > "$RUNNER_TEMP/rebuilt.sha256"
           cat "$RUNNER_TEMP/rebuilt.sha256"
           diff -u "$RUNNER_TEMP/committed.sha256" "$RUNNER_TEMP/rebuilt.sha256"
-parse:
+  parse:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
