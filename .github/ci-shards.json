@@ -295,6 +295,15 @@
      ],
      "p95": 30,
      "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 28 (table transpose/sort/booktabs, unwrap/rename environment, left-right delimiters, footnote toggle, extract macro, section outline markdown)",
+     "argv": [
+      "python3",
+      "power_ux28.py"
+     ],
+     "p95": 15,
+     "n": 1
     }
    ]
   },
