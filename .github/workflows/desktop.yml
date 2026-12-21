@@ -68,13 +68,42 @@ jobs:
           npm ci --omit=dev
           npm run build
 
+      - name: Make and verify desktop bundle icons (from build/icons/icon-512.png)
+        shell: bash
+        run: |
+          python3 desktop/make_icons.py
+          python3 desktop/make_icons.py --check
+
+      # Optional updater signing: only when the TAURI_SIGNING_PRIVATE_KEY secret exists. Unsigned
+      # builds (the default for workflow_dispatch, and tags before the key is configured) skip it.
+      - name: Detect updater signing key
+        id: updater-signing
+        shell: bash
+        env:
+          RIKUY_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -n "$RIKUY_UPDATER_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Updater signing key present: building signed updater artifacts."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "No TAURI_SIGNING_PRIVATE_KEY secret: building unsigned installers without updater artifacts."
+          fi
+
+      - name: Enable signed updater artifacts
+        if: steps.updater-signing.outputs.enabled == 'true'
+        shell: bash
+        run: printf '%s\n' '{"bundle":{"createUpdaterArtifacts":true}}' > desktop/updater-artifacts.json
+
       - name: Build Tauri 2 installers
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ steps.updater-signing.outputs.enabled == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ steps.updater-signing.outputs.enabled == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         with:
           projectPath: desktop
-          args: ${{ matrix.args }}
+          args: ${{ steps.updater-signing.outputs.enabled == 'true' && '--config updater-artifacts.json' || matrix.args }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/v') && format('Rikuy {0}', github.ref_name) || '' }}
           releaseBody: 'Installable Rikuy desktop bundles for macOS (.dmg/.app), Windows (.msi/NSIS), and Linux (.AppImage/.deb).'
@@ -92,4 +121,56 @@ jobs:
             desktop/src-tauri/target/release/bundle/nsis/*.exe
             desktop/src-tauri/target/release/bundle/deb/*.deb
             desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+            desktop/src-tauri/target/release/bundle/**/*.sig
           if-no-files-found: ignore
+
+  # Tauri v2 updater manifest: only on version tags, and only when the bundles carry .sig files
+  # (i.e. the signing key was configured). Without signatures it says so and succeeds.
+  updater-manifest:
+    name: Updater manifest (latest.json)
+    needs: build-desktop
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Download desktop bundle artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: desktop-artifacts
+          pattern: rikuy-desktop-*
+          merge-multiple: true
+
+      - name: Build latest.json from signed updater artifacts
+        id: manifest
+        shell: bash
+        run: |
+          if ! find desktop-artifacts -name '*.sig' -print -quit 2>/dev/null | grep -q .; then
+            echo "No signed updater artifacts (.sig); skipping latest.json."
+            echo "made=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node desktop/scripts/make_latest_json.mjs --dir desktop-artifacts --tag "$GITHUB_REF_NAME" --out latest.json
+          cat latest.json
+          echo "made=true" >> "$GITHUB_OUTPUT"
+
+      - name: Attach latest.json to the draft release
+        if: steps.manifest.outputs.made == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" latest.json --clobber
+
+      - name: Upload latest.json artifact
+        if: steps.manifest.outputs.made == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rikuy-desktop-latest-json
+          path: latest.json

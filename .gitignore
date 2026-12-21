@@ -7,3 +7,4 @@ tex/native/t1crypt.so
 test/stress/out/
 .venv/
 desktop/src-tauri/target/
+desktop/src-tauri/icons/
