@@ -3394,3 +3394,43 @@ body.file-open #rp-file .rb-grp[data-group="options"] > .rb-glab { flex: none; }
 .rv-stats-doc th { text-align: left; font-weight: 400; color: var(--ink-ui); padding: 3px 18px 3px 0; }
 .rv-stats-doc td { text-align: right; font-variant-numeric: tabular-nums; padding: 3px 0; }
 .rv-stats tr.rv-acad th, .rv-stats tr.rv-acad td { color: var(--ink-ui); }
+
+/* Power-user wave 10: Quick Style Picker (.pop-stp), Paragraph Pins (.pop-pin, [data-pinned="1"]) */
+.pop-stp, .pop-pin { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+#stp-q, #pin-q { width: 100%; box-sizing: border-box; font: 13px var(--font-ui); padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg-ui, #fff); color: var(--ink-ui); }
+.stp-list, .pin-list { display: flex; flex-direction: column; gap: 2px; max-height: 290px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 3px; }
+.stp-item, .pin-item { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 5px; cursor: pointer; min-height: 30px; font: 13px var(--font-ui); color: var(--ink-ui); }
+.stp-item.on, .pin-item.on { background: color-mix(in srgb, var(--blue) 16%, transparent); }
+@media (hover: hover) {
+  .stp-item:hover, .pin-item:hover { background: var(--hover, rgba(0, 0, 0, .05)); }
+  .stp-item.on:hover, .pin-item.on:hover { background: color-mix(in srgb, var(--blue) 20%, transparent); }
+  .pin-rm:hover, .pin-clear-all:hover { background: var(--hover, rgba(0, 0, 0, .08)); color: var(--ink-ui); }
+}
+.stp-item.is-dis { opacity: .45; }
+.stp-tick { flex: none; width: 14px; text-align: center; font-weight: 700; color: var(--blue); }
+.stp-name { font-weight: 500; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stp-tex { flex: none; font: 11.5px/1 var(--font-mono, ui-monospace, monospace); color: var(--mute); }
+.stp-cat { flex: none; font-size: 11px; color: var(--mute); padding: 1px 6px; border-radius: 10px; border: 1px solid var(--line); }
+.stp-item.is-active .stp-cat { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 45%, transparent); }
+.stp-hint, .pin-hint { font-size: 11.5px; color: var(--mute); }
+.stp-none, .pin-none { padding: 10px 8px; color: var(--mute); font-size: 12.5px; }
+.pin-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pin-head { font-size: 11.5px; font-weight: 600; color: var(--blue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin-snip { font-size: 12.5px; color: var(--ink-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin-rm { flex: none; border: 0; background: none; color: var(--mute); font-size: 15px; line-height: 1; width: 22px; height: 22px; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.pin-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pin-clear-all { flex: none; border: 1px solid var(--line); background: none; color: var(--mute); font: 11.5px var(--font-ui); padding: 2px 8px; border-radius: 4px; cursor: pointer; }
+/* Subtle margin pin indicator: only present on paragraphs explicitly pinned by the user */
+.it[data-pinned="1"] { position: relative; }
+.it[data-pinned="1"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -10px;
+  top: 0.35em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--blue);
+  opacity: 0.78;
+  pointer-events: none;
+}
