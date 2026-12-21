@@ -944,6 +944,15 @@
      ],
      "p95": 20,
      "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 30 (duplicate BibTeX entries, literature summary table, undefined citation jump, float placement/star/caption position, siunitx num, math text wrapper, assumption list)",
+     "argv": [
+      "python3",
+      "power_ux30.py"
+     ],
+     "p95": 20,
+     "n": 1
     }
    ]
   }
