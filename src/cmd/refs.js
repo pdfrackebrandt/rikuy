@@ -19,7 +19,8 @@ import { applyEdits } from '../styles.js';
 import { mapPos, diffEdit } from '../wrap.js';
 import { parse } from '../parser.js';
 import { filesRead } from '../scan.js';
-import { blockText, compile, hitsIn, hitSource } from '../find.js';
+import { blockText, compile, hitsIn, hitSource, labelsIn } from '../find.js';
+import { openQuickInsert } from '../ui/quickinsert.js';
 import * as RS from '../refsrc.js';
 import { openMenu } from '../ui/kit.js';
 import { flash } from '../motion.js';
@@ -80,6 +81,19 @@ register(
     synonyms: ['Go to definition', 'Follow reference', 'Follow cross-reference', 'Jump to label', 'Where is this label'], keys: ['F12'], keyRank: 1,
     when: (app) => !!app.refHere(), whyNot: () => 'Select a cross reference first (Shift and an arrow over \\ref, \\eqref, \\cref), or Ctrl+click it.', run: (app) => app.followRef() },
   { id: 'label', name: 'Label', title: 'A label to refer to', synonyms: ['Bookmark'], run: (app) => app.insertFromPalette('label'), palette: { k: 'label', d: 'Label', order: 200, t: piece('\\label{', '}') } },
+  { id: 'quick-cite', name: 'Quick Insert Citation', title: 'Inline citation completion popover at the caret (Alt+Shift+C, or type \\cite{ on the page)', synonyms: ['Fast cite', 'Cite completion', 'Insert cite'],
+    keys: ['Alt+Shift+C'], mac: { 'Alt+Shift+C': 'Control+Shift+C' }, when: textAt, whyNot: () => NOT_HERE,
+    run: (app) => openQuickInsert(app, 'cite', app.citeChoices()[0][0]) },
+  { id: 'quick-ref', name: 'Quick Insert Cross-Reference', title: 'Inline cross-reference completion popover at the caret (Alt+Shift+R, or type \\ref{ / \\eqref{ on the page)', synonyms: ['Fast ref', 'Ref completion', 'Insert ref', 'Insert eqref'],
+    keys: ['Alt+Shift+R'], mac: { 'Alt+Shift+R': 'Control+Shift+R' }, when: textAt, whyNot: () => NOT_HERE,
+    run: (app) => openQuickInsert(app, 'ref', 'ref') },
+  { id: 'copy-label-ref', name: 'Copy Label Reference', menuName: 'Copy Label Reference', menu: { label: 10 },
+    title: 'Copy \\ref{…} or \\eqref{…} for the labeled equation, theorem, figure, table or heading at the caret (Alt+Shift+L)',
+    synonyms: ['Copy ref', 'Copy eqref', 'Copy label', 'Copy equation reference', 'Copy theorem reference', 'Copy section reference'],
+    keys: ['Alt+Shift+L'], mac: { 'Alt+Shift+L': 'Control+Shift+L' },
+    when: (app, at) => !!app.labelHere(at),
+    whyNot: () => 'Put the caret in a labeled equation, theorem, figure, table or heading first.',
+    run: (app, args, at) => app.copyLabelRef(at) },
 
   // the link at the caret (its right click menu, and C7)
   { id: 'link-edit', name: 'Edit Link', dialog: true, menu: { link: 10 }, title: 'Edit Link: its address and its text', synonyms: ['Edit hyperlink'], when: (app, at) => !!app.linkAt(at), whyNot: () => 'Put the caret in a link first', run: (app, args, at) => openLinkDialog(app, at) },
@@ -1133,6 +1147,121 @@ export const methods = {
     const w = new Work(this);
     w.apply(L.f, [{ s: a, e: b, t: '' }]);
     return w.commit(null, 'format');
+  },
+  // Find the \label{…} belonging to the equation, theorem, figure, table or heading at the caret.
+  // Returns { key, kind, cmd: 'eqref'|'ref', ref: '\\eqref{key}'|'\\ref{key}', f, p } or null.
+  labelHere(at) {
+    const c = (at && at.c) || this.caretNow();
+    let f = c && c.f != null ? c.f : null;
+    let pos = c && c.a != null ? c.a : null;
+    if (this.pop && this.pop.anchorPos && this.pop.anchorPos.kind === 'math' && this.pop.anchorPos.f != null) {
+      f = this.pop.anchorPos.f;
+      pos = this.pop.anchorPos.s;
+    }
+    if (!f || pos == null) return null;
+    const src = this.src(f);
+    if (!src) return null;
+    const EQ_ENV = /^(equation|align|gather|multline|flalign|eqnarray)\*?$/;
+    const make = (key, p, envName) => {
+      const info = this.model && this.model.labels ? this.model.labels.get(key) : null;
+      const kind = (info && info.kind) || (envName && EQ_ENV.test(envName) ? 'equation' : '');
+      const isEq = kind === 'equation' || (envName && EQ_ENV.test(envName));
+      const cmd = isEq ? 'eqref' : 'ref';
+      return { key, kind, cmd, ref: '\\' + cmd + '{' + key + '}', f, p };
+    };
+    const nearest = (list, offset = 0) => {
+      if (!list.length) return null;
+      let best = list[0], bd = Math.abs((best.p + offset) - pos);
+      for (const x of list) {
+        const d = Math.abs((x.p + offset) - pos);
+        if (d < bd) { best = x; bd = d; }
+      }
+      return { key: best.key, p: best.p + offset };
+    };
+    // 1. Innermost enclosing \begin{env}...\end{env} (excluding document)
+    const stack = [];
+    const envRe = /\\(begin|end)\s*\{([A-Za-z*]+)\}/g;
+    let enclosing = null;
+    for (let m; (m = envRe.exec(src));) {
+      const idx = m.index, endIdx = idx + m[0].length, name = m[2];
+      if (m[1] === 'begin') {
+        if (idx <= pos) stack.push({ name, s: idx });
+        else break;
+      } else {
+        for (let i = stack.length - 1; i >= 0; i--) {
+          if (stack[i].name === name) {
+            const open = stack.splice(i, 1)[0];
+            if (open.s <= pos && pos <= endIdx && name !== 'document') {
+              if (!enclosing || open.s > enclosing.s) enclosing = { name, s: open.s, e: endIdx };
+            }
+            break;
+          }
+        }
+      }
+    }
+    // Check still-open environments (e.g. end tag is after pos)
+    for (let i = stack.length - 1; i >= 0; i--) {
+      const open = stack[i];
+      if (open.name === 'document') continue;
+      const closeRe = new RegExp('\\\\end\\s*\\{' + open.name.replace('*', '\\*') + '\\}', 'g');
+      closeRe.lastIndex = pos;
+      const cm = closeRe.exec(src);
+      if (cm) {
+        const e = cm.index + cm[0].length;
+        if (!enclosing || open.s > enclosing.s) enclosing = { name: open.name, s: open.s, e };
+        break;
+      }
+    }
+    if (enclosing) {
+      const hit = nearest(labelsIn(src.slice(enclosing.s, enclosing.e)), enclosing.s);
+      if (hit) return make(hit.key, hit.p, enclosing.name);
+    }
+    // 2. Current block (heading + trailing \label{…} right after heading, or any labeled block)
+    const B = this.renderer && this.renderer.blocks
+      ? this.renderer.blocks.find((x) => x.f === f && x.s <= pos && pos <= x.e)
+      : null;
+    if (B) {
+      const isHeading = (at && at.ctx === 'h') || /^\s*\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\b/.test(src.slice(B.s, Math.min(B.e, B.s + 40)));
+      const inBlockAll = labelsIn(src.slice(B.s, B.e)).filter((x) => {
+        if (isHeading) return true;
+        const info = this.model && this.model.labels ? this.model.labels.get(x.key) : null;
+        return !(info && /^(part|chapter|section|subsection|subsubsection)$/.test(info.kind || ''));
+      });
+      const inBlock = nearest(inBlockAll, B.s);
+      if (inBlock) return make(inBlock.key, inBlock.p, isHeading ? 'section' : '');
+      // Headings often place \label{sec:...} right after the closing brace on the same or next line
+      if (isHeading) {
+        const tail = src.slice(B.e, Math.min(src.length, B.e + 160));
+        const tm = /^[ \t]*\r?\n?[ \t]*\\label\s*\{([^{}\n]{1,200})\}/.exec(tail);
+        if (tm) return make(tm[1].trim(), B.e + tm.index, 'section');
+      }
+    }
+    return null;
+  },
+  async copyLabelRef(at) {
+    const L = this.labelHere(at);
+    if (!L) { this.toast('Put the caret in a labeled equation, theorem, figure, table or heading first.'); return null; }
+    this.lastCopiedRef = L.ref;
+    let ok = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(L.ref);
+        ok = true;
+      }
+    } catch (e) { /* fallback below */ }
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = L.ref;
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        ta.remove();
+      } catch (e) { ok = false; }
+    }
+    this.toast(ok ? 'Copied ' + L.ref : 'Could not copy ' + L.ref + ' to the clipboard.');
+    return L.ref;
   },
   bookmarkGo(key) {
     const L = this.labelSpots().find((x) => x.key === key);
