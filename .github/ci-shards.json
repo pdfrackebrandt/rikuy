@@ -1034,6 +1034,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 39 (TikZ diagram template/scale/audit, Beamer columns/pause items/block box, repeated words, unmatched delimiters, whitespace & blank lines)",
+          "argv": [
+            "python3",
+            "power_ux39.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
