@@ -674,6 +674,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 43 (natbib cite cycle/merge/split adjacent citations, twocolumn/geometry margins/landscape block, color highlight/inline todo/todo & fixme audit)",
+          "argv": [
+            "python3",
+            "power_ux43.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
