@@ -679,7 +679,7 @@
     },
     {
       "name": "7",
-      "p95_seconds": 911,
+      "p95_seconds": 931,
       "minutes": 28,
       "commands": [
         {
@@ -790,6 +790,15 @@
           "argv": [
             "python3",
             "power_ux42.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 48 (matrix scaffold/bracket cycle/transpose, siunitx num/S-columns/units audit, glossary entry/strip comments/arXiv readiness)",
+          "argv": [
+            "python3",
+            "power_ux48.py"
           ],
           "p95": 20,
           "n": 1
