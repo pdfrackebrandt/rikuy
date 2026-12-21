@@ -1,7 +1,7 @@
 # RUST-PLAN B11: Line-Breaking & Paragraph Height Engine (`rust/line`)
 
 **Date:** 2026-12-20  
-**Status:** Research engine & oracle landed; DOM `measure()` stays default (zero layout regression risk).
+**Status:** B11 engine + B11b hybrid fast-load layout wired into `src/layout.js` and `src/app.js` (50.9%–70.4% faster `layoutPass`, 0 page-count drift after idle/sync DOM refinement).
 
 ## 1. Motivation
 
@@ -161,3 +161,24 @@ follow-up PR with **zero visual or pagination regressions**:
   widths, tabs, CRLF/CR/LF, combining marks, UTF-16 surrogate pairs, CJK, ZWSP, soft hyphens, NBSP,
   custom extra Unicode widths, indents/hangs), repository sample `.tex` paragraphs, **360 seeded
   random paragraphs**, planted wrong answer detection, and planted Wasm trap fallback.
+
+
+## 7. B11b Hybrid Layout Wiring & Paired Chromium A/B Benchmark (2026-12-21)
+
+`rust/line` is now wired into `src/layout.js` and `src/app.js` using the hybrid strategy from Section 5:
+
+- **Eligibility gate (`isHybridEligible` in `src/layout.js`):** Only plain single-font body paragraphs (`kind === 'p'`, allowlisted plain classes, no inline style runs, no atoms/math/footnotes/`\hfill`/wrapped floats/ghosts/`rowSplit`, non-RTL, non-empty) are eligible. All complex blocks stay on exact DOM `measure()`.
+- **Hybrid first-load measurement:** When `lineOn()` is active and a non-inner `measure()` pass has `>= 150` unmeasured items, the visible viewport region + buffer (first 60 items around the scroll anchor) and all ineligible items are measured with exact DOM `measure()` immediately so frame 1 is 100% pixel-exact. Remaining eligible offscreen paragraphs are measured in one `breakParagraphs()` (`rust/line`) call using the cached `measureFontCanvas(fontCss)` advance table, populating `it.h`, `syntheticLines()`, and `it.estimated = true`.
+- **Idle exact DOM refinement & `flushEstimated()`:** Idle slices (`requestIdleCallback`, 100 paragraphs/slice) replace estimated items with exact DOM `measure()` measurements, restoring unchanged DOM nodes in place and re-paginating only when any height or split-line box actually changed. `window.rikuy.line.flushEstimated()` synchronously drains all estimated items (and is called automatically in `preparePrint()` before print/PDF export). `window.rikuy.line` exposes live `estimatedCount`, `refinedCount`, `hybridPasses`, `hybridMs`, and `setHybrid(on)`.
+- **Graceful fallback:** If `lineOn()` is false or 2D canvas is unavailable, `measure()` falls back seamlessly to exact DOM measurement.
+
+### Paired True First-Load Chromium A/B Benchmark (`dist/rikuy.html`, 5 interleaved trials)
+
+| Document | Metric | DOM-only (median) | Hybrid `rust/line` (median) | Speedup | Reduction | Settled Parity |
+|---|---|---:|---:|---:|---:|---|
+| 1,500 paras (123 pages) | `measure()` | 52.1 ms | 10.0 ms | **5.21×** | **80.8% faster** | 100% exact (0 drift) |
+| 1,500 paras (123 pages) | `layoutPass()` | 265.4 ms | 130.2 ms | **2.04×** | **50.9% faster** | 100% exact (0 drift) |
+| 1,500 paras (123 pages) | Full `rebuild()` | 309.0 ms | 171.7 ms | **1.80×** | **44.4% faster** | 100% exact (0 drift) |
+| 3,000 paras (245 pages) | `measure()` | 117.3 ms | 16.1 ms | **7.29×** | **86.3% faster** | 100% exact (0 drift) |
+| 3,000 paras (245 pages) | `layoutPass()` | 823.5 ms | 244.1 ms | **3.37×** | **70.4% faster** | 100% exact (0 drift) |
+| 3,000 paras (245 pages) | Full `rebuild()` | 909.0 ms | 334.6 ms | **2.72×** | **63.2% faster** | 100% exact (0 drift) |

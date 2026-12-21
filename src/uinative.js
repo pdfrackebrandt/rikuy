@@ -23,6 +23,9 @@ export const uiStats = {
   twoLines: 0,
   fit: 0,
   foldSets: 0,
+  search: 0,
+  outline: 0,
+  status: 0,
 };
 
 export const uiOn = () => !!x && !forceJs;
@@ -330,13 +333,275 @@ export function nativePlanFoldSets(gs, need) {
   } catch (err) { off(); return null; }
 }
 
+const te = new TextEncoder();
+const td = new TextDecoder();
+
+const NON_ASCII = /[^\x00-\x7f]/;
+const normNfd = (s) => {
+  const str = String(s == null ? '' : s);
+  return NON_ASCII.test(str) ? str.toLowerCase().normalize('NFD') : str;
+};
+
+// WeakMap cache of UTF-8 encoded command names for static command catalogs (keyed by entries array).
+// order and recentIdx are always refreshed per call so mutated scores/recency are never stale.
+const searchCatalogCache = new WeakMap();
+
+function encodeSearchCatalog(entries) {
+  const n = entries.length;
+  const cached = searchCatalogCache.get(entries);
+  if (cached && cached.n === n) return cached;
+  let total = 0;
+  const encNames = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const names = entries[i].names || [];
+    const m = names.length;
+    const arr = new Array(m);
+    total += 10; // order(4) + recentIdx(4) + nNames(2)
+    for (let j = 0; j < m; j++) {
+      const b = te.encode(normNfd(names[j]));
+      arr[j] = b;
+      total += 2 + b.length;
+    }
+    encNames[i] = arr;
+  }
+  const buf = new Uint8Array(total);
+  const dv = new DataView(buf.buffer);
+  const offsets = new Uint32Array(n);
+  let pos = 0;
+  for (let i = 0; i < n; i++) {
+    offsets[i] = pos;
+    const arr = encNames[i];
+    dv.setInt32(pos, entries[i].order | 0, true);
+    dv.setInt32(pos + 4, -1, true);
+    dv.setUint16(pos + 8, arr.length & 0xffff, true);
+    pos += 10;
+    for (let j = 0; j < arr.length; j++) {
+      const b = arr[j];
+      dv.setUint16(pos, b.length & 0xffff, true);
+      pos += 2;
+      buf.set(b, pos);
+      pos += b.length;
+    }
+  }
+  const rec = { n, buf, offsets };
+  searchCatalogCache.set(entries, rec);
+  return rec;
+}
+
+export function nativePlanSearch(query, entries, max = 12) {
+  if (!x || forceJs) return null;
+  try {
+    const qBytes = te.encode(normNfd(query));
+    const n = entries.length;
+    const cat = encodeSearchCatalog(entries);
+    const cap = 12 + qBytes.length + cat.buf.length;
+    const p = x.prep(cap);
+    if (!p) return null;
+    const dv = new DataView(x.memory.buffer, p, cap);
+    const u8 = new Uint8Array(x.memory.buffer, p, cap);
+    dv.setUint32(0, Math.max(0, max | 0), true);
+    dv.setUint32(4, qBytes.length, true);
+    dv.setUint32(8, n, true);
+    u8.set(qBytes, 12);
+    const base = 12 + qBytes.length;
+    u8.set(cat.buf, base);
+    const offs = cat.offsets;
+    for (let i = 0; i < n; i++) {
+      const e = entries[i];
+      const o = base + offs[i];
+      dv.setInt32(o, e.order | 0, true);
+      dv.setInt32(o + 4, e.recentIdx == null ? -1 : (e.recentIdx | 0), true);
+    }
+    if (x.plan_search(p, cap) !== 0) return null;
+    const op = x.out_ptr(), ol = x.out_len();
+    const odv = new DataView(x.memory.buffer, op, ol);
+    const nHits = odv.getUint32(0, true);
+    const hits = new Array(nHits);
+    for (let i = 0; i < nHits; i++) {
+      const o = 4 + i * 8;
+      hits[i] = {
+        idx: odv.getUint32(o, true),
+        score: odv.getInt32(o + 4, true) / 2,
+      };
+    }
+    uiStats.calls++;
+    uiStats.search++;
+    return hits;
+  } catch (err) { off(); return null; }
+}
+
+export function nativePlanOutline(rows, opts = {}) {
+  if (!x || forceJs) return null;
+  try {
+    const n = rows.length;
+    const cap = 28 + n * 24;
+    const p = x.prep(cap);
+    if (!p) return null;
+    const dv = new DataView(x.memory.buffer, p, cap);
+    const u8 = new Uint8Array(x.memory.buffer, p, cap);
+    const levels = opts.levels == null ? 9 : (opts.levels >>> 0);
+    const withText = opts.withText ? 1 : 0;
+    const activeMode = opts.activeMode ? (opts.activeMode & 3) : 0;
+    const filterActive = opts.filterActive ? 8 : 0;
+    dv.setUint32(0, levels, true);
+    dv.setUint32(4, withText | (activeMode << 1) | filterActive, true);
+    dv.setFloat64(8, opts.threshold == null ? 0 : +opts.threshold, true);
+    dv.setInt32(16, opts.caretFile == null ? 0 : (opts.caretFile | 0), true);
+    dv.setInt32(20, opts.caretOffset == null ? 0 : (opts.caretOffset | 0), true);
+    dv.setUint32(24, n, true);
+    for (let i = 0; i < n; i++) {
+      const r = rows[i];
+      const o = 28 + i * 24;
+      const rf =
+        (r.isHeading ? 1 : 0) |
+        (r.collapsed ? 2 : 0) |
+        (r.valid !== false ? 4 : 0) |
+        (r.connected ? 8 : 0) |
+        (r.filterMatch ? 16 : 0);
+      u8[o] = rf;
+      u8[o + 1] = r.level ? (r.level & 0xff) : 0;
+      u8[o + 2] = 0;
+      u8[o + 3] = 0;
+      dv.setInt32(o + 4, r.fileId | 0, true);
+      dv.setInt32(o + 8, r.offset | 0, true);
+      dv.setInt32(o + 12, 0, true);
+      dv.setFloat64(o + 16, r.top == null ? 0 : +r.top, true);
+    }
+    if (x.plan_outline(p, cap) !== 0) return null;
+    const op = x.out_ptr(), ol = x.out_len();
+    const odv = new DataView(x.memory.buffer, op, ol);
+    const ou8 = new Uint8Array(x.memory.buffer, op, ol);
+    const nVis = odv.getUint32(0, true);
+    const topLevel = odv.getUint32(4, true);
+    const empty = odv.getUint32(8, true) !== 0;
+    const activeVisIdx = odv.getInt32(12, true);
+    const activeHeadIdx = odv.getInt32(16, true);
+    const visible = new Array(nVis);
+    for (let i = 0; i < nVis; i++) {
+      const o = 20 + i * 8;
+      const vf = ou8[o + 7];
+      visible[i] = {
+        rowIdx: odv.getUint32(o, true),
+        indent: ou8[o + 4],
+        ariaLevel: ou8[o + 5],
+        levelClass: ou8[o + 6],
+        isHeading: (vf & 1) !== 0,
+        hasToggle: (vf & 2) !== 0,
+        collapsed: (vf & 4) !== 0,
+      };
+    }
+    uiStats.calls++;
+    uiStats.outline++;
+    return { topLevel, empty, activeVisIdx, activeHeadIdx, visible };
+  } catch (err) { off(); return null; }
+}
+
+const SAVE_STATE_CODE = { kept: 0, saved: 1, partial: 2, failed: 3, dirty: 4, custom: 5 };
+const TEX_KIND_CODE = {
+  none: 0,
+  idle: 0,
+  index: 1,
+  engine: 2,
+  'compile-engine': 3,
+  core: 4,
+  fetch: 5,
+  pass: 6,
+  driver: 7,
+  tool: 8,
+  'tool-fetch': 9,
+  bibtex: 10,
+  'biber-fetch': 11,
+  biber: 12,
+};
+const TEX_ENGINE_CODE = { pdflatex: 1, xelatex: 2, lualatex: 3, latex: 4 };
+
+export function nativePlanStatus(input = {}) {
+  if (!x || forceJs) return null;
+  try {
+    const toolBytes = input.tool ? te.encode(String(input.tool)) : new Uint8Array(0);
+    const customSaveBytes = input.customSave != null ? te.encode(String(input.customSave)) : new Uint8Array(0);
+    const cap = 76 + toolBytes.length + customSaveBytes.length;
+    const p = x.prep(cap);
+    if (!p) return null;
+    const dv = new DataView(x.memory.buffer, p, cap);
+    const u8 = new Uint8Array(x.memory.buffer, p, cap);
+    dv.setUint32(0, Math.max(0, input.pageCount | 0), true);
+    dv.setUint32(4, Math.max(0, input.rawPage | 0), true);
+    dv.setUint32(8, Math.max(0, input.totalWords | 0), true);
+    dv.setUint32(12, Math.max(0, input.selWords | 0), true);
+    dv.setUint32(16, Math.max(0, input.totalProblems | 0), true);
+    dv.setUint32(20, Math.max(0, input.seriousProblems | 0), true);
+    const flags = (input.hasSelection ? 1 : 0) | (input.singleFile ? 2 : 0);
+    dv.setUint32(24, flags, true);
+    u8[28] = typeof input.saveState === 'number' ? input.saveState : (SAVE_STATE_CODE[input.saveState] ?? 0);
+    u8[29] = typeof input.texKind === 'number' ? input.texKind : (TEX_KIND_CODE[input.texKind] ?? 0);
+    u8[30] = typeof input.texEngine === 'number' ? input.texEngine : (TEX_ENGINE_CODE[input.texEngine] ?? 0);
+    u8[31] = 0;
+    dv.setUint32(32, Math.max(0, input.passNo | 0), true);
+    dv.setFloat64(36, input.gotBytes == null ? 0 : +input.gotBytes, true);
+    dv.setFloat64(44, input.totalBytes == null ? 0 : +input.totalBytes, true);
+    dv.setFloat64(52, input.px == null ? (96 / 72.27) : +input.px, true);
+    dv.setFloat64(60, input.pxPerPt == null ? (96 / 72.27) : +input.pxPerPt, true);
+    dv.setUint32(68, toolBytes.length, true);
+    dv.setUint32(72, customSaveBytes.length, true);
+    if (toolBytes.length) u8.set(toolBytes, 76);
+    if (customSaveBytes.length) u8.set(customSaveBytes, 76 + toolBytes.length);
+
+    if (x.plan_status(p, cap) !== 0) return null;
+    const op = x.out_ptr(), ol = x.out_len();
+    const odv = new DataView(x.memory.buffer, op, ol);
+    const ou8 = new Uint8Array(x.memory.buffer, op, ol);
+    const pageNum = odv.getUint32(0, true);
+    const zoomPct = odv.getInt32(4, true);
+    const zoomSlider = odv.getInt32(8, true);
+    const texProgressPct = odv.getInt32(12, true);
+    const outFlags = odv.getUint32(16, true);
+    let r = 20;
+    const rdStr = () => {
+      const len = odv.getUint32(r, true);
+      r += 4;
+      const s = td.decode(ou8.subarray(r, r + len));
+      r += len;
+      return s;
+    };
+    const pageText = rdStr();
+    const wordsText = rdStr();
+    const warnText = rdStr();
+    const navBadge = rdStr();
+    const saveText = rdStr();
+    const texLabel = rdStr();
+    const texAnnounce = rdStr();
+    const zoomText = rdStr();
+    uiStats.calls++;
+    uiStats.status++;
+    return {
+      pageNum,
+      pageText,
+      wordsText,
+      warnHidden: (outFlags & 1) !== 0,
+      warnText,
+      navBadge,
+      saveText,
+      saveQuiet: (outFlags & 2) !== 0,
+      texLabel,
+      texAnnounce,
+      texProgressPct,
+      texBarHidden: (outFlags & 4) !== 0,
+      texBarBusy: (outFlags & 8) !== 0,
+      zoomPct,
+      zoomSlider,
+      zoomText,
+    };
+  } catch (err) { off(); return null; }
+}
+
 // bytes: the module. Resolves to true when it runs.
 // (o.exports: the tests' hook, a module's exports with a call swapped to trap)
 export async function loadUi(bytes, o) {
   try {
     const { instance } = await WebAssembly.instantiate(bytes, {});
     const e = o && o.exports ? o.exports : instance.exports;
-    for (const f of ['prep', 'out_ptr', 'out_len', 'plan_rove', 'plan_sync', 'plan_gallery', 'plan_pack', 'plan_two_lines', 'plan_fit', 'plan_fold_sets']) {
+    for (const f of ['prep', 'out_ptr', 'out_len', 'plan_rove', 'plan_sync', 'plan_gallery', 'plan_pack', 'plan_two_lines', 'plan_fit', 'plan_fold_sets', 'plan_search', 'plan_outline', 'plan_status']) {
       if (typeof e[f] !== 'function') return false;
     }
     if (!(e.memory instanceof WebAssembly.Memory)) return false;

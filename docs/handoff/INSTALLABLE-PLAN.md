@@ -71,15 +71,19 @@ Rikuy already has an unusually strong offline-first foundation:
 - Window title/dirty-dot synchronization (`set_window_dirty_title`), atomic file saves (`write_text_file_atomic`), read-only system TeX probe (`detect_system_tex`), and 3-OS release build workflow (`.github/workflows/desktop.yml`, triggered on `v*` tags and `workflow_dispatch`).
 - *(Follow-up polish: `notify` live filesystem watcher and custom native OS menu bar.)*
 
-### Milestone I3 — Native Rust Core Bridge & System TeX Live Auto-Detection
+### Milestone I3 — Native System TeX Live, Project Watcher & Native Git *(Shipped)*
 
-- Link Rikuy's existing `#![no_std]` Rust crates (`rust/scan`, `rust/runs`, `rust/diff`, `rust/bib`, `rust/bytes`, `rust/zip`, `rust/pure`) directly into `desktop/src-tauri/Cargo.toml` as native Rust dependencies.
-- Expose batched Tauri IPC commands for heavy operations (large-document diff, bibliography parsing, zip packaging, full-document diagnostics) so desktop avoids Wasm linear-memory copies.
-- **Native TeX Live auto-detection:**
-  - Probe `PATH` plus standard OS locations (`/Library/TeX/texbin`, `/usr/local/texlive/*/bin/*`, MiKTeX) for `pdflatex`, `xelatex`, `lualatex`, `bibtex`, `biber`.
-  - Default to native TeX when available (with `--no-shell-escape` unless explicitly allowed), and automatically fall back to Rikuy's bundled offline Wasm TeX engine with zero user configuration when no system TeX is installed.
-- **Offline TeX pack bundling:** Allow desktop users to download/bundle optional TeX Live Wasm packs into the OS app-data directory so compiling works on a plane with zero internet even without system TeX.
-- **Native Git backend:** Invoke local `git` CLI directly for folder projects (using the user's SSH keys / credential helper, no CORS proxy needed).
+- **Native System TeX Live execution (`desktop/src-tauri/src/tex.rs`):**
+  - `detect_system_tex` probes `PATH` plus standard OS locations (`/Library/TeX/texbin`, `/usr/local/texlive/*/bin/*`, MiKTeX) for `pdflatex`, `xelatex`, `lualatex`, `bibtex`, `biber`.
+  - `compile_native_tex` runs the selected engine inside the local project directory with `--interaction=nonstopmode`, `--synctex=1`, **`--no-shell-escape` enforced by default** (explicit `allowShellEscape` opt-in only), optional `bibtex`/`biber` pass + rerun stabilization, and a clean timeout (60s default), returning `{ available, ok, pdfBase64, log, synctexPath, engine, elapsedMs }` so desktop compiles natively when TeX Live is present and seamlessly falls back to bundled Wasm TeX when absent.
+- **Local Project Filesystem Watcher (`desktop/src-tauri/src/watch.rs`):**
+  - `watch_project_dir` / `unwatch_project_dir` backed by `notify`, debouncing external edits to `.tex`, `.bib`, `.sty`, `.cls`, and figure files into `rikuy://project-changed` events while ignoring Rikuy's own atomic temp files (`.rikuy-tmp-*`) and `.git/`.
+- **Native Git backend (`desktop/src-tauri/src/git.rs`):**
+  - `git_status`, `git_diff`, `git_commit`, `git_pull`, `git_push` invoking local `git` directly via `Command::new("git")` with explicit args (no shell interpolation, `GIT_TERMINAL_PROMPT=0`) so desktop users use their native SSH keys and credential helper with no CORS proxy.
+- **Platform adapter & I4 packaging prep (`src/platform.js`, `desktop/packaging/`):**
+  - Extended `src/platform.js` (strictly behind `__RIKUY_APP__`) with `compileNativeTex`, `watchProjectDir`, `unwatchProjectDir`, `onProjectChanged`, and `nativeGit` plus clean browser/PWA fallbacks.
+  - Added version-synced Homebrew Cask (`desktop/packaging/homebrew/rikuy.rb`) and Winget (`desktop/packaging/winget/PedroRackebrandt.Rikuy.yaml`) templates.
+- *(Optional follow-up: direct native linking of Rikuy's `#![no_std]` Rust crates in `rust/` and offline TeX pack bundling in app-data.)*
 
 ### Milestone I4 — Signed Releases, Auto-Updater & Package Managers
 

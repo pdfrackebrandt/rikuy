@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isHybridEligible, syntheticLines } from '../src/layout.js';
 import {
   loadLine, unloadLine, lineOn, lineStats,
   makeAdvanceTable, breakParagraphs, breakParagraphsJS, nativeBreakParagraphs,
@@ -270,6 +271,85 @@ checkBatch(metrics, edgeParas, 'edge-cases');
   assert.deepStrictEqual(Array.from(res.breaks), Array.from(exp.breaks));
   unloadLine();
   checks++;
+}
+
+// 9. Hybrid layout eligibility gate & syntheticLines helper (B11b)
+{
+  const makeSpan = (text, cls = 't', tag = 'SPAN', childElementCount = 0, cssText = '') => ({
+    nodeType: 1,
+    tagName: tag,
+    className: cls,
+    childElementCount,
+    style: { cssText },
+    textContent: text,
+    nextSibling: null,
+  });
+  const makePara = ({
+    kind = 'p',
+    classes = ['it', 'p', 'ind'],
+    ctx = 'p',
+    dir = '',
+    styleProps = [],
+    children = [makeSpan('Plain academic paragraph text for hybrid eligibility.')],
+    fnIdx = [],
+    rowSplit = false,
+    wrapFloat = null,
+    wrapOf = null,
+    ghost = null,
+    isFloat = false,
+    fill = false,
+  } = {}) => {
+    for (let i = 0; i < children.length - 1; i++) children[i].nextSibling = children[i + 1];
+    const style = { cssText: styleProps.length ? styleProps.join(';') : '', length: styleProps.length };
+    styleProps.forEach((p, i) => { style[i] = p.split(':')[0].trim(); });
+    return {
+      kind,
+      fnIdx,
+      rowSplit,
+      wrapFloat,
+      wrapOf,
+      ghost,
+      isFloat,
+      fill,
+      el: {
+        classList: classes,
+        dataset: { ctx },
+        dir,
+        style,
+        firstChild: children[0] || null,
+      },
+    };
+  };
+
+  assert.equal(isHybridEligible(makePara()), true, 'plain indented paragraph is eligible');
+  assert.equal(isHybridEligible(makePara({ classes: ['it', 'p', 'cont', 'al-left', 'nohy'] })), true, 'allowed plain classes are eligible');
+  assert.equal(isHybridEligible(makePara({ styleProps: ['margin-top: 12px'] })), true, 'margin-top alone is eligible');
+  assert.equal(isHybridEligible(makePara({ children: [makeSpan('Part one '), { nodeType: 3, data: 'part two', nextSibling: null }] })), true, 'plain spans + text nodes are eligible');
+
+  assert.equal(isHybridEligible(makePara({ kind: 'h' })), false, 'heading is excluded');
+  assert.equal(isHybridEligible(makePara({ rowSplit: true })), false, 'rowSplit is excluded');
+  assert.equal(isHybridEligible(makePara({ wrapFloat: {} })), false, 'wrapFloat is excluded');
+  assert.equal(isHybridEligible(makePara({ wrapOf: {} })), false, 'wrapOf is excluded');
+  assert.equal(isHybridEligible(makePara({ ghost: {} })), false, 'ghost is excluded');
+  assert.equal(isHybridEligible(makePara({ isFloat: true })), false, 'isFloat is excluded');
+  assert.equal(isHybridEligible(makePara({ fill: true })), false, 'fill is excluded');
+  assert.equal(isHybridEligible(makePara({ fnIdx: [0] })), false, 'footnote-bearing paragraph is excluded');
+  assert.equal(isHybridEligible(makePara({ ctx: 'li' })), false, 'list item is excluded');
+  assert.equal(isHybridEligible(makePara({ dir: 'rtl' })), false, 'RTL paragraph is excluded');
+  assert.equal(isHybridEligible(makePara({ classes: ['it', 'p', 'hang'] })), false, 'hanging indent class is excluded');
+  assert.equal(isHybridEligible(makePara({ classes: ['it', 'p', 'bx'] })), false, 'tcolorbox class is excluded');
+  assert.equal(isHybridEligible(makePara({ classes: ['it', 'p', 'pad-after'] })), false, 'pad-after class is excluded');
+  assert.equal(isHybridEligible(makePara({ styleProps: ['line-height: 20px'] })), false, 'custom line-height is excluded');
+  assert.equal(isHybridEligible(makePara({ children: [makeSpan('bold', 'y y-bf')] })), false, 'bold span is excluded');
+  assert.equal(isHybridEligible(makePara({ children: [makeSpan('', 'a-sp fill')] })), false, 'hfill span is excluded');
+  assert.equal(isHybridEligible(makePara({ children: [makeSpan('x', 't ph')] })), false, 'placeholder span is excluded');
+  assert.equal(isHybridEligible(makePara({ children: [makeSpan('   ', 't')] })), false, 'whitespace-only paragraph is excluded');
+  checks += 22;
+
+  assert.equal(syntheticLines(0, 16), null);
+  assert.equal(syntheticLines(1, 16), null);
+  assert.deepStrictEqual(syntheticLines(3, 16), [{ t: 0, b: 16 }, { t: 16, b: 32 }, { t: 32, b: 48 }]);
+  checks += 3;
 }
 
 console.log(`line_rust.test.mjs: ${checks} checks passed (calls=${lineStats.calls}, paras=${lineStats.paras}, greedy=${lineStats.greedy}, kp=${lineStats.kp}, traps=${lineStats.traps})`);

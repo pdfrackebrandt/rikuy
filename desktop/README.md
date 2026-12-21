@@ -8,17 +8,26 @@ See [`docs/handoff/INSTALLABLE-PLAN.md`](../docs/handoff/INSTALLABLE-PLAN.md) fo
 
 - **Small footprint (~5–10 MB)** using the OS WebView instead of bundling Chromium.
 - **Single frontend build:** serves `../dist` directly from `npm run build`.
-- **Native Rust reuse:** designed to link Rikuy's `#![no_std]` crates in `../rust/` natively (Milestone I3).
+- **Native Rust reuse:** designed to link Rikuy's `#![no_std]` crates in `../rust/` natively alongside native TeX Live, filesystem watching, and Git.
 - **OS file associations & single-instance forwarding:** double-clicking `.tex`, `.bib`, `.zip`, or `.docx` opens directly in Rikuy via `rikuy://open-file` (macOS `RunEvent::Opened`, Windows/Linux CLI args, and `tauri-plugin-single-instance`).
 
-## Native Backend Capabilities (Milestone I2)
+## Native Backend Capabilities (Milestones I2 & I3)
 
-Wired in `desktop/src-tauri/src/lib.rs` with least-privilege permissions in `capabilities/default.json` and the thin frontend adapter `src/platform.js`:
+Wired in `desktop/src-tauri/src/` (`lib.rs`, `tex.rs`, `watch.rs`, `git.rs`) with least-privilege permissions in `capabilities/default.json` and the thin frontend adapter `src/platform.js`:
 
-- **Plugins:** `tauri-plugin-fs`, `tauri-plugin-dialog`, `tauri-plugin-single-instance`, `tauri-plugin-opener`.
+- **Plugins:** `tauri-plugin-fs`, `tauri-plugin-dialog`, `tauri-plugin-single-instance`, `tauri-plugin-opener`, `notify`.
 - **OS open-file handling:** `rikuy://open-file` live event + `take_pending_open_files` startup drain.
 - **Local folder & file I/O commands:** `pick_project_dir`, `read_project_dir`, `pick_open_file`, `read_text_file`, `read_binary_file`, `pick_save_file`, `write_text_file_atomic` (temp file + `sync_all` + atomic rename).
-- **Window state & TeX probe:** `set_window_dirty_title` and read-only `detect_system_tex` (probes `PATH` and standard OS TeX Live / MacTeX / MiKTeX locations for `pdflatex`, `xelatex`, `lualatex`, `bibtex`, `biber`).
+- **Window state:** `set_window_dirty_title`.
+- **Native System TeX Live (`src/tex.rs`):** `detect_system_tex` + `compile_native_tex` running `pdflatex`/`xelatex`/`lualatex` (plus optional `bibtex`/`biber` pass) with `--interaction=nonstopmode`, `--synctex=1`, **`--no-shell-escape` enforced by default** (explicit `allowShellEscape` opt-in only), and a clean 60s default timeout; seamlessly falls back to bundled Wasm TeX when no system TeX is found.
+- **Local Project Filesystem Watcher (`src/watch.rs`):** `watch_project_dir` / `unwatch_project_dir` using `notify` with debounced `rikuy://project-changed` events for `.tex`, `.bib`, `.sty`, `.cls`, and figure files, ignoring `.rikuy-tmp-*` and `.git/`.
+- **Native Git Backend (`src/git.rs`):** `git_status`, `git_diff`, `git_commit`, `git_pull`, `git_push` using `Command::new("git")` with explicit args (no shell interpolation, `GIT_TERMINAL_PROMPT=0`) so desktop users use their native SSH keys and credential helpers with no CORS proxy.
+
+## Packaging & Auto-Updater Foundations (Milestone I4 Prep)
+
+- **Homebrew Cask template:** `desktop/packaging/homebrew/rikuy.rb` (synced to `package.json` version).
+- **Winget manifest template:** `desktop/packaging/winget/PedroRackebrandt.Rikuy.yaml` (synced to `package.json` version).
+- **Auto-updater target:** signed update manifest planned at `https://rikuy.rackebrandt.pe/desktop/latest.json` via `tauri-plugin-updater` once release signing keys are configured.
 
 ## Isolation Guarantees
 

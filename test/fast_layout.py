@@ -138,6 +138,104 @@ with sync_playwright() as p:
     check('footnotes/floats/headers/refs doc matches full layout after edit', snap2 == page_snapshot(page))
     fn_text = page.evaluate("document.querySelector('#pages .fns .fn').textContent")
     check('footnote intact after edits', 'Footnote text here.' in fn_text, fn_text)
+    # 5. Hybrid rust/line fast-load estimation, frame-1 exact DOM, idle refinement & settled parity
+    line_loaded = page.evaluate('() => window.rikuy.line && window.rikuy.line.load()')
+    check('rust/line Wasm loaded for hybrid test', bool(line_loaded))
+    sample_paras = [
+        'In macroeconomic policy analysis, dynamic stochastic general equilibrium models provide a coherent framework for evaluating monetary shocks across households and firms.',
+        'Empirical evidence from cross-country panel datasets suggests that institutional quality strongly conditions the long-run multiplier of public investment during slack.',
+        'When estimating structural parameters with generalized method of moments, weak identification can distort point estimates unless robust inference procedures are employed.',
+    ]
+    long_parts = [
+        '\\documentclass[11pt]{article}',
+        '\\begin{document}',
+        '\\section{Long Hybrid Document}',
+        'Intro paragraph with \\textbf{bold text}, $E=mc^2$ inline math, and a footnote\\footnote{Hybrid footnote stays exact.}.',
+    ]
+    for i in range(260):
+        if i % 40 == 0:
+            long_parts.append(f'\\section{{Part {i // 40 + 1}}}')
+        if i == 120:
+            long_parts.append('Styled offscreen paragraph with \\textit{italic emphasis} and $a^2+b^2=c^2$ must stay on exact DOM.')
+        else:
+            long_parts.append(f'Paragraph {i}: ' + sample_paras[i % len(sample_paras)])
+    long_parts.append('\\end{document}')
+    long_doc = '\n\n'.join(long_parts)
+
+    # First capture DOM-only ground truth
+    page.evaluate('() => window.rikuy.line.setHybrid(false)')
+    load_doc(page, long_doc)
+    page.wait_for_timeout(150)
+    dom_truth = page.evaluate('''() => {
+      const pages = [...document.querySelectorAll('#pages .page')];
+      return {
+        pageCount: pages.length,
+        itemCounts: pages.map((p) => p.querySelectorAll('.flow > .it').length),
+        heights: window.rikuy.items.map((it) => Math.round(it.h * 100) / 100),
+      };
+    }''')
+
+    # Now enable hybrid and run a fresh full layout pass
+    hyb_frame1 = page.evaluate('''() => {
+      window.rikuy.line.setHybrid(true);
+      const passesBefore = window.rikuy.line.hybridPasses;
+      window.rikuy.layoutPass(true);
+      const items = window.rikuy.items;
+      const first60Est = items.slice(0, 60).filter((it) => it.estimated).length;
+      const complexEst = items.filter((it) => it.estimated && (it.kind !== 'p' || (it.fnIdx && it.fnIdx.length) || it.el.querySelector('.y, .m, .atom'))).length;
+      return {
+        passesDelta: window.rikuy.line.hybridPasses - passesBefore,
+        estimatedCount: window.rikuy.line.estimatedCount,
+        first60Est,
+        complexEst,
+      };
+    }''')
+    check('hybrid estimate activates on long doc', hyb_frame1['passesDelta'] >= 1 and hyb_frame1['estimatedCount'] > 100, hyb_frame1)
+    check('frame-1 viewport items (first 60) are exact DOM', hyb_frame1['first60Est'] == 0, hyb_frame1)
+    check('complex items (headings/styled/math/footnotes) stay exact DOM', hyb_frame1['complexEst'] == 0, hyb_frame1)
+
+    # Wait for automatic idle refinement to converge to 0 estimated items
+    page.wait_for_function('() => window.rikuy.line.estimatedCount === 0', timeout=10000)
+    idle_settled = page.evaluate('''() => {
+      const pages = [...document.querySelectorAll('#pages .page')];
+      return {
+        est: window.rikuy.line.estimatedCount,
+        refined: window.rikuy.line.refinedCount,
+        pageCount: pages.length,
+        itemCounts: pages.map((p) => p.querySelectorAll('.flow > .it').length),
+        heights: window.rikuy.items.map((it) => Math.round(it.h * 100) / 100),
+      };
+    }''')
+    check('idle refinement drains estimatedCount to 0', idle_settled['est'] == 0 and idle_settled['refined'] >= hyb_frame1['estimatedCount'], idle_settled)
+    check('idle-refined layout matches DOM-only 100%', idle_settled['pageCount'] == dom_truth['pageCount'] and idle_settled['itemCounts'] == dom_truth['itemCounts'] and idle_settled['heights'] == dom_truth['heights'], (idle_settled['pageCount'], dom_truth['pageCount']))
+
+    # Verify synchronous flushEstimated() converges immediately to identical layout
+    flush_res = page.evaluate('''() => {
+      window.rikuy.layoutPass(true);
+      const estBefore = window.rikuy.line.estimatedCount;
+      const flushed = window.rikuy.line.flushEstimated();
+      const pages = [...document.querySelectorAll('#pages .page')];
+      return {
+        estBefore,
+        flushed,
+        estAfter: window.rikuy.line.estimatedCount,
+        pageCount: pages.length,
+        itemCounts: pages.map((p) => p.querySelectorAll('.flow > .it').length),
+        heights: window.rikuy.items.map((it) => Math.round(it.h * 100) / 100),
+      };
+    }''')
+    check('flushEstimated synchronously drains all estimated items', flush_res['estBefore'] > 100 and flush_res['flushed'] == flush_res['estBefore'] and flush_res['estAfter'] == 0, flush_res)
+    check('flushEstimated layout matches DOM-only 100%', flush_res['pageCount'] == dom_truth['pageCount'] and flush_res['itemCounts'] == dom_truth['itemCounts'] and flush_res['heights'] == dom_truth['heights'])
+
+    # Single-keystroke typing on a viewport paragraph still hits trySwap without plan()
+    page.wait_for_timeout(200)
+    page.evaluate('() => { window.__planCalls = 0; window.__swapHits = 0; }')
+    place_caret(page, '#pages .it.p', 2, 10)
+    page.keyboard.type('x', delay=40)
+    page.wait_for_timeout(150)
+    hyb_swaps, hyb_plans = page.evaluate('[window.__swapHits, window.__planCalls]')
+    check('single-keystroke typing on long hybrid doc hits trySwap without plan()', hyb_swaps >= 1 and hyb_plans == 0, (hyb_swaps, hyb_plans))
+
     check('no console/page errors', not errors, errors)
     b.close()
 
