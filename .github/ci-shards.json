@@ -156,7 +156,7 @@
   },
   {
    "name": "2",
-   "p95_seconds": 898,
+   "p95_seconds": 918,
    "minutes": 28,
    "commands": [
     {
@@ -310,6 +310,15 @@
      "argv": [
       "python3",
       "power_ux34.py"
+     ],
+     "p95": 20,
+     "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 35 (fraction style cycle, slash-to-frac, aligned/gathered block, subfigure grid, includegraphics width presets, figure/table caption-label audit, enclosing list cycle, selection to itemize, appendix divider)",
+     "argv": [
+      "python3",
+      "power_ux35.py"
      ],
      "p95": 20,
      "n": 1
