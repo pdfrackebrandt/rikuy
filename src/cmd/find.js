@@ -801,6 +801,7 @@ export const methods = {
     const selN = hasSel ? selWords(this.root, s.getRangeAt(0), notes, (f) => this.src(f)) : 0;
     const st = planStatus({ totalWords: totalN, hasSelection: hasSel, selWords: selN });
     if (w.textContent !== st.wordsText) w.textContent = st.wordsText;
+    if (this.syncWritingSprint) this.syncWritingSprint(totalN);
   },
 
   // ---- Select ---------------------------------------------------------------------------------

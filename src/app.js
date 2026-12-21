@@ -1421,6 +1421,7 @@ class App {
     const pages = this.layout.pages.length;
     // (page x of y and the words, of the selection too: src/cmd/find.js)
     this.countStatus(pages, m.words);
+    if (this.syncSectionFocus) this.syncSectionFocus();
     this.problemsSoon();
     this.scriptsSoon();
     const dn = $('#docname');
