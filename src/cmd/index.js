@@ -30,7 +30,8 @@ import * as picfx from './picfx.js';        // Corrections, Color, Transparency,
 import * as motion from './motion.js';      // task 71: File › Options › Animations, Animated caret
 import * as graphs from './graphs.js';      // task 70 interactive graphs: Graph this, the web page
 import * as placeholders from './placeholders.js'; // a template's placeholders selected whole, typed over
+import * as powerux5 from './powerux5.js';  // power-user wave 5: shortcuts cheat sheet, jump history, quick switch file
 
 
 // (a method name two modules both add throws here: test/commands.test.mjs imports this file)
-export const methods = joinMethods({}, Object.fromEntries(Object.entries({ frame, font, para, lists, styles, find, page, table, picture, refs, review, proofing, insert, file, view, help, equation, parts, move, typing, research, wordgaps, objects, picfx, graphs, motion, placeholders }).map(([k, m]) => ['src/cmd/' + k + '.js', m.methods || {}])));
+export const methods = joinMethods({}, Object.fromEntries(Object.entries({ frame, font, para, lists, styles, find, page, table, picture, refs, review, proofing, insert, file, view, help, equation, parts, move, typing, research, wordgaps, objects, picfx, graphs, motion, placeholders, powerux5 }).map(([k, m]) => ['src/cmd/' + k + '.js', m.methods || {}])));
