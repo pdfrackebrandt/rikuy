@@ -259,6 +259,15 @@
      ],
      "p95": 15,
      "n": 1
+    },
+    {
+     "name": "Power-user wave 21: Float ergonomics, list conversions, revision markup & prose inspector",
+     "argv": [
+      "python3",
+      "power_ux21.py"
+     ],
+     "p95": 20,
+     "n": 1
     }
    ]
   },
