@@ -54,10 +54,23 @@ const ICON = {
 
 // ---- the commands ----------------------------------------------------------------------------------
 register(
-  { id: 'footnote', name: 'Footnote', order: 50, title: 'Footnote (Ctrl+Alt+F): put a footnote here, its number in the text', synonyms: ['Insert footnote', 'Note'], tab: 'home', group: 'insert', el: 'rb-fn', label: 'Footnote',
+  { id: 'footnote', name: 'Footnote', order: 50, title: 'Footnote (Ctrl+Alt+F): put a footnote here, its number in the text; by a footnote, edit it; in a footnote, back to the text', synonyms: ['Insert footnote', 'Note'], tab: 'home', group: 'insert', el: 'rb-fn', label: 'Footnote',
     icon: '<path d="M4 8l6 7.5M10 8l-6 7.5M14 5.2l1.6-1v5.6"/>', also: [{ tab: 'references', group: 'footnotes', el: 'rr-fn', order: 10 }], keys: ['Ctrl+Alt+F'],
-    when: (app, at) => !!at && !tight(at), run: (app) => app.insertEmpty('\\footnote{', '}'),
+    // (power-user wave 6: right before or after a footnote's mark, Ctrl+Alt+F opens that footnote
+    // for editing instead of adding a new one. Inside a footnote the button stays off, as it was;
+    // Ctrl+Alt+F there goes back to the body after the mark, by footnote-back below)
+    when: (app, at) => !!at && !tight(at),
+    run: (app) => {
+      const m = app.footnoteBeside();
+      if (m) { app.gotoFootnote(m.el, m.info); return; }
+      app.insertEmpty('\\footnote{', '}');
+    },
     palette: { k: 'footnote', d: 'Footnote', order: 10, t: piece('\\footnote{', '}') } },
+  // (power-user wave 6) Ctrl+Alt+F inside a footnote: back to the body right after its mark, as Esc.
+  // The same chord as Footnote, which cannot run there, so the keys take this one (src/keys.js lookup)
+  { id: 'footnote-back', name: 'Back to Text from Footnote', title: 'From a footnote\'s text back to the body, right after its mark (Ctrl+Alt+F, or Esc)',
+    synonyms: ['Leave footnote', 'Exit footnote', 'Return from footnote'], keys: ['Ctrl+Alt+F'],
+    when: (app, at) => !!at && at.ctx === 'fn' && !at.cell && !!app.footnoteHere(), run: (app) => app.leaveFootnote() },
   { id: 'citation', name: 'Citation', order: 60, title: 'Citation of a work in the bibliography', synonyms: ['Insert citation', 'Cite', 'Reference a source'], tab: 'home', group: 'insert', el: 'rb-cite', label: 'Citation',
     icon: '<path d="M7 4.5H5v11h2M13 4.5h2v11h-2M9.4 8.2l1.2-.8v5.4"/>', also: [{ tab: 'references', group: 'citations', el: 'rr-cite', order: 10 }], run: (app) => app.insertCite(),
     palette: { k: 'cite', d: 'Citation', order: 20, act: 'cite' } },
@@ -1460,3 +1473,16 @@ function setKV(list, key, value) {
   if (!(key === 'columns' && value === 2)) parts.push(key + '=' + value);
   return parts.join(',');
 }
+
+// Power-user wave 6: the footnote whose mark the collapsed caret stands right before or right
+// after ({ el, info }), to edit it with Ctrl+Alt+F; null elsewhere, or in a footnote's own text.
+methods.footnoteBeside = function () {
+  const c = this.caretNow();
+  if (!c || c.ghost || !c.collapsed || this.footnoteHere()) return null;
+  for (const el of this.root.querySelectorAll('sup.a-fn[data-a]')) {
+    const info = atomOfEl(el);
+    if (!info || info.f !== c.f || info.s == null || info.a.ro) continue;
+    if (c.a === info.s || c.a === info.e) return { el, info };
+  }
+  return null;
+};
