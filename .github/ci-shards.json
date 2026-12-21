@@ -917,6 +917,15 @@
      ],
      "p95": 15,
      "n": 1
+    },
+    {
+     "name": "Power-user wave 26: acronyms, index & hyperlinks, micro-typography, section & roadmap helpers",
+     "argv": [
+      "python3",
+      "power_ux26.py"
+     ],
+     "p95": 30,
+     "n": 1
     }
    ]
   }
