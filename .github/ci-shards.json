@@ -658,6 +658,15 @@
      ],
      "p95": 31.4,
      "n": 5
+    },
+    {
+     "name": "Power-user wave 24: table CSV/TSV & Markdown I/O, math delimiter modernizers, & journal-ready LaTeX modernizers",
+     "argv": [
+      "python3",
+      "power_ux24.py"
+     ],
+     "p95": 30,
+     "n": 1
     }
    ]
   },
