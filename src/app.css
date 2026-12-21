@@ -3800,3 +3800,41 @@ body.zen-mode #desk { display: block !important; }
 @media (hover: hover) {
   .ps-tog:hover, .ps-item:hover { background: var(--blue-wash); }
 }
+
+/* Power-user wave 19: Format & Clean BibTeX modal and the Matrix / Cases builder */
+.pop.pop-bibclean { width: min(640px, calc(100vw - 16px)); gap: 8px; padding: 10px 12px; box-sizing: border-box; }
+.pop.pop-matrix { width: min(380px, calc(100vw - 16px)); gap: 8px; padding: 10px 12px; box-sizing: border-box; }
+.bc-bar { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.bc-fname { color: var(--mute); }
+.bc-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--ink-ui); }
+.bc-stat b { font-weight: 600; }
+.bc-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.bc-tab { padding: 4px 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-ui); font: 12.5px/1.3 var(--font-ui); cursor: pointer; }
+.bc-tab.on { border-bottom-color: var(--blue); font-weight: 600; }
+.bc-tab:focus-visible, .bc-btn:focus-visible, .mx-preset:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.bc-body { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow: auto; }
+.bc-btn { padding: 3px 9px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--ink-ui); font: 12px/1.3 var(--font-ui); cursor: pointer; }
+.bc-btn:disabled { opacity: 0.45; cursor: default; }
+.bc-pri { background: var(--blue-wash); border-color: color-mix(in srgb, var(--blue) 45%, var(--line)); color: var(--blue); font-weight: 600; }
+#bc-format { align-self: flex-start; }
+.bc-sort { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.bc-label { font-size: 12.5px; }
+.bc-group { border: 1px solid var(--line); border-radius: 6px; }
+.bc-gh { padding: 4px 8px; font-size: 12px; font-weight: 600; color: var(--mute); border-bottom: 1px solid var(--line); }
+.bc-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-bottom: 1px solid var(--line); font: 12.5px/1.35 var(--font-ui); }
+.bc-row:last-child { border-bottom: 0; }
+.bc-key { font-weight: 600; }
+.bc-meta { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); }
+.bc-acts { display: flex; gap: 4px; margin-left: auto; }
+.bc-empty { padding: 10px 4px; font-size: 12.5px; color: var(--mute); }
+.bc-foot { font-size: 11.5px; color: var(--mute); }
+.mx-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mx-lab { display: flex; align-items: center; gap: 4px; font-size: 12.5px; }
+.mx-rows, .mx-cols { width: 56px; }
+.mx-presets { display: flex; gap: 6px; }
+.mx-preview { margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--chrome); font-size: 12px; white-space: pre; overflow: auto; }
+.mx-acts { display: flex; justify-content: flex-end; gap: 6px; }
+@media (hover: hover) {
+  .bc-tab:hover { background: var(--blue-wash); }
+  .bc-btn:not(:disabled):hover, .mx-preset:hover { background: var(--blue-wash); }
+}
