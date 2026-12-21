@@ -1,7 +1,7 @@
 // Power-user wave 8:
 // 1. Caret <-> LaTeX Source Sync & Split-Pane Ergonomics
 //    - Toggle / Focus LaTeX Source Pane (Ctrl+Alt+\, plus Esc inside #srcpane bounces back to page)
-//    - Sync Caret to LaTeX Source (Ctrl+Alt+]) and Sync Source Line to Page (Ctrl+Alt+[)
+//    - Sync Caret to LaTeX Source (Ctrl+Alt+Shift+J) and Sync Source Line to Page (Ctrl+Alt+Shift+K)
 //    - Source Pane Width presets (30%, 50%, 70%; cycle with Ctrl+Alt+W, persisted in localStorage)
 // 2. Progressive Expand / Shrink Selection & Structural Paragraph Move
 //    - Expand Selection (Ctrl+Alt+Shift+ArrowRight): caret -> word -> inline construct -> sentence -> paragraph -> section
@@ -459,9 +459,9 @@ register(
   {
     id: 'sync-caret-to-source',
     name: 'Sync Caret to LaTeX Source',
-    title: 'Reveal and highlight the LaTeX source line matching the current page caret (Ctrl+Alt+])',
+    title: 'Reveal and highlight the LaTeX source line matching the current page caret (Ctrl+Alt+Shift+J)',
     synonyms: ['Sync to source', 'Reveal caret in source', 'Page to source'],
-    keys: ['Ctrl+Alt+]'],
+    keys: ['Ctrl+Alt+Shift+J'],
     keyScope: 'app',
     when: always,
     run: (app) => syncCaretToSource(app, { focus: false })
@@ -469,9 +469,9 @@ register(
   {
     id: 'sync-source-to-page',
     name: 'Sync Source Line to Page',
-    title: 'Jump from the current LaTeX source cursor to the corresponding page position (Ctrl+Alt+[)',
+    title: 'Jump from the current LaTeX source cursor to the corresponding page position (Ctrl+Alt+Shift+K)',
     synonyms: ['Sync to page', 'Source to page', 'Jump to page from source'],
-    keys: ['Ctrl+Alt+['],
+    keys: ['Ctrl+Alt+Shift+K'],
     keyScope: 'app',
     when: () => typeof document !== 'undefined' && document.body.classList.contains('src-on'),
     whyNot: () => 'Open the LaTeX source pane first.',

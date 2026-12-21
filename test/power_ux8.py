@@ -3,7 +3,7 @@ r"""Power-user UI/UX wave 8 (docs/handoff/POWER-USER.md):
    - Ctrl+Alt+\ opens & focuses LaTeX source pane on the line matching the WYSIWYG caret;
      pressing Ctrl+Alt+\ again or Esc inside #srcpane bounces focus back to the corresponding
      WYSIWYG page position cleanly (while Esc then Tab leaves #srcpane without typing).
-   - Ctrl+Alt+] syncs caret to source (keeping focus on page) and Ctrl+Alt+[ syncs source line to page.
+   - Ctrl+Alt+Shift+J syncs caret to source (keeping focus on page) and Ctrl+Alt+Shift+K syncs source line to page.
    - Ctrl+Alt+W cycles source pane width presets (30%, 50%, 70%), persisted in localStorage,
      plus direct presets via Alt+Q.
 2. Progressive Expand / Shrink Selection & Structural Paragraph Move:
@@ -151,9 +151,9 @@ def test_source_sync(page):
     back_on_page = page.evaluate("document.activeElement === window.rikuy.root || window.rikuy.root.contains(document.activeElement)")
     check('source-sync: Ctrl+Alt+\\ inside source bounces focus back to WYSIWYG page', back_on_page)
 
-    # Sync Caret to Source (Ctrl+Alt+]) reveals source line while keeping page focus
+    # Sync Caret to Source (Ctrl+Alt+Shift+J) reveals source line while keeping page focus
     put(page, 'Second paragraph', 3)
-    key(page, 'Control+Alt+]', 350)
+    key(page, 'Control+Alt+Shift+J', 350)
     st_j = page.evaluate("""(() => {
         const g = window.rikuy;
         const onPage = document.activeElement === g.root || g.root.contains(document.activeElement);
@@ -161,17 +161,17 @@ def test_source_sync(page):
         if (g.cm) lineText = g.cm.getLine(g.cm.getDoc().getCursor().line) || '';
         return { onPage, lineText, hasCm: !!g.cm };
     })()""")
-    check('source-sync: Ctrl+Alt+] syncs caret to source line while keeping page focus',
+    check('source-sync: Ctrl+Alt+Shift+J syncs caret to source line while keeping page focus',
           st_j['onPage'] and (not st_j['hasCm'] or 'Second paragraph' in st_j['lineText']), st_j)
 
-    # Sync Source Line to Page (Ctrl+Alt+[) jumps from source line to page
+    # Sync Source Line to Page (Ctrl+Alt+Shift+K) jumps from source line to page
     page.evaluate("""(() => {
         const g = window.rikuy;
         const idx = g.src('main.tex').indexOf('Final paragraph') + 2;
         if (g.cm) { g.cm.getDoc().setCursor(g.cm.getDoc().posFromIndex(idx)); g.cm.focus(); }
     })()""")
     settle(page, 150)
-    key(page, 'Control+Alt+[', 300)
+    key(page, 'Control+Alt+Shift+K', 300)
     st_k = page.evaluate("""(() => {
         const g = window.rikuy;
         const onPage = document.activeElement === g.root || g.root.contains(document.activeElement);
@@ -179,7 +179,7 @@ def test_source_sync(page):
         const txt = c ? g.src(c.f).slice(Math.max(0, c.a - 15), c.a + 25) : '';
         return { onPage, txt };
     })()""")
-    check('source-sync: Ctrl+Alt+[ syncs source cursor line to WYSIWYG page',
+    check('source-sync: Ctrl+Alt+Shift+K syncs source cursor line to WYSIWYG page',
           st_k['onPage'] and 'Final paragraph' in st_k['txt'], st_k)
 
     # Source Pane Width presets (Ctrl+Alt+W cycles 30 -> 50 -> 70 -> 30, persisted in localStorage)

@@ -304,6 +304,13 @@ Not measured here: offline (`npm run test:offline` covers it) and a phone's spee
   - Wired `F8` (Next Problem) and `Shift+F8` (Previous Problem) to jump straight to the next/previous LaTeX diagnostic, missing reference, citation, or compile error, highlighting the target on the typeset page, marking the active row in the Problems pane when open, and surfacing a concise status message—while preserving Word's `F8` / `Shift+F8` Extend/Shrink Selection on clean documents.
 - **Verification:** Covered in `test/power_ux3.py` (registered in `.github/ci-shards.json`).
 
+## Shipped: Power-user Wave 9 — Symbol Palette, Comment/TODO Jump, Plain Text & Compile/Error Jump (2026-12-21)
+
+- **Searchable LaTeX Symbol & Operator Palette** (`Ctrl+Alt+S`, `Alt+Q` "Insert Symbol / Math Operator", `src/ui/symbolpicker.js`, `src/cmd/powerux9.js`): ~150 curated academic LaTeX symbols (Greek, blackboard bold `\mathbb{R}/\mathbb{E}/\mathbb{P}/\mathbb{N}/\mathbb{Z}`, sets, logic, calculus, relations, arrows, delimiters, accents) searchable by LaTeX command or plain English keywords, with rendered KaTeX/Unicode previews, `localStorage` MRU recents at the top, full `Up`/`Down`/`Enter`/`Esc` flow, and smart insertion (inserts into an open equation popover without closing it, or inserts an inline math node `$...$` in body prose in a single Undo step).
+- **Next / Previous Comment or TODO Navigation** (`Ctrl+Alt+]` / `Ctrl+Alt+[`, `Alt+Q`): cycles through Rikuy review comments, `\todo{...}`, `% TODO`, and `% FIXME` markers across project `.tex` files with wraparound, jump-history recording, and concise count feedback (`TODO 2 of 4` or `No comments or TODOs in document`).
+- **Copy Clean Plain Text** (`Ctrl+Alt+Shift+T`, context menu, `Alt+Q`): copies the selection (or current paragraph/document) stripped of LaTeX markup, braces, citations, and comments into clean plain text with clipboard fallback.
+- **Quick Compile PDF & Jump to First Build Error in Source** (`Ctrl+Alt+B` / `Ctrl+Alt+E`, `Alt+Q`): opens the PDF pane and triggers compile, or jumps directly to the first build error/problem line in the LaTeX source pane. Verified in `test/power_ux9.py`.
+
 ## Findings, ranked by what they cost a power user
 
 ### 1. A footnote is a trap: no key leaves it (HIGH, small, core)
@@ -574,7 +581,7 @@ src/app.css. Tests: test/power_ux5.py (shard 8).
 
 - **Caret ↔ LaTeX Source Sync & Split-Pane Ergonomics** (`src/cmd/powerux8.js`):
   - **Toggle / Focus LaTeX Source Pane** (`Ctrl+Alt+\`): opens the split source pane if closed, jumps to the source line matching the WYSIWYG caret, and focuses the source editor; pressing `Ctrl+Alt+\` again or `Esc` inside `#srcpane` bounces focus cleanly back to the corresponding WYSIWYG page position (while preserving `Esc, then Tab` accessibility navigation).
-  - **Sync Caret to LaTeX Source** (`Ctrl+Alt+]`) and **Sync Source Line to Page** (`Ctrl+Alt+[`).
+  - **Sync Caret to LaTeX Source** (`Ctrl+Alt+Shift+J`) and **Sync Source Line to Page** (`Ctrl+Alt+Shift+K`). Not `Ctrl+Alt+]` / `Ctrl+Alt+[`, which wave 9 uses for Next / Previous Comment or TODO; and not `Ctrl+Alt+Shift+]` / `Ctrl+Alt+Shift+[`, because a chord on a sign such as `]` ignores Shift when matching, so those would still take wave 9's keys.
   - **Source Pane Width Presets** (`30%`, `50%`, `70%`; cycle via `Ctrl+Alt+W` or pick directly in `Alt+Q`), persisted in `localStorage` (`rikuy.srcPaneWidthPct`).
 - **Progressive Expand / Shrink Selection & Structural Paragraph Move** (`src/cmd/powerux8.js`):
   - **Expand Selection** (`Ctrl+Alt+Shift+ArrowRight`): progressively grows selection along caret → word → inline math/citation/cross-ref/label → sentence → paragraph → containing section (up to the next heading of same or higher level).
