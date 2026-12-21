@@ -935,6 +935,15 @@
      ],
      "p95": 15,
      "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 29 (operator limits toggle, cases wrap, math symbol style cycle, unused label audit, label prefix normalize, jump to label definition, reviewer response block, revision highlight toggle and accept)",
+     "argv": [
+      "python3",
+      "power_ux29.py"
+     ],
+     "p95": 20,
+     "n": 1
     }
    ]
   }
