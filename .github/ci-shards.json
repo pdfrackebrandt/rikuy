@@ -68,7 +68,7 @@
  "shards": [
   {
    "name": "1",
-   "p95_seconds": 897,
+   "p95_seconds": 912,
    "minutes": 28,
    "commands": [
     {
@@ -141,6 +141,15 @@
       "power_ux12.py"
      ],
      "p95": 35,
+     "n": 1
+    },
+    {
+     "name": "Power-user wave 13: Smart Rename Symbol, Preamble & Package Manager, and Table/Equation Power Transforms",
+     "argv": [
+      "python3",
+      "power_ux13.py"
+     ],
+     "p95": 15,
      "n": 1
     }
    ]
