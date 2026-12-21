@@ -67,6 +67,8 @@ import { methods as menuMethods, installMenu } from './ui/menu.js';
 import { installFileView } from './ui/fileview.js';
 import { methods as helpPaneMethods } from './ui/helppane.js';
 import { installDock } from './ui/dock.js';
+import { installQat } from './ui/qat.js';
+import { installDialogKeys } from './ui/dialogkeys.js';
 import { installKeys } from './keys.js';
 import { installMotion, flash } from './motion.js';
 import { installCaret } from './caret.js';
@@ -10551,6 +10553,8 @@ installJumpHistory(app);
 installMenu(app);
 installFileView(app);
 installDock(app);
+installQat(app);
+installDialogKeys(app);
 // motion (src/motion.js), Word's animated caret (src/caret.js), and the tools an AI agent in this
 // browser may use where the browser offers them (src/webmcp.js, WebMCP)
 installMotion(app);

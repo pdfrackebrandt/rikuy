@@ -97,6 +97,64 @@ export function wordStats(app, notes, sel) {
   return out;
 }
 
+// ---- academic document stats (Power-user wave 7) ---------------------------------------------------
+// Counted in the LaTeX source, as texcount's "other" counts are: comments and the preamble left
+// out, a verbatim's text left out. Equations: inline $…$ and \(…\), display $$…$$, \[…\] and the
+// display environments; citations: every \cite… and biblatex's \…cite…; cross-references: \ref,
+// \eqref, \pageref, \autoref, \cref and their kin; figures and tables: their float environments.
+const DISPLAY = 'equation|align|gather|multline|eqnarray|flalign|alignat|displaymath';
+const n_ = (t, re) => (t.match(re) || []).length;
+export function academicStats(text) {
+  let t = strip(String(text || ''));
+  t = t.replace(/\\begin\s*\{(verbatim|lstlisting|minted|Verbatim)\}[\s\S]*?\\end\s*\{\1\}/g, ' ');
+  const disp = n_(t, new RegExp('\\\\begin\\s*\\{(?:' + DISPLAY + ')\\*?\\}', 'g')) + n_(t, /\\\[/g);
+  const dd = n_(t, /\$\$/g), dollars = n_(t, /(?<!\\)\$(?!\$)/g);
+  const inline = n_(t, /\\\(/g) + Math.floor(dollars / 2);
+  return {
+    eqInline: inline, eqDisplay: disp + Math.floor(dd / 2),
+    cites: n_(t, /\\(?:[A-Za-z]*cite[A-Za-z]*|nocite)\*?(?=\s*[\[{])/g),
+    refs: n_(t, /\\(?:eqref|ref|pageref|autoref|[cC]ref|nameref|vref|Vref|labelcref|cpageref|Cpageref)\*?(?=\s*[\[{])/g),
+    figures: n_(t, /\\begin\s*\{figure\*?\}/g),
+    tables: n_(t, /\\begin\s*\{(?:table\*?|longtable)\}/g)
+  };
+}
+// the reading time of n words at 238 words a minute (Brysbaert 2019, non-fiction), never under a minute
+export function readingTime(words) {
+  if (!words) return '0 min';
+  const m = Math.max(1, Math.round(words / 238));
+  return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+}
+function bodyOf(app, f) {
+  const t = app.src(f) || '';
+  if (f !== app.main) return t;
+  const k = t.search(/\\begin\s*\{document\}/);
+  return k >= 0 ? t.slice(k) : '';
+}
+// the source the stats are counted over: the selection's, where one is on the page, else the
+// body of the main file and the .tex files it reads in
+function acadSource(app, sel) {
+  if (sel) {
+    const c = app.caretNow && app.caretNow();
+    if (c && !c.collapsed && c.a != null && c.b != null && !c.crossFile) {
+      const t = app.src(c.f) || '';
+      return t.slice(Math.min(c.a, c.b), Math.max(c.a, c.b));
+    }
+    return String(getSelection());
+  }
+  let out = '';
+  for (const f of app.files.keys()) if (/\.tex$/i.test(f)) out += '\n' + bodyOf(app, f);
+  return out;
+}
+function statsText(tables) {
+  const out = [];
+  for (const tab of tables) {
+    out.push(tab.querySelector('caption').textContent);
+    for (const tr of tab.querySelectorAll('tr')) out.push(tr.cells[0].textContent + '\t' + tr.cells[1].textContent);
+    out.push('');
+  }
+  return out.join('\n').trim() + '\n';
+}
+
 export function openWordCount(app) {
   const hasSel = (() => { const s = getSelection(); return s.rangeCount && !s.isCollapsed && app.root.contains(s.anchorNode); })();
   const p = app.makePop(null, 'pop-dlg rv-count', 'Word Count');
@@ -113,15 +171,51 @@ export function openWordCount(app) {
       tr.append(mk('th', '', k), mk('td', '', Number(v || 0).toLocaleString('en-US')));
       tab.append(tr);
     }
+    // (the academic counts: of the selection where there is one, else of the document)
+    const A = academicStats(acadSource(app, !!S.sel));
+    const num = (v) => (typeof v === 'number' ? v.toLocaleString('en-US') : v);
+    for (const [k, v] of [['Equations (inline)', A.eqInline], ['Equations (display)', A.eqDisplay], ['Citations', A.cites], ['Cross-references', A.refs], ['Figures', A.figures], ['Tables', A.tables], ['Reading time', readingTime(S.words)]]) {
+      const tr = mk('tr', 'rv-acad');
+      tr.append(mk('th', '', k), mk('td', '', num(v)));
+      tab.append(tr);
+    }
+    // (with a selection, the whole document's numbers under it too)
+    doc.replaceChildren();
+    if (S.sel) {
+      const D = wordStats(app, cb.checked, false), B = academicStats(acadSource(app, false));
+      doc.append(mk('caption', '', 'Statistics of the document'));
+      for (const [k, v] of [['Pages', D.pages], ['Words', D.words], ['Characters (no spaces)', D.charsNoSpace], ['Characters (with spaces)', D.chars], ['Paragraphs', D.paras], ['Lines', D.lines],
+        ['Equations (inline)', B.eqInline], ['Equations (display)', B.eqDisplay], ['Citations', B.cites], ['Cross-references', B.refs], ['Figures', B.figures], ['Tables', B.tables], ['Reading time', readingTime(D.words)]]) {
+        const tr = mk('tr');
+        tr.append(mk('th', '', k), mk('td', '', num(v)));
+        doc.append(tr);
+      }
+    }
   };
+  const doc = mk('table', 'rv-stats-doc');
   // (the status bar's count follows the box, as Word's does)
   cb.addEventListener('change', () => { app.prefs.countNotes = cb.checked; app.savePrefs(); fill(); if (app.wordStatus) app.wordStatus(); });
   const row = mk('div', 'pop-row');
+  const copy = mk('button', 'btn sm rv-copy', 'Copy Stats'); copy.type = 'button';
+  copy.title = 'Copy these numbers as text';
+  copy.addEventListener('click', async () => {
+    const text = statsText([tab, ...(doc.rows.length ? [doc] : [])]);
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* no clipboard permission: the old way */ }
+    if (!ok) {
+      const ta = mk('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      p.append(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove(); copy.focus();
+    }
+    copy.textContent = ok ? 'Copied' : 'Not copied';
+    setTimeout(() => { if (copy.isConnected) copy.textContent = 'Copy Stats'; }, 1500);
+  });
   const close = mk('button', 'btn sm', 'Close'); close.type = 'button';
   close.addEventListener('click', () => app.closePop());
-  row.append(mk('span', 'grow'), close);
+  row.append(copy, mk('span', 'grow'), close);
   fill();
-  p.append(tab, lab, row);
+  p.append(tab, doc, lab, row);
   app.rvPlace();
   close.focus();
 }
