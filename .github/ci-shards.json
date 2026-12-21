@@ -871,6 +871,15 @@
      ],
      "p95": 129.6,
      "n": 5
+    },
+    {
+     "name": "Power-user UI/UX wave 33 (math row split, nonumber toggle, inline/display math toggle, cleveref converter, duplicate label audit, label/ref rename, preamble package audit/sort/setup)",
+     "argv": [
+      "python3",
+      "power_ux33.py"
+     ],
+     "p95": 20,
+     "n": 1
     }
    ]
   },
