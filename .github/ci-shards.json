@@ -133,6 +133,15 @@
      ],
      "p95": 18,
      "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 12 (Quick Add BibTeX, whole-section move/promote/demote, outline word counts & markdown copy)",
+     "argv": [
+      "python3",
+      "power_ux12.py"
+     ],
+     "p95": 35,
+     "n": 1
     }
    ]
   },

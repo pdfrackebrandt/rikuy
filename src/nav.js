@@ -20,7 +20,8 @@ const SVG = (paths) => '<svg viewBox="0 0 20 20" aria-hidden="true">' + paths + 
 const ICON = {
   find: '<circle cx="8.5" cy="8.5" r="4.6"/><path d="M12 12l4.5 4.5"/>', caret: '<path d="M6 8l4 4 4-4"/>', up: '<path d="M6 12l4-4 4 4"/>', down: '<path d="M6 8l4 4 4-4"/>',
   promote: '<path d="M11.5 5.5 7 10l4.5 4.5"/>', demote: '<path d="M8.5 5.5 13 10l-4.5 4.5"/>', mup: '<path d="M10 15.5v-11M6 8l4-4 4 4"/>', mdown: '<path d="M10 4.5v11M6 12l4 4 4-4"/>',
-  plus: '<path d="M10 5v10M5 10h10"/>', minus: '<path d="M5 10h10"/>', tog: '<path d="M7.5 6l5 4-5 4z"/>'
+  plus: '<path d="M10 5v10M5 10h10"/>', minus: '<path d="M5 10h10"/>',
+  wc: '<path d="M4 5.5h12M4 10h9M4 14.5h6M14.5 12v4.5M12.5 14.25h4"/>', tog: '<path d="M7.5 6l5 4-5 4z"/>'
 };
 // the Navigation pane's three views, as Word's
 const VIEWS = [['headings', 'Headings'], ['pages', 'Pages'], ['results', 'Results'], ['files', 'Files']];
@@ -379,7 +380,8 @@ export const nav = {
       up: tool('Move up', ICON.mup, 'Move the section, or the paragraph, before the one above it (Alt+Shift+↑)', () => this.navAct('up')),
       down: tool('Move down', ICON.mdown, 'Move the section, or the paragraph, after the one below it (Alt+Shift+↓)', () => this.navAct('down')),
       expand: tool('Expand all', ICON.plus, 'Show every heading under every heading', () => { this.navCollapsed = new Set(); this.paintHeadings(); }),
-      collapse: tool('Collapse all', ICON.minus, 'Show the top headings alone', () => { this.navCollapsed = new Set(this.renderer.blocks.filter((B) => B.items[0] && B.items[0].kind === 'h').map((B) => 'h' + B.id)); this.paintHeadings(); })
+      collapse: tool('Collapse all', ICON.minus, 'Show the top headings alone', () => { this.navCollapsed = new Set(this.renderer.blocks.filter((B) => B.items[0] && B.items[0].kind === 'h').map((B) => 'h' + B.id)); this.paintHeadings(); }),
+      wc: (() => { const b = tool('Section word counts', ICON.wc, 'Toggle per-section word counts in the outline', () => this.toggleOutlineWordCounts()); b.id = 'nv-wc-tog'; b.setAttribute('aria-pressed', 'false'); return b; })()
     };
     const lv = mk('select', 'nv-lv');
     lv.setAttribute('aria-label', 'Show levels'); lv.title = 'How many levels of headings the list shows';
@@ -742,6 +744,9 @@ export const nav = {
     N.lv.value = String(levels > 5 ? 9 : levels);
     N.tc.checked = withText; N.oc.checked = this.navFirst; N.oc.disabled = !withText;
     const H = m.headings || [];
+    const showWc = !!(this.outlineWordCountsOn && this.outlineWordCountsOn());
+    const secWc = showWc && this.sectionWordCounts ? this.sectionWordCounts() : null;
+    if (this.nv && this.nv.T && this.nv.T.wc) { this.nv.T.wc.classList.toggle('on', showWc); this.nv.T.wc.setAttribute('aria-pressed', showWc ? 'true' : 'false'); }
     const hs = H.map((h, k) => ({ h, k })).filter((x) => x.h.level <= levels && x.h.s >= 0);
     this.navCollapsed = this.navCollapsed || new Set();
     if (!hs.length && !withText) {
@@ -783,7 +788,7 @@ export const nav = {
     if (N.fq && document.activeElement !== N.fq && N.fq.value !== (this.navFilter || '')) N.fq.value = this.navFilter || '';
     const keyOf = (r) => (r.h ? 'h' : 'b') + (r.B ? r.B.id : 'k' + r.k);
     const navSet = JSON.stringify([levels, withText, this.navFirst, filter, [...this.navCollapsed]]);
-    const sig = JSON.stringify([levels, withText, this.navFirst, filter, [...this.navCollapsed], rows.map((r) => r.h ? [keyOf(r), r.h.level, r.h.num, r.h.text] : keyOf(r))]);
+    const sig = JSON.stringify([levels, withText, this.navFirst, filter, showWc, secWc, [...this.navCollapsed], rows.map((r) => r.h ? [keyOf(r), r.h.level, r.h.num, r.h.text] : keyOf(r))]);
     // (one paragraph typed in, in the Outline view: its block was drawn again, so its row alone
     // takes its new block and words; nothing else is drawn again)
     const keys = rows.map(keyOf);
@@ -872,8 +877,9 @@ export const nav = {
         b.setAttribute('role', 'treeitem'); b.setAttribute('aria-level', String(v.ariaLevel));
         b.setAttribute('aria-label', ((r.h.star ? '' : (r.h.num || '')) + ' ' + (r.h.text || '')).trim());
         const n = mk('span', 'num', r.h.star ? '' : (r.h.num || ''));
-        const t = mk('span', '', r.h.text || '');
+        const t = mk('span', 'nv-htxt', r.h.text || '');
         b.append(n, t);
+        if (secWc && secWc[r.k] != null) b.append(mk('span', 'nav-wc', secWc[r.k] + 'w'));
         if (has) b.setAttribute('aria-expanded', shut ? 'false' : 'true');
         b.addEventListener('click', () => {
           this.navSel = key;

@@ -34,7 +34,8 @@ import * as powerux5 from './powerux5.js';  // power-user wave 5: shortcuts chea
 import * as powerux8 from './powerux8.js';  // power-user wave 8: source sync, progressive expand/shrink selection, paragraph move, peek card
 import * as powerux9 from './powerux9.js';  // power-user wave 9: symbol palette, comment/TODO nav, plain text copy, compile/error jump
 import * as powerux10 from './powerux10.js'; // power-user wave 10: quick style picker, paragraph pins, academic text transforms
+import * as powerux12 from './powerux12.js'; // power-user wave 12: quick add BibTeX, whole-section refactoring, outline word counts & markdown copy
 
 
 // (a method name two modules both add throws here: test/commands.test.mjs imports this file)
-export const methods = joinMethods({}, Object.fromEntries(Object.entries({ frame, font, para, lists, styles, find, page, table, picture, refs, review, proofing, insert, file, view, help, equation, parts, move, typing, research, wordgaps, objects, picfx, graphs, motion, placeholders, powerux5, powerux9, powerux8 , powerux10 }).map(([k, m]) => ['src/cmd/' + k + '.js', m.methods || {}])));
+export const methods = joinMethods({}, Object.fromEntries(Object.entries({ frame, font, para, lists, styles, find, page, table, picture, refs, review, proofing, insert, file, view, help, equation, parts, move, typing, research, wordgaps, objects, picfx, graphs, motion, placeholders, powerux5, powerux9, powerux8, powerux10, powerux12 }).map(([k, m]) => ['src/cmd/' + k + '.js', m.methods || {}])));
