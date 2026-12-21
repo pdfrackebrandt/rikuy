@@ -196,6 +196,15 @@
      ],
      "p95": 35,
      "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 11 (Ref/Citation Inspector, Wrap Picker, Toggle Inline Math, Zen Mode, Typewriter Scroll)",
+     "argv": [
+      "python3",
+      "power_ux11.py"
+     ],
+     "p95": 35,
+     "n": 1
     }
    ]
   },
