@@ -82,7 +82,7 @@ static ALLOC: Bump = Bump;
 static mut OUT_PTR: *const u8 = core::ptr::null();
 static mut OUT_LEN: usize = 0;
 
-fn set_out(v: Vec<u8>) {
+pub(crate) fn set_out(v: Vec<u8>) {
     let len = v.len();
     let ptr = v.as_ptr();
     core::mem::forget(v);
@@ -119,22 +119,22 @@ pub extern "C" fn out_len() -> usize {
 }
 
 #[inline]
-fn rd_u32(b: &[u8], off: usize) -> u32 {
+pub(crate) fn rd_u32(b: &[u8], off: usize) -> u32 {
     u32::from_le_bytes([b[off], b[off + 1], b[off + 2], b[off + 3]])
 }
 
 #[inline]
-fn rd_i32(b: &[u8], off: usize) -> i32 {
+pub(crate) fn rd_i32(b: &[u8], off: usize) -> i32 {
     i32::from_le_bytes([b[off], b[off + 1], b[off + 2], b[off + 3]])
 }
 
 #[inline]
-fn rd_u16(b: &[u8], off: usize) -> u16 {
+pub(crate) fn rd_u16(b: &[u8], off: usize) -> u16 {
     u16::from_le_bytes([b[off], b[off + 1]])
 }
 
 #[inline]
-fn rd_f64(b: &[u8], off: usize) -> f64 {
+pub(crate) fn rd_f64(b: &[u8], off: usize) -> f64 {
     f64::from_le_bytes([
         b[off],
         b[off + 1],
@@ -148,12 +148,12 @@ fn rd_f64(b: &[u8], off: usize) -> f64 {
 }
 
 #[inline]
-fn wr_u32(out: &mut Vec<u8>, v: u32) {
+pub(crate) fn wr_u32(out: &mut Vec<u8>, v: u32) {
     out.extend_from_slice(&v.to_le_bytes());
 }
 
 #[inline]
-fn wr_i32(out: &mut Vec<u8>, v: i32) {
+pub(crate) fn wr_i32(out: &mut Vec<u8>, v: i32) {
     out.extend_from_slice(&v.to_le_bytes());
 }
 
@@ -843,4 +843,38 @@ pub extern "C" fn plan_fold_sets(in_ptr: *const u8, in_len: usize) -> i32 {
     }
     set_out(out);
     0
+}
+
+mod outline;
+mod search;
+mod status;
+
+/// Command/label search & ranking (RUST-PLAN B-UI Phase 2).
+#[no_mangle]
+pub extern "C" fn plan_search(in_ptr: *const u8, in_len: usize) -> i32 {
+    if in_ptr.is_null() {
+        return -1;
+    }
+    let buf = unsafe { core::slice::from_raw_parts(in_ptr, in_len) };
+    search::run(buf)
+}
+
+/// Navigation pane / Outline tree visibility, collapse, filter & active heading resolution (B-UI Phase 2).
+#[no_mangle]
+pub extern "C" fn plan_outline(in_ptr: *const u8, in_len: usize) -> i32 {
+    if in_ptr.is_null() {
+        return -1;
+    }
+    let buf = unsafe { core::slice::from_raw_parts(in_ptr, in_len) };
+    outline::run(buf)
+}
+
+/// Status bar & TeX compile indicator state planner (B-UI Phase 2).
+#[no_mangle]
+pub extern "C" fn plan_status(in_ptr: *const u8, in_len: usize) -> i32 {
+    if in_ptr.is_null() {
+        return -1;
+    }
+    let buf = unsafe { core::slice::from_raw_parts(in_ptr, in_len) };
+    status::run(buf)
 }

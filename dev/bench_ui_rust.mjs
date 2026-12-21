@@ -8,7 +8,9 @@ import { performance } from 'node:perf_hooks';
 import {
   loadUi, nativePlanRove, nativePlanSync, nativePlanGallery,
   nativePlanPack, nativePlanTwoLines, nativePlanFit, nativePlanFoldSets,
+  nativePlanSearch, nativePlanOutline, nativePlanStatus,
 } from '../src/uinative.js';
+import { jsPlanSearch, jsPlanOutline, jsPlanStatus } from '../src/ui/plan.js';
 import {
   jsPlanRove, jsPlanSync, jsPlanGallery, jsPlanPack,
   jsPlanTwoLines, jsPlanFit, jsPlanFoldSets,
@@ -71,3 +73,48 @@ bench('planTwoLines ("Table of Contents")', () => jsPlanTwoLines('Table of Conte
 bench('planFit (9 groups, laid-out)', () => jsPlanFit(fitGroups, fitFlags), () => nativePlanFit(fitGroups, fitFlags), 500);
 bench('planFoldSets (8 groups, 2^8)', () => jsPlanFoldSets(fold8, 120), () => nativePlanFoldSets(fold8, 120), 100);
 bench('planFoldSets (10 groups, 2^10)', () => jsPlanFoldSets(fold10, 180), () => nativePlanFoldSets(fold10, 180), 25);
+
+// Phase 2 fixtures
+const search250 = Array.from({ length: 250 }, (_, i) => ({
+  order: i,
+  recentIdx: i < 10 ? i : -1,
+  names: [
+    ['Bold', 'Italic', 'Table of Contents', 'Insert Table', 'Bulleted list', 'Heading ' + ((i % 4) + 1), 'Equation', 'Insert Citation', 'Track Changes', 'Page Setup'][i % 10] + (i >= 10 ? ' ' + i : ''),
+    'Synonym ' + (i % 17),
+    'Alt ' + (i % 23),
+  ],
+}));
+const outline200 = Array.from({ length: 200 }, (_, i) => ({
+  isHeading: i % 3 === 0,
+  level: (i % 4) + 1,
+  valid: true,
+  collapsed: i % 15 === 0,
+  connected: true,
+  filterMatch: i % 11 === 0,
+  fileId: 0,
+  offset: i * 120,
+  top: i * 35 - 500,
+}));
+const outline1000 = Array.from({ length: 1000 }, (_, i) => ({
+  isHeading: i % 3 === 0,
+  level: (i % 4) + 1,
+  valid: true,
+  collapsed: i % 24 === 0,
+  connected: true,
+  filterMatch: i % 19 === 0,
+  fileId: 0,
+  offset: i * 120,
+  top: i * 35 - 500,
+}));
+const statusCase = {
+  pageCount: 42, rawPage: 17, totalWords: 18432, selWords: 312, hasSelection: true,
+  totalProblems: 3, seriousProblems: 1, singleFile: false, saveState: 'partial',
+  texKind: 'engine', texEngine: 'pdflatex', passNo: 2, gotBytes: 8420000, totalBytes: 42100000,
+  tool: 'bibtex', px: (96 / 72.27) * 1.25, pxPerPt: 96 / 72.27,
+};
+
+bench('planSearch (250 cmds, "tbl")', () => jsPlanSearch('tbl', search250, 12), () => nativePlanSearch('tbl', search250, 12), 100);
+bench('planSearch (250 cmds, "insert table")', () => jsPlanSearch('insert table', search250, 12), () => nativePlanSearch('insert table', search250, 12), 100);
+bench('planOutline (200 rows, caret)', () => jsPlanOutline(outline200, { levels: 9, withText: true, activeMode: 2, caretFile: 0, caretOffset: 12000 }), () => nativePlanOutline(outline200, { levels: 9, withText: true, activeMode: 2, caretFile: 0, caretOffset: 12000 }), 500);
+bench('planOutline (1000 rows, caret)', () => jsPlanOutline(outline1000, { levels: 9, withText: true, activeMode: 2, caretFile: 0, caretOffset: 60000 }), () => nativePlanOutline(outline1000, { levels: 9, withText: true, activeMode: 2, caretFile: 0, caretOffset: 60000 }), 100);
+bench('planStatus (full status bar)', () => jsPlanStatus(statusCase), () => nativePlanStatus(statusCase), 500);

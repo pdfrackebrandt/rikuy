@@ -1,3 +1,4 @@
+import { planStatus } from '../ui/plan.js';
 // Batch B12, View: the PDF preview, the source pane and the zoom in the bar; the three views of the
 // status bar (Page, LaTeX, PDF: one at a time, at the same place); Show LaTeX, which turns one
 // block of the page into its source where it stands and back; and the View tab: Read Mode, Print
@@ -590,10 +591,10 @@ export const methods = {
   zoomShow() {
     const s = $('#st-zoom'), v = $('#st-zoomv');
     if (!s || !this.px) return;
-    const pct = Math.round(this.px / PX_PER_PT * 100);
-    if (document.activeElement !== s) setProp(s, 'value', String(Math.max(25, Math.min(400, pct))));
-    setProp(v, 'textContent', pct + '%');
-    setAttr(s, 'aria-valuetext', pct + '%');
+    const st = planStatus({ px: this.px, pxPerPt: PX_PER_PT });
+    if (document.activeElement !== s) setProp(s, 'value', String(st.zoomSlider));
+    setProp(v, 'textContent', st.zoomText);
+    setAttr(s, 'aria-valuetext', st.zoomText);
   },
 
   // ---- Repeat and Undo's list ---------------------------------------------------------------
