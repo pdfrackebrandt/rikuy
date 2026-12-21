@@ -444,6 +444,15 @@
      ],
      "p95": 25,
      "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 16 (Project Macro & Notation Inspector, Academic LaTeX Typography Lint, Copy Cited BibTeX & Minimal MWE)",
+     "argv": [
+      "python3",
+      "power_ux16.py"
+     ],
+     "p95": 15,
+     "n": 1
     }
    ]
   },
