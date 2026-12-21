@@ -232,6 +232,15 @@
      ],
      "p95": 35,
      "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 17 (Section Focus, Auto-Generate Semantic Label & Writing Target / Focus Sprint)",
+     "argv": [
+      "python3",
+      "power_ux17.py"
+     ],
+     "p95": 15,
+     "n": 1
     }
    ]
   },

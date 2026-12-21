@@ -3689,3 +3689,79 @@ body.zen-mode #desk { display: block !important; }
 }
 .macro-empty, .lint-empty { padding: 14px 10px; color: var(--mute); font-size: 12.5px; text-align: center; }
 .macro-foot, .lint-foot { font-size: 11.5px; color: var(--mute); border-top: 1px solid var(--line); padding-top: 5px; }
+
+/* Power-user wave 17: Section Focus, Semantic Auto-Label & Writing Target / Focus Sprint */
+.sf-hidden, .sf-page-hidden { display: none !important; }
+.sf-banner {
+  position: sticky; top: 8px; z-index: 6;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: fit-content; max-width: calc(100% - 24px); margin: 8px auto 0;
+  padding: 5px 10px 5px 12px; border: 1px solid color-mix(in srgb, var(--blue) 35%, var(--line));
+  border-radius: 999px; background: var(--panel); color: var(--ink-ui);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08); font: 12px/1.3 var(--font-ui);
+}
+.sf-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-title { font-weight: 600; color: var(--ink-ui); }
+.sf-exit {
+  flex: none; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--blue-wash); color: var(--blue); font: 600 11.5px/1.2 var(--font-ui);
+  cursor: pointer; white-space: nowrap;
+}
+.sf-exit:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+@media (hover: hover) {
+  .sf-exit:hover { background: color-mix(in srgb, var(--blue) 18%, var(--panel)); }
+}
+
+.st-sprint {
+  padding: 1px 7px; border-radius: 999px;
+  background: var(--blue-wash); color: var(--ink-ui);
+  font-variant-numeric: tabular-nums; font-weight: 500;
+}
+.st-sprint.done {
+  background: color-mix(in srgb, #15803d 14%, var(--panel));
+  color: #166534; font-weight: 600;
+}
+
+.pop.pop-sprint { width: min(420px, calc(100vw - 16px)); gap: 10px; padding: 12px; box-sizing: border-box; }
+.ws-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ws-title { font-weight: 600; font-size: 13px; color: var(--ink-ui); }
+.ws-cur { font-size: 11.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.ws-sec { display: flex; flex-direction: column; gap: 6px; }
+.ws-lbl { font-size: 11.5px; font-weight: 600; color: var(--mute); text-transform: uppercase; letter-spacing: 0.03em; }
+.ws-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ws-pill {
+  padding: 4px 10px; border: 1px solid var(--line); border-radius: 14px;
+  background: transparent; color: var(--ink-ui); font: 12px/1.2 var(--font-ui); cursor: pointer;
+}
+.ws-pill.on { background: var(--blue-wash); border-color: var(--blue); font-weight: 600; }
+.ws-pill:focus-visible, .ws-preset:focus-visible, .ws-act:focus-visible, .ws-in:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.ws-target-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ws-target-row[hidden], .ws-timer-row[hidden] { display: none; }
+.ws-in {
+  width: 96px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px;
+  background: var(--panel); color: var(--ink-ui); font: 12.5px/1.3 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.ws-presets { display: flex; gap: 4px; flex-wrap: wrap; }
+.ws-preset {
+  padding: 3px 8px; border: 1px solid var(--line); border-radius: 5px;
+  background: var(--chrome); color: var(--ink-ui); font: 11.5px/1.2 var(--font-ui); cursor: pointer;
+}
+.ws-timer-row { display: flex; align-items: center; gap: 8px; }
+.ws-timer-disp {
+  min-width: 56px; font: 600 15px/1.2 var(--font-mono, ui-monospace, monospace);
+  color: var(--ink-ui); font-variant-numeric: tabular-nums;
+}
+.ws-foot { display: flex; justify-content: flex-end; gap: 6px; padding-top: 4px; border-top: 1px solid var(--line); }
+.ws-act {
+  padding: 4px 11px; border: 1px solid var(--line); border-radius: 5px;
+  background: var(--panel); color: var(--ink-ui); font: 12px/1.3 var(--font-ui); cursor: pointer;
+}
+.ws-act.primary {
+  background: var(--blue-wash); border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+  color: var(--blue); font-weight: 600;
+}
+@media (hover: hover) {
+  .ws-pill:hover, .ws-preset:hover, .ws-act:hover { background: var(--blue-wash); }
+  .ws-act.primary:hover { background: color-mix(in srgb, var(--blue) 18%, var(--panel)); }
+}
