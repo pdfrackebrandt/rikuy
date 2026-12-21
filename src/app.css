@@ -208,7 +208,17 @@ body.has-ai .ai-only { display: inline-flex !important; }
 .srch-w { color: var(--mute); font-size: 12px; }
 .srch-k { margin-left: auto; padding-left: 16px; color: var(--mute); font: 11.5px var(--font-mono); }
 .srch-none { padding: 8px 10px; color: var(--mute); font-size: 12.5px; white-space: normal; max-width: 300px; }
-.srch-head { padding: 6px 10px 2px; color: var(--mute); font-size: 11.5px; font-weight: 600; }
+.srch-head { padding: 4px 12px 4px; color: var(--mute); font-size: 11.5px; font-weight: 600; }
+.srch-hint { padding: 4px 12px 4px; margin-top: 4px; border-top: 1px solid var(--line); color: var(--mute); font-size: 11px; white-space: nowrap; }
+.srch-opt .srch-k { padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; background: color-mix(in srgb, var(--line) 22%, var(--panel)); line-height: 1.5; }
+.pop-qi { min-width: 320px; max-width: min(440px, calc(100vw - 16px)); }
+.qi-bar { display: flex; align-items: center; gap: 4px; padding: 8px 8px 4px; }
+.qi-bar input { flex: 1; min-width: 0; }
+.qi-pfx { color: var(--mute); font-size: 12px; flex: none; user-select: none; }
+.qi-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+.qi-head { display: flex; align-items: baseline; gap: 8px; width: 100%; }
+.qi-meta { color: var(--mute); font-size: 11.5px; margin-left: auto; }
+.qi-sub { color: var(--mute); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 
 /* ---- the ribbon: Word's tabs, and under them the open tab's row of groups ---- */
 /* the tabs' row; contextual tabs (a table's, an equation's) in their own colour, after Help */
