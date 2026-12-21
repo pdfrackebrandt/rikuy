@@ -1351,6 +1351,7 @@ body.nav-on #nav { display: flex; }
 .prob .sev { width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; background: var(--warn); }
 .prob.warn .sev { background: #C58B1B; border-radius: 2px; transform: rotate(45deg); width: 8px; height: 8px; }
 .prob.info .sev { background: transparent; border: 1.5px solid var(--mute); }
+.prob.on { box-shadow: inset 3px 0 0 var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); }
 .prob .where { grid-column: 2; font: 11px var(--font-mono); color: var(--mute); }
 @media (max-width: 860px) {
   body.nav-on #nav { position: absolute; inset: 0 auto 0 0; width: min(86vw, 320px); z-index: 21; box-shadow: 10px 0 30px rgba(0, 0, 0, .2); }
@@ -1580,6 +1581,15 @@ body.guest #b-new, body.guest #b-sample { display: none; }
 .nv-find:focus-within { border-color: var(--blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 25%, transparent); }
 .nv-find > svg { width: 15px; height: 15px; flex: none; fill: none; stroke: var(--mute); stroke-width: 1.6; stroke-linecap: round; }
 .nv-q { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--ink-ui); font: 13px var(--font-ui); padding: 7px 4px; outline: none; }
+.nv-opt { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 3px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--mute); font: 600 11px/1 var(--font-mono); cursor: pointer; }
+@media (hover: hover) { .nv-opt:hover { background: var(--blue-wash); color: var(--ink-ui); } }
+.nv-opt.on { background: var(--blue-wash); color: var(--blue-ink); border-color: color-mix(in srgb, var(--blue) 45%, transparent); }
+.nv-opt:focus-visible { outline: 2px solid var(--blue); outline-offset: -1px; }
+.nv-filter { display: flex; align-items: center; gap: 4px; margin: 6px 10px 2px; padding: 0 6px 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--chrome); }
+.nv-filter[hidden] { display: none; }
+.nv-filter:focus-within { border-color: var(--blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 22%, transparent); }
+.nv-filter > svg { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--mute); stroke-width: 1.6; stroke-linecap: round; }
+.nv-fq { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--ink-ui); font: 12.5px var(--font-ui); padding: 5px 2px; outline: none; }
 .nv-ib { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--ink-ui); cursor: pointer; }
 @media (hover: hover) { .nv-ib:hover:not(:disabled) { background: var(--blue-wash); } }
 .nv-ib:disabled { opacity: .35; cursor: default; }

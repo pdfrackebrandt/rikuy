@@ -191,35 +191,82 @@ export const nav = {
     body.replaceChildren();
     if (this.navTab === 'problems') {
       if (!probs.length) { const e = document.createElement('div'); e.className = 'nav-empty'; e.textContent = 'No problems: references, citations, labels, environments and math all resolve.'; body.appendChild(e); return; }
-      for (const x of probs) {
+      probs.forEach((x, idx) => {
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'prob ' + x.sev + (x.tex ? ' tex' : '');
+        b.type = 'button'; b.className = 'prob ' + x.sev + (x.tex ? ' tex' : '') + (idx === this.probIdx ? ' on' : '');
+        b.dataset.idx = String(idx);
         const dot = document.createElement('span'); dot.className = 'sev';
         const msg = document.createElement('span'); msg.textContent = x.msg;
         const where = document.createElement('span'); where.className = 'where'; where.textContent = x.f + (x.line ? ':' + x.line : '');
         b.append(dot, msg, where);
-        // (the caret goes there too, as a heading's or a Go To target's press puts it: the place
-        // was only shown, and what was typed next to fix it went nowhere. Only a place the page
-        // draws, inside one of its blocks: one in the preamble, before \documentclass (a fatal
-        // error's, BibTeX's) or between blocks has no place on the page, and the caret drawn on the
-        // first paragraph typed into the preamble. A finger's tap brings no keyboard up)
-        // (at the first character the page draws from there on, in that block: a problem on a
-        // markup line, \begin{tabular}{lx}, drew the caret in the first cell while what was typed
-        // went before \begin{tabular})
-        const onPage = () => {
-          const B = this.renderer.blocks.find((B) => B.f === x.f && B.s <= x.p && x.p < B.e);
-          const v = B && visibleRanges(this.renderer.blocks, x.f, x.p, B.e);
-          return v && v.length ? v[0][0] : null;
-        };
         b.addEventListener('click', () => {
-          const at = matchMedia('(pointer: coarse)').matches ? null : onPage();
-          if (at != null) this.restoreCaret({ f: x.f, p: at, bias: 1 }, true);
-          this.goTo(x.f, x.p);
+          this.probIdx = idx;
+          this.goToProblem(x, idx, probs.length);
           if (window.innerWidth <= 860) this.toggleNav(false);
         });
         body.appendChild(b);
-      }
+      });
       return;
+    }
+  },
+
+  // Jump to a specific problem: move the caret to its first visible page position, highlight the
+  // target item on the typeset page, mark it in the Problems pane if open, and show a concise message.
+  goToProblem(x, idx, total) {
+    if (!x) return;
+    const B = this.renderer && this.renderer.blocks.find((B) => B.f === x.f && B.s <= x.p && x.p < B.e);
+    const v = B && visibleRanges(this.renderer.blocks, x.f, x.p, B.e);
+    const at = !matchMedia('(pointer: coarse)').matches && v && v.length ? v[0][0] : null;
+    if (at != null) this.restoreCaret({ f: x.f, p: at, bias: 1 }, true);
+    this.goTo(x.f, x.p);
+    if (this.navOpen('problems')) {
+      const rows = $('#nav-body').querySelectorAll('.prob');
+      rows.forEach((el, k) => {
+        const on = k === idx;
+        el.classList.toggle('on', on);
+        if (on) el.scrollIntoView({ block: 'nearest' });
+      });
+    }
+    const loc = x.f + (x.line ? ':' + x.line : '');
+    const text = 'Problem ' + (idx + 1) + '/' + total + ' (' + x.sev + '): ' + x.msg + ' [' + loc + ']';
+    const wb = $('#st-warn');
+    if (wb) wb.title = text;
+    this.toast(text);
+  },
+
+  // F8 / Shift+F8: jump straight to the next / previous diagnostic without mouse clicks
+  jumpProblem(dir = 1) {
+    const probs = this.computeProblems();
+    this.problems = probs;
+    if (!probs.length) {
+      this.probIdx = -1;
+      this.toast('No problems in this document.');
+      return false;
+    }
+    const cur = typeof this.probIdx === 'number' ? this.probIdx : -1;
+    const next = cur >= 0 && cur < probs.length
+      ? (cur + dir + probs.length) % probs.length
+      : (dir > 0 ? 0 : probs.length - 1);
+    this.probIdx = next;
+    this.goToProblem(probs[next], next, probs.length);
+    return true;
+  },
+
+  // Ctrl+Shift+O: open Outline on Headings and focus the live filter input; pressing again while
+  // focus is already in the Outline pane closes it and returns focus to the editor.
+  focusOutline() {
+    const panel = $('#nav') || ($('#nav-body') && $('#nav-body').parentElement);
+    const inOutline = this.navOpen('outline') && (this.navView || 'headings') === 'headings' && panel && panel.contains(document.activeElement);
+    if (inOutline) {
+      this.toggleNav(false);
+      this.ribbonBack();
+      return;
+    }
+    if (!this.navOpen('outline')) this.toggleNav(true, 'outline');
+    if (this.navView !== 'headings') this.setNavView('headings');
+    if (this.nv && this.nv.fq) {
+      this.nv.fq.focus();
+      this.nv.fq.select();
     }
   },
 
@@ -267,6 +314,7 @@ export const nav = {
     for (const [id] of VIEWS) { const t = N.tabs[id], on = id === this.navView; t.setAttribute('aria-selected', on ? 'true' : 'false'); t.tabIndex = on ? 0 : -1; t.classList.toggle('on', on); }
     N.view.setAttribute('aria-labelledby', N.tabs[this.navView].id);
     N.tools.hidden = this.navView !== 'headings';
+    if (N.fbox) N.fbox.hidden = this.navView !== 'headings';
     this.paintNavFind();
     if (this.navView === 'headings') this.paintHeadings();
     else if (this.navView === 'pages') this.paintPages();
@@ -280,11 +328,30 @@ export const nav = {
     const q = mk('input', 'nv-q');
     q.type = 'search'; q.placeholder = 'Search document'; q.setAttribute('aria-label', 'Search document'); q.autocomplete = 'off'; q.spellcheck = false;
     q.title = 'Find in the document\'s text (Ctrl+F on the page); Enter for the next, Shift+Enter the one before, Escape back to the page';
+    const mkOpt = (key, text, label, title) => {
+      const b = mk('button', 'nv-opt', text);
+      b.type = 'button';
+      b.dataset.opt = key;
+      b.setAttribute('aria-label', label);
+      b.setAttribute('aria-pressed', 'false');
+      b.title = title;
+      b.addEventListener('click', () => {
+        const fs = this.findState();
+        this.findSet({ o: { [key]: !fs.o[key] }, q: q.value });
+        q.focus();
+      });
+      return b;
+    };
+    const O = {
+      matchCase: mkOpt('matchCase', 'Aa', 'Match case', 'Match case (Alt+C)'),
+      wholeWord: mkOpt('wholeWord', 'ab', 'Find whole words only', 'Find whole words only (Alt+W)'),
+      wildcards: mkOpt('wildcards', '*', 'Use wildcards', 'Use wildcards (Alt+U)'),
+    };
     const opt = mk('button', 'nv-ib');
-    opt.type = 'button'; opt.setAttribute('aria-label', 'Search options'); opt.title = 'Match case, whole words, wildcards; Advanced Find, Replace, Go To; figures, tables, equations';
+    opt.type = 'button'; opt.setAttribute('aria-label', 'Search options'); opt.title = 'Match case (Alt+C), whole words (Alt+W), wildcards (Alt+U); Advanced Find, Replace, Go To; figures, tables, equations';
     opt.setAttribute('aria-haspopup', 'menu'); opt.setAttribute('aria-expanded', 'false');
     opt.insertAdjacentHTML('beforeend', SVG(ICON.caret));
-    box.append(q, opt);
+    box.append(q, O.matchCase, O.wholeWord, O.wildcards, opt);
     const res = mk('div', 'nv-res');
     const count = mk('span', 'nv-count');
     count.setAttribute('role', 'status'); count.setAttribute('aria-live', 'polite');
@@ -327,12 +394,59 @@ export const nav = {
     one.append(oc, document.createTextNode(' First line'));
     oc.addEventListener('change', () => { this.navFirst = oc.checked; this.paintHeadings(); });
     tools.append(mk('span', 'nv-sep'), lv, txt, one);
+    const fbox = mk('div', 'nv-filter');
+    fbox.insertAdjacentHTML('beforeend', SVG(ICON.find));
+    const fq = mk('input', 'nv-fq');
+    fq.id = 'nv-fq';
+    fq.type = 'search';
+    fq.placeholder = 'Filter headings';
+    fq.setAttribute('aria-label', 'Filter headings');
+    fq.autocomplete = 'off';
+    fq.spellcheck = false;
+    fq.title = 'Filter headings live (Ctrl+Shift+O); ↑/↓ to navigate, Enter to jump, ←/→ to collapse/expand, Esc to clear or return';
+    fq.value = this.navFilter || '';
+    fbox.append(fq);
     const view = mk('div', 'nv-view');
     view.id = 'nv-view'; view.setAttribute('role', 'tabpanel');
     const top = mk('div', 'nv-top');
-    top.append(box, res, tl, tools);
+    top.append(box, res, tl, fbox, tools);
     shell.append(top, view);
-    this.nv = { shell, q, opt, res, count, prev, next, tabs, tools, T, lv, tc, oc, view };
+    this.nv = { shell, q, O, opt, res, count, prev, next, tabs, fbox, fq, tools, T, lv, tc, oc, view };
+
+    fq.addEventListener('input', () => {
+      this.navFilter = fq.value;
+      this.paintHeadings();
+    });
+    fq.addEventListener('keydown', (e) => {
+      const all = [...view.querySelectorAll('.nav-item, .nv-txt')];
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (!all.length) return;
+        const ci = this.navSel ? all.findIndex((b) => b.dataset.key === this.navSel) : -1;
+        const target = all[ci >= 0 ? Math.min(all.length - 1, ci + 1) : 0];
+        if (target) { this.navSel = target.dataset.key; target.focus(); }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!all.length) return;
+        const ci = this.navSel ? all.findIndex((b) => b.dataset.key === this.navSel) : -1;
+        const target = all[ci > 0 ? ci - 1 : all.length - 1];
+        if (target) { this.navSel = target.dataset.key; target.focus(); }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const target = (this.navSel && all.find((b) => b.dataset.key === this.navSel)) || all[0];
+        if (target) target.click();
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !fq.value && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const r = this.navRow();
+        if (r && r.h) {
+          const ck = r.key, shut = (this.navCollapsed || new Set()).has(ck), tg = r.row.querySelector('button.nv-tog');
+          if (tg && (e.key === 'ArrowLeft') !== shut) { e.preventDefault(); this.navToggle(ck); }
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        if (fq.value) { fq.value = ''; this.navFilter = ''; this.paintHeadings(); fq.focus(); }
+        else { this.ribbonBack(); if (window.innerWidth <= 860) this.toggleNav(false); }
+      }
+    });
     this.navFirst = this.navFirst ?? true;
 
     // the box searches as one types (as Word's does), and shows the results
@@ -346,8 +460,26 @@ export const nav = {
         this.findSet({ q: q.value, obj: null });
       }, 180);
     });
-    q.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+    const findKey = (e) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !(e.getModifierState && e.getModifierState('AltGraph'))) {
+        const k = e.key.toLowerCase();
+        const optKey = k === 'c' ? 'matchCase' : k === 'w' ? 'wholeWord' : k === 'u' ? 'wildcards' : null;
+        if (optKey) {
+          e.preventDefault(); e.stopPropagation();
+          clearTimeout(t);
+          const fs = this.findState();
+          this.findSet({ o: { [optKey]: !fs.o[optKey] }, q: q.value });
+          q.focus();
+          return;
+        }
+      }
+      if (e.key === 'F3' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault(); e.stopPropagation(); clearTimeout(t);
+        if (this.findState().q !== q.value || !this.fs.on) this.findSet({ q: q.value, obj: null });
+        this.findGo(e.shiftKey ? -1 : 1);
+        return;
+      }
+      if (e.key === 'Enter' && e.target === q) {
         e.preventDefault(); clearTimeout(t);
         if (this.findState().q !== q.value || !this.fs.on) this.findSet({ q: q.value, obj: null });
         this.findGo(e.shiftKey ? -1 : 1);
@@ -357,7 +489,8 @@ export const nav = {
         this.findSelectCur();
         if (window.innerWidth <= 860) this.toggleNav(false);
       }
-    });
+    };
+    box.addEventListener('keydown', findKey);
     prev.addEventListener('click', () => this.findGo(-1));
     next.addEventListener('click', () => this.findGo(1));
     opt.addEventListener('click', () => {
@@ -510,15 +643,19 @@ export const nav = {
     this.paintFiles();
   },
 
-  // Ctrl+F: the Navigation pane open on its box, with the words selected on the page in it
+  // Ctrl+F: the Navigation pane open on its box, with the selected words or (when closed / empty)
+  // the word under the caret seeded and selected so typing immediately replaces it
   findInPane() {
     const s = getSelection();
     const words = s.rangeCount && this.root.contains(s.anchorNode) && !s.isCollapsed ? String(s).trim() : '';
     if (s.rangeCount && this.root.contains(s.anchorNode)) this.rbRange = s.getRangeAt(0).cloneRange();
+    const alreadyOpen = this.navOpen('outline') && !!(this.nv && this.nv.q.value);
+    const caretWord = !words && !alreadyOpen && this.wordAtCaret ? this.wordAtCaret() : '';
     if (!this.navOpen('outline')) this.toggleNav(true, 'outline');
     const N = this.nv;
     if (!N) return;
-    if (words && words.length <= 80 && !/\n/.test(words)) { N.q.value = words; this.setNavView('results'); this.findSet({ q: words, obj: null }); }
+    const seed = (words && words.length <= 80 && !/\n/.test(words)) ? words : caretWord;
+    if (seed) { N.q.value = seed; this.setNavView('results'); this.findSet({ q: seed, obj: null }); }
     else if (N.q.value) { this.setNavView('results'); if (!this.fs || !this.fs.on) this.findSet({ q: N.q.value, obj: null }); }
     N.q.focus();
     N.q.select();
@@ -536,6 +673,13 @@ export const nav = {
     N.res.hidden = !t;
     if (N.count.textContent !== t) N.count.textContent = t;
     N.prev.disabled = N.next.disabled = !fs.hits.length;
+    if (N.O) {
+      for (const [k, btn] of Object.entries(N.O)) {
+        const on = !!fs.o[k];
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
     if (this.navView === 'results') this.paintResults();
   },
 
@@ -633,12 +777,17 @@ export const nav = {
         if (/[^\s\n￼]/.test(blockText(B).text) || B.atoms.length) rows.push({ B });
       }
     } else for (const x of hs) rows.push({ k: x.k, h: x.h, B: byPos.get(x.h.f + ':' + x.h.s) || null });
+    const filter = (this.navFilter || '').trim().toLowerCase();
+    const filterWords = filter ? filter.split(/\s+/).filter(Boolean) : [];
+    const filterActive = filterWords.length > 0;
+    if (N.fq && document.activeElement !== N.fq && N.fq.value !== (this.navFilter || '')) N.fq.value = this.navFilter || '';
     const keyOf = (r) => (r.h ? 'h' : 'b') + (r.B ? r.B.id : 'k' + r.k);
-    const sig = JSON.stringify([levels, withText, this.navFirst, [...this.navCollapsed], rows.map((r) => r.h ? [keyOf(r), r.h.level, r.h.num, r.h.text] : keyOf(r))]);
+    const navSet = JSON.stringify([levels, withText, this.navFirst, filter, [...this.navCollapsed]]);
+    const sig = JSON.stringify([levels, withText, this.navFirst, filter, [...this.navCollapsed], rows.map((r) => r.h ? [keyOf(r), r.h.level, r.h.num, r.h.text] : keyOf(r))]);
     // (one paragraph typed in, in the Outline view: its block was drawn again, so its row alone
     // takes its new block and words; nothing else is drawn again)
     const keys = rows.map(keyOf);
-    if (sig !== this.navSig && this.navKeys && this.navRows && view.querySelector('.nv-row') && this.navSet === JSON.stringify([levels, withText, this.navFirst, [...this.navCollapsed]])
+    if (sig !== this.navSig && this.navKeys && this.navRows && view.querySelector('.nv-row') && this.navSet === navSet
       && keys.length === this.navKeys.length && this.navRows.length === rows.length) {
       const diffAt = [];
       for (let i = 0; i < keys.length && diffAt.length < 8; i++) if (keys[i] !== this.navKeys[i]) diffAt.push(i);
@@ -666,25 +815,40 @@ export const nav = {
       return;
     }
     this.navSig = sig; this.navKeys = keys;
-    this.navSet = JSON.stringify([levels, withText, this.navFirst, [...this.navCollapsed]]);
+    this.navSet = navSet;
     view.replaceChildren();
+    // what is hidden under a collapsed heading or filtered out: planned by rust/ui (planOutline) with JS fallback
+    const outPlan = planOutline(
+      rows.map((r, i) => {
+        let filterMatch = true;
+        if (filterActive) {
+          const hay = r.h
+            ? (((r.h.star ? '' : (r.h.num || '')) + ' ' + (r.h.text || '')).toLowerCase())
+            : pageWords(r.B).toLowerCase();
+          filterMatch = filterWords.every((w) => hay.includes(w));
+        }
+        return {
+          isHeading: !!r.h,
+          level: r.h ? r.h.level : 0,
+          valid: r.h ? r.h.s >= 0 : true,
+          collapsed: !!r.h && this.navCollapsed.has(keys[i]),
+          filterMatch,
+        };
+      }),
+      { levels, withText, activeMode: 0, filterActive }
+    );
+    this.navHeads = [];
+    this.navRows = [];
+    if (filterActive && !outPlan.visible.length) {
+      view.append(mk('div', 'nav-empty', 'No headings match "' + (this.navFilter || '').trim() + '".'));
+      this.navTools();
+      return;
+    }
     // a tree, as Word's: its rows are tree items with their level; the arrows move, Left and Right
     // collapse and expand (the triangles are the mouse's way to the same)
     const tree = mk('div', 'nv-tree');
     tree.setAttribute('role', 'tree'); tree.setAttribute('aria-label', withText ? 'Outline' : 'Headings');
     view.append(tree);
-    // what is hidden under a collapsed heading: planned by rust/ui (planOutline) with JS fallback
-    const outPlan = planOutline(
-      rows.map((r, i) => ({
-        isHeading: !!r.h,
-        level: r.h ? r.h.level : 0,
-        valid: r.h ? r.h.s >= 0 : true,
-        collapsed: !!r.h && this.navCollapsed.has(keys[i]),
-      })),
-      { levels, withText, activeMode: 0 }
-    );
-    this.navHeads = [];
-    this.navRows = [];
     for (const v of outPlan.visible) {
       const r = rows[v.rowIdx];
       const key = keys[v.rowIdx];
@@ -697,6 +861,7 @@ export const nav = {
           const tg = mk('button', 'nv-tog');
           tg.type = 'button'; tg.tabIndex = -1;
           tg.setAttribute('aria-hidden', 'true');
+          tg.setAttribute('aria-expanded', shut ? 'false' : 'true');
           tg.title = (shut ? 'Expand ' : 'Collapse ') + (r.h.text || 'heading');
           tg.insertAdjacentHTML('beforeend', SVG(ICON.tog));
           tg.addEventListener('click', () => this.navToggle(ck));
@@ -810,12 +975,36 @@ export const nav = {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       const to = (j) => { const b = all[Math.max(0, Math.min(all.length - 1, j))]; if (b) { e.preventDefault(); b.focus(); } };
       if (e.key === 'ArrowDown') to(i + 1);
-      else if (e.key === 'ArrowUp') to(i - 1);
-      else if (e.key === 'Home') to(0);
+      else if (e.key === 'ArrowUp') {
+        if (i === 0 && this.nv && this.nv.fq && !this.nv.fbox.hidden) { e.preventDefault(); this.nv.fq.focus(); }
+        else to(i - 1);
+      } else if (e.key === 'Home') to(0);
       else if (e.key === 'End') to(all.length - 1);
-      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && r.h) {
+      else if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        if (this.navFilter) {
+          this.navFilter = '';
+          if (this.nv && this.nv.fq) this.nv.fq.value = '';
+          this.paintHeadings();
+          if (this.nv && this.nv.fq) this.nv.fq.focus();
+        } else {
+          this.ribbonBack();
+          if (window.innerWidth <= 860) this.toggleNav(false);
+        }
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && r.h) {
         const ck = r.key, shut = (this.navCollapsed || new Set()).has(ck), tg = r.row.querySelector('button.nv-tog');
         if (tg && (e.key === 'ArrowLeft') !== shut) { e.preventDefault(); this.navSel = r.key; this.navToggle(ck); }
+        else if (e.key === 'ArrowLeft') {
+          // jump to parent heading when already collapsed or leaf
+          const rows = this.navRows || [], ri = rows.indexOf(r);
+          for (let j = ri - 1; j >= 0; j--) {
+            if (rows[j].h && rows[j].h.level < r.h.level) {
+              const pb = rows[j].row.querySelector('.nav-item');
+              if (pb) { e.preventDefault(); pb.focus(); }
+              break;
+            }
+          }
+        }
       }
     });
     // dragging: a heading moves its section before the heading it is dropped on (or after that

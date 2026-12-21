@@ -57,9 +57,23 @@ register(
   // line is Print, so Ctrl+P then Enter prints as Word's does (src/ui/quickopen.js)
   { id: 'go-to-file', name: 'Go to File', title: 'Go to a file of the project by a few letters of its name (Ctrl+P; Enter at once prints, as Word\'s Ctrl+P)', synonyms: ['Quick open', 'Open file of the project', 'Switch file', 'Files'],
     keys: ['Ctrl+P'], keyRank: 1, keyScope: 'app', when: () => true, run: (app) => openQuickOpen(app) },
-  // Word's Shift+F4 finds the last words again, without the pane (Cmd+G on a Mac, as everywhere there)
-  { id: 'find-next', name: 'Find Next', title: 'Find the words of the last Find again, the next place after the caret (Shift+F4)', synonyms: ['Repeat Find', 'Find again', 'Next result'],
-    keys: ['Shift+F4', 'Ctrl+Alt+Y'], keysMac: ['Ctrl+Shift+F4', 'Ctrl+G'], when: () => true, run: (app) => app.findNext() },
+  // Word's Shift+F4 and standard F3 find the last words again, even after closing the Find bar
+  { id: 'find-next', name: 'Find Next', title: 'Find the words of the last Find again, the next place after the caret (F3, Shift+F4)', synonyms: ['Repeat Find', 'Find again', 'Next result'],
+    keys: ['F3', 'Shift+F4', 'Ctrl+Alt+Y'], keysMac: ['Ctrl+Shift+F4', 'Ctrl+G'], when: () => true, run: (app) => app.findNext(1) },
+  { id: 'find-prev', name: 'Find Previous', title: 'Find the previous match of the last Find (Shift+F3 when a Find query is active)', synonyms: ['Previous result', 'Find backwards'],
+    keys: ['Shift+F3'], keyRank: 1, when: (app) => !!(app.fs && app.fs.q), run: (app) => app.findNext(-1) },
+  // Instant Problem / Diagnostics Jump (F8 / Shift+F8): jumps to next/previous LaTeX diagnostic,
+  // missing reference, citation or compile error when problems exist; falls back to Word's Extend Selection when clean.
+  { id: 'next-problem', name: 'Next Problem', title: 'Jump to the next LaTeX diagnostic, missing reference, citation or compile error (F8)', synonyms: ['Next error', 'Next diagnostic', 'Next warning', 'Problems'],
+    keys: ['F8'], keyRank: 1, keyScope: 'app',
+    when: (app) => !(app.extSel && app.extSel.mode) && ((app.problems && app.problems.length > 0) || app.navOpen('problems')),
+    whyNot: () => 'No problems in this document.',
+    run: (app) => app.jumpProblem(1) },
+  { id: 'prev-problem', name: 'Previous Problem', title: 'Jump to the previous LaTeX diagnostic, missing reference, citation or compile error (Shift+F8)', synonyms: ['Previous error', 'Previous diagnostic', 'Previous warning'],
+    keys: ['Shift+F8'], keyRank: 1, keyScope: 'app',
+    when: (app) => !(app.extSel && app.extSel.mode) && ((app.problems && app.problems.length > 0) || app.navOpen('problems')),
+    whyNot: () => 'No problems in this document.',
+    run: (app) => app.jumpProblem(-1) },
   // Word's Shift+F5 (and Ctrl+Alt+Z): back to where the last edits were, the four last in turn
   { id: 'go-back', name: 'Go Back', title: 'The caret back to where you last edited; again, the edit before, among the last four (Shift+F5)', synonyms: ['Last edit', 'Previous edit', 'Last change', 'Where was I'],
     keys: ['Shift+F5', 'Ctrl+Alt+Z'], when: (app) => !!((app.hist && app.hist.length) || (app.redoStack && app.redoStack.length)) || !!app.followBack || !!app.footnoteHere(), whyNot: () => 'Nothing has been edited yet.', run: (app) => app.goBack() },
@@ -407,7 +421,7 @@ export const methods = {
     const fs = this.findState();
     fs.note = '';
     fs.pick = null;
-    if (!fs.on) this.findRun();
+    if (!fs.on) { fs.on = true; this.findRun(); }
     if (!fs.hits.length) { this.findViews(); return null; }
     let k;
     if (fs.cur >= 0 && fs.cur < fs.hits.length) k = fs.cur + dir;
@@ -815,11 +829,34 @@ export const methods = {
   },
   // Select paragraph, or the sentence the caret is in (Intl's sentences where the browser has
   // them, else up to the next ., ! or ? and a space)
-  // Find Next: the last Find's words again, from the caret; none yet, the Navigation pane's box
-  findNext() {
+  // The word under a collapsed caret on the typeset page, for auto-seeding Ctrl+F
+  wordAtCaret() {
+    const c = this.caretNow();
+    if (!c || c.ghost || !c.collapsed || c.f == null) return '';
+    const B = this.renderer && this.renderer.blocks.find((X) => X.f === c.f && X.s <= c.a && c.a <= X.e);
+    if (!B) return '';
+    const T = blockText(B);
+    if (!T || !T.text) return '';
+    let idx = -1;
+    for (let i = 0; i < T.text.length; i++) {
+      const r = charSrc(B, T, i);
+      if (r && r.f === c.f && r.e >= c.a) { idx = i; break; }
+    }
+    if (idx < 0) idx = T.text.length - 1;
+    const isW = (ch) => /[\p{L}\p{N}_]/u.test(ch);
+    if (idx > 0 && !isW(T.text[idx]) && isW(T.text[idx - 1])) idx--;
+    if (idx < 0 || idx >= T.text.length || !isW(T.text[idx])) return '';
+    let a = idx, b = idx + 1;
+    while (a > 0 && isW(T.text[a - 1])) a--;
+    while (b < T.text.length && isW(T.text[b])) b++;
+    const w = T.text.slice(a, b).trim();
+    return w.length >= 1 && w.length <= 80 ? w : '';
+  },
+  // Find Next / Previous: the last Find's words again, from the caret; none yet, the Navigation pane's box
+  findNext(dir = 1) {
     const fs = this.findState();
     if (!fs.q) return this.findInPane();
-    const hit = this.findGo(1);
+    const hit = this.findGo(dir);
     if (!hit) { this.toast('"' + fs.q + '" is not in the document.'); return true; }
     // (selected, as Word's Find Next leaves what it found: typing replaces it)
     const rs = hit.eq ? [] : this.index.domRanges(hit.f, joinRanges(hit.parts));

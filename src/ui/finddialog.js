@@ -122,6 +122,22 @@ function build(app) {
   d.addEventListener('mousedown', (e) => { if (!e.target.closest('input, select, label')) e.preventDefault(); });
   d.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFindDialog(app); }
+    if (e.key === 'F3' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault(); e.stopPropagation();
+      sync();
+      app.findGo(e.shiftKey ? -1 : 1);
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !(e.getModifierState && e.getModifierState('AltGraph'))) {
+      const k = e.key.toLowerCase();
+      const optKey = k === 'c' ? 'matchCase' : k === 'w' ? 'wholeWord' : null;
+      if (optKey && D.O[optKey]) {
+        e.preventDefault(); e.stopPropagation();
+        const fs = app.findState();
+        app.findSet({ o: { [optKey]: !fs.o[optKey] } });
+        return;
+      }
+    }
     // Tab goes round the dialog's controls, as Word's: past Find Next it left for the window's
     // top bar, where Escape no longer closed the dialog (the page is a click or Escape away)
     if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {

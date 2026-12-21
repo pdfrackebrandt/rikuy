@@ -290,6 +290,20 @@ Modify Style by Tab, Ctrl+F6 through six panes, undo, F4 after a style or Bold.
 Not measured here: offline (`npm run test:offline` covers it) and a phone's speed (the UX audit:
 500 ms a key at 6x CPU on `long`).
 
+## Shipped: Power-user Outline, Find/Replace, and Diagnostics Jump (2026-12-21)
+
+- **Navigation / Outline Pane (`src/nav.js`, backed by `planOutline` in `src/ui/plan.js`):**
+  - Added a live **Filter headings** input (`#nv-fq`) at the top of the Outline pane, focused directly via `Ctrl+Shift+O` (pressing `Ctrl+Shift+O` again while inside the Outline pane closes it and returns focus to the editor).
+  - Live filtering delegates directly to `planOutline(..., { filterActive: true })` so Rust (`rust/ui`) and JS parity stays intact, preserving matching headings together with their ancestor chain.
+  - Full keyboard tree flow: `ArrowDown` / `ArrowUp` across visible headings (and back into the filter input from the top row), `Enter` to jump and return focus to the editor, `ArrowLeft` / `ArrowRight` to collapse/expand subtrees (and `ArrowLeft` on a leaf/collapsed heading to jump to its parent), `Esc` to clear an active filter or return to the editor, plus Collapse All / Expand All toolbar controls and `Alt+Shift+ArrowLeft/Right` heading Promote/Demote with single-step Undo.
+- **Find & Replace Power Polish (`src/cmd/find.js`, `src/nav.js`, `src/ui/finddialog.js`):**
+  - Pressing `Ctrl+F` with no selection auto-seeds the Find box with the word under the caret (when Find was not already open with a query) and selects it so typing replaces it immediately.
+  - Added `F3` / `Shift+F3` to step to next / previous matches both inside the Find bar / dialog and after closing the Find bar whenever a query is active (while preserving Word's `Shift+F3` Change Case cycle when no Find query is active).
+  - Added inline Find bar toggle buttons with keyboard shortcuts and tooltips for **Match case (`Alt+C`)**, **Find whole words only (`Alt+W`)**, and **Use wildcards (`Alt+U`)**, synced with the live `Result X of Y` / `N results` indicator.
+- **Instant Problem / Diagnostics Jump (`F8` / `Shift+F8`, `src/cmd/find.js`, `src/nav.js`):**
+  - Wired `F8` (Next Problem) and `Shift+F8` (Previous Problem) to jump straight to the next/previous LaTeX diagnostic, missing reference, citation, or compile error, highlighting the target on the typeset page, marking the active row in the Problems pane when open, and surfacing a concise status message—while preserving Word's `F8` / `Shift+F8` Extend/Shrink Selection on clean documents.
+- **Verification:** Covered in `test/power_ux3.py` (registered in `.github/ci-shards.json`).
+
 ## Findings, ranked by what they cost a power user
 
 ### 1. A footnote is a trap: no key leaves it (HIGH, small, core)

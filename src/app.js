@@ -2291,7 +2291,7 @@ class App {
     if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p' && !e.defaultPrevented) { e.preventDefault(); this.runCommand('go-to-file'); }
     // (by the keys, the caret goes along both ways and the focus with it: Word's Alt+F9 does the same)
     if (mod && e.key === '\\') { e.preventDefault(); this.toggleSource(undefined, { keys: true }); }
-    if (mod && e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault(); this.toggleNav(); }
+    if (mod && e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault(); this.focusOutline(); }
     if (e.key === 'Escape') { if (this.pop) { this.closePop(); e.preventDefault(); } this.disarm(); }
     // Ctrl and + / - / 0 zoom the document where the document is what is being read: on the
     // page, or with nothing in particular in focus. In a field, the source or the PDF the
