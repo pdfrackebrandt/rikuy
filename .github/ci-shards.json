@@ -692,6 +692,15 @@
      ],
      "p95": 30,
      "n": 1
+    },
+    {
+     "name": "Power-user wave 6: Copy as LaTeX, Insert Macro, footnotes by keys",
+     "argv": [
+      "python3",
+      "power_ux6.py"
+     ],
+     "p95": 25,
+     "n": 1
     }
    ]
   },
