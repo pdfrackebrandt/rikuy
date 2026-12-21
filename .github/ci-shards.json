@@ -757,6 +757,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 42 (subfigure grid template, float placement cycle, figure/graphics audit, list type cycle, alphabetical list sort, compact list spacing, dollar math to LaTeX delimiters, display math cycle, math delimiter/label audit)",
+          "argv": [
+            "python3",
+            "power_ux42.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
