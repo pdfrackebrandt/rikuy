@@ -49,7 +49,7 @@ Rikuy already has an unusually strong offline-first foundation:
 
 ## 3. Milestone Roadmap (I1 – I5)
 
-### Milestone I1 — Installable PWA Polish + Tauri 2 Scaffold *(This PR)*
+### Milestone I1 — Installable PWA Polish + Tauri 2 Scaffold *(Shipped — PR #182)*
 
 - **PWA upgrades (`build/app.mjs`, `build.mjs`, `src/pwa.js`, `src/ui/fileview.js`):**
   - Enhance `manifest.webmanifest` with stable `id`, `categories`, and `shortcuts` alongside existing `icons` (192, 512, maskable-512), `file_handlers` (`.tex`, `.bib`, `.zip`, `.docx`), `launch_handler`, and `share_target`.
@@ -61,14 +61,15 @@ Rikuy already has an unusually strong offline-first foundation:
 - **Verification (`test/installable.test.mjs`):**
   - Wired into `npm test`: validates manifest schema, icon PNGs, HTML manifest/icon links, service worker precaching, `beforeinstallprompt` wiring, Tauri config/capability JSON validity, version parity with `package.json`, and isolation from `dist/` and `rust/Cargo.toml`.
 
-### Milestone I2 — Native File I/O, OS File Associations & Local Folder Projects
+### Milestone I2 — Native File I/O, OS File Associations & Local Folder Projects *(Shipped)*
 
 - Wire Tauri 2 plugins: `tauri-plugin-fs`, `tauri-plugin-dialog`, `tauri-plugin-single-instance`, `tauri-plugin-opener`.
 - Handle OS open-file events (macOS `RunEvent::Opened`, Windows/Linux CLI args) so double-clicking a `.tex`, `.bib`, or `.docx` opens it directly in Rikuy's active window (or launches Rikuy with that file).
 - Introduce `src/platform.js` for local folder projects:
   - Open any local directory as a multi-file LaTeX project without copying into IndexedDB.
   - Atomic save back to disk + `notify` filesystem watcher to reflect external edits (e.g. from `git pull`, R/Python figure generators, or coauthors).
-- Native OS menu bar (File / Edit / View / Window / Help) and window title/dirty-dot synchronization.
+- Window title/dirty-dot synchronization (`set_window_dirty_title`), atomic file saves (`write_text_file_atomic`), read-only system TeX probe (`detect_system_tex`), and 3-OS release build workflow (`.github/workflows/desktop.yml`, triggered on `v*` tags and `workflow_dispatch`).
+- *(Follow-up polish: `notify` live filesystem watcher and custom native OS menu bar.)*
 
 ### Milestone I3 — Native Rust Core Bridge & System TeX Live Auto-Detection
 
