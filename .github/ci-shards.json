@@ -304,6 +304,15 @@
      ],
      "p95": 15,
      "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 34 (citation command cycle, sort/dedupe cite keys, cited keys modal, duplicate table row, delete/insert table column, side-by-side minipages, arXiv comment strip, acknowledgments/ethics block)",
+     "argv": [
+      "python3",
+      "power_ux34.py"
+     ],
+     "p95": 20,
+     "n": 1
     }
    ]
   },
