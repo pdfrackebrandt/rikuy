@@ -510,14 +510,14 @@ Added keyboard-first workflows for writing math-heavy economics and academic pap
 - **Equation keyboard ergonomics (`src/cmd/equation.js`):** wired directly into the open equation popover (working in both the visual MathLive field and its inline LaTeX box) as well as the command registry:
   - `Alt+Shift+E` (`eq-display`): toggle inline `$…$` ↔ display `\begin{equation}`, keeping the math field open.
   - `Alt+Shift+N` (`eq-numbered`): toggle numbered ↔ unnumbered (`equation` ↔ `equation*` / `\[…\]`, `align` ↔ `align*`, `gather` ↔ `gather*`, `multline` ↔ `multline*`).
-  - `Alt+Shift+C` (`eq-cycle-env`): cycle display equation environments (`equation` → `align` → `gather` → `multline`, preserving numbered/unnumbered state and skipping kinds disallowed by `&` or `\\`).
+  - `Alt+Shift+G` (`eq-cycle-env`): cycle display equation environments (`equation` → `align` → `gather` → `multline`, preserving numbered/unnumbered state and skipping kinds disallowed by `&` or `\\`).
 - **Keyboard-first table editing (`src/table.js`, `src/cmd/table.js`):**
   - `Alt+Shift+←` / `Alt+Shift+→` (`table-move-col-left`, `table-move-col-right`): move the current column left or right, swapping both its alignment spec in `\begin{tabular}{…}` and every row's cell content (preserving `\rowcolor` in column 0, updating table formulas, and safely rejecting merged cells across the boundary).
-  - `Alt+Shift+R` (`table-row-duplicate`): duplicate the current row directly below it, matching the table's rule style and keeping the caret in the same column.
+  - `Alt+Shift+Y` (`table-row-duplicate`): duplicate the current row directly below it, matching the table's rule style and keeping the caret in the same column.
   - `Alt+Shift+Enter` (`table-row-above`) and `Alt+Shift+Backspace` (`delete-rows`): insert a row above or delete the current row(s) from the keyboard (complementing `Ctrl+Enter` Insert Row Below and `Tab` in the last cell).
 - **Academic environment cycling & list conversion (`src/cmd/styles.js`, `src/cmd/lists.js`):**
   - `Alt+Shift+B` / `Ctrl+Alt+Shift+B` (`cycle-theorem`, `cycle-theorem-prev`): wrap a Normal paragraph in `\begin{theorem}` (auto-adding `\newtheorem` once) or cycle forward/backward through `theorem` → `lemma` → `proposition` → `corollary` → `definition` → `example` → `remark` → `proof`.
-  - `Alt+Shift+L` (`list-cycle`): switch the current list between `itemize` and `enumerate` in one step, preserving all items and cursor position.
+  - `Alt+Shift+U` (`list-cycle`): switch the current list between `itemize` and `enumerate` in one step, preserving all items and cursor position.
 - **View & quick-reference shortcuts (`src/cmd/view.js`, `src/cmd/help.js`):**
   - `Alt+Shift+F` (`focus`): toggle distraction-free Focus Mode.
   - `Alt+Shift+V` (`read-mode`): toggle Read Mode (full-window PDF).

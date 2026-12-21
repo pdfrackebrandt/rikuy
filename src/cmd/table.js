@@ -163,7 +163,7 @@ register(
     synonyms: ['Move column', 'Column left', 'Swap column left'], run: (app) => app.tableOp((src, TT, h) => X.moveCol(src, TT, h.cell.col, -1, h.c.a)) }),
   T('table-move-col-right', 'Move Column Right', { title: 'Move Column Right: the caret\'s column after the one to its right (Alt+Shift+\u2192)', keys: ['Alt+Shift+ArrowRight'], keyRank: 1, mac: { 'Alt+Shift+ArrowRight': 'Control+Shift+ArrowRight' },
     synonyms: ['Move column', 'Column right', 'Swap column right'], run: (app) => app.tableOp((src, TT, h) => X.moveCol(src, TT, h.cell.col, 1, h.c.a)) }),
-  T('table-row-duplicate', 'Duplicate Row', { title: 'Duplicate Row: a copy of the caret\'s row directly below it (Alt+Shift+R)', keys: ['Alt+Shift+R'], keyRank: 1, mac: { 'Alt+Shift+R': 'Control+Shift+R' },
+  T('table-row-duplicate', 'Duplicate Row', { title: 'Duplicate Row: a copy of the caret\'s row directly below it (Alt+Shift+Y)', keys: ['Alt+Shift+Y'], keyRank: 1, mac: { 'Alt+Shift+Y': 'Control+Shift+Y' },
     synonyms: ['Copy row', 'Clone row', 'Repeat row'], run: (app) => app.tableOp((src, TT, h) => X.duplicateRow(src, TT, h.r, h.cell.col)) }),
   T('table-properties', 'Properties', { dialog: true, title: 'Table Properties…: the table\'s width and alignment, its rows\' height, the column\'s width, the cell\'s vertical alignment', tab: 'table-layout', group: 'table', order: 20, icon: ICON.props, 
     synonyms: ['Table Properties', 'Table width', 'Column width', 'Row height', 'arraystretch'], menu: { table: 60 }, run: (app, args) => (args ? app.tableProperties(args) : propertiesDialog(app)) }),

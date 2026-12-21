@@ -2,15 +2,15 @@
 (docs/handoff/POWER-USER.md, 2026-12-21 pass):
 
 1. Equation keyboard chords inside the open math field (Alt+Shift+E Display<->Inline,
-   Alt+Shift+N Numbered<->Unnumbered, Alt+Shift+C cycle equation->align->gather->multline,
+   Alt+Shift+N Numbered<->Unnumbered, Alt+Shift+G cycle equation->align->gather->multline,
    Shift+Enter new aligned row, ArrowRight clean exit without trapping, single-step Undo).
 2. Table keyboard power editing (Tab/Shift+Tab across cells + Tab in last cell adds a row,
-   Alt+Shift+Right/Left Move Column Right/Left swapping both spec and cells, Alt+Shift+R
+   Alt+Shift+Yight/Left Move Column Right/Left swapping both spec and cells, Alt+Shift+Y
    Duplicate Row, Alt+Shift+Enter Insert Row Above, Alt+Shift+Backspace Delete Row,
    Alt+Shift+Down/Up Move Row Down/Up, single-step Undo).
 3. Academic environment cycling & list conversion (Alt+Shift+B / Ctrl+Alt+Shift+B wrap and cycle
    theorem -> lemma -> proposition -> corollary -> definition -> example -> remark -> proof;
-   Alt+Shift+L switch itemize <-> enumerate preserving items and Undo).
+   Alt+Shift+U switch itemize <-> enumerate preserving items and Undo).
 4. Focus Mode (Alt+Shift+F), Read Mode (Alt+Shift+V), Keyboard Shortcuts quick reference
    (Alt+Shift+K), and Source Split (Ctrl+\\) round-trip.
 """
@@ -73,20 +73,20 @@ def main():
             until(page, "() => window.rikuy.src(window.rikuy.main).includes('\\begin{equation}') && !window.rikuy.src(window.rikuy.main).includes('\\begin{equation*}')")
             check('eq-numbered: Alt+Shift+N toggles equation* back to equation', '\\begin{equation}' in src(page))
 
-            # Alt+Shift+C: cycle equation -> align -> gather -> multline -> equation
-            page.keyboard.press('Alt+Shift+C')
+            # Alt+Shift+G: cycle equation -> align -> gather -> multline -> equation
+            page.keyboard.press('Alt+Shift+G')
             until(page, "() => window.rikuy.src(window.rikuy.main).includes('\\begin{align}')")
             check('eq-cycle-env: equation -> align', '\\begin{align}' in src(page))
 
-            page.keyboard.press('Alt+Shift+C')
+            page.keyboard.press('Alt+Shift+G')
             until(page, "() => window.rikuy.src(window.rikuy.main).includes('\\begin{gather}')")
             check('eq-cycle-env: align -> gather', '\\begin{gather}' in src(page))
 
-            page.keyboard.press('Alt+Shift+C')
+            page.keyboard.press('Alt+Shift+G')
             until(page, "() => window.rikuy.src(window.rikuy.main).includes('\\begin{multline}')")
             check('eq-cycle-env: gather -> multline', '\\begin{multline}' in src(page))
 
-            page.keyboard.press('Alt+Shift+C')
+            page.keyboard.press('Alt+Shift+G')
             until(page, "() => window.rikuy.src(window.rikuy.main).includes('\\begin{equation}')")
             check('eq-cycle-env: multline -> equation', '\\begin{equation}' in src(page))
 
@@ -126,10 +126,10 @@ def main():
             until(page, "() => window.rikuy.src(window.rikuy.main).includes('{lcr}')")
             check('table-move-col-left: restores original column order', src(page) == before_tbl)
 
-            # Alt+Shift+R: Duplicate Row
-            page.keyboard.press('Alt+Shift+R')
+            # Alt+Shift+Y: Duplicate Row
+            page.keyboard.press('Alt+Shift+Y')
             until(page, "() => (window.rikuy.src(window.rikuy.main).match(/R1A & R1B & R1C/g) || []).length === 2")
-            check('table-row-duplicate: Alt+Shift+R duplicates current row', src(page).count('R1A & R1B & R1C') == 2)
+            check('table-row-duplicate: Alt+Shift+Y duplicates current row', src(page).count('R1A & R1B & R1C') == 2)
             page.keyboard.press('Control+z')
             until(page, "() => (window.rikuy.src(window.rikuy.main).match(/R1A & R1B & R1C/g) || []).length === 1")
             check('table-row-duplicate: single-step Undo removes duplicated row', src(page) == before_tbl)
@@ -191,18 +191,18 @@ def main():
             until(page, "() => window.rikuy.src(window.rikuy.main).includes('\\begin{proposition}')")
             check('cycle-theorem: Undo restores previous environment', '\\begin{proposition}' in src(page))
 
-            # List conversion: Alt+Shift+L converts itemize <-> enumerate
+            # List conversion: Alt+Shift+U converts itemize <-> enumerate
             click_text(page, 'First item')
             settle(page)
             before_list = src(page)
-            page.keyboard.press('Alt+Shift+L')
+            page.keyboard.press('Alt+Shift+U')
             until(page, "() => window.rikuy.src(window.rikuy.main).includes('\\begin{enumerate}')")
             s = src(page)
-            check('list-cycle: Alt+Shift+L converts itemize -> enumerate preserving items', '\\begin{enumerate}' in s and 'First item' in s and 'Second item' in s, s)
+            check('list-cycle: Alt+Shift+U converts itemize -> enumerate preserving items', '\\begin{enumerate}' in s and 'First item' in s and 'Second item' in s, s)
 
-            page.keyboard.press('Alt+Shift+L')
+            page.keyboard.press('Alt+Shift+U')
             until(page, "() => window.rikuy.src(window.rikuy.main).includes('\\begin{itemize}')")
-            check('list-cycle: Alt+Shift+L converts enumerate -> itemize', '\\begin{itemize}' in src(page))
+            check('list-cycle: Alt+Shift+U converts enumerate -> itemize', '\\begin{itemize}' in src(page))
 
             page.keyboard.press('Control+z')
             until(page, "() => window.rikuy.src(window.rikuy.main).includes('\\begin{enumerate}')")
