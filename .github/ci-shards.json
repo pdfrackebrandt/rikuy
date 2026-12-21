@@ -243,12 +243,12 @@
      "n": 1
     },
     {
-     "name": "Power-user wave 18: Footnote/Endnote conversions, Table Column Alignments & Numeric Row Sorting, Draft Snapshots & Diff",
+     "name": "Power-user UX wave 15 (project-wide search & replace, math delimiters & matching pair, environment unwrap & rename)",
      "argv": [
       "python3",
-      "power_ux18.py"
+      "power_ux15.py"
      ],
-     "p95": 15,
+     "p95": 35,
      "n": 1
     },
     {
