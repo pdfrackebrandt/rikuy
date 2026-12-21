@@ -569,3 +569,11 @@ had (test/keys.test.mjs, the registry's bindings):
 Hooks: src/app.js imports and calls installJumpHistory(app) (it wraps the app's own goTo,
 goToPage, followRef and reveal); src/cmd/index.js loads src/cmd/powerux5.js; styles at the end of
 src/app.css. Tests: test/power_ux5.py (shard 8).
+
+## Power-user macros, footnotes and Copy as LaTeX (2026-12-21, `test/power_ux6.py`)
+
+Wave 6, keyboard-first academic LaTeX ergonomics on the typeset page (keys checked free in the registry and `test/keys.test.mjs`, both commands in Alt+Q Tell Me):
+
+- **Copy as LaTeX (`src/cmd/copylatex.js`, `copy-as-latex`, Ctrl+Alt+Shift+C):** copies the underlying LaTeX of the selection; with the caret collapsed, of the equation it is in or beside (or open in its field), else of the whole table it is in, else of the footnote, heading, theorem, proof, environment or paragraph it stands in. A toast says what was copied ("Copied LaTeX (equation)."). Also in the right click menu of text, a selection, a table, a list and a heading; an equation's own right click menu keeps its "Copy as LaTeX". The document is unchanged.
+- **Insert Macro (`src/cmd/powerux6.js`, `src/ui/macroinsert.js`, `insert-macro`, Alt+Shift+M; a Mac's Control+Option+Shift+M, since Control+Shift+M is its Increase Indent):** a lightweight, non-modal list at the caret of the document's own macros as the model read them from the preamble and the files it reads (`\newcommand`, `\renewcommand`, `\providecommand`, `\def`, `\DeclareMathOperator`), each with its arguments (`#1`, `#2`) and definition; with none defined, common academic and economics operators and symbols. Typing filters, ArrowUp/Down move, Enter inserts `\name`, or `\name{}` with the caret between the braces when it takes arguments, in one Undo step; Esc dismisses and gives the caret back.
+- **Footnotes by keys (`src/cmd/refs.js`, Footnote, Ctrl+Alt+F):** Ctrl+Alt+F already put a footnote in and let typing start in it, and Esc, Shift+F5 and Right at its end already returned to the body after the mark. Added: Ctrl+Alt+F right before or after a footnote's mark opens that footnote for editing instead of adding a new one, and Ctrl+Alt+F inside a footnote returns to the body right after its mark, as Esc does. Elsewhere Ctrl+Alt+F inserts a new footnote as before.
