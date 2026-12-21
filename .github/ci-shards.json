@@ -481,7 +481,7 @@
   },
   {
    "name": "5",
-   "p95_seconds": 902,
+   "p95_seconds": 922,
    "minutes": 28,
    "commands": [
     {
@@ -560,6 +560,15 @@
       "power_ux16.py"
      ],
      "p95": 15,
+     "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 37 (matrix template/bracket cycle/transpose, footnote selection/audit/marginpar, unused bib audit, bib sort/format)",
+     "argv": [
+      "python3",
+      "power_ux37.py"
+     ],
+     "p95": 20,
      "n": 1
     }
    ]
