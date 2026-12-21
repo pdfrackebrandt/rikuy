@@ -665,6 +665,15 @@
           ],
           "p95": 101.2,
           "n": 5
+        },
+        {
+          "name": "Power-user UI/UX wave 45: section headings & labels, emphasis/quotes/prose audit, package order & preamble setup",
+          "argv": [
+            "python3",
+            "power_ux45.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
