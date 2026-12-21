@@ -784,6 +784,51 @@ ok('a selection over cells from inside a format clears that cell whole, its brac
   assert.equal(t2, '\\begin{tabular}{ll}\nAb & Bc \\\\\nEf &  \\\\\n\\end{tabular}');
 });
 
+ok('moveCol: swaps alignment spec and every row cell, preserves \\rowcolor, rejects merged cells and bounds', () => {
+  const s1 = '\\begin{tabular}{lcr}\n\\toprule\nA & B & C \\\\\n\\midrule\n1 & 2 & 3 \\\\\n4 &  & 6 \\\\\n\\bottomrule\n\\end{tabular}';
+  const T1 = at(s1);
+  // move col 0 right -> {clr}, B & A & C
+  const rR = X.moveCol(s1, T1, 0, 1, s1.indexOf('1'));
+  const oR = run(s1, rR);
+  assert.ok(oR.includes('\\begin{tabular}{clr}'), oR);
+  assert.ok(oR.includes('B & A & C \\\\'), oR);
+  assert.ok(oR.includes('2 & 1 & 3 \\\\'), oR);
+  assert.ok(oR.includes(' & 4 & 6 \\\\'), oR);
+  assert.equal(oR[rR.p], '1', oR);
+  // move col 1 back left -> exact original
+  const T2 = at(oR);
+  const oL = run(oR, X.moveCol(oR, T2, 1, -1, rR.p));
+  assert.equal(oL, s1);
+  // bounds rejected
+  assert.ok(X.moveCol(s1, T1, 0, -1).error);
+  assert.ok(X.moveCol(s1, T1, 2, 1).error);
+  // merged cells spanning boundary rejected
+  const sm = '\\begin{tabular}{lll}\n\\multicolumn{2}{c}{AB} & C \\\\\na & b & c \\\\\n\\end{tabular}';
+  assert.ok(X.moveCol(sm, at(sm), 0, 1).error);
+  assert.ok(X.moveCol(sm, at(sm), 1, 1).error);
+  // \\rowcolor stays at column 0
+  const sc = '\\begin{tabular}{lr}\n\\rowcolor{gray!10} A & B \\\\\nx & y \\\\\n\\end{tabular}';
+  const oc = run(sc, X.moveCol(sc, at(sc), 0, 1));
+  assert.ok(oc.includes('\\begin{tabular}{rl}'), oc);
+  assert.ok(oc.includes('\\rowcolor{gray!10} B & A \\\\'), oc);
+});
+
+ok('duplicateRow: clones row below in booktabs and plain tables, handles last row without \\\\', () => {
+  const s1 = '\\begin{tabular}{lcr}\n\\toprule\nA & B & C \\\\\n\\midrule\n1 & 2 & 3 \\\\\n\\bottomrule\n\\end{tabular}';
+  const T1 = at(s1);
+  const r1 = X.duplicateRow(s1, T1, 1, 1);
+  const o1 = run(s1, r1);
+  assert.equal((o1.match(/1 & 2 & 3 \\\\/g) || []).length, 2, o1);
+  assert.equal(o1[r1.p], '2', o1);
+  // last row without \\\\
+  const s2 = '\\begin{tabular}{ll}\n  a & b \\\\\n  c & d\n\\end{tabular}';
+  const r2 = X.duplicateRow(s2, at(s2), 1, 0);
+  const o2 = run(s2, r2);
+  assert.ok(o2.includes('  c & d \\\\'), o2);
+  assert.equal((o2.match(/c & d/g) || []).length, 2, o2);
+  assert.equal(o2[r2.p], 'c', o2);
+});
+
 const root = process.argv[2] || process.env.CORPUS_DIR || (fs.existsSync('/tmp/corpus-le/le') ? '/tmp/corpus-le/le' : null);
 if (root && fs.existsSync(root)) {
   ok('every table of the corpus: parsed, put back together, a row and a column in and out again', () => {

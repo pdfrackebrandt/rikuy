@@ -67,7 +67,7 @@ register(
   { id: 'zoom-level', name: 'Zoom level', el: 'st-zoomv', static: true, place: 'status', only: 'wide', title: 'Show the page at its actual size; the button says the zoom (Ctrl+0)', when: always, run: (app) => app.zoomTo(1, null) },
 
   // ---- View ▸ Views
-  { id: 'read-mode', name: 'Read Mode', order: 10, title: 'Read Mode: TeX\'s PDF across the window, to read (the status bar\'s PDF)', synonyms: ['Reading view', 'PDF view', 'Full screen reading'],
+  { id: 'read-mode', name: 'Read Mode', order: 10, title: 'Read Mode (Alt+Shift+V): TeX\'s PDF across the window, to read (the status bar\'s PDF)', synonyms: ['Reading view', 'PDF view', 'Full screen reading'], keys: ['Alt+Shift+V'], keyScope: 'app', mac: { 'Alt+Shift+V': 'Control+Shift+V' },
     tab: 'view', group: 'views', el: 'rw-read', label: 'Read Mode', kind: 'toggle', icon: ICON.read, when: always, on: viewIs('pdf'), run: (app) => { if (app.view !== 'pdf') leaveOutline(app); app.setView(app.view === 'pdf' ? 'page' : 'pdf'); } },
   { id: 'print-layout', name: 'Print Layout', order: 20, title: 'Print Layout (Ctrl+Alt+P): the typeset page you type on (the status bar\'s Page)', synonyms: ['Page view', 'Normal view'], keys: ['Ctrl+Alt+P'], keyScope: 'app',
     tab: 'view', group: 'views', el: 'rw-print', label: 'Print Layout', kind: 'toggle', icon: ICON.print, when: always, on: (app) => viewIs('page')(app) && !app.draftOn() && !app.webOn() && !app.outlineView, run: (app) => { leaveOutline(app); app.setDraft(false); app.setWeb(false); app.setView('page'); } },
@@ -111,7 +111,7 @@ register(
     tab: 'view', group: 'movement', el: 'rw-side', label: 'Side to Side', kind: 'toggle', icon: ICON.side, when: always, on: () => cls().contains('pg-side'), run: (app) => app.setPagesAcross(cls().contains('pg-side') ? 0 : 'side') },
   { id: 'dark-page', name: 'Dark page', order: 20, title: 'The page dark, its text light, for the screen only: the PDF and the files stay as they are', synonyms: ['Dark mode', 'Switch modes', 'Night', 'Page color'],
     tab: 'view', group: 'mode', el: 'rw-dark', label: 'Dark page', kind: 'toggle', icon: ICON.dark, when: always, on: () => cls().contains('dark-page'), run: (app) => app.setDarkPage(!cls().contains('dark-page')) },
-  { id: 'focus', name: 'Focus', order: 30, title: 'Focus: the page alone, every bar hidden; Esc brings them back', synonyms: ['Focus mode', 'Distraction free', 'Full screen', 'Zen'],
+  { id: 'focus', name: 'Focus', order: 30, title: 'Focus (Alt+Shift+F): the page alone, every bar hidden; Esc brings them back', synonyms: ['Focus mode', 'Distraction free', 'Full screen', 'Zen'], keys: ['Alt+Shift+F'], keyScope: 'app', mac: { 'Alt+Shift+F': 'Control+Shift+F' },
     tab: 'view', group: 'immersive', el: 'rw-focus', label: 'Focus', kind: 'toggle', icon: ICON.focus, when: always, on: () => cls().contains('focus'), run: (app) => app.setFocus(!cls().contains('focus')) },
 
   // ---- Repeat (Word's F4, and Ctrl+Y with nothing to redo)
