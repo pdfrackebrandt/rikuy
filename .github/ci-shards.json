@@ -241,6 +241,15 @@
      ],
      "p95": 15,
      "n": 1
+    },
+    {
+     "name": "Power-user UX wave 15 (project-wide search & replace, math delimiters & matching pair, environment unwrap & rename)",
+     "argv": [
+      "python3",
+      "power_ux15.py"
+     ],
+     "p95": 35,
+     "n": 1
     }
    ]
   },
