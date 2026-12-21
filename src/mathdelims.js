@@ -353,7 +353,7 @@ export function renameEnvironmentEdits(src, env, newName) {
   ];
 }
 
-// Find matching pair for Jump to Matching Delimiter / Environment (Ctrl+Alt+M):
+// Find matching pair for Jump to Matching Delimiter / Environment (Ctrl+Alt+Shift+O):
 // Priority:
 //   1. \begin{env} <-> \end{env} when caret is on/inside either tag
 //   2. \left<d> <-> \right<d> when caret is on/inside either token

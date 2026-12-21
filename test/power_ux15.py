@@ -10,7 +10,7 @@ r"""Power-user UI/UX wave 15:
      in one Undo step.
    - Cycle Enclosing Bracket Pair (Ctrl+Alt+Shift+G): (...) -> [...] -> \{...\} -> \langle...\rangle -> (...)
      preserving \left / \right if present, in one Undo step.
-   - Jump to Matching Delimiter / Environment (Ctrl+Alt+M): \begin{env} <-> \end{env}, \left <-> \right,
+   - Jump to Matching Delimiter / Environment (Ctrl+Alt+Shift+O): \begin{env} <-> \end{env}, \left <-> \right,
      and { <-> } / ( <-> ), recording jump history so Ctrl+Alt+Left returns cleanly.
 3. Enclosing LaTeX Environment Actions:
    - Unwrap Enclosing Environment (Ctrl+Alt+Shift+U): removes \begin{env}<args> and \end{env}
@@ -269,7 +269,7 @@ def main():
         settle(page, 180)
         check("Undo reverts bracket cycle in one step", "$\\left\\langle a + b\\right\\rangle$" in src(page), src(page))
 
-        # 2c. Jump to Matching Delimiter / Environment (Ctrl+Alt+M)
+        # 2c. Jump to Matching Delimiter / Environment (Ctrl+Alt+Shift+O)
         load_doc(page, MATH_DOC)
         check("cursor on \\begin{theorem}", put_src_cursor(page, "\\begin{theorem}", 2))
         pos_begin = src_cursor_index(page)

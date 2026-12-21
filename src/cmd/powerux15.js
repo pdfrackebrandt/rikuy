@@ -3,7 +3,7 @@
 // 2. Smart Math Delimiter & Matching-Pair Tools:
 //    - Toggle \left / \right Sizing (Ctrl+Alt+Shift+L)
 //    - Cycle Enclosing Bracket Pair (Ctrl+Alt+Shift+G)
-//    - Jump to Matching Delimiter / Environment (Ctrl+Alt+M)
+//    - Jump to Matching Delimiter / Environment (Ctrl+Alt+Shift+O)
 // 3. Enclosing LaTeX Environment Actions:
 //    - Unwrap Enclosing Environment (Ctrl+Alt+Shift+U)
 //    - Rename Enclosing Environment (Ctrl+Alt+Shift+N)
@@ -162,9 +162,9 @@ register([
     id: 'jump-matching-pair',
     name: 'Jump to Matching Delimiter or Environment',
     menuName: 'Jump to Matching Pair',
-    title: 'Jump between matching \\begin/\\end, \\left/\\right, braces, parentheses, or brackets (Ctrl+Alt+M)',
+    title: 'Jump between matching \\begin/\\end, \\left/\\right, braces, parentheses, or brackets (Ctrl+Alt+Shift+O)',
     synonyms: ['Match Bracket', 'Go to Matching Brace', 'Matching Environment', 'Jump Matching Delimiter'],
-    keys: ['Ctrl+Alt+M'],
+    keys: ['Ctrl+Alt+Shift+O'],
     when: always,
     run: (app, _args, at) => runJumpMatchingPair(app, at),
   },
