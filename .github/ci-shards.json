@@ -40,7 +40,8 @@
     {"name": "The outline (promote, demote, move; the Navigation pane's headings, pages and results; the Outline view)", "argv": ["python3", "outline.py"], "p95": 43.9, "n": 5},
     {"name": "Print, outline, problems and rich copy", "argv": ["python3", "frontier.py"], "p95": 6.7, "n": 5},
     {"name": "Incremental layoutPass (trySwap), page-break reflow, running headers and footnotes", "argv": ["python3", "fast_layout.py"], "p95": 8.0, "n": 1},
-    {"name": "Power-user Outline filter, Find polish, and F8 Problem jump", "argv": ["python3", "power_ux3.py"], "p95": 15.0, "n": 1}
+    {"name": "Power-user Outline filter, Find polish, and F8 Problem jump", "argv": ["python3", "power_ux3.py"], "p95": 15.0, "n": 1},
+    {"name": "Power-user wave 8 (source sync ergonomics, progressive expand/shrink selection, paragraph move/duplicate, inline peek card)", "argv": ["python3", "power_ux8.py"], "p95": 18.0, "n": 1}
    ]
   },
   {

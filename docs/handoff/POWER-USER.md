@@ -576,3 +576,19 @@ had (test/keys.test.mjs, the registry's bindings):
 Hooks: src/app.js imports and calls installJumpHistory(app) (it wraps the app's own goTo,
 goToPage, followRef and reveal); src/cmd/index.js loads src/cmd/powerux5.js; styles at the end of
 src/app.css. Tests: test/power_ux5.py (shard 8).
+
+### Power-user wave 8: Source sync ergonomics, progressive selection, paragraph move & inline peek
+
+- **Caret ↔ LaTeX Source Sync & Split-Pane Ergonomics** (`src/cmd/powerux8.js`):
+  - **Toggle / Focus LaTeX Source Pane** (`Ctrl+Alt+\`): opens the split source pane if closed, jumps to the source line matching the WYSIWYG caret, and focuses the source editor; pressing `Ctrl+Alt+\` again or `Esc` inside `#srcpane` bounces focus cleanly back to the corresponding WYSIWYG page position (while preserving `Esc, then Tab` accessibility navigation).
+  - **Sync Caret to LaTeX Source** (`Ctrl+Alt+Shift+J`) and **Sync Source Line to Page** (`Ctrl+Alt+Shift+K`). Not `Ctrl+Alt+]` / `Ctrl+Alt+[`, which wave 9 uses for Next / Previous Comment or TODO; and not `Ctrl+Alt+Shift+]` / `Ctrl+Alt+Shift+[`, because a chord on a sign such as `]` ignores Shift when matching, so those would still take wave 9's keys.
+  - **Source Pane Width Presets** (`30%`, `50%`, `70%`; cycle via `Ctrl+Alt+W` or pick directly in `Alt+Q`), persisted in `localStorage` (`rikuy.srcPaneWidthPct`).
+- **Progressive Expand / Shrink Selection & Structural Paragraph Move** (`src/cmd/powerux8.js`):
+  - **Expand Selection** (`Ctrl+Alt+Shift+ArrowRight`): progressively grows selection along caret → word → inline math/citation/cross-ref/label → sentence → paragraph → containing section (up to the next heading of same or higher level).
+  - **Shrink Selection Step** (`Ctrl+Alt+Shift+ArrowLeft`): steps back down the exact recorded selection stack (resetting on typing or clicking elsewhere).
+  - **Move Paragraph Up / Down** (`Ctrl+Alt+ArrowUp` / `Ctrl+Alt+ArrowDown`): atomic, single-Undo sibling paragraph swaps that never break headings or page layout, plus **Duplicate Paragraph** (`Ctrl+Alt+Shift+D`).
+- **Inline Peek Card for Citations & Cross-References** (`src/ui/peek.js`):
+  - **Peek Definition / Reference** (`Alt+F12`, `Alt+Q`, and context menu when the caret is on `\cite{...}`, `\ref{...}`, `\eqref{...}`, `\pageref{...}`, or `\label{...}`).
+  - Shows a lightweight floating peek card anchored near the caret: bibliography metadata + raw BibTeX snippet for `\cite`, target snippet + page number for `\ref`/`\eqref`/`\pageref`, and reference count + keyboard-navigable list for `\label`. `Enter` jumps to the target (recording jump history); `Esc` closes and restores the exact caret.
+
+Hooks: `src/cmd/index.js` loads `src/cmd/powerux8.js`; `src/ui/menu.js` adds the `peek` context; styles at the end of `src/app.css`. Tests: `test/power_ux8.py`.
