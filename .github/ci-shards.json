@@ -961,6 +961,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 46 (theorems & proofs, footnotes & margin notes, bibliography & .bib hygiene)",
+          "argv": [
+            "python3",
+            "power_ux46.py"
+          ],
+          "p95": 15,
+          "n": 1
         }
       ]
     },
