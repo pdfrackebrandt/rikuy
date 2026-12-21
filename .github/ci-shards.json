@@ -908,6 +908,15 @@
      ],
      "p95": 132.2,
      "n": 5
+    },
+    {
+     "name": "Power-user UI/UX wave 27 (matrix transpose/bracket cycle, delimiter sizing, list sort/reverse/flatten, adjacent citation merge, missing figure jump, blockquote toggle)",
+     "argv": [
+      "python3",
+      "power_ux27.py"
+     ],
+     "p95": 15,
+     "n": 1
     }
    ]
   }
