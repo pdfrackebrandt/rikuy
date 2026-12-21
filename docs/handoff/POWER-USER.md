@@ -598,3 +598,10 @@ src/app.css. Tests: test/power_ux5.py (shard 8).
   - Shows a lightweight floating peek card anchored near the caret: bibliography metadata + raw BibTeX snippet for `\cite`, target snippet + page number for `\ref`/`\eqref`/`\pageref`, and reference count + keyboard-navigable list for `\label`. `Enter` jumps to the target (recording jump history); `Esc` closes and restores the exact caret.
 
 Hooks: `src/cmd/index.js` loads `src/cmd/powerux8.js`; `src/ui/menu.js` adds the `peek` context; styles at the end of `src/app.css`. Tests: `test/power_ux8.py`.
+
+
+## Wave 11 — Reference & Citation Integrity Inspector, Wrap Picker & Zen Mode
+
+- **Reference & Citation Integrity Inspector** (`Ctrl+Alt+Shift+I`, `src/ui/refinspector.js`): scans all `.tex` files (ignoring `%` comments, `\verb|...|`, and verbatim/lstlisting/minted/comment environments) plus `.bib` files and `\bibitem` entries for undefined references, duplicate `\label` definitions, missing citations, and unused labels. Filterable by search query and category pills (`All`, `Errors`, `Unused`); `ArrowUp`/`ArrowDown` + `Enter` jumps directly to the offending source location (recording into jump history); `Esc` restores exact caret.
+- **Wrap Selection Picker** (`Alt+Shift+W`; macOS `Ctrl+Alt+Shift+W`, `src/ui/wrappicker.js`) & **Toggle Inline Math** (`Ctrl+Alt+Shift+E`): wraps the active selection (or word under caret if collapsed) in common LaTeX commands/delimiters (`\emph`, `\textbf`, `\texttt`, `\underline`, `$...$`, `\[ ... \]`, `\left( ... \right)`, quotes, math styles) or any custom `\command{...}` / `\begin{env}...\end{env}` in a single atomic Undo step. `Ctrl+Alt+Shift+E` toggles `$...$` around selection/word or unwraps enclosing inline math in one Undo step.
+- **Zen / Focus Mode** (`Ctrl+Alt+Shift+Z`, `src/cmd/powerux11.js`) & **Toggle Typewriter Scrolling**: hides ribbon, sidebars, rulers, and status bar with a floating top-right Exit Zen Mode pill rendered only while active (zero DOM/CSS difference when off). Typewriter Scrolling (persisted in `localStorage` under `rikuy.typewriter.v1`) gently keeps the active caret line vertically centered in the viewport.
