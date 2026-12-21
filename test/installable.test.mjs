@@ -1,4 +1,4 @@
-// Verifies Installable Rikuy Phases 1–3 (I1 + I2 + I3 + I4 packaging foundations):
+// Verifies Installable Rikuy Phases 1–3 (I1 + I2 + I3 + I4/I5 icons, updater & install guidance):
 // - PWA manifest schema, icons, file_handlers, shortcuts, and HTML/SW wiring
 // - beforeinstallprompt / appinstalled lifecycle in src/pwa.js
 // - Thin desktop platform adapter src/platform.js (browser fallback + mocked __TAURI_INTERNALS__)
@@ -31,6 +31,13 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const R = (...p) => path.join(ROOT, ...p);
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+// The Tauri bundle icons are generated output (desktop/make_icons.py, standard library only),
+// regenerated here so a fresh checkout validates them without committing binaries.
+{
+  const { execFileSync } = await import('node:child_process');
+  execFileSync('python3', [R('desktop/make_icons.py')], { encoding: 'utf8' });
+}
 
 let passed = 0;
 async function check(name, fn) {
@@ -101,7 +108,9 @@ await check('src/pwa.js, src/app.js, and src/ui/fileview.js guard install & desk
   assert.ok(pwa.includes('export async function promptInstall'), 'exports promptInstall');
 
   const fv = fs.readFileSync(R('src/ui/fileview.js'), 'utf8');
-  assert.ok(fv.includes('app.canInstall'), 'File backstage hooks app.canInstall');
+  assert.ok(fv.includes('installGuide(app)'), 'File backstage asks src/pwa.js installGuide what to offer');
+  const pwaSrc = fs.readFileSync(R('src/pwa.js'), 'utf8');
+  assert.ok(/export function installGuide[\s\S]*?app\.canInstall/.test(pwaSrc), 'installGuide hooks app.canInstall');
   assert.ok(fv.includes('__RIKUY_APP__'), 'File backstage guards install hook behind __RIKUY_APP__');
   assert.ok(fv.includes('isDesktop()'), 'File backstage checks isDesktop() for Open local folder');
   assert.ok(fv.includes('rf-open-folder'), 'File backstage defines #rf-open-folder');
@@ -491,6 +500,166 @@ await check('docs/handoff/INSTALLABLE-PLAN.md and desktop/README.md document I2 
   assert.ok(readme.includes('desktop/packaging/homebrew/rikuy.rb'), 'desktop/README.md documents Homebrew cask');
 });
 
+// 8b. Milestone I4/I5: Tauri bundle icons, updater manifest tooling, File backstage install guidance
+await check('desktop/src-tauri/icons/ holds every Tauri 2 bundle icon, made from build/icons/icon-512.png', async () => {
+  const dir = R('desktop/src-tauri/icons');
+  const pngDims = (b, name) => {
+    assert.ok(b.subarray(0, 8).equals(PNG_MAGIC), name + ' is a PNG');
+    assert.equal(b.subarray(12, 16).toString('latin1'), 'IHDR', name + ' has IHDR');
+    return [b.readUInt32BE(16), b.readUInt32BE(20)];
+  };
+  for (const [name, size] of [['32x32.png', 32], ['128x128.png', 128], ['128x128@2x.png', 256], ['icon.png', 512]]) {
+    assert.deepEqual(pngDims(fs.readFileSync(path.join(dir, name)), name), [size, size], name + ' is ' + size + 'x' + size);
+  }
+  // icon.png is the clean-room PWA icon itself (re-encoded losslessly by desktop/make_icons.py)
+
+  const ico = fs.readFileSync(path.join(dir, 'icon.ico'));
+  assert.equal(ico.readUInt16LE(0), 0, 'ICO reserved');
+  assert.equal(ico.readUInt16LE(2), 1, 'ICO type icon');
+  const n = ico.readUInt16LE(4);
+  const icoSizes = [];
+  for (let k = 0; k < n; k++) {
+    const e = 6 + 16 * k;
+    const w = ico[e] || 256, h = ico[e + 1] || 256;
+    assert.equal(w, h, 'ICO entry square');
+    const len = ico.readUInt32LE(e + 8), off = ico.readUInt32LE(e + 12);
+    assert.ok(off + len <= ico.length && len > 0, 'ICO entry inside file');
+    icoSizes.push(w);
+  }
+  for (const s of [16, 32, 48, 64, 128, 256]) assert.ok(icoSizes.includes(s), 'icon.ico includes ' + s + 'x' + s);
+
+  const icns = fs.readFileSync(path.join(dir, 'icon.icns'));
+  assert.equal(icns.subarray(0, 4).toString('latin1'), 'icns', 'ICNS magic');
+  assert.equal(icns.readUInt32BE(4), icns.length, 'ICNS length field matches file');
+  const chunks = new Map();
+  for (let i = 8; i < icns.length;) {
+    const t = icns.subarray(i, i + 4).toString('latin1');
+    const len = icns.readUInt32BE(i + 4);
+    assert.ok(len >= 8 && i + len <= icns.length, 'ICNS chunk ' + t + ' inside file');
+    chunks.set(t, icns.subarray(i + 8, i + len));
+    i += len;
+  }
+  for (const [t, size] of [['ic07', 128], ['ic08', 256], ['ic09', 512], ['ic10', 1024], ['ic11', 32], ['ic12', 64]]) {
+    assert.ok(chunks.has(t), 'icon.icns has ' + t);
+    assert.deepEqual(pngDims(chunks.get(t), 'icns ' + t), [size, size], 'icns ' + t + ' is ' + size + ' px');
+  }
+
+  const helper = fs.readFileSync(R('desktop/make_icons.py'), 'utf8');
+  assert.ok(helper.includes("build', 'icons', 'icon-512.png'"), 'desktop/make_icons.py reads build/icons/icon-512.png');
+  assert.ok(helper.includes('--check'), 'desktop/make_icons.py has a --check mode');
+  const { execFileSync } = await import('node:child_process');
+  execFileSync('python3', [R('desktop/make_icons.py')], { encoding: 'utf8' }); // regenerate: standard library only
+  const out = execFileSync('python3', [R('desktop/make_icons.py'), '--check'], { encoding: 'utf8' });
+  assert.ok(out.includes('desktop icons: ok'), 'desktop/make_icons.py --check passes');
+});
+
+await check('tauri.conf.json bundle.icon lists the committed Tauri icons', () => {
+  const confPath = R('desktop/src-tauri/tauri.conf.json');
+  const conf = JSON.parse(fs.readFileSync(confPath, 'utf8'));
+  assert.deepEqual(conf.bundle.icon, ['icons/32x32.png', 'icons/128x128.png', 'icons/128x128@2x.png', 'icons/icon.icns', 'icons/icon.ico']);
+  for (const ic of conf.bundle.icon) assert.ok(fs.existsSync(path.resolve(path.dirname(confPath), ic)), 'bundle icon exists: ' + ic);
+  assert.ok(!conf.bundle.createUpdaterArtifacts, 'updater artifacts are off by default (unsigned builds must not need a key)');
+});
+
+await check('desktop/scripts/make_latest_json.mjs builds a valid Tauri v2 latest.json', async () => {
+  const { buildManifest, validateManifest, platformsFor, PLATFORMS } = await import('../desktop/scripts/make_latest_json.mjs');
+  assert.deepEqual(PLATFORMS, ['darwin-aarch64', 'darwin-x86_64', 'windows-x86_64', 'linux-x86_64']);
+  assert.deepEqual(platformsFor('Rikuy_universal.app.tar.gz'), ['darwin-aarch64', 'darwin-x86_64']);
+  assert.deepEqual(platformsFor('Rikuy_aarch64.app.tar.gz'), ['darwin-aarch64']);
+  assert.deepEqual(platformsFor('Rikuy_x64.app.tar.gz'), ['darwin-x86_64']);
+  assert.deepEqual(platformsFor('Rikuy_0.26.0_x64-setup.exe'), ['windows-x86_64']);
+  assert.deepEqual(platformsFor('Rikuy_0.26.0_amd64.AppImage'), ['linux-x86_64']);
+  assert.deepEqual(platformsFor('Rikuy_0.26.0_aarch64.dmg'), []);
+
+  const os = await import('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rikuy-latest-'));
+  try {
+    const put = (rel, body) => { const f = path.join(tmp, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, body); };
+    put('mac/Rikuy_universal.app.tar.gz', 'mac');
+    put('mac/Rikuy_universal.app.tar.gz.sig', 'sig-mac\n');
+    put('win/Rikuy_0.26.0_x64_en-US.msi', 'msi');
+    put('win/Rikuy_0.26.0_x64_en-US.msi.sig', 'sig-msi');
+    put('win/Rikuy_0.26.0_x64-setup.exe', 'nsis');
+    put('win/Rikuy_0.26.0_x64-setup.exe.sig', 'sig-nsis');
+    put('linux/Rikuy_0.26.0_amd64.AppImage', 'appimage');
+    put('linux/Rikuy_0.26.0_amd64.AppImage.sig', 'sig-appimage');
+    put('linux/Rikuy_0.26.0_amd64.deb', 'deb'); // not an updater artifact
+    const { manifest, missing } = buildManifest({ dir: tmp, version: 'v0.26.0', pubDate: '2026-12-21T00:00:00Z', requireAll: true });
+    assert.deepEqual(missing, []);
+    assert.deepEqual(validateManifest(manifest), []);
+    assert.equal(manifest.version, '0.26.0');
+    assert.equal(manifest.pub_date, '2026-12-21T00:00:00Z');
+    assert.equal(typeof manifest.notes, 'string');
+    assert.deepEqual(Object.keys(manifest.platforms).sort(), [...PLATFORMS].sort());
+    const dl = 'https://github.com/pdfrackebrandt/rikuy/releases/download/v0.26.0/';
+    assert.deepEqual(manifest.platforms['darwin-aarch64'], { signature: 'sig-mac', url: dl + 'Rikuy_universal.app.tar.gz' });
+    assert.deepEqual(manifest.platforms['darwin-x86_64'], { signature: 'sig-mac', url: dl + 'Rikuy_universal.app.tar.gz' });
+    assert.deepEqual(manifest.platforms['windows-x86_64'], { signature: 'sig-nsis', url: dl + 'Rikuy_0.26.0_x64-setup.exe' });
+    assert.deepEqual(manifest.platforms['linux-x86_64'], { signature: 'sig-appimage', url: dl + 'Rikuy_0.26.0_amd64.AppImage' });
+
+    // unsigned bundles are left out; a partial set is reported, and --require-all refuses it
+    fs.rmSync(path.join(tmp, 'linux/Rikuy_0.26.0_amd64.AppImage.sig'));
+    const partial = buildManifest({ dir: tmp, version: '0.26.0' });
+    assert.deepEqual(partial.missing, ['linux-x86_64']);
+    assert.ok(!partial.manifest.platforms['linux-x86_64']);
+    assert.throws(() => buildManifest({ dir: tmp, version: '0.26.0', requireAll: true }), /linux-x86_64/);
+    assert.throws(() => buildManifest({ dir: tmp, version: 'not-a-version' }), /invalid version/);
+
+    const { execFileSync } = await import('node:child_process');
+    const cli = JSON.parse(execFileSync(process.execPath, [R('desktop/scripts/make_latest_json.mjs'), '--dir', tmp, '--version', '0.26.0'], { encoding: 'utf8' }));
+    assert.deepEqual(validateManifest(cli), []);
+    assert.equal(cli.platforms['windows-x86_64'].url, dl + 'Rikuy_0.26.0_x64-setup.exe');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
+  const wf = fs.readFileSync(R('.github/workflows/desktop.yml'), 'utf8');
+  assert.ok(wf.includes('python3 desktop/make_icons.py\n'), 'desktop.yml generates bundle icons before bundling');
+  assert.ok(wf.includes('desktop/make_icons.py --check'), 'desktop.yml verifies bundle icons');
+  assert.ok(wf.includes('secrets.TAURI_SIGNING_PRIVATE_KEY'), 'desktop.yml reads the optional updater signing secret');
+  assert.ok(wf.includes("steps.updater-signing.outputs.enabled == 'true'"), 'updater signing is guarded by the secret being present');
+  assert.ok(wf.includes('desktop/scripts/make_latest_json.mjs'), 'desktop.yml builds latest.json');
+  assert.ok(wf.includes("if: startsWith(github.ref, 'refs/tags/v')"), 'latest.json job runs only on version tags');
+});
+
+await check('File backstage offers Desktop & Mobile App guidance only behind __RIKUY_APP__', async () => {
+  const fv = fs.readFileSync(R('src/ui/fileview.js'), 'utf8');
+  const guard = fv.indexOf("typeof __RIKUY_APP__ !== 'undefined' && __RIKUY_APP__) {\n    const g = installGuide(app);");
+  assert.ok(guard > 0, 'Desktop & Mobile App section is guarded by __RIKUY_APP__');
+  for (const s of ["'Desktop & Mobile App'", "id = 'rf-install'", "id = 'rf-ios-hint'", 'Add to Home Screen', "id = 'rf-desktop-download'", 'dl.href = DESKTOP_RELEASES_URL']) {
+    assert.ok(fv.indexOf(s) > guard, 'fileview has ' + s + ' inside the guard');
+  }
+  assert.ok(fv.includes('if (g.desktop)'), 'download link only when g.desktop (hidden inside Tauri)');
+  assert.ok(fv.includes('if (g.iosHint)'), 'iOS hint only when g.iosHint');
+  assert.ok(!/banner/i.test(fv.replace(/never a banner/g, '')), 'no install banner in File backstage');
+
+  const { installGuide, DESKTOP_RELEASES_URL } = await import('../src/pwa.js');
+  assert.equal(DESKTOP_RELEASES_URL, 'https://github.com/pdfrackebrandt/rikuy/releases');
+  const win = (ua, extra = {}) => ({
+    navigator: { userAgent: ua, platform: extra.platform || '', maxTouchPoints: extra.touch || 0, standalone: !!extra.navStandalone },
+    matchMedia: (q) => ({ matches: !!extra.standalone && q.includes('standalone') }),
+    ...(extra.tauri ? { __TAURI_INTERNALS__: { invoke() {} } } : {}),
+  });
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const IPAD_DESKTOP = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+  const CRIOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0 Mobile/15E148 Safari/604.1';
+  const can = { canInstall: () => true }, cannot = { canInstall: () => false };
+
+  assert.deepEqual(installGuide(can, win(CHROME)), { install: true, iosHint: false, desktop: true, installed: false });
+  assert.deepEqual(installGuide(cannot, win(CHROME)), { install: false, iosHint: false, desktop: true, installed: false });
+  assert.deepEqual(installGuide(cannot, win(CHROME, { standalone: true })), { install: false, iosHint: false, desktop: true, installed: true });
+  assert.deepEqual(installGuide(can, win(IPHONE)), { install: true, iosHint: true, desktop: true, installed: false });
+  assert.equal(installGuide(cannot, win(IPHONE)).iosHint, true, 'iPhone Safari tab gets the Add to Home Screen hint');
+  assert.equal(installGuide(cannot, win(IPHONE, { navStandalone: true })).iosHint, false, 'no hint once on the Home Screen');
+  assert.equal(installGuide(cannot, win(IPAD_DESKTOP, { platform: 'MacIntel', touch: 5 })).iosHint, true, 'iPadOS desktop UA is recognised');
+  assert.equal(installGuide(cannot, win(IPAD_DESKTOP, { platform: 'MacIntel', touch: 0 })).iosHint, false, 'a Mac is not iOS');
+  assert.equal(installGuide(cannot, win(CRIOS)).iosHint, false, 'Chrome on iOS does not get the Safari hint');
+  const desk = installGuide(can, win(CHROME, { tauri: true }));
+  assert.equal(desk.desktop, false, 'no download link inside the Tauri desktop app');
+  assert.equal(desk.install, false, 'no browser install prompt inside the Tauri desktop app');
+});
+
 // 9. Built dist/ verification (hosted build vs RIKUY_SHARE=1 artifact build)
 if (fs.existsSync(R('dist/manifest.webmanifest'))) {
   await check('dist/manifest.webmanifest, icons, index.html, sw.js, and desktop isolation', () => {
@@ -520,6 +689,10 @@ if (fs.existsSync(R('dist/manifest.webmanifest'))) {
     assert.ok(!html.includes('watch_project_dir'), 'RIKUY_SHARE build excludes watch_project_dir');
     assert.ok(!html.includes('git_status'), 'RIKUY_SHARE build excludes git_status');
     assert.ok(!html.includes('__TAURI_INTERNALS__'), 'RIKUY_SHARE build excludes __TAURI_INTERNALS__');
+    for (const s of ['Desktop &amp; Mobile App', 'Desktop & Mobile App', 'Add to Home Screen', 'rf-desktop-download', 'rf-ios-hint', 'github.com/pdfrackebrandt/rikuy/releases"', 'Install Rikuy app']) {
+      if (s === 'Desktop &amp; Mobile App') continue;
+      assert.ok(!html.includes(s), 'RIKUY_SHARE build excludes install guidance: ' + s);
+    }
     assert.ok(!fs.existsSync(R('dist/desktop')), 'desktop/ is not copied into dist/');
   });
 }
