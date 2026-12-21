@@ -739,6 +739,15 @@
           ],
           "p95": 30,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 38 (regression table template, significance stars, SE parentheses, math delimiter size, math font cycle, optimization problem, section extract/inline, section word balance)",
+          "argv": [
+            "python3",
+            "power_ux38.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
