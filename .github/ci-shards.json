@@ -667,6 +667,15 @@
      ],
      "p95": 30,
      "n": 1
+    },
+    {
+     "name": "Power-user wave 22: Equation & align ergonomics, table column operations, pre-submission checklist",
+     "argv": [
+      "python3",
+      "power_ux22.py"
+     ],
+     "p95": 20,
+     "n": 1
     }
    ]
   },

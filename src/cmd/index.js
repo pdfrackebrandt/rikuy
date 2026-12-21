@@ -48,7 +48,8 @@ import * as powerux21 from './powerux21.js';        // power-user wave 21: float
 import * as powerux19 from './powerux19.js'; // power-user wave 19: BibTeX cleaner, math transforms & matrix builder, review mode & extractors
 import * as powerux20 from './powerux20.js'; // power-user wave 20: multi-file input tools, citation cycling & cleveref, & aligner & comment stripper
 import * as powerux24 from './powerux24.js'; // power-user wave 24: table CSV/TSV & Markdown I/O, math delimiter modernizers, journal-ready LaTeX modernizers
+import * as powerux22 from './powerux22.js';        // power-user wave 22: equation & align ergonomics, table columns, submission checklist
 
 
 // (a method name two modules both add throws here: test/commands.test.mjs imports this file)
-export const methods = joinMethods({}, Object.fromEntries(Object.entries({ frame, font, para, lists, styles, find, page, table, picture, refs, review, proofing, insert, file, view, help, equation, parts, move, typing, research, wordgaps, objects, picfx, graphs, motion, placeholders, powerux5, powerux9, powerux8, powerux10, powerux11, powerux12, powerux13, powerux14, powerux16, powerux17, powerux15, powerux18, copylatex, powerux6, powerux21, powerux19, powerux20, powerux24 }).map(([k, m]) => ['src/cmd/' + k + '.js', m.methods || {}])));
+export const methods = joinMethods({}, Object.fromEntries(Object.entries({ frame, font, para, lists, styles, find, page, table, picture, refs, review, proofing, insert, file, view, help, equation, parts, move, typing, research, wordgaps, objects, picfx, graphs, motion, placeholders, powerux5, powerux9, powerux8, powerux10, powerux11, powerux12, powerux13, powerux14, powerux16, powerux17, powerux15, powerux18, copylatex, powerux6, powerux21, powerux19, powerux20, powerux24, powerux22 }).map(([k, m]) => ['src/cmd/' + k + '.js', m.methods || {}])));
