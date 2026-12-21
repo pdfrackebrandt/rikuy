@@ -46,7 +46,8 @@ import * as copylatex from './copylatex.js';      // power-user wave 6: Copy as 
 import * as powerux6 from './powerux6.js';          // power-user wave 6: Insert Macro
 import * as powerux21 from './powerux21.js';        // power-user wave 21: floats, lists, revision markup & prose inspector
 import * as powerux19 from './powerux19.js'; // power-user wave 19: BibTeX cleaner, math transforms & matrix builder, review mode & extractors
+import * as powerux23 from './powerux23.js'; // power-user wave 23: custom macro expander, smart theorem/proof ergonomics, structural jumps & whitespace hygiene
 
 
 // (a method name two modules both add throws here: test/commands.test.mjs imports this file)
-export const methods = joinMethods({}, Object.fromEntries(Object.entries({ frame, font, para, lists, styles, find, page, table, picture, refs, review, proofing, insert, file, view, help, equation, parts, move, typing, research, wordgaps, objects, picfx, graphs, motion, placeholders, powerux5, powerux9, powerux8, powerux10, powerux11, powerux12, powerux13, powerux14, powerux16, powerux17, powerux15, powerux18, copylatex, powerux6, powerux21, powerux19 }).map(([k, m]) => ['src/cmd/' + k + '.js', m.methods || {}])));
+export const methods = joinMethods({}, Object.fromEntries(Object.entries({ frame, font, para, lists, styles, find, page, table, picture, refs, review, proofing, insert, file, view, help, equation, parts, move, typing, research, wordgaps, objects, picfx, graphs, motion, placeholders, powerux5, powerux9, powerux8, powerux10, powerux11, powerux12, powerux13, powerux14, powerux16, powerux17, powerux15, powerux18, copylatex, powerux6, powerux21, powerux19, powerux23 }).map(([k, m]) => ['src/cmd/' + k + '.js', m.methods || {}])));

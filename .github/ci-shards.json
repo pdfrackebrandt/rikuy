@@ -277,6 +277,15 @@
      ],
      "p95": 40,
      "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 23 (Custom macro expander/inliner, smart theorem & proof ergonomics, structural jumps & whitespace hygiene)",
+     "argv": [
+      "python3",
+      "power_ux23.py"
+     ],
+     "p95": 25,
+     "n": 1
     }
    ]
   },
