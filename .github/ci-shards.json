@@ -980,6 +980,15 @@
      ],
      "p95": 20,
      "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 32 (Beamer frame insert/split/fragile, table total row, siunitx S columns, table resizebox toggle, broken file reference audit, remove empty environments, iffalse block comment toggle)",
+     "argv": [
+      "python3",
+      "power_ux32.py"
+     ],
+     "p95": 20,
+     "n": 1
     }
    ]
   }
