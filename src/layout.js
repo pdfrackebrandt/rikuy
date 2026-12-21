@@ -259,6 +259,9 @@ export class Layout {
     while (sc && sc !== document.body && sc.scrollHeight <= sc.clientHeight + 2) sc = sc.parentElement;
     if (!sc || sc.scrollTop <= 100) return 0;
     const top = sc.scrollTop;
+    if (this.g && this.g.web) {
+      return sc.scrollHeight > 0 ? Math.floor(items.length * Math.min(1, top / sc.scrollHeight)) : 0;
+    }
     for (let k = 0; k < this.pages.length; k++) {
       const P = this.pages[k];
       if (!P || !P.el) continue;
@@ -344,16 +347,13 @@ export class Layout {
     return { refined: slice.length, remaining, changed };
   }
 
-  scheduleRefine(getItems, onChanged) {
+  scheduleRefine(onStep) {
     this.cancelRefine();
     const step = () => {
       this._refineHandle = null;
       this._refineIsIdle = false;
-      const items = getItems();
-      if (!items || !items.length) { this.hybridStats.estimatedCount = 0; return; }
-      const r = this.refineBatch(items, HYBRID_REFINE_SLICE);
-      if (r.changed && onChanged) onChanged();
-      if (r.remaining > 0) this.scheduleRefine(getItems, onChanged);
+      const remaining = onStep();
+      if (remaining > 0) this.scheduleRefine(onStep);
     };
     if (typeof requestIdleCallback === 'function') {
       this._refineIsIdle = true;

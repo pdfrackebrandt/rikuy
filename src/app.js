@@ -1025,32 +1025,62 @@ class App {
     this.emptyGhost();
     this.widgets.place();
     if (this.layout.hybridStats.estimatedCount > 0) {
-      this.layout.scheduleRefine(() => this.items, () => this.applyRefinedPlan());
+      this.layout.scheduleRefine(() => this.refineEstimatedStep(100));
     }
   }
 
-  applyRefinedPlan() {
-    if (!this.items) return;
-    const plan = this.layout.plan(this.items);
-    this.layout.apply(plan);
-    this.runInOverFloats(this.items);
-    this.plan = plan;
-    this.index.dirty = true;
-    this.tocPages(plan);
-    if (this.markupOn()) this.marksSoon();
-    this.commentsSoon();
-    this.findSoon();
-    this.spellSoon();
-    if (this.marksOn) this.paraMarksSoon();
-    this.widgets.place();
+  refineEstimatedStep(limit) {
+    if (!this.items || !this.items.length) {
+      this.layout.hybridStats.estimatedCount = 0;
+      return 0;
+    }
+    const c = this.caretNow();
+    const sp = this.readerSpot();
+    const r = this.layout.refineBatch(this.items, limit);
+    if (r.changed) {
+      const plan = this.layout.plan(this.items);
+      this.layout.apply(plan);
+      this.runInOverFloats(this.items);
+      this.plan = plan;
+      this.index.dirty = true;
+      this.tocPages(plan);
+      if (this.markupOn()) this.marksSoon();
+      this.commentsSoon();
+      this.findSoon();
+      this.spellSoon();
+      if (this.marksOn) this.paraMarksSoon();
+      this.widgets.place();
+      this.toReaderSpot(sp, true);
+    }
+    if (c && !c.ghost) {
+      const now = this.caretNow();
+      const lost = !now || now.f !== c.f || now.p !== c.p || now.a !== c.a || now.b !== c.b;
+      if (r.changed || lost) {
+        if (document.activeElement === this.root) {
+          this.restoreCaret(c.collapsed || c.crossFile ? c : { ...c, selA: c.a, selB: c.b }, true);
+        } else if (!c.crossFile) {
+          const x = this.index.find(c.f, c.collapsed ? c.p : c.a, c.collapsed ? -1 : 1);
+          const y = c.collapsed ? x : this.index.find(c.f, c.b, -1);
+          if (x && x.node && y && y.node) {
+            const rg = document.createRange();
+            rg.setStart(x.node, x.offset);
+            rg.setEnd(y.node, y.offset);
+            const s = getSelection();
+            s.removeAllRanges();
+            s.addRange(rg);
+          }
+        }
+      }
+    }
+    return r.remaining;
   }
 
   flushEstimated() {
     this.layout.cancelRefine();
     if (!this.items || !this.items.length) return 0;
-    const r = this.layout.refineBatch(this.items, this.items.length);
-    if (r.changed) this.applyRefinedPlan();
-    return r.refined;
+    const before = this.layout.hybridStats.refinedCount;
+    this.refineEstimatedStep(this.items.length);
+    return this.layout.hybridStats.refinedCount - before;
   }
 
   // Chinese characters are shared by Chinese, Japanese and Korean, whose fonts draw them each
