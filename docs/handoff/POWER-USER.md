@@ -502,3 +502,35 @@ Not measured here: offline (`npm run test:offline` covers it) and a phone's spee
 Findings 1, 2, 3, 6 and 7 are each under a day, in `src/app.js`, and remove every place where a
 power user's keys went somewhere wrong without a word. Then 5 (78's KeyTips), 4 (latency
 batching), 8 to 11, and 12 last (it needs a dialog and preferences that survive versions).
+
+## Power-user UI/UX wave 5: keyboard-first navigation and discoverability
+
+Three additions, each a command of the registry (so Alt+Q finds it) with a chord no other command
+had (test/keys.test.mjs, the registry's bindings):
+
+- **Keyboard Shortcuts Cheat Sheet** (src/ui/shortcuts.js), Ctrl+Alt+/ or Alt+Q "cheat sheet".
+  Built each time it opens from the command registry (chordsOf, so a person's own keys from
+  Customize Keyboard show too), grouped into Navigation, Editing, Math & Equations, Citations &
+  References, View & Panes and File & Project, with the keys as this computer writes them (Ctrl or
+  Cmd, Alt or Option). A last section lists the Search box's prefix modes (# headings, @ citations,
+  : page, :L source line, > commands). The filter is focused on open and matches names, keys and
+  groups; Esc closes it and puts the caret back on the page. Help's "Keyboard shortcuts" list stays
+  as it was.
+- **Go Back / Go Forward over jumps** (src/ui/jumphistory.js): Go Back to Previous Location
+  (Ctrl+Alt+Left) and Go Forward to Next Location (Ctrl+Alt+Right). Alt+Left and Alt+Right are a
+  Mac's word moves, so Ctrl+Alt is used. The place before a jump is the last caret the page had
+  (selectionchange), kept when goTo, goToPage, followRef or a reveal of a .bib file runs:
+  Ctrl+G, Alt+Q # / : / :L / @ Shift+Enter, the Navigation pane's headings and pages, Go to File,
+  F12 on a cross reference. Up to 50 places, places within 2 characters counted as one; a new jump
+  clears Forward. Only the caret moves, so no Undo step. Word's Go Back (Shift+F5, the last edits)
+  is unchanged. The names say "Location" because "Go Back" is already Shift+F5's.
+- **Quick Switch File** (src/ui/fileswitcher.js), Ctrl+Alt+Shift+P or Alt+Q "quick switch file".
+  Ctrl+P stays Go to File (Print on Enter), Ctrl+Shift+P Font Size, Alt+Shift+P the page number.
+  The project's files (.tex, .bib, .sty, .cls, figures), the ones opened last first, each with its
+  path and a badge of its kind; letters filter fuzzily; arrows move, Enter opens the file on the
+  page where it is drawn, else in the source pane; Esc puts the caret back. A document of one file
+  lists that file.
+
+Hooks: src/app.js imports and calls installJumpHistory(app) (it wraps the app's own goTo,
+goToPage, followRef and reveal); src/cmd/index.js loads src/cmd/powerux5.js; styles at the end of
+src/app.css. Tests: test/power_ux5.py (shard 8).
