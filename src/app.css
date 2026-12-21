@@ -3937,6 +3937,8 @@ body.zen-mode #desk { display: block !important; }
   .tca-btn:not(.tca-apply):hover, .snap-btn:not(.snap-primary):not(:disabled):hover, .snap-jump-btn:hover { background: var(--blue-wash); }
   .snap-item:hover { background: var(--blue-wash); }
   .snap-hunk:hover { border-color: color-mix(in srgb, var(--blue) 55%, var(--line)); }
+}
+
 /* Power-user wave 19: Format & Clean BibTeX modal and the Matrix / Cases builder */
 .pop.pop-bibclean { width: min(640px, calc(100vw - 16px)); gap: 8px; padding: 10px 12px; box-sizing: border-box; }
 .pop.pop-matrix { width: min(380px, calc(100vw - 16px)); gap: 8px; padding: 10px 12px; box-sizing: border-box; }
