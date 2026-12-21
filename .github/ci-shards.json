@@ -485,6 +485,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 40 (table column swap/booktabs rules/ampersand alignment, operator limits/script swap/piecewise block, broken internal refs audit, draft mode, author ORCID metadata)",
+          "argv": [
+            "python3",
+            "power_ux40.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
