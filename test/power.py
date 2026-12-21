@@ -1170,7 +1170,193 @@ def word_math(page):
     page.evaluate('() => { const p = window.rikuy.prefs; if (p.autocorrect) delete p.autocorrect.dashes; window.rikuy.savePrefs && window.rikuy.savePrefs(); }')
 
 
-PARTS = [accept, footnote, dollars, latex, tab, pickers, follow, linear, modes, keytips, palette, insertlist, repeat, quickopen, burst, pairs, paste, power_more, power_custom, word_math]
+def power_ux_wave2(page):
+    r"""Wave-2 power-user UI/UX: supercharged Alt+Q (MRU + shortcut badges + # / @ / : / > prefix
+    modes), inline \cite{ / \ref{ / \eqref{ quick-insert completion popover on the typeset page
+    with one-step Undo, one-keystroke equation/theorem/section Copy Label Reference (Alt+Shift+L +
+    context menu), and focused/selected Ctrl+G Go To."""
+    BIB = (
+        '@article{solow1956,\n  author = {Robert M. Solow},\n  title = {A Contribution to the Theory of Economic Growth},\n  journal = {QJE},\n  year = {1956}\n}\n\n'
+        '@book{barro2004,\n  author = {Robert J. Barro and Xavier Sala-i-Martin},\n  title = {Economic Growth},\n  year = {2004}\n}\n'
+    )
+    DOC = (
+        '\\documentclass[11pt]{article}\n'
+        '\\usepackage{amsmath,amsthm,natbib}\n'
+        '\\newtheorem{proposition}{Proposition}\n'
+        '\\begin{document}\n'
+        '\\section{Introduction}\\label{sec:intro}\n'
+        'Alpha paragraph here.\n\n'
+        '\\begin{proposition}\\label{prop:main}\n'
+        'Every equilibrium exists.\n'
+        '\\end{proposition}\n\n'
+        '\\begin{equation}\\label{eq:euler}\n'
+        'u\'(c_t) = \\beta R u\'(c_{t+1})\n'
+        '\\end{equation}\n\n'
+        '\\section{Model}\\label{sec:model}\n'
+        'Beta paragraph here.\n\n'
+        '\\bibliographystyle{plainnat}\n'
+        '\\bibliography{refs}\n'
+        '\\end{document}\n'
+    )
+    load_doc(page, {'main.tex': DOC, 'refs.bib': BIB})
+
+    # 1. Supercharged Alt+Q: MRU + shortcut badges + prefix hint footer
+    click_text(page, 'Alpha paragraph', 5)
+    page.evaluate("window.rikuy.noteRecent('bold')")
+    key(page, 'Alt+q', 200)
+    has_mru = page.evaluate("""(() => {
+        const l = document.getElementById('rk-search-list');
+        if (!l || l.hidden) return null;
+        const head = (l.querySelector('.srch-head') || {}).textContent || '';
+        const first = (l.querySelector('.srch-opt .srch-n') || {}).textContent || '';
+        const badge = (l.querySelector('.srch-opt .srch-k') || {}).textContent || '';
+        const hint = (l.querySelector('.srch-hint') || {}).textContent || '';
+        return { head, first, badge, hint };
+    })()""")
+    check('wave2 Alt+Q: empty shows MRU, shortcut badge, and prefix hint',
+          bool(has_mru and has_mru['head'] == 'Recently used' and has_mru['first'] == 'Bold' and 'B' in has_mru['badge'] and '# Headings' in has_mru['hint']),
+          has_mru)
+
+    # Prefix mode # : jump to heading
+    page.fill('#rk-search', '#Model'); settle(page, 150)
+    h_row = page.evaluate("(document.querySelector('#rk-search-list .srch-opt .srch-n') || {}).textContent || ''")
+    check('wave2 Alt+Q #: filters headings', 'Model' in h_row, h_row)
+    key(page, 'Enter', 250)
+    at_model = page.evaluate("(() => { const c = window.rikuy.caretNow(); return c ? window.rikuy.src(c.f).slice(Math.max(0, c.a - 15), c.a + 25) : ''; })()")
+    check('wave2 Alt+Q #: Enter jumps caret to Model heading', 'Model' in at_model, at_model)
+
+    # Prefix mode > : explicit command search
+    click_text(page, 'Alpha paragraph', 5)
+    key(page, 'Alt+q', 150)
+    page.fill('#rk-search', '>bold'); settle(page, 150)
+    gt_row = page.evaluate("(document.querySelector('#rk-search-list .srch-opt .srch-n') || {}).textContent || ''")
+    check('wave2 Alt+Q >: searches commands explicitly', gt_row == 'Bold', gt_row)
+    key(page, 'Escape', 100); key(page, 'Escape', 100)
+
+    # Prefix mode @ : insert citation at caret + one-step Undo
+    click_text(page, 'Alpha paragraph here.', 21)
+    before_cite = src(page)
+    key(page, 'Alt+q', 150)
+    page.fill('#rk-search', '@solow'); settle(page, 150)
+    c_row = page.evaluate("(() => { const o = document.querySelector('#rk-search-list .srch-opt'); return o ? [o.querySelector('.srch-n').textContent, (o.querySelector('.srch-k') || {}).textContent] : []; })()")
+    check('wave2 Alt+Q @: lists matching bib key and author/year', c_row and c_row[0] == 'solow1956' and '1956' in (c_row[1] or ''), c_row)
+    key(page, 'Enter', 300)
+    after_cite = src(page)
+    check('wave2 Alt+Q @: Enter inserts citation cleanly', '{solow1956}' in after_cite, after_cite[after_cite.find('Alpha'):][:60])
+    key(page, 'Control+z', 300)
+    check('wave2 Alt+Q @: Ctrl+Z undoes citation byte-for-byte', src(page) == before_cite)
+
+    # Prefix mode : : page and source line jump
+    key(page, 'Alt+q', 150)
+    page.fill('#rk-search', ':1'); settle(page, 150)
+    p_row = page.evaluate("(document.querySelector('#rk-search-list .srch-opt .srch-n') || {}).textContent || ''")
+    check('wave2 Alt+Q :: :1 offers Go to Page 1', p_row == 'Go to Page 1', p_row)
+    key(page, 'Enter', 250)
+    page_num = page.evaluate('window.rikuy.currentPage()')
+    check('wave2 Alt+Q :: :1 jumps to page 1', page_num == 1, page_num)
+
+    key(page, 'Alt+q', 150)
+    page.fill('#rk-search', ':L15'); settle(page, 150)
+    l_row = page.evaluate("(document.querySelector('#rk-search-list .srch-opt .srch-n') || {}).textContent || ''")
+    check('wave2 Alt+Q :: :L15 offers Go to source line 15', l_row == 'Go to source line 15', l_row)
+    key(page, 'Enter', 250)
+    line_ctx = page.evaluate("(() => { const c = window.rikuy.caretNow(); return c ? window.rikuy.src(c.f).slice(Math.max(0, c.a - 10), c.a + 30) : ''; })()")
+    check('wave2 Alt+Q :: :L15 jumps caret near line 15 (Model/Beta)', 'Model' in line_ctx or 'Beta' in line_ctx, line_ctx)
+
+    # 2. Inline Citation & Cross-Reference Quick-Insert on the Typeset Page
+    click_text(page, 'Beta paragraph here.', 20)
+    before_qi = src(page)
+    typed(page, '\\', 250)
+    page.keyboard.type('cite{', delay=15); settle(page, 250)
+    check('wave2 quick-insert: typing \\cite{ opens #pop-qi focused on #pop-qi-q',
+          page.evaluate("document.activeElement && document.activeElement.id === 'pop-qi-q'"))
+    page.keyboard.type('barro', delay=15); settle(page, 150)
+    qi_top = page.evaluate("(document.querySelector('#qi-list .pitem b') || {}).textContent || ''")
+    check('wave2 quick-insert: filters bib keys live', qi_top == 'barro2004', qi_top)
+    key(page, 'Enter', 300)
+    check('wave2 quick-insert: Enter inserts \\cite{barro2004}', '\\cite{barro2004}' in src(page))
+    key(page, 'Control+z', 300)
+    check('wave2 quick-insert: Ctrl+Z restores source byte-for-byte', src(page) == before_qi)
+
+    # \eqref{ prioritizes equation labels and inserts on Tab
+    click_text(page, 'Beta paragraph here.', 20)
+    typed(page, '\\', 250)
+    page.keyboard.type('eqref{', delay=15); settle(page, 250)
+    eq_top = page.evaluate("(document.querySelector('#qi-list .pitem b') || {}).textContent || ''")
+    check('wave2 quick-insert: \\eqref{ prioritizes equation label eq:euler first', eq_top == 'eq:euler', eq_top)
+    key(page, 'Tab', 300)
+    check('wave2 quick-insert: Tab inserts \\eqref{eq:euler}', '\\eqref{eq:euler}' in src(page))
+    key(page, 'Control+z', 300)
+    check('wave2 quick-insert: Ctrl+Z restores source after \\eqref', src(page) == before_qi)
+
+    # \ref{ + Esc dismisses cleanly without editing
+    click_text(page, 'Beta paragraph here.', 20)
+    typed(page, '\\', 250)
+    page.keyboard.type('ref{', delay=15); settle(page, 200)
+    key(page, 'Escape', 200)
+    check('wave2 quick-insert: Esc dismisses cleanly without modifying source',
+          page.evaluate("!document.getElementById('pop-qi-q')") and src(page) == before_qi)
+
+    # Chord Alt+Shift+C opens quick-cite directly
+    click_text(page, 'Beta paragraph here.', 20)
+    key(page, 'Alt+Shift+C', 250)
+    check('wave2 quick-insert: Alt+Shift+C opens citation popover directly',
+          page.evaluate("document.activeElement && document.activeElement.id === 'pop-qi-q'"))
+    key(page, 'Escape', 150)
+
+    # 3. One-keystroke Equation/Theorem/Section Label Copy + Ctrl+G Go To
+    click_text(page, 'Every equilibrium exists.', 6)
+    key(page, 'Alt+Shift+L', 250)
+    check('wave2 label-copy: inside proposition copies \\ref{prop:main}',
+          page.evaluate('window.rikuy.lastCopiedRef') == '\\ref{prop:main}',
+          page.evaluate('window.rikuy.lastCopiedRef'))
+
+    # Right-click context menu in proposition includes Copy Label Reference
+    click_text(page, 'Every equilibrium exists.', 6)
+    key(page, 'Shift+F10', 250)
+    has_ctx = page.evaluate("[...document.querySelectorAll('[role=menuitem]')].some(m => (m.textContent || '').includes('Copy Label Reference'))")
+    check('wave2 label-copy: context menu includes Copy Label Reference inside labeled theorem', has_ctx)
+    key(page, 'Escape', 150)
+
+    # Inside labeled heading -> \ref{sec:model}
+    click_text(page, 'Model', 2)
+    key(page, 'Alt+Shift+L', 250)
+    check('wave2 label-copy: inside labeled section copies \\ref{sec:model}',
+          page.evaluate('window.rikuy.lastCopiedRef') == '\\ref{sec:model}',
+          page.evaluate('window.rikuy.lastCopiedRef'))
+
+    # Inside labeled equation -> \eqref{eq:euler}
+    page.evaluate("""(() => {
+        const s = window.rikuy.src('main.tex');
+        const p = s.indexOf("u'(c_t)");
+        window.rikuy.restoreCaret({ f: 'main.tex', p, bias: 1 }, true);
+        window.rikuy.copyLabelRef();
+    })()""")
+    settle(page, 200)
+    check('wave2 label-copy: inside labeled equation copies \\eqref{eq:euler}',
+          page.evaluate('window.rikuy.lastCopiedRef') == '\\eqref{eq:euler}',
+          page.evaluate('window.rikuy.lastCopiedRef'))
+
+    # Unlabeled plain paragraph -> labelHere is null
+    click_text(page, 'Beta paragraph', 5)
+    check('wave2 label-copy: unlabeled paragraph has no labelHere',
+          page.evaluate('window.rikuy.labelHere(window.rikuy.ribbonAt()) === null'))
+
+    # Ctrl+G opens Go To focused on #fr-n with Enter-to-jump and Esc-to-return-caret
+    click_text(page, 'Beta paragraph', 5)
+    key(page, 'Control+g', 250)
+    check('wave2 Ctrl+G: opens directly focused on #fr-n',
+          page.evaluate("document.activeElement && document.activeElement.id === 'fr-n'"))
+    page.locator('#fr select').select_option('label')
+    page.fill('#fr-n', 'prop:main')
+    key(page, 'Enter', 250)
+    key(page, 'Escape', 200)
+    after_goto = page.evaluate("(() => { const c = window.rikuy.caretNow(); return [document.activeElement && document.activeElement.id, c ? window.rikuy.src(c.f).slice(Math.max(0, c.a - 15), c.a + 35) : '']; })()")
+    check('wave2 Ctrl+G: Enter jumps to label and Esc returns caret to page',
+          after_goto[0] == 'pages' and 'prop:main' in after_goto[1], after_goto)
+
+
+PARTS = [accept, footnote, dollars, latex, tab, pickers, follow, linear, modes, keytips, palette, insertlist, repeat, quickopen, burst, pairs, paste, power_more, power_custom, word_math, power_ux_wave2]
 
 
 def run():

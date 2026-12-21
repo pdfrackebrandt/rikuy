@@ -1,12 +1,16 @@
 // Word's search box, "Search" in the bar (Alt+Q): any command by its name, one of its other
 // names ("Bullets" finds Bulleted list) or its item of the insert list, run where the caret is.
-// The list shows what cannot run there faded, and says why when it is picked. Only the
-// registry's names and the text typed into the box are shown here, never the document's text.
+// Prefix modes for power users:
+//   #  jump to any heading/section in the document
+//   @  insert a bibliography citation at the caret (Shift+Enter jumps to its .bib / \bibitem)
+//   :  jump to a page number (:12) or source line number (:L120)
+//   >  (or default) search all commands, with recently used (MRU) shown first when opened empty.
 
 import { search, enabled, command } from '../commands.js';
 import { firstKey, macUA } from '../keys.js';
 import { tabById } from '../ribbon/order.js';
 import { $, mk } from './dom.js';
+import { jumpToBibKey } from './quickinsert.js';
 
 const MAX = 12;
 
@@ -51,13 +55,23 @@ export const methods = {
   }
 };
 
+function parseMode(val) {
+  const s = val.trimStart();
+  if (!s) return { mode: 'empty', q: '' };
+  if (s[0] === '#') return { mode: 'heading', q: s.slice(1).trim() };
+  if (s[0] === '@') return { mode: 'cite', q: s.slice(1).trim() };
+  if (s[0] === ':') return { mode: 'goto', q: s.slice(1).trim() };
+  if (s[0] === '>') return { mode: 'cmd', q: s.slice(1).trim(), explicit: true };
+  return { mode: 'cmd', q: s.trim(), explicit: false };
+}
+
 export function installSearch(app) {
   const inp = $('#rk-search'), list = $('#rk-search-list');
   if (!inp) return;
   // (its key as this computer has it: Control+Option+Q on a Mac, where Option+Q types œ)
   const sk = firstKey(command('search'), macUA()), kbd = inp.parentElement && inp.parentElement.querySelector('.srch-key');
-  if (sk) { if (kbd) kbd.textContent = sk; inp.title = 'Search (' + sk + '): find a command by its name'; }
-  let hits = [], hi = 0;
+  if (sk) { if (kbd) kbd.textContent = sk; inp.title = 'Search (' + sk + '): commands, # headings, @ citations, : page or :L line'; }
+  let hits = [], hi = 0, curMode = 'empty';
   const where = (c) => {
     const t = c.tab && tabById(c.tab);
     if (t) return t.name;
@@ -70,45 +84,201 @@ export function installSearch(app) {
   };
   const close = () => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); };
   const recent = () => (app.prefs && app.prefs.recentCmds) || [];
-  const draw = () => {
-    // the box empty: the commands run last, as Word's Search lists its recently used
-    const empty = !inp.value.trim();
-    hits = empty ? recent().map(command).filter((c) => c && c.run && c.searchable !== false).slice(0, 8) : search(inp.value, { max: MAX, recent: recent() });
-    hi = Math.min(hi, Math.max(0, hits.length - 1));
-    list.replaceChildren();
-    if (empty && (!hits.length || document.activeElement !== inp)) { close(); return; }
-    if (empty) list.append(mk('div', 'srch-head', 'Recently used'));
+  const activeFile = () => (app.searchAt && app.searchAt.c && app.searchAt.c.f) || app.main;
+
+  const buildRows = (parsed) => {
+    const { mode, q, explicit } = parsed;
+    if (mode === 'heading') {
+      const ql = q.toLowerCase();
+      const all = app.goToTargets ? app.goToTargets('section') : [];
+      const matched = all.filter((h) => !ql || ((h.num || '') + ' ' + (h.text || '')).toLowerCase().includes(ql)).slice(0, MAX);
+      return {
+        head: 'Headings',
+        emptyMsg: all.length ? 'No heading matching "' + q + '".' : 'This document has no headings.',
+        rows: matched.map((h) => ({
+          kind: 'heading',
+          name: (h.num ? h.num + ' ' : '') + (h.text || '(untitled)'),
+          where: h.f !== app.main ? h.f : 'Heading',
+          key: '',
+          disabled: false,
+          data: h,
+        })),
+      };
+    }
+    if (mode === 'cite') {
+      const ql = q.toLowerCase();
+      const all = app.bibList ? app.bibList() : [];
+      const score = (x) => {
+        if (!ql) return 1;
+        const k = x.key.toLowerCase();
+        if (k === ql) return 4;
+        if (k.startsWith(ql)) return 3;
+        if (k.includes(ql)) return 2;
+        if ((x.label + ' ' + x.title).toLowerCase().includes(ql)) return 1;
+        return 0;
+      };
+      const matched = all.map((x) => ({ x, s: score(x) })).filter((r) => r.s > 0).sort((a, b) => b.s - a.s || a.x.key.localeCompare(b.x.key)).slice(0, MAX).map((r) => r.x);
+      return {
+        head: 'Citations — Enter inserts, Shift+Enter jumps',
+        emptyMsg: all.length ? 'No citation matching "' + q + '".' : 'No bibliography entries loaded.',
+        rows: matched.map((x) => ({
+          kind: 'cite',
+          name: x.key,
+          where: x.title ? x.title.slice(0, 56) : '',
+          key: x.label || '',
+          disabled: false,
+          data: x,
+        })),
+      };
+    }
+    if (mode === 'goto') {
+      const pages = app.layout ? app.layout.pages.length : 0;
+      const f = activeFile();
+      const totalLines = f && app.src(f) ? app.src(f).split('\n').length : 0;
+      const rows = [];
+      const lm = /^[lL](\d+)$/.exec(q);
+      const pm = /^(\d+)$/.exec(q);
+      if (lm) {
+        const line = parseInt(lm[1], 10);
+        const ok = line >= 1 && line <= totalLines;
+        rows.push({
+          kind: 'goto-line',
+          name: 'Go to source line ' + line,
+          where: f + ' (' + totalLines + ' lines)',
+          key: ':L' + line,
+          disabled: !ok,
+          whyNot: 'Line ' + line + ' is out of range (1–' + totalLines + ').',
+          data: { f, line },
+        });
+      } else if (pm) {
+        const pg = parseInt(pm[1], 10);
+        const ok = pg >= 1 && pg <= pages;
+        rows.push({
+          kind: 'goto-page',
+          name: 'Go to Page ' + pg,
+          where: 'of ' + pages,
+          key: ':' + pg,
+          disabled: !ok,
+          whyNot: 'Page ' + pg + ' is out of range (1–' + pages + ').',
+          data: { page: pg - 1 },
+        });
+      } else if (!q) {
+        if (pages > 0) rows.push({ kind: 'goto-page', name: 'Go to Page 1', where: 'of ' + pages, key: ':1', disabled: false, data: { page: 0 } });
+        if (pages > 1) rows.push({ kind: 'goto-page', name: 'Go to Page ' + pages, where: 'last page', key: ':' + pages, disabled: false, data: { page: pages - 1 } });
+        if (totalLines > 0) rows.push({ kind: 'goto-line', name: 'Go to source line 1', where: f + ' (' + totalLines + ' lines)', key: ':L1', disabled: false, data: { f, line: 1 } });
+      }
+      return {
+        head: 'Go to page (:12) or source line (:L120)',
+        emptyMsg: 'Type a page number like :2, or a source line like :L40.',
+        rows,
+      };
+    }
+    // mode === 'empty' or 'cmd'
+    const empty = mode === 'empty' || (explicit && !q);
+    const cmds = empty
+      ? recent().map(command).filter((c) => c && c.run && c.searchable !== false).slice(0, 8)
+      : search(q, { max: MAX, recent: recent() });
     const at = app.searchAt ?? null;
     if (at) at.memo = {};
+    return {
+      head: empty ? 'Recently used' : '',
+      emptyMsg: 'No command by that name. Try another word, or \\ on the page for the insert list.',
+      showHint: empty,
+      rows: cmds.map((c) => ({
+        kind: 'cmd',
+        name: c.name,
+        where: where(c),
+        key: firstKey(c, macUA()) || '',
+        title: c.title && c.title !== c.name ? c.title : '',
+        disabled: !enabled(app, c, at),
+        data: c,
+      })),
+    };
+  };
+
+  const draw = () => {
+    const parsed = parseMode(inp.value);
+    curMode = parsed.mode;
+    const built = buildRows(parsed);
+    hits = built.rows;
+    hi = Math.min(hi, Math.max(0, hits.length - 1));
+    list.replaceChildren();
+    if (parsed.mode === 'empty' && (!hits.length || document.activeElement !== inp)) { close(); return; }
+    if (built.head) list.append(mk('div', 'srch-head', built.head));
     if (!hits.length) {
-      const none = mk('div', 'srch-none', 'No command by that name. Try another word, or \\ on the page for the insert list.');
-      list.append(none);
+      list.append(mk('div', 'srch-none', built.emptyMsg));
     }
-    hits.forEach((c, i) => {
+    hits.forEach((r, i) => {
       const o = mk('div', 'srch-opt' + (i === hi ? ' on' : ''));
       o.id = 'rk-so-' + i;
       o.setAttribute('role', 'option');
       o.setAttribute('aria-selected', i === hi ? 'true' : 'false');
-      if (!enabled(app, c, at)) { o.classList.add('off'); o.setAttribute('aria-disabled', 'true'); }
-      o.append(mk('span', 'srch-n', c.name));
-      const w = where(c), k = firstKey(c, macUA());
-      if (w) o.append(mk('span', 'srch-w', w));
-      if (k) { const kk = mk('span', 'srch-k', k); kk.setAttribute('aria-hidden', 'true'); o.append(kk); }
-      if (c.title && c.title !== c.name) o.title = c.title;
+      if (r.disabled) { o.classList.add('off'); o.setAttribute('aria-disabled', 'true'); }
+      o.append(mk('span', 'srch-n', r.name));
+      if (r.where) o.append(mk('span', 'srch-w', r.where));
+      if (r.key) { const kk = mk('span', 'srch-k', r.key); kk.setAttribute('aria-hidden', 'true'); o.append(kk); }
+      if (r.title) o.title = r.title;
       o.addEventListener('mousedown', (e) => e.preventDefault());
-      o.addEventListener('click', () => go(i));
+      o.addEventListener('click', (e) => go(i, e.shiftKey));
       list.append(o);
     });
+    if (built.showHint) {
+      list.append(mk('div', 'srch-hint', '# Headings · @ Citations · : Page / :L Line · > Commands'));
+    }
     list.hidden = false;
     inp.setAttribute('aria-expanded', 'true');
     if (hits.length) inp.setAttribute('aria-activedescendant', 'rk-so-' + hi); else inp.removeAttribute('aria-activedescendant');
   };
-  // the command picked runs at the place on the page; one that cannot says why
-  const go = (i) => {
-    const c = hits[i];
-    if (!c) return;
+
+  // the item picked runs at the place on the page; one that cannot says why
+  const go = (i, shift = false) => {
+    const r = hits[i];
+    if (!r) return;
     inp.value = '';
     close();
+    if (r.kind === 'heading') {
+      app.searchAt = null; app.searchRange = null;
+      const h = r.data;
+      app.restoreCaret({ f: h.f, p: h.p, bias: 1 }, true);
+      app.goTo(h.f, h.p, true);
+      return;
+    }
+    if (r.kind === 'cite') {
+      const placed = !shift && app.backToPlace();
+      app.searchAt = null; app.searchRange = null;
+      const x = r.data;
+      if (placed) {
+        const c = app.caretNow();
+        const cmd = app.citeChoices ? app.citeChoices()[0][0] : 'cite';
+        const piece = '\\' + cmd + '{' + x.key + '}';
+        if (c && c.ghost) {
+          app.insertPiece(null, app.ghost, piece, '');
+        } else if (c && c.f != null) {
+          app.commit([{ f: c.f, s: c.a, e: c.b, t: piece }], { f: c.f, p: c.a + piece.length, bias: 1 }, 'insert');
+        }
+        if (x.loose && app.citeBibFor) app.citeBibFor(x.loose);
+      } else {
+        jumpToBibKey(app, x.key);
+      }
+      return;
+    }
+    if (r.kind === 'goto-page') {
+      app.searchAt = null; app.searchRange = null;
+      if (r.disabled) { app.toast(r.whyNot || 'Page out of range.'); return; }
+      app.goToPage(r.data.page);
+      return;
+    }
+    if (r.kind === 'goto-line') {
+      app.searchAt = null; app.searchRange = null;
+      if (r.disabled) { app.toast(r.whyNot || 'Line out of range.'); return; }
+      const { f, line } = r.data;
+      const p = app.lineStartAt ? app.lineStartAt(f, line) : 0;
+      app.restoreCaret({ f, p, bias: 1 }, true);
+      app.goTo(f, p);
+      if (document.body.classList.contains('src-on') && app.reveal) app.reveal(f, p, true);
+      return;
+    }
+    const c = r.data;
     const placed = app.backToPlace();
     app.searchAt = null; app.searchRange = null;
     const at = placed ? app.ribbonAt() : null;
@@ -120,6 +290,7 @@ export function installSearch(app) {
     }
     app.runCommand(c.id, null, at);
   };
+
   inp.addEventListener('pointerdown', () => app.keepPlace());
   inp.addEventListener('focus', () => { if (!app.searchRange) app.keepPlace(); hi = 0; draw(); });
   inp.addEventListener('input', () => { hi = 0; draw(); });
@@ -132,7 +303,7 @@ export function installSearch(app) {
       draw();
       const o = $('#rk-so-' + hi);
       if (o) o.scrollIntoView({ block: 'nearest' });
-    } else if (e.key === 'Enter') { e.preventDefault(); go(hi); }
+    } else if (e.key === 'Enter') { e.preventDefault(); go(hi, e.shiftKey); }
     else if (e.key === 'Escape') {
       e.preventDefault();
       if (inp.value) { inp.value = ''; close(); } else { close(); if (!app.backToPlace()) app.root.focus({ preventScroll: true }); app.searchAt = null; app.searchRange = null; }

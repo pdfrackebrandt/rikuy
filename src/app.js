@@ -61,6 +61,7 @@ import { methods as cmdMethods } from './cmd/index.js';
 import { tabs, installRibbon } from './ribbon/tabs.js';
 import { methods as galleryMethods } from './ui/gallery.js';
 import { methods as searchMethods, installSearch } from './ui/search.js';
+import { openQuickInsert, QUICK_CITE_CMDS, QUICK_REF_CMDS } from './ui/quickinsert.js';
 import { methods as menuMethods, installMenu } from './ui/menu.js';
 import { installFileView } from './ui/fileview.js';
 import { methods as helpPaneMethods } from './ui/helppane.js';
@@ -7123,6 +7124,12 @@ removeGhost(drop) {
       // a sign right after the backslash, as typed in the source (review M6): \( and \[ open a
       // formula ended by \) and \]; \$ \% \& \# \_ \{ \} are the sign itself
       const v = inp.value;
+      // Typing \cite{ or \ref{ / \eqref{ (and kin) switches straight into the inline quick-insert completion popover
+      const qm = /^([A-Za-z]+)\{(.*)$/.exec(v);
+      if (qm) {
+        if (QUICK_CITE_CMDS.test(qm[1])) { this.closePop(true); openQuickInsert(this, 'cite', qm[1], base, ghost, qm[2]); return; }
+        if (QUICK_REF_CMDS.test(qm[1])) { this.closePop(true); openQuickInsert(this, 'ref', qm[1], base, ghost, qm[2]); return; }
+      }
       if (v.length === 1 && /[([$%&#_{}]/.test(v)) {
         this.closePop(true);
         if (v === '(') { back(); this.newMath({ open: '\\(', close: '\\)', closer: ')' }); return; }

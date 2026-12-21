@@ -47,6 +47,11 @@ on a toolbar button opens a menu (Remove, Move Left, Move Right, Customize…) w
 command at once; Alt+N follows the order drawn. The **Zoom** dialog takes a percent set by the arrows
 (OK zoomed to the choice still ticked).
 
+Changed in the power-user UX wave-2 pass of 2026-12-21 (`test/power.py` `power_ux_wave2`, 28 checks):
+- **Supercharged Command Palette (`Alt+Q` Tell Me, `src/ui/search.js`):** shows MRU commands at the top when opened empty with styled inline keyboard shortcut badges (`.srch-k`) and a prefix hint footer (`.srch-hint`), plus instant prefix modes: `#` jumps to any heading/section, `@` inserts a bibliography citation at the caret (`Enter`) or jumps to its `.bib` / `\bibitem` definition (`Shift+Enter`), `:` jumps to a page (`:12`) or source line (`:L120`), and `>` (or default) searches all commands.
+- **Inline Citation & Cross-Reference Quick-Insert (`src/ui/quickinsert.js`, `src/app.js`, `src/cmd/refs.js`):** typing `\cite{` (or `\citep{`, `\citet{`, `\parencite{`, `\textcite{`) or `\ref{` / `\eqref{` (and `\cref{`, `\Cref{`, `\autoref{`, `\pageref{`) on the typeset page — or pressing `Alt+Shift+C` / `Alt+Shift+R` (Mac: `Control+Shift+C` / `Control+Shift+R`) — opens a lightweight, non-modal completion popover (`#pop-qi`) right at the caret with ArrowUp/Down navigation, Enter/Tab insertion (one Undo step), and Esc dismissal; `\eqref{` prioritizes equation labels first.
+- **One-Keystroke Label Copy & Enhanced `Ctrl+G` Go To (`src/cmd/refs.js`, `src/ui/menu.js`, `src/ui/finddialog.js`):** `Copy Label Reference` (`Alt+Shift+L`, Mac `Control+Shift+L`, also in `Alt+Q` and the right-click context menu when inside a labeled equation, theorem, figure, table, or heading) copies `\eqref{label}` for equations and `\ref{label}` for theorems, figures, tables, and headings; `Ctrl+G` opens Go To focused on `#fr-n` with its value selected for instant Enter-to-jump and Esc-to-return-caret.
+
 Changed in the Word-like typing pass of 2026-12-17 (`test/power.py` `word_math`, 24 checks;
 `test/autocorrect.test.mjs`): in the **equation field** a number in a superscript stays whole, as
 Word builds it: `x^10` wrote `x^10` (x¹0 in TeX) and `x^{10}` wrote `x^10\}`, because MathLive's
