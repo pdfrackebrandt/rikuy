@@ -19,6 +19,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+notify = "6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = [] }
@@ -29,8 +30,7 @@ tauri-plugin-opener = "2"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"
 
-# Milestone I3: link Rikuy's existing #![no_std] Rust crates directly as native libraries
-# (zero Wasm crossing overhead on desktop):
+# Optional future native Rust crate linking (zero Wasm crossing overhead on desktop):
 # rikuy-scan  = { path = "../../rust/scan" }
 # rikuy-runs  = { path = "../../rust/runs" }
 # rikuy-diff  = { path = "../../rust/diff" }

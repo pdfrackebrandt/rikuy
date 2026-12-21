@@ -1,3 +1,7 @@
+mod git;
+mod tex;
+mod watch;
+
 use serde::Serialize;
 use std::collections::HashSet;
 use std::fs;
@@ -51,17 +55,6 @@ struct ProjectDirListing {
     name: String,
     files: Vec<ProjectFileEntry>,
     truncated: bool,
-}
-
-#[derive(Serialize)]
-struct SystemTexInfo {
-    available: bool,
-    pdflatex: Option<String>,
-    xelatex: Option<String>,
-    lualatex: Option<String>,
-    bibtex: Option<String>,
-    biber: Option<String>,
-    searched: Vec<String>,
 }
 
 fn is_supported_open_file(path: &Path) -> bool {
@@ -159,7 +152,7 @@ fn enqueue_and_emit_open_files(app: &AppHandle, paths: Vec<String>) {
     focus_main_window(app);
 }
 
-fn encode_base64(bytes: &[u8]) -> String {
+pub(crate) fn encode_base64(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
@@ -284,93 +277,6 @@ fn collect_project_dir(
         }
     }
     Ok(())
-}
-
-fn push_unique_dir(dirs: &mut Vec<PathBuf>, seen: &mut HashSet<PathBuf>, dir: PathBuf) {
-    if dir.is_dir() && seen.insert(dir.clone()) {
-        dirs.push(dir);
-    }
-}
-
-fn collect_texlive_bins(base: &Path, dirs: &mut Vec<PathBuf>, seen: &mut HashSet<PathBuf>) {
-    let Ok(years) = fs::read_dir(base) else {
-        return;
-    };
-    let mut year_dirs: Vec<PathBuf> = years
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| p.is_dir())
-        .collect();
-    year_dirs.sort();
-    year_dirs.reverse();
-    for year in year_dirs {
-        let bin = year.join("bin");
-        if let Ok(arches) = fs::read_dir(&bin) {
-            for arch in arches.filter_map(|e| e.ok()) {
-                push_unique_dir(dirs, seen, arch.path());
-            }
-        }
-    }
-}
-
-fn tex_search_dirs() -> Vec<PathBuf> {
-    let mut dirs = Vec::new();
-    let mut seen = HashSet::new();
-
-    if let Some(path_var) = std::env::var_os("PATH") {
-        for dir in std::env::split_paths(&path_var) {
-            push_unique_dir(&mut dirs, &mut seen, dir);
-        }
-    }
-
-    #[cfg(target_os = "macos")]
-    {
-        push_unique_dir(&mut dirs, &mut seen, PathBuf::from("/Library/TeX/texbin"));
-        push_unique_dir(&mut dirs, &mut seen, PathBuf::from("/opt/homebrew/bin"));
-        push_unique_dir(&mut dirs, &mut seen, PathBuf::from("/usr/local/bin"));
-        collect_texlive_bins(Path::new("/usr/local/texlive"), &mut dirs, &mut seen);
-    }
-
-    #[cfg(target_os = "linux")]
-    {
-        collect_texlive_bins(Path::new("/usr/local/texlive"), &mut dirs, &mut seen);
-        push_unique_dir(&mut dirs, &mut seen, PathBuf::from("/usr/local/bin"));
-        push_unique_dir(&mut dirs, &mut seen, PathBuf::from("/usr/bin"));
-    }
-
-    #[cfg(target_os = "windows")]
-    {
-        collect_texlive_bins(Path::new(r"C:\texlive"), &mut dirs, &mut seen);
-        push_unique_dir(
-            &mut dirs,
-            &mut seen,
-            PathBuf::from(r"C:\Program Files\MiKTeX\miktex\bin\x64"),
-        );
-        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-            push_unique_dir(
-                &mut dirs,
-                &mut seen,
-                PathBuf::from(local).join(r"Programs\MiKTeX\miktex\bin\x64"),
-            );
-        }
-    }
-
-    dirs
-}
-
-fn find_binary_in_dirs(name: &str, dirs: &[PathBuf]) -> Option<String> {
-    let exe_name = if cfg!(target_os = "windows") {
-        format!("{name}.exe")
-    } else {
-        name.to_string()
-    };
-    for dir in dirs {
-        let candidate = dir.join(&exe_name);
-        if candidate.is_file() {
-            return Some(candidate.to_string_lossy().into_owned());
-        }
-    }
-    None
 }
 
 #[tauri::command]
@@ -561,33 +467,106 @@ fn set_window_dirty_title(window: WebviewWindow, title: String, dirty: bool) -> 
 }
 
 #[tauri::command]
-fn detect_system_tex() -> SystemTexInfo {
-    let dirs = tex_search_dirs();
-    let pdflatex = find_binary_in_dirs("pdflatex", &dirs);
-    let xelatex = find_binary_in_dirs("xelatex", &dirs);
-    let lualatex = find_binary_in_dirs("lualatex", &dirs);
-    let bibtex = find_binary_in_dirs("bibtex", &dirs);
-    let biber = find_binary_in_dirs("biber", &dirs);
-    let available = pdflatex.is_some() || xelatex.is_some() || lualatex.is_some();
-    let searched = dirs
-        .iter()
-        .map(|d| d.to_string_lossy().into_owned())
-        .collect();
-    SystemTexInfo {
-        available,
-        pdflatex,
-        xelatex,
-        lualatex,
-        bibtex,
-        biber,
-        searched,
-    }
+fn detect_system_tex() -> tex::SystemTexInfo {
+    tex::detect_system_tex_info()
+}
+
+#[tauri::command]
+async fn compile_native_tex(
+    project_dir: String,
+    main_file: String,
+    engine: Option<String>,
+    allow_shell_escape: Option<bool>,
+    run_bib: Option<bool>,
+    timeout_ms: Option<u64>,
+) -> Result<tex::CompileTexResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        tex::compile_native_tex_sync(
+            project_dir,
+            main_file,
+            engine,
+            allow_shell_escape,
+            run_bib,
+            timeout_ms,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn watch_project_dir(
+    app: AppHandle,
+    state: tauri::State<'_, watch::ProjectWatcherState>,
+    root: String,
+) -> Result<String, String> {
+    watch::start_watching(app, &state, root)
+}
+
+#[tauri::command]
+fn unwatch_project_dir(state: tauri::State<'_, watch::ProjectWatcherState>) -> Result<(), String> {
+    watch::stop_watching(&state)
+}
+
+#[tauri::command]
+async fn git_status(project_dir: String) -> Result<git::GitStatusResult, String> {
+    tauri::async_runtime::spawn_blocking(move || git::git_status_sync(project_dir))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn git_diff(
+    project_dir: String,
+    path: Option<String>,
+    staged: Option<bool>,
+) -> Result<git::GitDiffResult, String> {
+    tauri::async_runtime::spawn_blocking(move || git::git_diff_sync(project_dir, path, staged))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn git_commit(
+    project_dir: String,
+    message: String,
+    paths: Option<Vec<String>>,
+    stage_all: Option<bool>,
+) -> Result<git::GitCommandResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        git::git_commit_sync(project_dir, message, paths, stage_all)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn git_pull(
+    project_dir: String,
+    remote: Option<String>,
+    branch: Option<String>,
+) -> Result<git::GitCommandResult, String> {
+    tauri::async_runtime::spawn_blocking(move || git::git_pull_sync(project_dir, remote, branch))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn git_push(
+    project_dir: String,
+    remote: Option<String>,
+    branch: Option<String>,
+) -> Result<git::GitCommandResult, String> {
+    tauri::async_runtime::spawn_blocking(move || git::git_push_sync(project_dir, remote, branch))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
         .manage(PendingOpenFiles::default())
+        .manage(watch::ProjectWatcherState::default())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init());
@@ -632,6 +611,14 @@ pub fn run() {
             pick_save_file,
             set_window_dirty_title,
             detect_system_tex,
+            compile_native_tex,
+            watch_project_dir,
+            unwatch_project_dir,
+            git_status,
+            git_diff,
+            git_commit,
+            git_pull,
+            git_push,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Rikuy desktop");
