@@ -3322,6 +3322,12 @@ body.file-open #rp-file .rb-grp[data-group="options"] { display: flex; flex-dire
 /* (in a column the label's flex-basis of 100%, its full row's width, would be the group's height) */
 body.file-open #rp-file .rb-grp[data-group="options"] > .rb-glab { flex: none; }
 
+/* File backstage: the install section (.rf-apps) */
+.rf-apps { margin: 18px 0 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.rf-apps .rf-h { margin-bottom: 2px; }
+.rf-apps-hint { margin: 0; color: var(--mute); font: 13px var(--font-ui); }
+.rf-apps-link { color: var(--ink-ui); font: 13px var(--font-ui); text-decoration: underline; text-underline-offset: 2px; }
+
 /* power-user wave 5: the keyboard shortcuts cheat sheet and Quick Switch File */
 .pop.pop-ks { width: min(620px, calc(100vw - 16px)); }
 .ks-body { max-height: min(60vh, 560px); overflow: auto; display: flex; flex-direction: column; gap: 10px; }
@@ -3340,3 +3346,4 @@ body.file-open #rp-file .rb-grp[data-group="options"] > .rb-glab { flex: none; }
 .fs-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fs-dir { color: var(--mute); }
 .fs-where { flex: none; color: var(--mute); font-size: 11.5px; }
+.ks-help { display: flex; justify-content: flex-end; }

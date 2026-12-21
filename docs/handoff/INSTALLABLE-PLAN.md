@@ -85,7 +85,13 @@ Rikuy already has an unusually strong offline-first foundation:
   - Added version-synced Homebrew Cask (`desktop/packaging/homebrew/rikuy.rb`) and Winget (`desktop/packaging/winget/PedroRackebrandt.Rikuy.yaml`) templates.
 - *(Optional follow-up: direct native linking of Rikuy's `#![no_std]` Rust crates in `rust/` and offline TeX pack bundling in app-data.)*
 
-### Milestone I4 — Signed Releases, Auto-Updater & Package Managers
+### Milestone I4 — Signed Releases, Auto-Updater & Package Managers *(Ready — icons, updater manifest tooling & install guidance shipped; store signing awaits Pedro's certificates)*
+
+- **Clean-room desktop bundle icons (`desktop/make_icons.py`, `desktop/src-tauri/icons/`):** `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.png`, `icon.ico` (16–256 px) and `icon.icns` (16–1024 px), all rescaled from Rikuy's own `build/icons/icon-512.png` (drawn by `build/icons/make.py`) with a standard-library-only PNG codec and bicubic resampler, so `.dmg`, `.msi`/NSIS and `.AppImage`/`.deb` builds carry the real Rikuy mark and never fail on a missing icon. `desktop/src-tauri/tauri.conf.json` `bundle.icon` lists them; `desktop.yml` runs `python3 desktop/make_icons.py --check` (standard library only) before bundling.
+- **Auto-updater manifest tooling (`desktop/scripts/make_latest_json.mjs`):** builds the Tauri v2 `latest.json` (`version`, `notes`, `pub_date`, `platforms` with `signature` + `url`) for `darwin-aarch64`, `darwin-x86_64`, `windows-x86_64` and `linux-x86_64` from signed release bundles (`.app.tar.gz`, NSIS `-setup.exe` or `.msi`, `.AppImage`, each with its `.sig`), with URLs on GitHub Releases.
+- **Optional signed updater builds (`.github/workflows/desktop.yml`):** a detection step enables `createUpdaterArtifacts` and passes `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` only when that secret exists; unsigned `workflow_dispatch` builds and tags without the key build exactly as before. On `v*` tags a follow-up job attaches `latest.json` to the draft release when signed artifacts exist, and otherwise skips it successfully.
+- **Desktop install link:** File backstage's **Desktop & Mobile App** section links to `https://github.com/pdfrackebrandt/rikuy/releases` from a browser, hidden inside the Tauri desktop app.
+- **Still needs Pedro (cannot be automated):** Apple Developer ID signing & notarization, Windows Authenticode / Azure Trusted Signing, the Tauri updater key pair, and adding `tauri-plugin-updater` with its public key to the desktop shell once that key exists.
 
 - Add `.github/workflows/desktop.yml` triggered on `v*` tags and `workflow_dispatch` (keeping `ci.yml`, `deploy.yml`, and `vendor.yml` untouched):
   - **macOS:** Universal binary (`aarch64-apple-darwin` + `x86_64-apple-darwin`), `.dmg` + `.app`, Apple Developer ID signing & notarization.
@@ -97,7 +103,12 @@ Rikuy already has an unusually strong offline-first foundation:
   - **Winget:** `winget install PedroRackebrandt.Rikuy`
   - Direct download links on `https://rikuy.rackebrandt.pe/` and GitHub Releases.
 
-### Milestone I5 — Mobile Installable Experience
+### Milestone I5 — Mobile Installable Experience *(Shipped for the PWA; Tauri Mobile evaluated and deferred)*
+
+- **iOS Safari guidance (`src/pwa.js` `installGuide`, `src/ui/fileview.js`):** on iPhone/iPad Safari in a tab (including iPadOS's desktop user agent), File backstage's **Desktop & Mobile App** section shows one line, "On iPhone or iPad: tap Share, then Add to Home Screen." Never a popup or banner, and not once Rikuy runs from the Home Screen.
+- **Android / desktop Chromium:** the same section keeps the **Install Rikuy app** button (`#rf-install`), shown only when the browser fires `beforeinstallprompt`, which installs the WebAPK-style PWA through the browser. The manifest keeps `share_target` for sharing `.tex`/`.zip`/`.docx` from Mail/Files.
+- **Isolation:** the whole section is behind `__RIKUY_APP__` and compiled out of `RIKUY_SHARE=1` builds (`test/installable.test.mjs` checks).
+- **Tauri 2 Mobile:** deferred. The PWA already installs on iOS and Android, and App Store / Play Store signing and review pipelines are only worth maintaining if native Files.app / iCloud Drive / Android SAF folder sync becomes a requirement.
 
 - Polish the mobile PWA experience (iOS Safari Add-to-Home-Screen guidance in Help/File, Android WebAPK / Trusted Web Activity verification, existing `share_target` for sharing `.tex`/`.zip`/`.docx` from Mail/Files).
 - Evaluate Tauri 2 Mobile (iOS/Android) only if native Files.app / iCloud Drive / Android SAF folder sync justifies maintaining App Store & Play Store signing and review pipelines.

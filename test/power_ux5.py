@@ -102,6 +102,18 @@ def shortcuts(page):
     typed(page, 'X')
     check('shortcuts: typing after Esc goes in at the caret', 'gamXma' in src(page), src(page)[40:120])
     key(page, 'Control+z', 300)
+    # Help's own Keyboard shortcuts (Alt+Shift+K, PR #199) is untouched; the cheat sheet links to it
+    key(page, 'Alt+Shift+K', 400)
+    check("shortcuts: Alt+Shift+K still opens Help's Keyboard shortcuts list, not the cheat sheet",
+          page.evaluate("!!document.querySelector('.pop-help.pop-guide') && !document.querySelector('.pop-ks')"), page.evaluate("[...document.querySelectorAll('.pop')].map((p) => p.className)"))
+    key(page, 'Escape', 300)
+    key(page, 'Control+Alt+/', 400)
+    listed = page.evaluate("(() => { const d = document.querySelector('.pop-ks dt[data-id=help-keys]'); return d ? d.nextElementSibling.textContent : null; })()")
+    check("shortcuts: the cheat sheet lists Help's Keyboard shortcuts with Alt+Shift+K", listed is not None and 'Alt+Shift+K' in listed, listed)
+    page.click('#ks-help-keys'); settle(page, 400)
+    check('shortcuts: its "Keyboard shortcuts by tab" button opens Help\'s list',
+          page.evaluate("!!document.querySelector('.pop-help.pop-guide') && !document.querySelector('.pop-ks')"), page.evaluate("[...document.querySelectorAll('.pop')].map((p) => p.className)"))
+    key(page, 'Escape', 300)
     # from Alt+Q
     search(page, 'cheat sheet')
     check('shortcuts: Alt+Q "cheat sheet" opens it', page.evaluate("!!document.querySelector('.pop-ks')"))

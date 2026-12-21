@@ -5,7 +5,7 @@
 // Ctrl+Alt+/ opens it; Esc closes it and puts the caret back on the page (the popover's own
 // return, pop.returnCaret).
 
-import { commands } from '../commands.js';
+import { commands, command } from '../commands.js';
 import { chordsOf, keyLabel, macUA } from '../keys.js';
 import { mk } from './dom.js';
 
@@ -63,9 +63,18 @@ export function openShortcutsSheet(app) {
   inp.setAttribute('aria-label', 'Filter keyboard shortcuts');
   const body = mk('div', 'ks-body');
   body.id = 'ks-body';
+  // Help's own Keyboard shortcuts list (Alt+Shift+K, by tab) stays as it is: a button here opens it
+  const helpRow = mk('div', 'ks-help');
+  const helpBtn = mk('button', 'btn sm', 'Keyboard shortcuts by tab');
+  helpBtn.type = 'button'; helpBtn.id = 'ks-help-keys';
+  const hk = command('help-keys');
+  const hkKey = hk ? chordsOf(hk, mac).map((k) => keyLabel(k, mac))[0] : '';
+  helpBtn.title = 'The list Help shows, by tab' + (hkKey ? ' (' + hkKey + ')' : '');
+  helpBtn.addEventListener('click', () => { app.closePop(true); app.runCommand('help-keys'); });
+  helpRow.append(helpBtn);
   const live = mk('div', 'sr');
   live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite');
-  p.append(inp, body, live);
+  p.append(inp, body, helpRow, live);
   const all = shortcutRows(mac);
   const searchKey = keyLabel(mac ? 'Control+Alt+Q' : 'Alt+Q', mac);
   const draw = () => {
