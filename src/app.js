@@ -31,6 +31,7 @@ import { mapPos } from './wrap.js';
 import { findProblems, missingFigures, setNativeProblems } from './problems.js';
 import { WidgetLayer } from './widget.js';
 import { APP, appInit, asset as appAsset, registerApp, takeLaunches, takeShared, warmTeX } from './pwa.js';
+import { initDesktop } from './platform.js';
 
 // Gray boxes of 320 by 240 points that stand in, in a coauthor's PDF, for figures a link does
 // not carry: a PDF, a PNG whose resolution makes it that size, and EPS for latex with dvips.
@@ -762,6 +763,7 @@ class App {
     loadEditsLater();
     // files the system handed the installed app: opened with Rikuy, or shared to it
     if (__RIKUY_APP__ && APP.on) { await takeShared(this); takeLaunches(this); }
+    if (__RIKUY_APP__) await initDesktop(this);
     // TeX fetched and started ahead of the first press of Preview, where the line allows it
     if (__RIKUY_APP__ && APP.on) warmTeX(this);
   }

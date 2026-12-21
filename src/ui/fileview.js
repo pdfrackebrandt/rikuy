@@ -7,6 +7,7 @@
 
 import { $, mk } from './dom.js';
 import { command } from '../commands.js';
+import { isDesktop } from '../platform.js';
 
 const isOpen = () => document.body.classList.contains('file-open');
 const BACK = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M11.5 6.5 8 10l3.5 3.5"/></svg>';
@@ -59,6 +60,13 @@ function fillHome(app) {
     ib.title = 'Install Rikuy as an app on this device so it opens in its own window and handles .tex files';
     ib.addEventListener('click', () => { if (app.promptInstall) app.promptInstall(); ib.remove(); });
     home.append(ib);
+  }
+  if (typeof __RIKUY_APP__ !== 'undefined' && __RIKUY_APP__ && isDesktop()) {
+    const fb = mk('button', 'btn ghost', 'Open local folder');
+    fb.type = 'button'; fb.id = 'rf-open-folder';
+    fb.title = 'Open a local LaTeX project folder from disk';
+    fb.addEventListener('click', () => { if (app.openLocalFolder) app.openLocalFolder().then((r) => { if (r) app.closeFileView(); }); });
+    home.append(fb);
   }
   home.append(mk('h2', 'rf-h', 'Recent'));
   const list = mk('div', 'rf-recent-list');
