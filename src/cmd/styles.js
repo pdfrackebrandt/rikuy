@@ -145,6 +145,18 @@ register(
   style('style-date', 'date', 'Date', null, { title: 'Date: the paragraph the title\'s date (\\date)', synonyms: ['date', 'Title date'] }),
   // (named apart from the insert list's Theorem, which inserts an empty one)
   ...Object.entries(THM_STYLES).map(([v, t]) => envStyle(v, t.name + ' style', { id: 'style-thm-' + v, title: t.name + ' style: the paragraph in \\begin{' + v + '}' + (v === 'proof' ? ' (amsthm loaded once)' : ', with its \\newtheorem written once where the preamble has none'), synonyms: [v, 'LaTeX environment'] })),
+  { id: 'cycle-theorem', name: 'Cycle Theorem Environment', keys: ['Alt+Shift+B'], mac: { 'Alt+Shift+B': 'Control+Shift+B' },
+    title: 'Cycle Theorem Environment (Alt+Shift+B): wrap a paragraph as a Theorem, or cycle theorem, lemma, proposition, corollary, definition, example, remark, proof',
+    synonyms: ['Cycle theorem', 'Next theorem environment', 'Switch theorem', 'Wrap theorem', 'Theorem', 'Lemma', 'Proposition', 'Proof'],
+    when: (app, at) => { const st = styleOf(app, at); return !!st && Object.keys(THM_STYLES).some((v) => v !== st.v && (v !== 'proof' || !app.noProof()) && st.to.has(v)); },
+    whyNot: () => 'Put the caret in a paragraph or theorem-like environment first.',
+    run: (app, args, at) => app.cycleTheorem(1, at) },
+  { id: 'cycle-theorem-prev', name: 'Previous Theorem Environment', keys: ['Ctrl+Alt+Shift+B'],
+    title: 'Previous Theorem Environment (Ctrl+Alt+Shift+B): cycle backwards through theorem, lemma, proposition, corollary, definition, example, remark, proof',
+    synonyms: ['Previous theorem', 'Cycle theorem backwards'],
+    when: (app, at) => { const st = styleOf(app, at); return !!st && Object.keys(THM_STYLES).some((v) => v !== st.v && (v !== 'proof' || !app.noProof()) && st.to.has(v)); },
+    whyNot: () => 'Put the caret in a paragraph or theorem-like environment first.',
+    run: (app, args, at) => app.cycleTheorem(-1, at) },
   { id: 'styles-prev', name: 'Previous styles', resync: false, el: 'rb-st-up', static: true, fit: true, only: 'wide', tab: 'home', group: 'styles', searchable: false, when: () => true, run: (app) => app.pageGallery(-1) },
   { id: 'styles-next', name: 'Next styles', resync: false, el: 'rb-st-down', static: true, fit: true, only: 'wide', tab: 'home', group: 'styles', searchable: false, when: () => true, run: (app) => app.pageGallery(1) },
   { id: 'styles-more', name: 'More styles', resync: false, el: 'rb-st-more', static: true, only: 'wide', tab: 'home', group: 'styles', title: 'All the styles', synonyms: ['Styles', 'Style'], when: () => true, run: (app) => app.openStyles() },
@@ -324,6 +336,27 @@ export const methods = {
   envStyleOf(name) {
     const K = this.styleCatalog();
     return K.byV.has(name) ? name : K.byV.has('env:' + name) ? 'env:' + name : null;
+  },
+  cycleTheorem(dir = 1, at) {
+    const st = styleOf(this, at || this.ribbonAt());
+    if (!st) return false;
+    const ring = Object.keys(THM_STYLES).filter((v) => v !== 'proof' || !this.noProof());
+    if (!ring.length) return false;
+    const cur = ring.indexOf(st.v);
+    let pick = null;
+    if (cur < 0) {
+      const order = dir >= 0 ? ring : [...ring].reverse();
+      pick = order.find((v) => st.to.has(v)) || null;
+    } else {
+      for (let step = 1; step < ring.length; step++) {
+        const v = ring[(cur + dir * step + ring.length) % ring.length];
+        if (st.to.has(v)) { pick = v; break; }
+      }
+    }
+    if (!pick) return false;
+    this.setBlockStyle(pick);
+    this.ribbonSync();
+    return true;
   },
 
   // The style of the caret's block: v is 'p', 'title', a heading's command, 'latex', an

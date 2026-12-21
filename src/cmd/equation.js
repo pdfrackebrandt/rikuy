@@ -17,7 +17,7 @@ import { SYMBOLS, STRUCTURES, GALLERY, SAVED_KEY, readSaved, addSaved, mathNeeds
 import { provides, preambleEnd } from '../preamble.js';
 import { atomOfEl } from '../editor.js';
 import { openMenu } from '../ui/kit.js';
-import { firstKey, macUA } from '../keys.js';
+import { firstKey, macUA, lookup } from '../keys.js';
 import { wrapSlot } from '../wordmath.js';
 import { eolAt } from '../blockenv.js';
 
@@ -241,16 +241,23 @@ register(
   { id: 'eq-gallery', name: 'Equation gallery', kind: 'menu', tab: 'equation', group: 'tools', order: 10, label: 'Equation', title: 'Equation gallery: Word\'s built in equations and those you saved, put in at the caret',
     synonyms: ['Built in equations', 'Quadratic formula', 'Binomial theorem', 'Pythagorean theorem', 'Fourier series', 'Taylor expansion'], icon: '<path d="M4 6.5h12M7.5 6.5v9M12.5 6.5v7.4c0 1.1.6 1.6 1.6 1.6"/>',
     when: (app, at) => eqOpen(app) || (!!at && !(at.c.ghost && app.ghost && app.ghost.tex)), whyNot: () => 'Click in the text first', run: (app) => app.eqOpenMenu('eq-gallery') },
-  { id: 'eq-numbered', name: 'Numbered', kind: 'split', tab: 'equation', group: 'tools', order: 20, label: 'Numbered', title: 'A number for this equation, or none (equation and equation*, align and align*); the arrow: aligned, gathered, multline',
+  { id: 'eq-numbered', name: 'Numbered', kind: 'split', tab: 'equation', group: 'tools', order: 20, label: 'Numbered', title: 'A number for this equation, or none (Alt+Shift+N: equation and equation*, align and align*); the arrow: aligned, gathered, multline',
+    keys: ['Alt+Shift+N'], mac: { 'Alt+Shift+N': 'Control+Shift+N' },
     synonyms: ['Equation number', 'Number equation', 'Unnumbered', 'equation*', 'align', 'gather', 'multline'], icon: '<path d="M6 4q-3 6 0 12M14 4q3 6 0 12M9 7.5l1.5-1.2v7.7"/>',
     when: (app) => eqOpen(app) && !app.eqWhyNumber(), whyNot: (app) => (eqOpen(app) ? app.eqWhyNumber() : 'Open an equation first'),
     on: (app) => { const T = app.eqPop() && app.eqTarget(); return T && T.info ? T.display && isNumbered(T.env) : false; },
     run: (app) => app.eqToggleNumber(), menuItems: (app) => app.eqKindItems() },
-  { id: 'eq-display', name: 'Display', kind: 'toggle', tab: 'equation', group: 'tools', order: 30, label: 'Display', title: 'Display: the equation on a line of its own; off, in the line with the text (inline)',
+  { id: 'eq-display', name: 'Display', kind: 'toggle', tab: 'equation', group: 'tools', order: 30, label: 'Display', title: 'Display (Alt+Shift+E): the equation on a line of its own; off, in the line with the text (inline)',
+    keys: ['Alt+Shift+E'], mac: { 'Alt+Shift+E': 'Control+Shift+E' },
     synonyms: ['Change to display', 'Change to inline', 'Inline', 'Professional'], icon: '<path d="M3 4h14M3 16h14M6.5 10h7"/>',
     when: (app) => eqOpen(app) && !app.eqWhySwitch(), whyNot: (app) => (eqOpen(app) ? app.eqWhySwitch() : 'Open an equation first'),
     on: (app) => { const P = app.eqPop(); if (!P) return false; const T = app.eqTarget(); return T && T.info ? T.display : !!P.display; },
     run: (app) => app.eqSwitch() },
+  { id: 'eq-cycle-env', name: 'Cycle Equation Environment', title: 'Cycle Equation Environment (Alt+Shift+C): equation, align, gather, multline (keeping numbered or unnumbered)',
+    keys: ['Alt+Shift+C'], mac: { 'Alt+Shift+C': 'Control+Shift+C' },
+    synonyms: ['Cycle equation', 'Switch equation environment', 'Next equation environment', 'align', 'gather', 'multline'],
+    when: (app) => eqOpen(app) && !app.eqWhyCycle(), whyNot: (app) => (eqOpen(app) ? app.eqWhyCycle() : 'Open an equation first'),
+    run: (app) => app.eqCycleEnv() },
 
   // ---- Symbols and Structures: each a gallery -----------------------------------------------------
   // (icons, their names in their tooltips, as Word's symbol gallery is: eighteen labels do not fit a row)
@@ -490,6 +497,33 @@ export const methods = {
     const d = displayDelims(this.src(T.f), T);
     const to = d && flipNumber(d.kind === 'env' ? d.name : d.kind, this.eqUnnumbered());
     return to ? this.eqSetKind(to) : false;
+  },
+  eqWhyCycle() {
+    const T = this.eqTarget();
+    if (!T) return NOT_HERE;
+    if (T.ro) return 'It comes from a macro: edit its definition';
+    if (!T.info || !T.display) return this.eqWhySwitch();
+    const d = displayDelims(this.src(T.f), T);
+    if (!d) return 'This display cannot be changed here; edit its source';
+    return '';
+  },
+  eqCycleEnv() {
+    const T = this.eqTarget();
+    if (!T) return false;
+    if (!T.info || !T.display) return this.eqSetKind('equation');
+    const d = displayDelims(this.src(T.f), T);
+    if (!d) return false;
+    const cur = d.kind === 'env' ? d.name : d.kind;
+    const ring = isNumbered(cur) ? ['equation', 'align', 'gather', 'multline'] : ['equation*', 'align*', 'gather*', 'multline*'];
+    const base = ring.indexOf(cur);
+    const idx = base >= 0 ? base : 0;
+    const top = topLevel(T.inner), labs = labelsIn(T.inner).length;
+    for (let step = 1; step < ring.length; step++) {
+      const next = ring[(idx + step) % ring.length];
+      if (!kindWhyNot(next, cur, top, labs)) return this.eqSetKind(next);
+    }
+    this.toast('This equation cannot switch to another environment as written.');
+    return false;
   },
   // the Numbered button's menu: the kinds, the current one checked, those its text cannot take off
   eqKindItems() {
@@ -751,6 +785,15 @@ export const methods = {
       ta.dispatchEvent(new Event('input'));
     };
     P.inside = (t) => !!(t && t.closest && t.closest('#rp-equation, #rb-tabs, #rb-tabsel, #rb-collapse, .eq-menu') && !t.closest('.rb-dl'));
+    const EQ_CHORDS = new Set(['eq-display', 'eq-numbered', 'eq-cycle-env']);
+    P.el.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || this.composing || (!e.ctrlKey && !e.metaKey && !e.altKey)) return;
+      const r = lookup(e, { mac: macUA(), scope: 'page', can: (id) => EQ_CHORDS.has(id) && enabled(this, id, this.ribbonAt()) });
+      if (!r.hit || !r.id) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.runCommand(r.id);
+    }, true);
   },
   // the field arrived: what the tab puts in goes there, at its caret, in the field's own spelling
   // (D, its dialect); a template's first slot takes what is selected, as Word's typing does

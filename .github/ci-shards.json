@@ -124,7 +124,8 @@
     {"name": "The Equation tab", "argv": ["python3", "eqtab.py"], "p95": 142.9, "n": 5},
     {"name": "Rikuy as an agent meets it (the scripting surface, every control by its name, the WebMCP tools, the page in the accessibility tree)", "argv": ["python3", "agent.py"], "p95": 127.0, "n": 5},
     {"name": "Git, push and pull through git http-backend", "argv": ["python3", "git.py"], "p95": 71.7, "n": 5},
-    {"name": "Power-user bug hunt: menus, dialogs and Split give the keys back to the page", "argv": ["python3", "hunt.py"], "p95": 25.0, "n": 1}
+    {"name": "Power-user bug hunt: menus, dialogs and Split give the keys back to the page", "argv": ["python3", "hunt.py"], "p95": 25.0, "n": 1},
+    {"name": "Power-user math, table, theorem, list, and view keyboard ergonomics", "argv": ["python3", "power_ux2.py"], "p95": 25.0, "n": 1}
    ]
   },
   {
