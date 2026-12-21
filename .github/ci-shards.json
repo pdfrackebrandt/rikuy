@@ -748,6 +748,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 41 (algorithm template/line numbers/label audit, code listing/language cycle/inline code, appendix scaffold/abstract audit/keywords & JEL)",
+          "argv": [
+            "python3",
+            "power_ux41.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
