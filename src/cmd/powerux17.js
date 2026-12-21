@@ -1,7 +1,7 @@
 // Power-user UI/UX wave 17:
 // 1. Narrow / Focus Current Section (Ctrl+Alt+Shift+H) — visually isolates the active top-level
 //    \section (hoisting from \subsection) without mutating the document, with a crisp exit banner.
-// 2. Auto-Generate Semantic \label & Copy Reference (Ctrl+Alt+M) — inspects caret context (section,
+// 2. Auto-Generate Semantic \label & Copy Reference (Ctrl+Alt+Shift+V) — inspects caret context (section,
 //    table, figure, numbered equation, theorem-like env), inserts collision-free \label{...} in one
 //    Undo step (or reuses existing label), and copies \ref{...} or \eqref{...}.
 // 3. Writing Target & Focus Sprint Tracker (Ctrl+Alt+Shift+Q) — optional session/document word goal and
@@ -31,9 +31,9 @@ register([
   {
     id: 'auto-semantic-label',
     name: 'Auto-Generate Semantic Label',
-    title: 'Generate a collision-free semantic \\label{...} for the current section, equation, table, figure, or theorem and copy its \\ref / \\eqref (Ctrl+Alt+M)',
+    title: 'Generate a collision-free semantic \\label{...} for the current section, equation, table, figure, or theorem and copy its \\ref / \\eqref (Ctrl+Alt+Shift+V)',
     synonyms: ['Auto label', 'Generate label', 'Semantic label', 'Insert semantic label', 'Smart label', 'Auto-generate label', 'Copy ref', 'Copy eqref'],
-    keys: ['Ctrl+Alt+M'],
+    keys: ['Ctrl+Alt+Shift+V'],
     keyScope: 'app',
     when: hasFiles,
     run: (app, _args, at) => autoGenerateSemanticLabel(app, at),

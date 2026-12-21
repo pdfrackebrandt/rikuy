@@ -3,7 +3,7 @@ r"""Power-user UI/UX wave 17 E2E tests:
    - Toggles Section Focus on active top-level \section (hoisting when inside \subsection)
    - Hides sibling sections visually without mutating document; shows floating Focusing banner
    - Live edits & Undo/Redo work while narrowed and persist after exiting via button or shortcut
-2. Auto-Generate Semantic \label & Copy Reference (Ctrl+Alt+M):
+2. Auto-Generate Semantic \label & Copy Reference (Ctrl+Alt+Shift+V):
    - Generates semantic \label for section, numbered equation, table, figure, and theorem
    - Collision-free suffixing (-2, -3) against project labels
    - Existing label reuses & copies \ref / \eqref without duplicating
@@ -184,12 +184,12 @@ with sync_playwright() as pw:
     key(page, "Control+Alt+Shift+H", 240)
     check("Toggling shortcut again exits Section Focus cleanly", page.locator("#sf-banner").count() == 0)
 
-    # ── 2. Auto-Generate Semantic \label & Copy Reference (Ctrl+Alt+M) ───────
+    # ── 2. Auto-Generate Semantic \label & Copy Reference (Ctrl+Alt+Shift+V) ───────
     fresh(page)
 
     # 2A. Section without label
     put(page, "Introductory paragraph", 0)
-    key(page, "Control+Alt+M", 260)
+    key(page, "Control+Alt+Shift+V", 260)
     check(r"Section label inserted: \label{sec:introduction}",
           r"\section{Introduction}\label{sec:introduction}" in src(page))
     last_lbl = page.evaluate("() => window.rikuy._lastAutoLabel")
@@ -199,7 +199,7 @@ with sync_playwright() as pw:
 
     # 2B. Existing label — no duplicate, copies existing \ref
     before_dup = src(page)
-    key(page, "Control+Alt+M", 240)
+    key(page, "Control+Alt+Shift+V", 240)
     check("Existing section label is not duplicated", src(page) == before_dup)
     last_lbl2 = page.evaluate("() => window.rikuy._lastAutoLabel")
     check(r"Existing label reports existed=True and copies \ref{sec:introduction}",
@@ -212,13 +212,13 @@ with sync_playwright() as pw:
 
     # 2D. Collision suffixing: second \section{Results} when \label{sec:results} already exists
     put(page, "Second results section", 0)
-    key(page, "Control+Alt+M", 260)
+    key(page, "Control+Alt+Shift+V", 260)
     check(r"Collision-free suffixing generates \label{sec:results-2}",
           r"\label{sec:results-2}" in src(page))
 
     # 2E. Numbered display equation -> eq: prefix + \eqref copy
     put(page, r"A K^\alpha", 0)
-    key(page, "Control+Alt+M", 260)
+    key(page, "Control+Alt+Shift+V", 260)
     eq_lbl = page.evaluate("() => window.rikuy._lastAutoLabel")
     check(r"Equation generates \label{eq:...} and copies \eqref{...}",
           eq_lbl and eq_lbl.get("key", "").startswith("eq:") and
@@ -228,7 +228,7 @@ with sync_playwright() as pw:
 
     # 2F. Table with \caption -> \label{tab:regression-results} right after \caption
     put(page, "Alpha & 0.33", 0)
-    key(page, "Control+Alt+M", 260)
+    key(page, "Control+Alt+Shift+V", 260)
     check(r"Table with caption inserts \label{tab:regression-results} right after \caption",
           r"\caption{Regression Results}\label{tab:regression-results}" in src(page))
     tab_lbl = page.evaluate("() => window.rikuy._lastAutoLabel")
@@ -237,13 +237,13 @@ with sync_playwright() as pw:
 
     # 2G. Figure with \caption -> \label{fig:growth-rates}
     put(page, "[Plot placeholder]", 0)
-    key(page, "Control+Alt+M", 260)
+    key(page, "Control+Alt+Shift+V", 260)
     check(r"Figure with caption inserts \label{fig:growth-rates} right after \caption",
           r"\caption{Growth Rates}\label{fig:growth-rates}" in src(page))
 
     # 2H. Theorem-like env -> \label{thm:main-existence}
     put(page, "unique equilibrium exists", 0)
-    key(page, "Control+Alt+M", 260)
+    key(page, "Control+Alt+Shift+V", 260)
     check(r"Theorem inserts \label{thm:main-existence}",
           r"\begin{theorem}[Main Existence]\label{thm:main-existence}" in src(page))
 
