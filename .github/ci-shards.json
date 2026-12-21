@@ -944,6 +944,15 @@
      ],
      "p95": 20,
      "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 31 (one sentence per line, join paragraph lines, title case heading, inline code toggle, verbatim/lstlisting toggle, algorithm block, word count by section, next TODO note, plain-text abstract copy)",
+     "argv": [
+      "python3",
+      "power_ux31.py"
+     ],
+     "p95": 20,
+     "n": 1
     }
    ]
   }
