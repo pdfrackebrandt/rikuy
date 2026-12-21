@@ -39,6 +39,7 @@ export const methods = {
     if (at.ctx === 'h') out.push('heading');
     // (B9: a link at the caret, src/cmd/refs.js)
     if (this.linkAt(at)) out.push('link');
+    if (this.peekTarget && this.peekTarget(at)) out.push('peek');
     if (this.labelHere && this.labelHere(at)) out.push('label');
     if (!at.c.ghost && !at.c.collapsed) out.push('selection');
     // (a line a comment hangs under: Edit Comment, src/cmd/review.js)
