@@ -12,7 +12,11 @@ import {
   loadUi, unloadUi, uiOn, uiLoaded, uiStats, setUiForceJs, uiForceJs,
   nativePlanRove, nativePlanSync, nativePlanGallery, nativePlanPack,
   nativePlanTwoLines, nativePlanFit, nativePlanFoldSets,
+  nativePlanSearch, nativePlanOutline, nativePlanStatus,
 } from '../src/uinative.js';
+import {
+  jsPlanSearch, planSearch, jsPlanOutline, planOutline, jsPlanStatus, planStatus,
+} from '../src/ui/plan.js';
 import {
   jsPlanRove, jsPlanSync, jsPlanGallery, jsPlanPack,
   jsPlanTwoLines, jsPlanFit, jsPlanFoldSets,
@@ -310,6 +314,183 @@ eq('foldSets:>12', jsPlanFoldSets(Array.from({ length: 13 }, (_, i) => ({ gain: 
   }
 }
 
+// 6b. B-UI Phase 2: planSearch, planOutline, planStatus deterministic & seeded fuzz oracle
+{
+  // Realistic command catalog (names, synonyms, palette entries, diacritics, digits, multi-word)
+  const baseCatalog = [
+    { order: 1, names: ['Bold', 'Strong', 'Heavy'] },
+    { order: 2, names: ['Italic', 'Emphasis', 'Slant'] },
+    { order: 3, names: ['Bulleted list', 'Bullets', 'Unordered list', 'itemize'] },
+    { order: 4, names: ['Numbered list', 'Numbers', 'Ordered list', 'enumerate'] },
+    { order: 5, names: ['Table', 'Insert table', 'Grid', 'tabular'] },
+    { order: 6, names: ['Table of Contents', 'Contents', 'TOC', 'Outline'] },
+    { order: 7, names: ['Track Changes', 'Revision marks', 'Changes'] },
+    { order: 8, names: ['Equation', 'Math', 'Formula', 'Display equation'] },
+    { order: 9, names: ['Insert Citation', 'Cite', 'Reference', 'Bibliography'] },
+    { order: 10, names: ['Heading 1', 'Section', 'Title 1'] },
+    { order: 11, names: ['Heading 2', 'Subsection', 'Title 2'] },
+    { order: 12, names: ['Heading 3', 'Subsubsection', 'Title 3'] },
+    { order: 13, names: ['Résumé Template', 'CV', 'Café Style'] },
+    { order: 14, names: ['C++ Code Block', 'Code listing', 'Verbatim'] },
+    { order: 15, names: ['Insert Figure', 'Picture', 'Image', 'Graphic'] },
+    { order: 16, names: ['Word Count', 'Statistics', 'Characters'] },
+    { order: 17, names: ['Find and Replace', 'Search and replace', 'Substitute'] },
+    { order: 18, names: ['Page Setup', 'Margins', 'Paper size', 'Orientation'] },
+    { order: 19, names: ['Line Spacing', 'Paragraph spacing', 'Leading'] },
+    { order: 20, names: ['Footnote', 'Insert footnote', 'Endnote'] },
+  ];
+  const catalog = baseCatalog.map((e) => ({ ...e, recentIdx: -1 }));
+
+  const fixedQueries = [
+    '', '   ', 'bul', 'tbl', 'insrt', 'eqn', 'toc', 'tc', 'heading2', 'Heading 2',
+    'café', 'cafe', 'résumé', 'resume', 'c++', '+', 'bold', 'table of contents',
+    'insert citation', 'list bul', 'a b c d e f g h i j k', 'zzz-nomatch', 'h', '2',
+    'word count', 'find replace', 'p s', 'section', 'tabular', 'foo foo',
+  ];
+  for (const q of fixedQueries) {
+    for (const max of [0, 1, 5, 12, 60]) {
+      eq('search:' + q + ':m' + max, jsPlanSearch(q, catalog, max), nativePlanSearch(q, catalog, max));
+    }
+  }
+  // Recency boost & order tie-breaking
+  const withRecent = baseCatalog.map((e, i) => ({ ...e, recentIdx: i === 5 ? 0 : i === 4 ? 1 : i === 10 ? 2 : i === 11 ? 3 : i === 12 ? 4 : i === 0 ? 9 : -1 }));
+  for (const q of ['table', 'heading', 't', 'bold', 'toc', 'tbl']) {
+    eq('search:recent:' + q, jsPlanSearch(q, withRecent, 12), nativePlanSearch(q, withRecent, 12));
+  }
+
+  // Seeded fuzz for planSearch
+  let seed2 = 0x51a7b2c3;
+  const rnd2 = () => {
+    seed2 = (seed2 + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed2 ^ (seed2 >>> 15), 1 | seed2);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const ri2 = (a, b) => a + Math.floor(rnd2() * (b - a + 1));
+  const tokens = ['bul', 'tbl', 'toc', 'tc', 'eq', 'eqn', 'head', 'heading', '1', '2', '3', 'insert', 'list', 'table', 'word', 'cite', 'fig', 'page', 'café', 'c++', 'sp', 'fn', 'nd', 'z'];
+  for (let t = 0; t < 150; t++) {
+    const nW = ri2(0, 4);
+    const q = Array.from({ length: nW }, () => tokens[ri2(0, tokens.length - 1)]).join(rnd2() < 0.2 ? '' : ' ');
+    const entries = baseCatalog.map((e) => ({
+      order: e.order,
+      names: e.names,
+      recentIdx: rnd2() < 0.25 ? ri2(0, 12) : -1,
+    }));
+    const max = ri2(1, 20);
+    eq('fuzz:search:' + t, jsPlanSearch(q, entries, max), nativePlanSearch(q, entries, max));
+  }
+
+  // planOutline deterministic cases
+  const outlineTree = [
+    { isHeading: true, level: 1, valid: true, collapsed: false, connected: true, top: -200, fileId: 0, offset: 10, filterMatch: false },
+    { isHeading: false, level: 0, valid: true, collapsed: false, connected: false, top: 0, fileId: 0, offset: 40, filterMatch: false },
+    { isHeading: true, level: 2, valid: true, collapsed: true, connected: true, top: -50, fileId: 0, offset: 100, filterMatch: false },
+    { isHeading: true, level: 3, valid: true, collapsed: false, connected: true, top: 40, fileId: 0, offset: 200, filterMatch: true },
+    { isHeading: false, level: 0, valid: true, collapsed: false, connected: false, top: 0, fileId: 0, offset: 260, filterMatch: false },
+    { isHeading: true, level: 2, valid: true, collapsed: false, connected: true, top: 180, fileId: 0, offset: 350, filterMatch: false },
+    { isHeading: true, level: 1, valid: true, collapsed: true, connected: false, top: 10, fileId: 1, offset: 50, filterMatch: false },
+    { isHeading: true, level: 2, valid: true, collapsed: false, connected: true, top: 500, fileId: 1, offset: 120, filterMatch: true },
+    { isHeading: true, level: 1, valid: false, collapsed: false, connected: true, top: -10, fileId: 0, offset: -1, filterMatch: true },
+  ];
+  for (const levels of [1, 2, 3, 5, 9]) {
+    for (const withText of [false, true]) {
+      for (const filterActive of [false, true]) {
+        eq(
+          'outline:vp:l' + levels + ':t' + (+withText) + ':f' + (+filterActive),
+          jsPlanOutline(outlineTree, { levels, withText, activeMode: 1, threshold: 120, filterActive }),
+          nativePlanOutline(outlineTree, { levels, withText, activeMode: 1, threshold: 120, filterActive })
+        );
+        eq(
+          'outline:caret:l' + levels + ':t' + (+withText) + ':f' + (+filterActive),
+          jsPlanOutline(outlineTree, { levels, withText, activeMode: 2, caretFile: 0, caretOffset: 250, filterActive }),
+          nativePlanOutline(outlineTree, { levels, withText, activeMode: 2, caretFile: 0, caretOffset: 250, filterActive })
+        );
+      }
+    }
+  }
+  eq('outline:empty', jsPlanOutline([], { levels: 3, withText: false }), nativePlanOutline([], { levels: 3, withText: false }));
+
+  // Seeded fuzz for planOutline
+  for (let t = 0; t < 150; t++) {
+    const nRows = ri2(0, 45);
+    const rows = Array.from({ length: nRows }, (_, i) => {
+      const isHeading = rnd2() < 0.65;
+      return {
+        isHeading,
+        level: isHeading ? ri2(1, 6) : 0,
+        valid: rnd2() < 0.92,
+        collapsed: isHeading && rnd2() < 0.25,
+        connected: rnd2() < 0.85,
+        filterMatch: rnd2() < 0.2,
+        fileId: ri2(0, 2),
+        offset: i * 100 + ri2(0, 90),
+        top: Math.round((rnd2() * 1200 - 400) * 10) / 10,
+      };
+    });
+    const opts = {
+      levels: [1, 2, 3, 4, 5, 9][ri2(0, 5)],
+      withText: rnd2() < 0.5,
+      activeMode: ri2(0, 2),
+      filterActive: rnd2() < 0.25,
+      threshold: Math.round((rnd2() * 400 - 100) * 10) / 10,
+      caretFile: ri2(0, 2),
+      caretOffset: ri2(0, 5000),
+    };
+    eq('fuzz:outline:' + t, jsPlanOutline(rows, opts), nativePlanOutline(rows, opts));
+  }
+
+  // planStatus deterministic cases
+  const saveStates = ['kept', 'saved', 'partial', 'failed', 'dirty', 'custom'];
+  const texKinds = ['none', 'idle', 'index', 'engine', 'compile-engine', 'core', 'fetch', 'pass', 'driver', 'tool', 'tool-fetch', 'bibtex', 'biber-fetch', 'biber'];
+  const engines = [0, 'pdflatex', 'xelatex', 'lualatex', 'latex'];
+  for (const saveState of saveStates) {
+    for (const singleFile of [false, true]) {
+      const input = {
+        pageCount: 12, rawPage: 3, totalWords: 12345, selWords: 42, hasSelection: singleFile,
+        totalProblems: singleFile ? 0 : 3, seriousProblems: singleFile ? 0 : 1,
+        singleFile, saveState, customSave: saveState === 'custom' ? (singleFile ? 'Saved in this browser' : 'Syncing...') : '',
+        texKind: 'idle', px: 96 / 72.27 * 1.25, pxPerPt: 96 / 72.27,
+      };
+      eq('status:save:' + saveState + ':' + (+singleFile), jsPlanStatus(input), nativePlanStatus(input));
+    }
+  }
+  for (const texKind of texKinds) {
+    for (const texEngine of engines) {
+      const input = {
+        pageCount: 1, rawPage: 0, totalWords: 0, selWords: 0, hasSelection: false,
+        totalProblems: 1, seriousProblems: 0, singleFile: true, saveState: 'kept',
+        texKind, texEngine, passNo: 2, gotBytes: 4560000, totalBytes: 38200000,
+        tool: texKind === 'driver' ? '' : 'bibtex', px: 96 / 72.27 * 0.1, pxPerPt: 96 / 72.27,
+      };
+      eq('status:tex:' + texKind + ':' + texEngine, jsPlanStatus(input), nativePlanStatus(input));
+    }
+  }
+  // Seeded fuzz for planStatus
+  for (let t = 0; t < 150; t++) {
+    const input = {
+      pageCount: ri2(0, 500),
+      rawPage: ri2(0, 510),
+      totalWords: ri2(0, 2000000),
+      selWords: ri2(0, 50000),
+      hasSelection: rnd2() < 0.4,
+      totalProblems: ri2(0, 25),
+      seriousProblems: ri2(0, 10),
+      singleFile: rnd2() < 0.5,
+      saveState: saveStates[ri2(0, saveStates.length - 1)],
+      customSave: ['', '  Kept in this browser  ', 'Saved in this browser', 'Downloading 12 MB'][ri2(0, 3)],
+      texKind: texKinds[ri2(0, texKinds.length - 1)],
+      texEngine: engines[ri2(0, engines.length - 1)],
+      passNo: ri2(0, 5),
+      gotBytes: Math.round(rnd2() * 6e7),
+      totalBytes: rnd2() < 0.1 ? 0 : Math.round(1e5 + rnd2() * 8e7),
+      tool: ['', 'asy', 'dvips', 'xdvipdfmx', 'makeindex'][ri2(0, 4)],
+      px: (96 / 72.27) * (0.15 + rnd2() * 4.5),
+      pxPerPt: 96 / 72.27,
+    };
+    eq('fuzz:status:' + t, jsPlanStatus(input), nativePlanStatus(input));
+  }
+}
+
 // 7. forceJs toggle: runs JS without calling Wasm, then re-enables Wasm
 {
   const before = uiStats.calls;
@@ -356,6 +537,27 @@ eq('foldSets:>12', jsPlanFoldSets(Array.from({ length: 13 }, (_, i) => ({ gain: 
   assert.equal(JSON.stringify(res), JSON.stringify(jsPlanSync(sample)), 'JS fallback must return exact answer after trap');
   assert.equal(planTwoLines('Insert Citation'), jsPlanTwoLines('Insert Citation'));
   assert.equal(uiStats.traps, 1);
+  unloadUi();
+
+  // Also verify Phase 2 trap fallback (plan_search, plan_outline, plan_status)
+  const badPhase2 = {
+    ...instance.exports,
+    plan_search() { throw new WebAssembly.RuntimeError('planted search trap'); },
+    plan_outline() { throw new WebAssembly.RuntimeError('planted outline trap'); },
+    plan_status() { throw new WebAssembly.RuntimeError('planted status trap'); },
+  };
+  const trapsBefore = uiStats.traps;
+  assert.equal(await loadUi(WASM, { exports: badPhase2 }), true);
+  const sEntries = [{ order: 1, recentIdx: -1, names: ['Table', 'tabular'] }];
+  assert.equal(JSON.stringify(planSearch('tbl', sEntries, 5)), JSON.stringify(jsPlanSearch('tbl', sEntries, 5)));
+  assert.equal(uiStats.traps, trapsBefore + 1, 'plan_search trap must increment uiStats.traps');
+  assert.equal(uiOn(), false);
+  // Subsequent calls to planOutline & planStatus fall back cleanly to JS without trapping again
+  const oRows = [{ isHeading: true, level: 1, valid: true, collapsed: false }];
+  assert.equal(JSON.stringify(planOutline(oRows, { levels: 3 })), JSON.stringify(jsPlanOutline(oRows, { levels: 3 })));
+  const stIn = { pageCount: 4, rawPage: 2, totalWords: 1200, px: 96 / 72.27, pxPerPt: 96 / 72.27 };
+  assert.equal(JSON.stringify(planStatus(stIn)), JSON.stringify(jsPlanStatus(stIn)));
+  assert.equal(uiStats.traps, trapsBefore + 1);
   unloadUi();
 }
 

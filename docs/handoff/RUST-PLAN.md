@@ -759,3 +759,43 @@ interface in `src/ribbon/paint.js` and `src/uinative.js`.
   | `planFit` (9 groups, laid-out) | 1.61 µs | 1.07 µs | 1.51× |
   | `planFoldSets` (8 groups, 2^8) | 16.91 µs | 7.02 µs | 2.41× |
   | `planFoldSets` (10 groups, 2^10) | 123.88 µs | 45.93 µs | 2.70× |
+
+## B-UI Phase 2, as it landed (command search, outline tree & status bar in `rust/ui`)
+
+Extended `rust/ui` (`rust/ui/src/{search,outline,status}.rs`, built with `sh tex/build_tools.sh ui`
+to `tex/vendor/ui/rikuy-ui.wasm.b64`, checked by `vendor.yml`'s `ui` job) behind `src/uinative.js`
+and `src/ui/plan.js`, keeping 100% JavaScript fallback and exact JSON-for-JSON oracle parity.
+
+- **What moved to Rust (`rust/ui`).**
+  - `plan_search` (`rust/ui/src/search.rs`): command/label search & ranking (NFD diacritic folding,
+    `[a-z][0-9]` splitting, up to 8 words, exact/word-boundary prefix scoring, initials `"toc"`/`"tc"`,
+    in-order subsequence `"tbl"`/`"insrt"`/`"eqn"`, recency boost as integer `score2`, deterministic
+    tie-breaking) backing Tell Me (`Alt+Q`), QAT dialog, and Customize Keyboard (`src/commands.js`).
+  - `plan_outline` (`rust/ui/src/outline.rs`): navigation pane / outline tree level filtering,
+    collapse hiding, `--d` indent / `aria-level` / `levelClass` / toggle planning, optional
+    ancestor-preserving filter, and active heading resolution (viewport threshold and caret
+    `(fileId, offset)`), backing `src/nav.js` (`paintHeadings`, `markCurrentHeading`).
+  - `plan_status` (`rust/ui/src/status.rs`): status bar & TeX compile indicator state planner
+    (Page X of Y, en-US comma-formatted word & selection counts, problems / warnings & nav badge,
+    dirty / browser-storage save states, all TeX compile status labels / announcements / progress,
+    and zoom percentage & slider clamping), backing `src/cmd/find.js`, `src/nav.js`, `src/cmd/view.js`,
+    and `src/app.js`.
+- **The module.** 47,888 bytes (`8cb48daa343e0fc2349f88a4e79a121e60f6222f40af8e43f11f0ba1157b3f88`),
+  `rikuy-ui.wasm.b64` 64,693 bytes (`99ba2e1b2be7f5ba058df839f3998d80a54972c4c89d3aeb9615d04de95d571e`),
+  rustc 1.83.0, `#![no_std]`, zero external crates, bump allocator reclaimed on every `prep()`.
+  Built twice from two independent directories: byte-for-byte identical.
+- **The oracle & browser tests.** `test/ui_rust.test.mjs`: 1,981 JSON-for-JSON oracle checks
+  (including 450+ Phase 2 seeded random queries, outline trees, and status states, plus `forceJs`,
+  planted wrong answer, and planted Wasm trap fallback across Phase 1 and Phase 2 exports).
+  Chromium suites pass with Rust active: `test/tabs.py` 167/167, `test/consistency.py` 23/23
+  (0 violations), `test/power.py` 263/263, `test/wordmath.py` 101/101, `test/deploy_check.py` 132/132.
+- **Measured** with `node dev/bench_ui_rust.mjs` (node 24.22.1, this box, medians of 21 runs, Wasm crossing included):
+
+  | function | JavaScript | Rust | speedup |
+  |---|---|---|---|
+  | `planSearch` (250 cmds, `"tbl"`) | 402.67 µs | 42.33 µs | 9.51× |
+  | `planSearch` (250 cmds, `"insert table"`) | 372.28 µs | 41.19 µs | 9.04× |
+  | `planOutline` (200 rows, caret) | 2.55 µs | 7.07 µs | 0.36× |
+  | `planOutline` (1,000 rows, caret) | 14.02 µs | 30.47 µs | 0.46× |
+  | `planStatus` (full status bar) | 0.80 µs | 2.50 µs | 0.32× |
+

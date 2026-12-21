@@ -23,6 +23,7 @@ import { loadParse, nativeParseRust, parseOn, parseStats } from './parsenative.j
 import { loadLine, breakParagraphs, breakParagraphsJS, nativeBreakParagraphs, measureFontCanvas, lineOn, lineStats } from './linenative.js';
 import { loadEdits, nativePackages, nativeParseKV, nativeDocClass, nativeLastCall, nativeDefines, nativeGeometryPlaces, nativeTitleLines, nativeReadFormat, nativeThmMakersIn, nativeListSetup, nativeCmdCalls, editsOn, editsStats } from './editsnative.js';
 import { loadUi, uiOn, uiStats, setUiForceJs } from './uinative.js';
+import { planStatus } from './ui/plan.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
 import { keepCodeSyntax, proseAt, codeRuns } from './codeguard.js';
@@ -856,7 +857,7 @@ class App {
     // (the zoom as a percentage, the one the status bar shows, as Word's does; fitting the width is
     // what a press does, its name)
     // (written when it changes: written at every keystroke, it was the status bar laid out again)
-    const zt = Math.round(px / PX_PER_PT * 100) + '%', zv = $('#zoomv');
+    const zt = planStatus({ px, pxPerPt: PX_PER_PT }).zoomText, zv = $('#zoomv');
     if (zv.textContent !== zt) zv.textContent = zt;
     // (its name stays "Fit width", what a press does; the zoom it shows is its description)
     if (zv.getAttribute('aria-description') !== 'Zoom: ' + zt) zv.setAttribute('aria-description', 'Zoom: ' + zt);
@@ -2117,7 +2118,7 @@ class App {
     // is the title's tooltip, as Word says where a document is saved by its name, not in its
     // status bar (the line took the room the zoom needs on a 1366 px window).
     const stSave = $('#st-save');
-    const quiet = () => { const t = stSave.textContent.trim(); stSave.classList.toggle('st-quiet', !t || /^(Kept|Saved) in this browser$/.test(t)); };
+    const quiet = () => { stSave.classList.toggle('st-quiet', planStatus({ saveState: 'custom', customSave: stSave.textContent }).saveQuiet); };
     new MutationObserver(quiet).observe(stSave, { childList: true, characterData: true, subtree: true });
     new MutationObserver(() => this.statusEdges()).observe(stSave, { childList: true, characterData: true, subtree: true });
     quiet();
@@ -8704,7 +8705,7 @@ srcHint() {
     // status line, so nobody closes the page trusting a copy that is not there
     const show = (ok, partial) => {
       const out = this.singleFile() ? 'the .tex' : 'the .zip';
-      $('#st-save').textContent = !ok ? 'Not kept in this browser. Save ' + out + '.' : partial ? 'Text kept in this browser, figures not. Save ' + out + '.' : 'Saved in this browser';
+      $('#st-save').textContent = planStatus({ saveState: !ok ? 'failed' : partial ? 'partial' : 'saved', singleFile: this.singleFile() }).saveText;
       if ((!ok || partial) && !this.saveWarned) {
         this.saveWarned = true;
         this.toast((!ok ? 'This browser is not keeping your work: its storage is full or turned off here.' : 'This browser keeps the text but not the figures: its storage is full or turned off here.') + ' Save ' + out + ' before you close the page.', 12000);
@@ -9289,28 +9290,24 @@ srcHint() {
 
   texStatus(s) {
     const st = $('#pdf-status'), bar = $('#pdf-prog');
-    const say = (html, frac) => {
-      st.innerHTML = html;
-      // (the megabytes change many times a second: said once, without them)
-      this.pdfSay(s.status === 'engine' ? 'Downloading TeX Live, once\u2026' : st.textContent);
-      bar.hidden = false;
-      bar.classList.toggle('busy', frac == null);
-      if (frac == null) bar.removeAttribute('aria-valuenow'); else bar.setAttribute('aria-valuenow', String(Math.round(frac * 100)));
-      bar.firstChild.style.width = frac == null ? '' : Math.round(frac * 100) + '%';
-      this.pdfWait(st.textContent);
-    };
-    if (s.status === 'index') say('Starting TeX…');
-    else if (s.status === 'engine') say('Downloading TeX Live, once: ' + fmtMB(s.got) + ' of ' + fmtMB(s.total), s.got / s.total);
-    else if (s.status === 'compile-engine') say('Preparing TeX…');
-    else if (s.status === 'core') say('Loading LaTeX…');
-    else if (s.status === 'fetch') say('Fetching packages…');
-    else if (s.status === 'pass') { this.passNo = s.n; if (s.engine) this.engineLabel = ENGINE_LABEL[s.engine]; if (!this.passStart) this.passStart = Date.now(); say((s.engine ? ENGINE_LABEL[s.engine] + ': t' : 'T') + 'ypesetting' + (s.n > 1 ? ', pass ' + s.n : '') + '…'); }
-    else if (s.status === 'driver') say('Writing the PDF (' + (s.tool || 'xdvipdfmx') + ')…');
-    else if (s.status === 'tool') say('Running ' + esc(s.tool) + '…');
-    else if (s.status === 'tool-fetch') say('Fetching ' + esc(s.tool) + ', once…');
-    else if (s.status === 'bibtex') say('Bibliography…');
-    else if (s.status === 'biber-fetch') say('Fetching biber for biblatex, once…');
-    else if (s.status === 'biber') say('Bibliography (biber)…');
+    if (s.status === 'pass') { this.passNo = s.n; if (s.engine) this.engineLabel = ENGINE_LABEL[s.engine]; if (!this.passStart) this.passStart = Date.now(); }
+    const p = planStatus({
+      texKind: s.status,
+      texEngine: s.engine || 0,
+      passNo: s.n || 0,
+      gotBytes: s.got || 0,
+      totalBytes: s.total || 0,
+      tool: s.tool || '',
+    });
+    if (p.texBarHidden) return;
+    st.textContent = p.texLabel;
+    // (the megabytes change many times a second: said once, without them)
+    this.pdfSay(p.texAnnounce);
+    bar.hidden = false;
+    bar.classList.toggle('busy', p.texBarBusy);
+    if (p.texProgressPct < 0) bar.removeAttribute('aria-valuenow'); else bar.setAttribute('aria-valuenow', String(p.texProgressPct));
+    bar.firstChild.style.width = p.texProgressPct < 0 ? '' : p.texProgressPct + '%';
+    this.pdfWait(st.textContent);
   }
 
   // Where TeX sees a project file: relative to the main file's folder.

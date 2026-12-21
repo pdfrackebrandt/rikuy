@@ -1,3 +1,4 @@
+import { planStatus } from '../ui/plan.js';
 // Batch B5, find and the outline: Find (Ctrl+F, the Navigation pane's search box), Replace (Ctrl+H)
 // and Go To (Ctrl+G) in Word's Find and Replace dialog (src/ui/finddialog.js), Select▾ (Select
 // All, a paragraph, a sentence, text with similar formatting), the outline's Promote, Demote,
@@ -760,9 +761,8 @@ export const methods = {
   pageStatus() {
     const b = $('#st-pages');
     if (!b || !this.layout) return;
-    const n = this.layout.pages.length, k = Math.min(n, this.currentPage() || 1);
-    const t = 'Page ' + k + ' of ' + n;
-    if (b.textContent !== t) b.textContent = t;
+    const st = planStatus({ pageCount: this.layout.pages.length, rawPage: this.currentPage() });
+    if (b.textContent !== st.pageText) b.textContent = st.pageText;
     if (this.navOpen('outline') && this.navView === 'pages') this.markPage();
   },
   wordStatus() {
@@ -781,11 +781,12 @@ export const methods = {
       if (this.wcTotal == null || this.wcNotes !== notes || wordsToCount(this.model, notes) <= 8) now();
       else this.wcTimer = setTimeout(() => { this.wcTimer = 0; if (!this.model) return; this.wcNotes = this.prefs.countNotes !== false; this.wcOf = this.model; this.wcTotal = docWords(this.model, this.wcNotes); this.wordStatus(); }, 50);
     }
-    const total = (this.model ? this.wcTotal : this.stWords).toLocaleString('en-US');
+    const totalN = this.model ? this.wcTotal : this.stWords;
     const s = getSelection();
-    let t = total + ' words';
-    if (s.rangeCount && !s.isCollapsed && this.root.contains(s.anchorNode)) t = selWords(this.root, s.getRangeAt(0), notes, (f) => this.src(f)).toLocaleString('en-US') + ' of ' + total + ' words';
-    if (w.textContent !== t) w.textContent = t;
+    const hasSel = !!(s.rangeCount && !s.isCollapsed && this.root.contains(s.anchorNode));
+    const selN = hasSel ? selWords(this.root, s.getRangeAt(0), notes, (f) => this.src(f)) : 0;
+    const st = planStatus({ totalWords: totalN, hasSelection: hasSel, selWords: selN });
+    if (w.textContent !== st.wordsText) w.textContent = st.wordsText;
   },
 
   // ---- Select ---------------------------------------------------------------------------------

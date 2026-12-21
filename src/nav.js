@@ -14,6 +14,7 @@ import { flash } from './motion.js';
 import { context, blockText } from './find.js';
 import { toLinear } from './unimath.js';
 import { dirOf, safePath, fileRows, createFileEdits, renameFileEdits, deleteFileEdits } from './filesrc.js';
+import { planOutline, planStatus } from './ui/plan.js';
 
 const SVG = (paths) => '<svg viewBox="0 0 20 20" aria-hidden="true">' + paths + '</svg>';
 const ICON = {
@@ -145,13 +146,13 @@ export const nav = {
     const probs = this.computeProblems();
     this.problems = probs;
     const serious = probs.filter((x) => x.sev !== 'info').length;
+    const stPlan = planStatus({ totalProblems: probs.length, seriousProblems: serious });
     const wb = $('#st-warn');
     // (each written where it changes: written again a moment after each pause in typing, the
     // status bar was laid out and painted again for the same words)
-    const wt = serious ? serious + (serious === 1 ? ' problem' : ' problems') : probs.length + (probs.length === 1 ? ' command shown as source' : ' commands shown as source');
-    if (wb.hidden !== !probs.length) wb.hidden = !probs.length;
-    if (wb.textContent !== wt) wb.textContent = wt;
-    const nc = $('#nt-count'), nv = probs.length ? String(probs.length) : '';
+    if (wb.hidden !== stPlan.warnHidden) wb.hidden = stPlan.warnHidden;
+    if (wb.textContent !== stPlan.warnText) wb.textContent = stPlan.warnText;
+    const nc = $('#nt-count'), nv = stPlan.navBadge;
     if (nc.textContent !== nv) nc.textContent = nv;
     const nd = $('#nav-dot'), err = !probs.some((x) => x.sev === 'error');
     if (nd.hidden !== err) nd.hidden = err;
@@ -243,11 +244,15 @@ export const nav = {
     if (this.navOpen('outline') && this.navView === 'pages') this.markPage();
     if (!this.navHeads || !document.body.classList.contains('nav-on') || this.navTab !== 'outline') return;
     const D = this.desk.getBoundingClientRect();
-    let cur = null;
-    for (const x of this.navHeads) {
-      const el = this.headingEl(x.h.f, x.h.s);
-      if (el && el.isConnected && el.getBoundingClientRect().top < D.top + 120) cur = x;
-    }
+    const plan = planOutline(
+      this.navHeads.map((x) => {
+        const el = this.headingEl(x.h.f, x.h.s);
+        const connected = !!(el && el.isConnected);
+        return { isHeading: true, level: x.h.level || 1, valid: true, connected, top: connected ? el.getBoundingClientRect().top : 0 };
+      }),
+      { levels: 9, withText: false, activeMode: 1, threshold: D.top + 120 }
+    );
+    const cur = plan.activeHeadIdx >= 0 ? this.navHeads[plan.activeHeadIdx] : null;
     for (const x of this.navHeads) x.b.classList.toggle('cur', x === cur);
   },
 
@@ -668,23 +673,26 @@ export const nav = {
     const tree = mk('div', 'nv-tree');
     tree.setAttribute('role', 'tree'); tree.setAttribute('aria-label', withText ? 'Outline' : 'Headings');
     view.append(tree);
-    // what is hidden under a collapsed heading: the rows after it until one of its level or higher
-    let hideTo = null, depth = 0;
-    const kids = (i) => { const r = rows[i], x = rows[i + 1]; return !!x && !(x.h && x.h.level <= r.h.level); };
+    // what is hidden under a collapsed heading: planned by rust/ui (planOutline) with JS fallback
+    const outPlan = planOutline(
+      rows.map((r, i) => ({
+        isHeading: !!r.h,
+        level: r.h ? r.h.level : 0,
+        valid: r.h ? r.h.s >= 0 : true,
+        collapsed: !!r.h && this.navCollapsed.has(keys[i]),
+      })),
+      { levels, withText, activeMode: 0 }
+    );
     this.navHeads = [];
     this.navRows = [];
-    rows.forEach((r, i) => {
-      if (r.h) {
-        if (hideTo != null && r.h.level <= hideTo) hideTo = null;
-        depth = Math.min(5, r.h.level - top);
-      }
-      if (hideTo != null) return;
-      const row = mk('div', 'nv-row' + (r.h ? '' : ' nv-b'));
-      row.style.setProperty('--d', String(r.h ? depth : depth + 1));
-      const key = keyOf(r);
+    for (const v of outPlan.visible) {
+      const r = rows[v.rowIdx];
+      const key = keys[v.rowIdx];
+      const row = mk('div', 'nv-row' + (v.isHeading ? '' : ' nv-b'));
+      row.style.setProperty('--d', String(v.indent));
       const x = { ...r, key, row };
-      if (r.h) {
-        const ck = key, has = kids(i), shut = has && this.navCollapsed.has(ck);
+      if (v.isHeading) {
+        const ck = key, has = v.hasToggle, shut = v.collapsed;
         if (has) {
           const tg = mk('button', 'nv-tog');
           tg.type = 'button'; tg.tabIndex = -1;
@@ -694,17 +702,14 @@ export const nav = {
           tg.addEventListener('click', () => this.navToggle(ck));
           row.append(tg);
         } else row.append(mk('span', 'nv-tog none'));
-        const b = mk('button', 'nav-item l' + Math.min(3, r.h.level - top));
+        const b = mk('button', 'nav-item l' + v.levelClass);
         b.type = 'button'; b.dataset.key = key; b.draggable = true;
-        b.setAttribute('role', 'treeitem'); b.setAttribute('aria-level', String(depth + 1));
+        b.setAttribute('role', 'treeitem'); b.setAttribute('aria-level', String(v.ariaLevel));
         b.setAttribute('aria-label', ((r.h.star ? '' : (r.h.num || '')) + ' ' + (r.h.text || '')).trim());
         const n = mk('span', 'num', r.h.star ? '' : (r.h.num || ''));
         const t = mk('span', '', r.h.text || '');
         b.append(n, t);
         if (has) b.setAttribute('aria-expanded', shut ? 'false' : 'true');
-        // (Word puts the insertion point at the heading's start, on the page, so the next key
-        // types there; the pane only scrolled, and what was typed next went nowhere. The Outline
-        // view keeps the focus in its list, and a finger's tap brings no keyboard up)
         b.addEventListener('click', () => {
           this.navSel = key;
           if (!this.outlineView && !matchMedia('(pointer: coarse)').matches) this.restoreCaret({ f: x.h.f, p: this.headingStart(x.h.f, x.h.s), bias: 1 }, true);
@@ -713,14 +718,11 @@ export const nav = {
         });
         row.append(b);
         this.navHeads.push({ h: r.h, b, key });
-        if (shut) hideTo = r.h.level;
       } else {
         row.append(mk('span', 'nv-tog none'));
         const b = mk('button', 'nv-txt' + (this.navFirst ? ' one' : ''));
         b.type = 'button'; b.dataset.key = key; b.draggable = true;
-        b.setAttribute('role', 'treeitem'); b.setAttribute('aria-level', String(depth + 2));
-        // (the page's own words, as text: the first line, or all of it; a formula or a figure by
-        // what the page draws for it)
+        b.setAttribute('role', 'treeitem'); b.setAttribute('aria-level', String(v.ariaLevel));
         b.textContent = pageWords(r.B).slice(0, this.navFirst ? 200 : 2000);
         b.addEventListener('click', () => { this.navSel = key; this.goTo(x.B.f, x.B.s); });
         row.append(b);
@@ -728,7 +730,7 @@ export const nav = {
       row.dataset.key = key;
       this.navRows.push(x);
       tree.append(row);
-    });
+    }
     if (had) { const b = view.querySelector('button[data-key="' + CSS.escape(had) + '"]'); if (b) b.focus({ preventScroll: true }); }
     this.navTreeEvents(view);
     this.markCurrentHeading();
