@@ -259,6 +259,15 @@
      ],
      "p95": 15,
      "n": 1
+    },
+    {
+     "name": "Power-user wave 20: multi-file input tools, citation cycling & cleveref, & column aligner & comment stripper",
+     "argv": [
+      "python3",
+      "power_ux20.py"
+     ],
+     "p95": 30,
+     "n": 1
     }
    ]
   },
