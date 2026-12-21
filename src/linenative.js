@@ -78,7 +78,8 @@ export function measureFontCanvas(fontCss, opts = {}) {
   const c = typeof OffscreenCanvas === 'function'
     ? new OffscreenCanvas(1, 1)
     : document.createElement('canvas');
-  const ctx = c.getContext('2d');
+  const ctx = c && c.getContext ? c.getContext('2d') : null;
+  if (!ctx) return null;
   ctx.font = fontCss;
   const cjkSample = ctx.measureText('中').width;
   return makeAdvanceTable((ch) => ctx.measureText(ch).width, {

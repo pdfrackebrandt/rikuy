@@ -4,6 +4,63 @@
 import { clusterEdge } from './editor.js';
 import { BASE_COLORS, DVIPS_COLORS } from './ui/kit.js';
 import { builtinSlots, lenPt as lenPtOf } from './pagesrc.js';
+import { lineOn, breakParagraphs, measureFontCanvas } from './linenative.js';
+
+// Hybrid rust/line fast-load constants and pure helpers (B11b).
+export const HYBRID_MIN_ITEMS = 150;
+export const HYBRID_EXACT_WINDOW = 60;
+export const HYBRID_REFINE_SLICE = 100;
+const PLAIN_P_CLASSES = new Set(['it', 'p', 'ind', 'cont', 'al-left', 'al-right', 'al-center', 'al-justify', 'nohy']);
+
+// Eligibility gate: only single-font plain body paragraphs with no inline styling runs, atoms,
+// math, footnotes, \hfill, wrapped floats, ghosts, custom paraLook styles, or rowSplit qualify.
+export function isHybridEligible(it) {
+  if (!it || it.kind !== 'p') return false;
+  if (it.rowSplit || it.wrapFloat || it.wrapOf || it.ghost || it.isFloat || it.fill) return false;
+  if (it.fnIdx && it.fnIdx.length) return false;
+  const el = it.el;
+  if (!el || !el.classList) return false;
+  if (el.dataset && el.dataset.ctx && el.dataset.ctx !== 'p') return false;
+  if (el.dir === 'rtl') return false;
+  for (let i = 0; i < el.classList.length; i++) {
+    if (!PLAIN_P_CLASSES.has(el.classList[i])) return false;
+  }
+  const st = el.style;
+  if (st && st.cssText) {
+    if (st.length > 1 || (st.length === 1 && st[0] !== 'margin-top')) return false;
+  }
+  let hasText = false;
+  for (let n = el.firstChild; n; n = n.nextSibling) {
+    if (n.nodeType === 3) {
+      if (n.data && n.data.trim()) hasText = true;
+      continue;
+    }
+    if (n.nodeType === 1) {
+      const tag = n.tagName;
+      if ((tag !== 'SPAN' && tag !== 'span') || n.className !== 't') return false;
+      if (n.childElementCount > 0) return false;
+      if (n.style && n.style.cssText) return false;
+      if (n.textContent && n.textContent.trim()) hasText = true;
+      continue;
+    }
+    return false;
+  }
+  return hasText;
+}
+
+export function syntheticLines(lineCount, lineHeight) {
+  if (!(lineCount >= 2) || !(lineHeight > 0)) return null;
+  const out = new Array(lineCount);
+  for (let k = 0; k < lineCount; k++) out[k] = { t: k * lineHeight, b: (k + 1) * lineHeight };
+  return out;
+}
+
+function sameLines(la, lb) {
+  if (!la && !lb) return true;
+  if (!la || !lb || la.length !== lb.length) return false;
+  for (let k = 0; k < la.length; k++) if (Math.abs(la[k].t - lb[k].t) >= 0.01) return false;
+  return true;
+}
 
 const EPS = 1.5;
 const IN = 72.27;
@@ -180,6 +237,131 @@ export class Layout {
     this.planCache = null;
     this.hosts = new Map(); // measuring flows as wide as a column, by the number of columns
     this.page = {};       // the page's set up beyond its size (model.opts.page: src/pagesrc.js)
+    this.hybridEnabled = true;
+    this.hybridStats = { estimatedCount: 0, refinedCount: 0, hybridPasses: 0, hybridMs: 0 };
+    this._fontCache = new Map();
+    this._refineHandle = null;
+    this._refineIsIdle = false;
+  }
+
+  getFontMetrics(fontCss) {
+    if (!fontCss) return null;
+    let m = this._fontCache.get(fontCss);
+    if (m !== undefined) return m;
+    try { m = measureFontCanvas(fontCss); } catch (e) { m = null; }
+    this._fontCache.set(fontCss, m);
+    return m;
+  }
+
+  viewportAnchorIndex(items) {
+    if (!this.pages.length || !this.root) return 0;
+    let sc = this.root.parentElement;
+    while (sc && sc !== document.body && sc.scrollHeight <= sc.clientHeight + 2) sc = sc.parentElement;
+    if (!sc || sc.scrollTop <= 100) return 0;
+    const top = sc.scrollTop;
+    for (let k = 0; k < this.pages.length; k++) {
+      const P = this.pages[k];
+      if (!P || !P.el) continue;
+      if (P.el.offsetTop + P.el.offsetHeight >= top) {
+        const first = P.entries && P.entries[0] && P.entries[0].it;
+        if (first) {
+          const idx = items.indexOf(first);
+          if (idx >= 0) return idx;
+        }
+        break;
+      }
+    }
+    return sc.scrollHeight > 0 ? Math.floor(items.length * Math.min(1, top / sc.scrollHeight)) : 0;
+  }
+
+  cancelRefine() {
+    if (this._refineHandle == null) return;
+    if (this._refineIsIdle && typeof cancelIdleCallback === 'function') cancelIdleCallback(this._refineHandle);
+    else clearTimeout(this._refineHandle);
+    this._refineHandle = null;
+    this._refineIsIdle = false;
+  }
+
+  refineBatch(items, limit = HYBRID_REFINE_SLICE) {
+    if (!items || !items.length) {
+      this.hybridStats.estimatedCount = 0;
+      return { refined: 0, remaining: 0, changed: false };
+    }
+    const slice = [];
+    let totalEst = 0;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.estimated) {
+        totalEst++;
+        if (slice.length < limit) slice.push(it);
+      }
+    }
+    if (!slice.length) {
+      this.hybridStats.estimatedCount = 0;
+      return { refined: 0, remaining: 0, changed: false };
+    }
+    const saved = new Array(slice.length);
+    for (let i = 0; i < slice.length; i++) {
+      const it = slice[i];
+      saved[i] = {
+        oldH: it.h,
+        oldLines: it.lines,
+        oldPadAfter: it.padAfter,
+        wasSplit: it._pg == null || it._pg < 0,
+        oldMv: it.mv || 0,
+        parent: it.el ? it.el.parentNode : null,
+        next: it.el ? it.el.nextSibling : null,
+        marginTop: it.el ? it.el.style.marginTop : '',
+      };
+      it.measured = false;
+      it.estimated = false;
+    }
+    this.measure(slice, [], true);
+    let changed = false;
+    for (let i = 0; i < slice.length; i++) {
+      const it = slice[i], r = saved[i];
+      if (Math.abs(it.h - r.oldH) >= 0.01 || it.padAfter !== r.oldPadAfter || (r.wasSplit && !sameLines(r.oldLines, it.lines)) || (it.late && it.late.size > 0)) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) {
+      // Restore elements in reverse order so nextSibling references stay valid when adjacent siblings are refined.
+      for (let i = slice.length - 1; i >= 0; i--) {
+        const it = slice[i], r = saved[i];
+        it.mv = r.oldMv;
+        if (r.parent && it.el) {
+          it.el.style.marginTop = r.marginTop;
+          r.parent.insertBefore(it.el, r.next);
+        }
+      }
+      if (this.host && this.host.flow && this.host.flow.firstChild) this.host.flow.replaceChildren();
+      for (const h of this.hosts.values()) if (h.firstChild) h.replaceChildren();
+    }
+    const remaining = totalEst - slice.length;
+    this.hybridStats.refinedCount += slice.length;
+    this.hybridStats.estimatedCount = remaining;
+    return { refined: slice.length, remaining, changed };
+  }
+
+  scheduleRefine(getItems, onChanged) {
+    this.cancelRefine();
+    const step = () => {
+      this._refineHandle = null;
+      this._refineIsIdle = false;
+      const items = getItems();
+      if (!items || !items.length) { this.hybridStats.estimatedCount = 0; return; }
+      const r = this.refineBatch(items, HYBRID_REFINE_SLICE);
+      if (r.changed && onChanged) onChanged();
+      if (r.remaining > 0) this.scheduleRefine(getItems, onChanged);
+    };
+    if (typeof requestIdleCallback === 'function') {
+      this._refineIsIdle = true;
+      this._refineHandle = requestIdleCallback(step, { timeout: 250 });
+    } else {
+      this._refineIsIdle = false;
+      this._refineHandle = setTimeout(step, 16);
+    }
   }
 
   setGeometry(g, px, sheet, sizes, opts) {
@@ -371,9 +553,63 @@ export class Layout {
 
   measure(items, fns, inner) {
     const host = this.host;
-    const todo = items.filter((it) => !it.measured);
+    let todo = items.filter((it) => !it.measured);
     const fnTodo = fns.filter((f) => !f.measured);
     if (!todo.length && !fnTodo.length) { if (!inner) this.wrapGhosts(items); return; }
+    // Hybrid fast-load (B11b): on large unmeasured batches, keep viewport + buffer on exact DOM
+    // and estimate eligible offscreen plain paragraphs in one rust/line Wasm call.
+    if (!inner && this.hybridEnabled && lineOn() && todo.length >= HYBRID_MIN_ITEMS && typeof getComputedStyle === 'function' && host && host.flow) {
+      const cs = getComputedStyle(host.flow);
+      const fontCss = (cs.fontStyle || 'normal') + ' ' + (cs.fontWeight || '400') + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      const metrics = this.getFontMetrics(fontCss);
+      const lineH = parseFloat(cs.lineHeight) || ((this.g.bs * ((this.opts && this.opts.spread) || 1)) * this.px);
+      if (metrics && lineH > 0) {
+        const anchor = this.viewportAnchorIndex(items);
+        const winStart = anchor > 0 ? Math.max(0, anchor - 20) : 0;
+        const winEnd = Math.min(items.length, anchor + HYBRID_EXACT_WINDOW);
+        const exactSet = new Set();
+        for (let i = winStart; i < winEnd; i++) exactSet.add(items[i]);
+        const domTodo = [], estTodo = [];
+        for (let i = 0; i < todo.length; i++) {
+          const it = todo[i];
+          if (!exactSet.has(it) && isHybridEligible(it)) estTodo.push(it);
+          else domTodo.push(it);
+        }
+        if (estTodo.length > 0) {
+          const t0 = performance.now();
+          const parindent = (this.opts && this.opts.parindent != null ? this.opts.parindent : 15) * this.px;
+          const paras = new Array(estTodo.length);
+          for (let i = 0; i < estTodo.length; i++) {
+            const it = estTodo[i];
+            const k = this.colsOf(it);
+            const boxWidth = (k === 'L' ? this.g.th : k > 1 ? this.colW(k) : this.g.tw) * this.px;
+            const firstIndent = (it.el.classList.contains('ind') && !it.el.classList.contains('cont')) ? parindent : 0;
+            paras[i] = { text: it.el.textContent, boxWidth, lineHeight: lineH, firstIndent, hangIndent: 0, padV: 0, flags: 0 };
+          }
+          const res = breakParagraphs(metrics, paras);
+          if (res && res.heights && res.counts) {
+            const ptPx = this.g.pt * this.px;
+            for (let i = 0; i < estTodo.length; i++) {
+              const it = estTodo[i];
+              const lc = res.counts[i * 3];
+              it.h = res.heights[i];
+              it.lines = syntheticLines(lc, lineH);
+              it.fnLine = [];
+              it.sb = it.sb0 = (it.sbEm || 0) * ptPx;
+              it.padAfter = 0;
+              it.measured = true;
+              it.estimated = true;
+              it.mv = (it.mv || 0) + 1;
+              it.pieces = null;
+              it.late = null;
+            }
+            this.hybridStats.hybridPasses++;
+            this.hybridStats.hybridMs += performance.now() - t0;
+            todo = domTodo;
+          }
+        }
+      }
+    }
     for (const it of todo) if (it.wrapFloat) it.el.style.height = '';
     const frags = new Map();
     for (const it of todo) {
@@ -431,6 +667,7 @@ export class Layout {
       // block's space before it take in)
       it.padAfter = it.el.classList.contains('pad-after') ? parseFloat(getComputedStyle(it.el).paddingBottom) || 0 : 0;
       it.measured = true;
+      it.estimated = false;
       it.mv = (it.mv || 0) + 1;
       it.pieces = null;
       // a picture not loaded yet was measured at no height: the item is measured again when it
@@ -439,14 +676,19 @@ export class Layout {
       for (const im of it.el.querySelectorAll('img')) if (!im.complete) (it.late || (it.late = new Set())).add(im);
     }
     for (const f of fnTodo) { f.h = f.el.getBoundingClientRect().height + 1; f.measured = true; }
-    if (!inner) this.wrapGhosts(items);
+    if (!inner) {
+      this.wrapGhosts(items);
+      let est = 0;
+      for (let i = 0; i < items.length; i++) if (items[i].estimated) est++;
+      this.hybridStats.estimatedCount = est;
+    }
   }
 
   // Items whose size changed after they were placed (a live figure that asked for a height):
   // measured again, and their pages rewritten even if the plan keeps them where they were, since
   // measuring takes an item out of its page.
   invalidate(its) {
-    for (const it of its) { it.measured = false; it.pieces = null; }
+    for (const it of its) { it.measured = false; it.estimated = false; it.pieces = null; }
     for (const P of this.pages) if (P.entries && P.entries.some((e) => its.includes(e.it))) P.sig = null;
   }
 
@@ -852,7 +1094,7 @@ export class Layout {
     if (!diff.length) return null;
     if (this.layoutKey() !== this.lastLayoutKey) return null;
     const needsMarks = this.needsMarks();
-    const simple = (it) => !it.isFloat && !it.fill && it.fillShare == null && !it.wrapSide && !it.wrapOf && !it.wrapFloat && !it.ghost && !it.land && !it.region && !it.rowSplit && it.kind !== 'mark' && it.kind !== 'break' && !(it.fnIdx && it.fnIdx.length) && !(it.overhang > 1);
+    const simple = (it) => !it.isFloat && !it.fill && it.fillShare == null && !it.wrapSide && !it.wrapOf && !it.wrapFloat && !it.ghost && !it.land && !it.region && !it.rowSplit && it.kind !== 'mark' && it.kind !== 'break' && !(it.fnIdx && it.fnIdx.length) && !(it.overhang > 1) && !it.estimated;
     const todo = [];
     for (let j = 0; j < diff.length; j++) {
       const i = diff[j], oldIt = prevItems[i], newIt = items[i];
@@ -871,12 +1113,7 @@ export class Layout {
       if (!newIt.measured) todo.push(newIt);
     }
     if (todo.length) this.measure(todo, [], true);
-    const sameLines = (la, lb) => {
-      if (!la && !lb) return true;
-      if (!la || !lb || la.length !== lb.length) return false;
-      for (let k = 0; k < la.length; k++) if (Math.abs(la[k].t - lb[k].t) >= 0.01) return false;
-      return true;
-    };
+
     for (let j = 0; j < diff.length; j++) {
       const i = diff[j], oldIt = prevItems[i], newIt = items[i];
       if (Math.abs(newIt.h - oldIt.h) >= 0.01) return null;
