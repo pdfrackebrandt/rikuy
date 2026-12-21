@@ -3492,3 +3492,32 @@ body.zen-mode #desk { display: block !important; }
 .zen-exit { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); right: 14px; z-index: 45; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--chrome); color: var(--mute); font: 12px/1 var(--font-ui); cursor: pointer; opacity: .65; transition: opacity var(--rk-duration-fast) var(--rk-curve-standard); }
 .zen-exit:focus-visible { opacity: 1; color: var(--ink-ui); outline: 2px solid var(--blue); outline-offset: 1px; }
 @media (hover: hover) { .zen-exit:hover { opacity: 1; color: var(--ink-ui); } }
+
+/* Power-user wave 12: Quick Add BibTeX Entry (.pop-qb) & Outline section word counts (.nav-wc) */
+.pop-qb { display: flex; flex-direction: column; gap: 8px; padding: 12px; width: min(540px, calc(100vw - 16px)); box-sizing: border-box; }
+.qb-sub { font-size: 11.5px; color: var(--mute); margin-top: -4px; }
+.qb-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.qb-tab { border: 1px solid transparent; background: transparent; color: var(--mute); font: 12.5px/1.3 var(--font-ui); padding: 4px 10px; border-radius: 5px; cursor: pointer; }
+.qb-tab.on { background: var(--blue-wash); color: var(--ink-ui); font-weight: 600; border-color: color-mix(in srgb, var(--blue) 35%, transparent); }
+.qb-tab:focus-visible { outline: 2px solid var(--blue); outline-offset: -1px; }
+@media (hover: hover) {
+  .qb-tab:hover { background: var(--blue-wash); color: var(--ink-ui); }
+}
+.qb-panel { display: flex; flex-direction: column; gap: 8px; }
+.qb-panel[hidden] { display: none; }
+.qb-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qb-row { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.qb-lbl { font-size: 11.5px; font-weight: 500; color: var(--mute); }
+.qb-in, .qb-raw { width: 100%; box-sizing: border-box; font: 13px/1.35 var(--font-ui); padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg-ui, #fff); color: var(--ink-ui); }
+.qb-in:focus-visible, .qb-raw:focus-visible { outline: 2px solid var(--blue); outline-offset: -1px; }
+.qb-mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+.qb-raw { resize: vertical; min-height: 130px; line-height: 1.45; }
+.qb-raw-info { font-size: 11.5px; color: var(--mute); }
+.qb-raw-info.ok { color: var(--blue); font-weight: 500; }
+.qb-raw-info.bad { color: var(--red, #b42318); font-weight: 500; }
+.qb-err { font-size: 12px; color: var(--red, #b42318); background: color-mix(in srgb, var(--red, #b42318) 10%, transparent); border: 1px solid color-mix(in srgb, var(--red, #b42318) 30%, transparent); border-radius: 5px; padding: 6px 8px; }
+.qb-err[hidden] { display: none; }
+.qb-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
+.nav-item .nv-htxt { flex: 1 1 auto; min-width: 0; }
+.nav-item .nav-wc { flex: none; margin-left: auto; font-size: 11px; color: var(--mute); font-variant-numeric: tabular-nums; padding-left: 6px; }
+.nv-ib.on { background: var(--blue-wash); color: var(--blue); }
