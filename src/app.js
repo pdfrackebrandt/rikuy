@@ -986,7 +986,8 @@ class App {
       // (the document's own language, so a screen reader reads an Arabic, Hebrew or Chinese page in
       // its voice: it was said to be English whatever its language)
       this.sheet.lang = model.opts.bcp || { de: 'de', es: 'es', fr: 'fr' }[model.opts.lang] || 'en';
-      for (const it of items) { it.measured = false; it.pieces = null; }
+      this.layout.cancelRefine();
+      for (const it of items) { it.measured = false; it.estimated = false; it.pieces = null; }
       for (const f of fns) f.measured = false;
     }
     this.removeGhost();
@@ -999,7 +1000,13 @@ class App {
     const lazy = this.lazyPages(items);
     let plan = !geomChanged && !lazy && !this.root.classList.contains('lazy') && this.items && this.plan ? this.layout.trySwap(this.items, items, fns) : null;
     if (!plan) {
-      this.layout.measure(items, fns);
+      const prevHybrid = this.layout.hybridEnabled;
+      if (this.printing) this.layout.hybridEnabled = false;
+      try {
+        this.layout.measure(items, fns);
+      } finally {
+        this.layout.hybridEnabled = prevHybrid;
+      }
       plan = this.layout.plan(items);
       this.layout.apply(plan);
     }
@@ -1019,6 +1026,63 @@ class App {
     if (this.marksOn) this.paraMarksSoon();
     this.emptyGhost();
     this.widgets.place();
+    if (this.layout.hybridStats.estimatedCount > 0) {
+      this.layout.scheduleRefine(() => this.refineEstimatedStep(100));
+    }
+  }
+
+  refineEstimatedStep(limit) {
+    if (!this.items || !this.items.length) {
+      this.layout.hybridStats.estimatedCount = 0;
+      return 0;
+    }
+    const c = this.caretNow();
+    const sp = this.readerSpot();
+    const r = this.layout.refineBatch(this.items, limit);
+    if (r.changed) {
+      const plan = this.layout.plan(this.items);
+      this.layout.apply(plan);
+      this.runInOverFloats(this.items);
+      this.plan = plan;
+      this.index.dirty = true;
+      this.tocPages(plan);
+      if (this.markupOn()) this.marksSoon();
+      this.commentsSoon();
+      this.findSoon();
+      this.spellSoon();
+      if (this.marksOn) this.paraMarksSoon();
+      this.widgets.place();
+      this.toReaderSpot(sp, true);
+    }
+    if (c && !c.ghost) {
+      const now = this.caretNow();
+      const lost = !now || now.f !== c.f || now.p !== c.p || now.a !== c.a || now.b !== c.b;
+      if (r.changed || lost) {
+        if (document.activeElement === this.root) {
+          this.restoreCaret(c.collapsed || c.crossFile ? c : { ...c, selA: c.a, selB: c.b }, true);
+        } else if (!c.crossFile) {
+          const x = this.index.find(c.f, c.collapsed ? c.p : c.a, c.collapsed ? -1 : 1);
+          const y = c.collapsed ? x : this.index.find(c.f, c.b, -1);
+          if (x && x.node && y && y.node) {
+            const rg = document.createRange();
+            rg.setStart(x.node, x.offset);
+            rg.setEnd(y.node, y.offset);
+            const s = getSelection();
+            s.removeAllRanges();
+            s.addRange(rg);
+          }
+        }
+      }
+    }
+    return r.remaining;
+  }
+
+  flushEstimated() {
+    this.layout.cancelRefine();
+    if (!this.items || !this.items.length) return 0;
+    const before = this.layout.hybridStats.refinedCount;
+    this.refineEstimatedStep(this.items.length);
+    return this.layout.hybridStats.refinedCount - before;
   }
 
   // Chinese characters are shared by Chinese, Japanese and Korean, whose fonts draw them each
@@ -9628,6 +9692,7 @@ srcHint() {
     this.printZoom = this.prefs.zoom;
     this.prefs.zoom = 1;
     if (this.computePx()) this.relayout(true);
+    this.flushEstimated();
     const pg = this.root.querySelector('.page');
     const st = $('#print-page') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'print-page' }));
     if (pg) st.textContent = '@page { size: ' + pg.offsetWidth + 'px ' + pg.offsetHeight + 'px; margin: 0; }';
@@ -10374,7 +10439,22 @@ function loadEditsLater() {
 
 const app = new App();
 // (the Rust line-breaking engine: whether it runs, and how often, for the tests and the console)
-app.line = { on: lineOn, stats: lineStats, load: loadLineLater, breakParagraphs, breakParagraphsJS, nativeBreakParagraphs, measureFontCanvas };
+app.line = {
+  on: lineOn,
+  stats: lineStats,
+  load: loadLineLater,
+  breakParagraphs,
+  breakParagraphsJS,
+  nativeBreakParagraphs,
+  measureFontCanvas,
+  flushEstimated: () => app.flushEstimated(),
+  setHybrid: (on) => { app.layout.hybridEnabled = !!on; },
+  get hybridEnabled() { return app.layout.hybridEnabled; },
+  get estimatedCount() { return app.layout.hybridStats.estimatedCount; },
+  get refinedCount() { return app.layout.hybridStats.refinedCount; },
+  get hybridPasses() { return app.layout.hybridStats.hybridPasses; },
+  get hybridMs() { return app.layout.hybridStats.hybridMs; },
+};
 // (the Rust preamble/source readers: whether it runs, and how often, for the tests and the console)
 app.edits = { on: editsOn, stats: editsStats, load: loadEditsLater };
 // (the Rust pure functions: whether they run, and how often, for the tests and the console)
