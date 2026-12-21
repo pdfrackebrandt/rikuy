@@ -1,9 +1,9 @@
-// Verifies Installable Rikuy Phases 1 & 2 (I1 + I2 + desktop release workflow):
+// Verifies Installable Rikuy Phases 1–3 (I1 + I2 + I3 + I4 packaging foundations):
 // - PWA manifest schema, icons, file_handlers, shortcuts, and HTML/SW wiring
 // - beforeinstallprompt / appinstalled lifecycle in src/pwa.js
 // - Thin desktop platform adapter src/platform.js (browser fallback + mocked __TAURI_INTERNALS__)
-// - Isolated Tauri 2 desktop/ backend (Cargo.toml, capabilities, lib.rs commands & open-file hooks)
-// - Desktop release workflow .github/workflows/desktop.yml
+// - Isolated Tauri 2 desktop/ backend (Cargo.toml, capabilities, lib.rs, tex.rs, watch.rs, git.rs)
+// - Desktop release workflow .github/workflows/desktop.yml & packaging manifests (Homebrew, Winget)
 // - Architecture plan docs/handoff/INSTALLABLE-PLAN.md & desktop/README.md
 // - Built dist/ verification and RIKUY_SHARE=1 build isolation when present
 import assert from 'node:assert/strict';
@@ -20,6 +20,11 @@ import {
   saveLocalFile,
   setWindowTitle,
   detectSystemTex,
+  compileNativeTex,
+  watchProjectDir,
+  unwatchProjectDir,
+  onProjectChanged,
+  nativeGit,
   initDesktop,
 } from '../src/platform.js';
 
@@ -106,7 +111,7 @@ await check('src/pwa.js, src/app.js, and src/ui/fileview.js guard install & desk
   assert.ok(appSrc.includes('if (__RIKUY_APP__) await initDesktop(this);'), 'src/app.js guards initDesktop behind __RIKUY_APP__');
 });
 
-// 3. src/platform.js browser fallback behavior
+// 3. src/platform.js browser fallback behavior (I2 + I3)
 await check('src/platform.js is a clean no-op in browser/PWA environments', async () => {
   const browserWin = {};
   assert.equal(isDesktop(browserWin), false);
@@ -119,11 +124,36 @@ await check('src/platform.js is a clean no-op in browser/PWA environments', asyn
   const tex = await detectSystemTex(browserWin);
   assert.equal(tex.available, false);
   assert.equal(tex.pdflatex, null);
+
+  // I3 browser fallbacks
+  const compiled = await compileNativeTex({ projectDir: '/tmp/p', mainFile: 'main.tex' }, browserWin);
+  assert.equal(compiled.available, false);
+  assert.equal(compiled.ok, false);
+  assert.equal(compiled.pdfBase64, null);
+
+  const watchRes = await watchProjectDir('/tmp/p', browserWin);
+  assert.equal(watchRes.available, false);
+  assert.equal(watchRes.watching, false);
+
+  const unwatchRes = await unwatchProjectDir(browserWin);
+  assert.equal(unwatchRes.available, false);
+  assert.equal(unwatchRes.watching, false);
+
+  const unsub = await onProjectChanged(() => {}, browserWin);
+  assert.equal(typeof unsub, 'function');
+  unsub();
+
+  assert.equal((await nativeGit.status('/tmp/p', browserWin)).available, false);
+  assert.equal((await nativeGit.diff('/tmp/p', {}, browserWin)).available, false);
+  assert.equal((await nativeGit.commit('/tmp/p', 'msg', {}, browserWin)).available, false);
+  assert.equal((await nativeGit.pull('/tmp/p', {}, browserWin)).available, false);
+  assert.equal((await nativeGit.push('/tmp/p', {}, browserWin)).available, false);
+
   assert.equal(await initDesktop({}, browserWin), null);
 });
 
-// 4. src/platform.js mocked __TAURI_INTERNALS__ IPC behavior
-await check('src/platform.js drives Tauri 2 IPC commands and rikuy://open-file events', async () => {
+// 4. src/platform.js mocked __TAURI_INTERNALS__ IPC behavior (I2 + I3)
+await check('src/platform.js drives Tauri 2 IPC commands and events (I2 + I3)', async () => {
   const calls = [];
   const callbacks = new Map();
   let nextCbId = 1;
@@ -169,6 +199,46 @@ await check('src/platform.js drives Tauri 2 IPC commands and rikuy://open-file e
         if (cmd === 'set_window_dirty_title') return null;
         if (cmd === 'detect_system_tex') {
           return { available: true, pdflatex: '/Library/TeX/texbin/pdflatex', xelatex: null, lualatex: null, bibtex: '/Library/TeX/texbin/bibtex', biber: null, searched: ['/Library/TeX/texbin'] };
+        }
+        if (cmd === 'compile_native_tex') {
+          return {
+            available: true,
+            ok: true,
+            pdfBase64: Buffer.from('%PDF-1.7').toString('base64'),
+            log: 'Output written on main.pdf (1 page).',
+            synctexPath: '/Users/pedro/paper/main.synctex.gz',
+            engine: args.engine || 'pdflatex',
+            elapsedMs: 142,
+            timedOut: false,
+            exitCode: 0,
+          };
+        }
+        if (cmd === 'watch_project_dir') return args.root;
+        if (cmd === 'unwatch_project_dir') return null;
+        if (cmd === 'git_status') {
+          return {
+            available: true,
+            ok: true,
+            isRepo: true,
+            branch: 'main',
+            ahead: 1,
+            behind: 0,
+            entries: [{ path: 'main.tex', index: ' ', worktree: 'M' }],
+            raw: '## main...origin/main [ahead 1]\n M main.tex\n',
+            error: null,
+          };
+        }
+        if (cmd === 'git_diff') {
+          return { available: true, ok: true, diff: '@@ -1 +1 @@\n-old\n+new\n', error: null };
+        }
+        if (cmd === 'git_commit') {
+          return { available: true, ok: true, stdout: '[main abc1234] update paper\n', stderr: '', exitCode: 0, error: null };
+        }
+        if (cmd === 'git_pull') {
+          return { available: true, ok: true, stdout: 'Already up to date.\n', stderr: '', exitCode: 0, error: null };
+        }
+        if (cmd === 'git_push') {
+          return { available: true, ok: true, stdout: '', stderr: 'To github.com:user/paper.git\n', exitCode: 0, error: null };
         }
         throw new Error('Unexpected IPC command: ' + cmd);
       },
@@ -218,16 +288,64 @@ await check('src/platform.js drives Tauri 2 IPC commands and rikuy://open-file e
   assert.equal(await setWindowTitle('Thesis', true, mockWin), true);
   assert.ok(calls.some(([c, a]) => c === 'set_window_dirty_title' && a.title === 'Thesis' && a.dirty === true));
 
-  // System TeX probe
+  // System TeX probe + native compilation (default allowShellEscape: false)
   const tex = await mockApp.detectSystemTex();
   assert.equal(tex.available, true);
   assert.equal(tex.pdflatex, '/Library/TeX/texbin/pdflatex');
+
+  const compiled = await mockApp.compileNativeTex({
+    projectDir: '/Users/pedro/paper',
+    mainFile: 'main.tex',
+    engine: 'pdflatex',
+  });
+  assert.equal(compiled.ok, true);
+  assert.equal(compiled.engine, 'pdflatex');
+  assert.equal(compiled.synctexPath, '/Users/pedro/paper/main.synctex.gz');
+  assert.ok(calls.some(([c, a]) => c === 'compile_native_tex' && a.allowShellEscape === false && a.runBib === true));
+
+  // Local project watcher + rikuy://project-changed event
+  const watched = await mockApp.watchProjectDir('/Users/pedro/paper');
+  assert.deepEqual(watched, { available: true, watching: true, root: '/Users/pedro/paper' });
+
+  const changedEvents = [];
+  const unsubChanged = await mockApp.onProjectChanged((ev) => changedEvents.push(ev));
+  const changeListener = listeners.get('rikuy://project-changed');
+  assert.ok(changeListener && typeof changeListener.cb === 'function', 'subscribed to rikuy://project-changed');
+  changeListener.cb({ payload: { root: '/Users/pedro/paper', paths: ['main.tex', 'refs.bib'], kind: 'modify' } });
+  assert.equal(changedEvents.length, 1);
+  assert.deepEqual(changedEvents[0].paths, ['main.tex', 'refs.bib']);
+
+  await unsubChanged();
+  assert.equal(listeners.has('rikuy://project-changed'), false);
+  const unwatched = await mockApp.unwatchProjectDir();
+  assert.deepEqual(unwatched, { available: true, watching: false });
+
+  // Native Git commands
+  const st = await mockApp.nativeGit.status('/Users/pedro/paper');
+  assert.equal(st.ok, true);
+  assert.equal(st.branch, 'main');
+  assert.equal(st.ahead, 1);
+  assert.equal(st.entries[0].path, 'main.tex');
+
+  const df = await mockApp.nativeGit.diff('/Users/pedro/paper', { path: 'main.tex', staged: false });
+  assert.equal(df.ok, true);
+  assert.ok(df.diff.includes('+new'));
+
+  const cm = await mockApp.nativeGit.commit('/Users/pedro/paper', 'update paper', { paths: ['main.tex'] });
+  assert.equal(cm.ok, true);
+  assert.ok(calls.some(([c, a]) => c === 'git_commit' && a.message === 'update paper' && a.paths[0] === 'main.tex'));
+
+  const pl = await mockApp.nativeGit.pull('/Users/pedro/paper', { remote: 'origin', branch: 'main' });
+  assert.equal(pl.ok, true);
+
+  const ps = await mockApp.nativeGit.push('/Users/pedro/paper', { remote: 'origin', branch: 'main' });
+  assert.equal(ps.ok, true);
 
   await handle.unlisten();
   assert.equal(listeners.has('rikuy://open-file'), false);
 });
 
-// 5. Tauri 2 desktop/ backend config, capabilities, Cargo.toml, and lib.rs
+// 5. Tauri 2 desktop/ backend config, capabilities, Cargo.toml, lib.rs, tex.rs, watch.rs, git.rs
 await check('desktop/src-tauri/tauri.conf.json is valid Tauri 2 config', () => {
   const pkg = JSON.parse(fs.readFileSync(R('package.json'), 'utf8'));
   const confPath = R('desktop/src-tauri/tauri.conf.json');
@@ -247,7 +365,7 @@ await check('desktop/src-tauri/tauri.conf.json is valid Tauri 2 config', () => {
   }
 });
 
-await check('desktop/src-tauri/Cargo.toml, capabilities/default.json, and lib.rs wire I2 plugins & commands', () => {
+await check('desktop/src-tauri/Cargo.toml, capabilities/default.json, and Rust modules wire I2 & I3 safely', () => {
   const cap = JSON.parse(fs.readFileSync(R('desktop/src-tauri/capabilities/default.json'), 'utf8'));
   assert.equal(cap.identifier, 'default');
   assert.ok(Array.isArray(cap.windows) && cap.windows.includes('main'));
@@ -259,8 +377,8 @@ await check('desktop/src-tauri/Cargo.toml, capabilities/default.json, and lib.rs
   const desktopCargo = fs.readFileSync(R('desktop/src-tauri/Cargo.toml'), 'utf8');
   assert.ok(desktopCargo.includes('[workspace]'), 'desktop Cargo.toml declares standalone [workspace]');
   assert.ok(desktopCargo.includes('tauri = { version = "2"'), 'targets Tauri 2');
-  for (const plugin of ['tauri-plugin-fs', 'tauri-plugin-dialog', 'tauri-plugin-single-instance', 'tauri-plugin-opener']) {
-    assert.ok(desktopCargo.includes(plugin), 'Cargo.toml wires ' + plugin);
+  for (const dep of ['notify =', 'tauri-plugin-fs', 'tauri-plugin-dialog', 'tauri-plugin-single-instance', 'tauri-plugin-opener']) {
+    assert.ok(desktopCargo.includes(dep), 'Cargo.toml wires ' + dep);
   }
 
   const rustCargo = fs.readFileSync(R('rust/Cargo.toml'), 'utf8');
@@ -268,6 +386,9 @@ await check('desktop/src-tauri/Cargo.toml, capabilities/default.json, and lib.rs
 
   const libRs = fs.readFileSync(R('desktop/src-tauri/src/lib.rs'), 'utf8');
   for (const symbol of [
+    'mod tex;',
+    'mod watch;',
+    'mod git;',
     'rikuy://open-file',
     'RunEvent::Opened',
     'tauri_plugin_single_instance::init',
@@ -282,16 +403,70 @@ await check('desktop/src-tauri/Cargo.toml, capabilities/default.json, and lib.rs
     'async fn pick_save_file',
     'fn set_window_dirty_title',
     'fn detect_system_tex',
+    'async fn compile_native_tex',
+    'fn watch_project_dir',
+    'fn unwatch_project_dir',
+    'async fn git_status',
+    'async fn git_diff',
+    'async fn git_commit',
+    'async fn git_pull',
+    'async fn git_push',
   ]) {
     assert.ok(libRs.includes(symbol), 'lib.rs defines/uses ' + symbol);
   }
 
-  for (const rel of ['desktop/README.md', 'desktop/src-tauri/build.rs', 'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/lib.rs']) {
+  // tex.rs security & correctness checks
+  const texRs = fs.readFileSync(R('desktop/src-tauri/src/tex.rs'), 'utf8');
+  assert.ok(texRs.includes('--no-shell-escape'), 'tex.rs enforces --no-shell-escape by default');
+  assert.ok(texRs.includes('allow_shell_escape.unwrap_or(false)'), 'tex.rs defaults allow_shell_escape to false');
+  assert.ok(texRs.includes('--interaction=nonstopmode'), 'tex.rs passes --interaction=nonstopmode');
+  assert.ok(texRs.includes('--synctex=1'), 'tex.rs passes --synctex=1');
+  assert.ok(texRs.includes('DEFAULT_TIMEOUT_MS: u64 = 60_000'), 'tex.rs enforces 60s default timeout');
+  assert.ok(texRs.includes('biber') && texRs.includes('bibtex'), 'tex.rs supports optional bibtex/biber pass');
+
+  // watch.rs filtering & event checks
+  const watchRs = fs.readFileSync(R('desktop/src-tauri/src/watch.rs'), 'utf8');
+  assert.ok(watchRs.includes('rikuy://project-changed'), 'watch.rs emits rikuy://project-changed');
+  assert.ok(watchRs.includes('.rikuy-tmp-'), 'watch.rs ignores Rikuy atomic temp files');
+  assert.ok(watchRs.includes('".git"'), 'watch.rs ignores .git directory');
+
+  // git.rs safety checks: direct Command::new("git"), zero shell interpolation
+  const gitRs = fs.readFileSync(R('desktop/src-tauri/src/git.rs'), 'utf8');
+  assert.ok(gitRs.includes('Command::new("git")'), 'git.rs invokes git directly');
+  assert.ok(gitRs.includes('GIT_TERMINAL_PROMPT'), 'git.rs disables interactive terminal prompts');
+  assert.ok(gitRs.includes('"--"'), 'git.rs separates paths with --');
+  for (const forbidden of ['sh -c', '/bin/sh', 'cmd /C', 'cmd /c', 'Command::new("sh")', 'Command::new("bash")', 'Command::new("cmd")', 'powershell']) {
+    assert.ok(!gitRs.includes(forbidden), 'git.rs never uses shell interpolation: ' + forbidden);
+  }
+
+  for (const rel of [
+    'desktop/README.md',
+    'desktop/src-tauri/build.rs',
+    'desktop/src-tauri/src/main.rs',
+    'desktop/src-tauri/src/lib.rs',
+    'desktop/src-tauri/src/tex.rs',
+    'desktop/src-tauri/src/watch.rs',
+    'desktop/src-tauri/src/git.rs',
+  ]) {
     assert.ok(fs.existsSync(R(rel)), rel + ' exists');
   }
 });
 
-// 6. Desktop release CI workflow (.github/workflows/desktop.yml)
+// 6. Packaging manifests (Homebrew Cask & Winget) match package.json version
+await check('desktop/packaging/ Homebrew Cask and Winget manifests match package.json version', () => {
+  const pkg = JSON.parse(fs.readFileSync(R('package.json'), 'utf8'));
+  const cask = fs.readFileSync(R('desktop/packaging/homebrew/rikuy.rb'), 'utf8');
+  assert.ok(cask.includes('cask "rikuy"'), 'Homebrew cask declares rikuy');
+  assert.ok(cask.includes(`version "${pkg.version}"`), 'Homebrew cask version matches package.json');
+  assert.ok(cask.includes('app "Rikuy.app"'), 'Homebrew cask installs Rikuy.app');
+
+  const winget = fs.readFileSync(R('desktop/packaging/winget/PedroRackebrandt.Rikuy.yaml'), 'utf8');
+  assert.ok(winget.includes('PackageIdentifier: PedroRackebrandt.Rikuy'), 'Winget manifest declares identifier');
+  assert.ok(winget.includes(`PackageVersion: ${pkg.version}`), 'Winget manifest version matches package.json');
+  assert.ok(winget.includes(`v${pkg.version}/Rikuy_${pkg.version}`), 'Winget installer URLs match package.json version');
+});
+
+// 7. Desktop release CI workflow (.github/workflows/desktop.yml)
 await check('.github/workflows/desktop.yml triggers only on v* tags and workflow_dispatch with 3-OS matrix', () => {
   const wf = fs.readFileSync(R('.github/workflows/desktop.yml'), 'utf8');
   assert.ok(wf.includes("- 'v*'"), 'triggers on v* tags');
@@ -303,18 +478,20 @@ await check('.github/workflows/desktop.yml triggers only on v* tags and workflow
   }
 });
 
-// 7. Architecture plan & desktop README
-await check('docs/handoff/INSTALLABLE-PLAN.md and desktop/README.md document I2', () => {
+// 8. Architecture plan & desktop README
+await check('docs/handoff/INSTALLABLE-PLAN.md and desktop/README.md document I2 & I3', () => {
   const doc = fs.readFileSync(R('docs/handoff/INSTALLABLE-PLAN.md'), 'utf8');
-  for (const m of ['Milestone I1', 'Milestone I2', 'Milestone I3', 'Milestone I4', 'Milestone I5', 'Tauri 2', 'src/platform.js']) {
+  for (const m of ['Milestone I1', 'Milestone I2', 'Milestone I3', 'Milestone I4', 'Milestone I5', 'Tauri 2', 'src/platform.js', 'compile_native_tex', 'watch_project_dir', 'git_status']) {
     assert.ok(doc.includes(m), 'INSTALLABLE-PLAN.md mentions ' + m);
   }
   const readme = fs.readFileSync(R('desktop/README.md'), 'utf8');
   assert.ok(readme.includes('desktop.yml'), 'desktop/README.md documents desktop.yml');
   assert.ok(readme.includes('cargo tauri build'), 'desktop/README.md documents cargo tauri build');
+  assert.ok(readme.includes('compile_native_tex'), 'desktop/README.md documents compile_native_tex');
+  assert.ok(readme.includes('desktop/packaging/homebrew/rikuy.rb'), 'desktop/README.md documents Homebrew cask');
 });
 
-// 8. Built dist/ verification (hosted build vs RIKUY_SHARE=1 artifact build)
+// 9. Built dist/ verification (hosted build vs RIKUY_SHARE=1 artifact build)
 if (fs.existsSync(R('dist/manifest.webmanifest'))) {
   await check('dist/manifest.webmanifest, icons, index.html, sw.js, and desktop isolation', () => {
     const builtMan = JSON.parse(fs.readFileSync(R('dist/manifest.webmanifest'), 'utf8'));
@@ -337,7 +514,11 @@ if (fs.existsSync(R('dist/manifest.webmanifest'))) {
   await check('RIKUY_SHARE=1 artifact build compiles out desktop platform adapter', () => {
     const html = fs.readFileSync(R('dist/rikuy.html'), 'utf8');
     assert.ok(!html.includes('rikuy://open-file'), 'RIKUY_SHARE build excludes rikuy://open-file');
+    assert.ok(!html.includes('rikuy://project-changed'), 'RIKUY_SHARE build excludes rikuy://project-changed');
     assert.ok(!html.includes('take_pending_open_files'), 'RIKUY_SHARE build excludes take_pending_open_files');
+    assert.ok(!html.includes('compile_native_tex'), 'RIKUY_SHARE build excludes compile_native_tex');
+    assert.ok(!html.includes('watch_project_dir'), 'RIKUY_SHARE build excludes watch_project_dir');
+    assert.ok(!html.includes('git_status'), 'RIKUY_SHARE build excludes git_status');
     assert.ok(!html.includes('__TAURI_INTERNALS__'), 'RIKUY_SHARE build excludes __TAURI_INTERNALS__');
     assert.ok(!fs.existsSync(R('dist/desktop')), 'desktop/ is not copied into dist/');
   });

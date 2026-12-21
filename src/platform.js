@@ -1,8 +1,9 @@
-// Thin runtime platform adapter for Rikuy's Tauri 2 desktop shell (Milestone I2).
+// Thin runtime platform adapter for Rikuy's Tauri 2 desktop shell (Milestones I2 & I3).
 // Compiled out of RIKUY_SHARE artifact builds via __RIKUY_APP__ guards at every call site,
 // and a clean no-op/fallback when running in a normal browser or PWA.
 
 const OPEN_FILE_EVENT = 'rikuy://open-file';
+const PROJECT_CHANGED_EVENT = 'rikuy://project-changed';
 const BINARY_EXT = /\.(zip|docx|png|jpe?g|gif|webp|pdf|eps)$/i;
 
 const appEnabled = () => (typeof __RIKUY_APP__ === 'undefined' ? true : !!__RIKUY_APP__);
@@ -89,6 +90,119 @@ export async function detectSystemTex(win) {
   const info = await invokeDesktop('detect_system_tex', {}, win);
   return info || { available: false, pdflatex: null, xelatex: null, lualatex: null, bibtex: null, biber: null, searched: [] };
 }
+
+export async function compileNativeTex(opts = {}, win) {
+  const fallback = {
+    available: false,
+    ok: false,
+    pdfBase64: null,
+    log: '',
+    synctexPath: null,
+    engine: (opts && opts.engine) || null,
+    elapsedMs: 0,
+    timedOut: false,
+    exitCode: null,
+  };
+  if (!isDesktop(win)) return fallback;
+  const projectDir = opts && typeof opts.projectDir === 'string' ? opts.projectDir : '';
+  const mainFile = opts && typeof opts.mainFile === 'string' ? opts.mainFile : '';
+  if (!projectDir || !mainFile) return fallback;
+  const res = await invokeDesktop('compile_native_tex', {
+    projectDir,
+    mainFile,
+    engine: (opts && opts.engine) || null,
+    allowShellEscape: !!(opts && opts.allowShellEscape),
+    runBib: opts && opts.runBib !== undefined ? !!opts.runBib : true,
+    timeoutMs: opts && typeof opts.timeoutMs === 'number' ? opts.timeoutMs : null,
+  }, win);
+  return res || fallback;
+}
+
+export async function watchProjectDir(root, win) {
+  if (!isDesktop(win) || !root || typeof root !== 'string') {
+    return { available: false, watching: false, root: null };
+  }
+  const watchedRoot = await invokeDesktop('watch_project_dir', { root }, win);
+  return { available: true, watching: true, root: watchedRoot || root };
+}
+
+export async function unwatchProjectDir(win) {
+  if (!isDesktop(win)) return { available: false, watching: false };
+  await invokeDesktop('unwatch_project_dir', {}, win);
+  return { available: true, watching: false };
+}
+
+export async function onProjectChanged(handler, win) {
+  if (!isDesktop(win) || typeof handler !== 'function') return () => {};
+  return listenDesktop(PROJECT_CHANGED_EVENT, (ev) => {
+    const payload = ev && ev.payload !== undefined ? ev.payload : ev;
+    handler(payload);
+  }, win);
+}
+
+export const nativeGit = {
+  async status(projectDir, win) {
+    const fallback = {
+      available: false,
+      ok: false,
+      isRepo: false,
+      branch: null,
+      ahead: 0,
+      behind: 0,
+      entries: [],
+      raw: '',
+      error: null,
+    };
+    if (!isDesktop(win) || !projectDir) return fallback;
+    const res = await invokeDesktop('git_status', { projectDir }, win);
+    return res || fallback;
+  },
+
+  async diff(projectDir, opts = {}, win) {
+    const fallback = { available: false, ok: false, diff: '', error: null };
+    if (!isDesktop(win) || !projectDir) return fallback;
+    const res = await invokeDesktop('git_diff', {
+      projectDir,
+      path: (opts && opts.path) || null,
+      staged: !!(opts && opts.staged),
+    }, win);
+    return res || fallback;
+  },
+
+  async commit(projectDir, message, opts = {}, win) {
+    const fallback = { available: false, ok: false, stdout: '', stderr: '', exitCode: null, error: null };
+    if (!isDesktop(win) || !projectDir || !message) return fallback;
+    const res = await invokeDesktop('git_commit', {
+      projectDir,
+      message: String(message),
+      paths: opts && Array.isArray(opts.paths) ? opts.paths : null,
+      stageAll: !!(opts && opts.stageAll),
+    }, win);
+    return res || fallback;
+  },
+
+  async pull(projectDir, opts = {}, win) {
+    const fallback = { available: false, ok: false, stdout: '', stderr: '', exitCode: null, error: null };
+    if (!isDesktop(win) || !projectDir) return fallback;
+    const res = await invokeDesktop('git_pull', {
+      projectDir,
+      remote: (opts && opts.remote) || null,
+      branch: (opts && opts.branch) || null,
+    }, win);
+    return res || fallback;
+  },
+
+  async push(projectDir, opts = {}, win) {
+    const fallback = { available: false, ok: false, stdout: '', stderr: '', exitCode: null, error: null };
+    if (!isDesktop(win) || !projectDir) return fallback;
+    const res = await invokeDesktop('git_push', {
+      projectDir,
+      remote: (opts && opts.remote) || null,
+      branch: (opts && opts.branch) || null,
+    }, win);
+    return res || fallback;
+  },
+};
 
 function decodeBase64(b64) {
   if (typeof atob === 'function') {
@@ -177,6 +291,17 @@ export async function initDesktop(app, win) {
     app.saveLocalFile = (content, opts) => saveLocalFile(content, opts, win);
     app.setWindowTitle = (title, dirty) => setWindowTitle(title, dirty, win);
     app.detectSystemTex = () => detectSystemTex(win);
+    app.compileNativeTex = (opts) => compileNativeTex(opts, win);
+    app.watchProjectDir = (root) => watchProjectDir(root, win);
+    app.unwatchProjectDir = () => unwatchProjectDir(win);
+    app.onProjectChanged = (handler) => onProjectChanged(handler, win);
+    app.nativeGit = {
+      status: (dir) => nativeGit.status(dir, win),
+      diff: (dir, opts) => nativeGit.diff(dir, opts, win),
+      commit: (dir, message, opts) => nativeGit.commit(dir, message, opts, win),
+      pull: (dir, opts) => nativeGit.pull(dir, opts, win),
+      push: (dir, opts) => nativeGit.push(dir, opts, win),
+    };
   }
 
   const unlisten = await listenDesktop(OPEN_FILE_EVENT, (ev) => {
