@@ -223,6 +223,15 @@
      ],
      "p95": 35,
      "n": 1
+    },
+    {
+     "name": "Power-user UI/UX wave 14 (academic snippet palette, unified element navigator & smart comment toggle)",
+     "argv": [
+      "python3",
+      "power_ux14.py"
+     ],
+     "p95": 35,
+     "n": 1
     }
    ]
   },
