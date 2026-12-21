@@ -279,6 +279,15 @@
      "n": 1
     },
     {
+     "name": "Power-user UI/UX wave 23 (Custom macro expander/inliner, smart theorem & proof ergonomics, structural jumps & whitespace hygiene)",
+     "argv": [
+      "python3",
+      "power_ux23.py"
+     ],
+     "p95": 25,
+     "n": 1
+    },
+    {
      "name": "Power-user wave 20: multi-file input tools, citation cycling & cleveref, & column aligner & comment stripper",
      "argv": [
       "python3",
