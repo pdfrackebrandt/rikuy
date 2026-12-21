@@ -241,6 +241,15 @@
      ],
      "p95": 15,
      "n": 1
+    },
+    {
+     "name": "Power-user wave 18: Footnote/Endnote conversions, Table Column Alignments & Numeric Row Sorting, Draft Snapshots & Diff",
+     "argv": [
+      "python3",
+      "power_ux18.py"
+     ],
+     "p95": 15,
+     "n": 1
     }
    ]
   },
