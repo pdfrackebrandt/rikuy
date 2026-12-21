@@ -16,7 +16,7 @@ const SVG = (paths) => '<svg viewBox="0 0 20 20" aria-hidden="true">' + paths + 
 
 export function installQat(app) {
   const bar = document.querySelector('#bar .qat');
-  if (!bar || bar.querySelector('.qat-more') || !app.qatList) return;
+  if (!bar || document.getElementById('qat-more') || !app.qatList) return;
   const b = mk('button', 'btn ghost icon qat-more');
   b.type = 'button';
   b.id = 'qat-more';
@@ -27,7 +27,8 @@ export function installQat(app) {
   b.insertAdjacentHTML('beforeend', SVG('<path d="M6 8.5l4 4 4-4"/>'));
   b.addEventListener('mousedown', (e) => e.preventDefault());
   b.addEventListener('click', () => openQatPop(app, b));
-  bar.appendChild(b);
+  // (beside the toolbar, not in it: ribbon.py reads .qat's buttons as Save, Undo and Redo)
+  bar.after(b);
   // (the pinned buttons' tooltips say their Alt number and their own shortcut, as Word's do)
   const draw = app.qatDraw.bind(app);
   app.qatDraw = () => { draw(); decorate(app, bar, b); };
@@ -43,7 +44,7 @@ function decorate(app, bar, more) {
     const k = firstKey(c, macUA());
     el.title = c.name + (k ? ' (' + k + ')' : '') + ' (Alt+' + (i + 1) + '): run it from the Quick Access Toolbar; right click to move or remove it';
   });
-  if (more.parentNode === bar && bar.lastElementChild !== more) bar.appendChild(more);
+
 }
 
 function openQatPop(app, anchor) {
