@@ -8,6 +8,7 @@
 import { $, mk } from './dom.js';
 import { command } from '../commands.js';
 import { isDesktop } from '../platform.js';
+import { DESKTOP_RELEASES_URL, installGuide } from '../pwa.js';
 
 const isOpen = () => document.body.classList.contains('file-open');
 const BACK = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M11.5 6.5 8 10l3.5 3.5"/></svg>';
@@ -54,12 +55,35 @@ function fillHome(app) {
   if (blank) tiles.append(tile('Blank document', 'New blank document', blank.title, () => app.runCommand('new-blank'), 'blank'));
   for (const it of (tpl && tpl.menuItems ? tpl.menuItems(app) : [])) tiles.append(tile(it.name, it.name + ' template', it.title, it.run, '', it.tid));
   home.append(tiles);
-  if (typeof __RIKUY_APP__ !== 'undefined' && __RIKUY_APP__ && app.canInstall && app.canInstall()) {
-    const ib = mk('button', 'btn ghost', 'Install Rikuy app');
-    ib.type = 'button'; ib.id = 'rf-install';
-    ib.title = 'Install Rikuy as an app on this device so it opens in its own window and handles .tex files';
-    ib.addEventListener('click', () => { if (app.promptInstall) app.promptInstall(); ib.remove(); });
-    home.append(ib);
+  // Desktop & Mobile App (Milestones I4 & I5): only here in File's backstage, never a banner.
+  // The install button keeps its id #rf-install and shows only when the browser offers its prompt.
+  if (typeof __RIKUY_APP__ !== 'undefined' && __RIKUY_APP__) {
+    const g = installGuide(app);
+    const sec = mk('section', 'rf-apps'); sec.id = 'rf-apps';
+    sec.setAttribute('aria-labelledby', 'rf-apps-h');
+    const h = mk('h2', 'rf-h', 'Desktop & Mobile App'); h.id = 'rf-apps-h';
+    sec.append(h);
+    if (g.install) {
+      const ib = mk('button', 'btn ghost', 'Install Rikuy app');
+      ib.type = 'button'; ib.id = 'rf-install';
+      ib.title = 'Install Rikuy as an app on this device so it opens in its own window and handles .tex files';
+      ib.addEventListener('click', () => { if (app.promptInstall) app.promptInstall(); ib.remove(); });
+      sec.append(ib);
+    }
+    if (g.iosHint) {
+      const hint = mk('p', 'rf-apps-hint', 'On iPhone or iPad: tap Share, then Add to Home Screen.');
+      hint.id = 'rf-ios-hint';
+      sec.append(hint);
+    }
+    if (g.desktop) {
+      const dl = mk('a', 'rf-apps-link', 'Download Rikuy for macOS, Windows or Linux');
+      dl.id = 'rf-desktop-download'; dl.href = DESKTOP_RELEASES_URL;
+      dl.target = '_blank'; dl.rel = 'noopener noreferrer';
+      dl.title = 'Desktop installers on GitHub Releases: .dmg for macOS, .msi for Windows, .AppImage and .deb for Linux';
+      sec.append(dl);
+    }
+    if (g.installed && !g.install) sec.append(mk('p', 'rf-apps-hint', 'You are using the installed Rikuy app.'));
+    home.append(sec);
   }
   if (typeof __RIKUY_APP__ !== 'undefined' && __RIKUY_APP__ && isDesktop()) {
     const fb = mk('button', 'btn ghost', 'Open local folder');

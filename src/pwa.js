@@ -338,6 +338,34 @@ export async function keepOffline(app) {
   } finally { keep.disabled = false; }
 }
 
+// Where the desktop installers are published (File backstage links here from a browser).
+export const DESKTOP_RELEASES_URL = 'https://github.com/pdfrackebrandt/rikuy/releases';
+
+// What File backstage's "Desktop & Mobile App" section offers on this device (Milestones I4 & I5).
+// Only ever read inside the backstage, behind __RIKUY_APP__: nothing here shows a banner or popup.
+//   install   the browser offered its install prompt (beforeinstallprompt) and Rikuy is not installed
+//   iosHint   iOS/iPadOS Safari in a tab: installing is Share -> Add to Home Screen, which no page can start
+//   desktop   running in a browser, not in the Tauri desktop app: link to the macOS/Windows/Linux installers
+//   installed already running as an installed app (standalone display mode, or the desktop app)
+export function installGuide(app, win) {
+  const w = win || (typeof window !== 'undefined' ? window : null);
+  const none = { install: false, iosHint: false, desktop: false, installed: false };
+  if (!w || !w.navigator) return none;
+  const nav = w.navigator, ua = nav.userAgent || '';
+  const tauri = !!(w.__TAURI_INTERNALS__ && typeof w.__TAURI_INTERNALS__.invoke === 'function');
+  let standalone = false;
+  try { standalone = !!((w.matchMedia && w.matchMedia('(display-mode: standalone)').matches) || nav.standalone); } catch (e) {}
+  // iPadOS Safari asks for desktop sites and says it is a Mac; its touch screen gives it away
+  const ios = /iPhone|iPad|iPod/.test(ua) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+  const iosSafari = ios && /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua);
+  return {
+    install: !tauri && !standalone && !!(app && app.canInstall && app.canInstall()),
+    iosHint: !tauri && !standalone && iosSafari,
+    desktop: !tauri,
+    installed: tauri || standalone,
+  };
+}
+
 // Prompts the browser's native install dialog when beforeinstallprompt has fired.
 // Hidden and never nagging when already installed or on browsers without install prompts.
 export async function promptInstall(app) {

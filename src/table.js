@@ -1572,6 +1572,88 @@ export function moveRow(src, T, r, dir, at) {
   return { edits: [{ s: A.cs, e: ae, t: tb }, { s: B.cs, e: be, t: ta }], p: start + off, moved: (q, col) => (q === r ? { k, col } : q === k ? { k: r, col } : undefined) };
 }
 
+// Column col moved one left (dir -1) or right (+1), its alignment spec and every row's cell swapped
+// with its neighbour's (Alt+Shift+Left and Right in a table): { edits, p, moved } or { error }
+export function moveCol(src, T, col, dir, at) {
+  const k = col + dir;
+  if (col < 0 || col >= T.ncols) return { error: 'Put the caret in a column of the table.' };
+  if (k < 0 || k >= T.ncols) return { error: dir < 0 ? 'This is the table\'s first column.' : 'This is the table\'s last column.' };
+  const lo = Math.min(col, k), hi = Math.max(col, k);
+  for (const row of T.rows) {
+    if (row.kind !== 'row') continue;
+    for (const c of row.cells) {
+      if (c.span > 1 && c.col <= hi && c.col + c.span - 1 >= lo) return { error: 'Columns with merged cells cannot be moved.' };
+    }
+  }
+  const edits = [];
+  if (T.spec.cols.length >= T.ncols) {
+    const pieces = specPieces(src, T);
+    if (!pieces) return { error: 'This table\'s column specification cannot be reordered here.' };
+    const tmp = pieces[2 * col + 1];
+    pieces[2 * col + 1] = pieces[2 * k + 1];
+    pieces[2 * k + 1] = tmp;
+    edits.push(...specEdit(src, T, pieces));
+  }
+  let caretRow = null, caretOff = 0;
+  for (const row of T.rows) {
+    if (row.kind !== 'row') continue;
+    const hA = cellOfCol(row, col), hB = cellOfCol(row, k);
+    if (!hA || !hB) continue;
+    const A = hA.cell, B = hB.cell;
+    const bounds = (c) => {
+      if (!c.empty) return [c.rs, c.ce];
+      if (c.col === 0) {
+        const nl = src.slice(c.s, c.e).lastIndexOf('\n');
+        let j = nl >= 0 ? c.s + nl + 1 : c.s;
+        while (j < c.e && (src[j] === ' ' || src[j] === '\t') && src[j + 1] !== '&') j++;
+        return [j, j];
+      }
+      return [c.rs, c.rs];
+    };
+    const [aS, aE] = bounds(A), [bS, bE] = bounds(B);
+    const tA = src.slice(aS, aE), tB = src.slice(bS, bE);
+    if (at != null && at >= A.s && at <= A.e) { caretRow = { bS, bE }; caretOff = Math.max(0, Math.min(tA.length, at - aS)); }
+    edits.push({ s: aS, e: aE, t: tB }, { s: bS, e: bE, t: tA });
+  }
+  const sorted = edits.sort((a, b) => a.s - b.s || a.e - b.e);
+  let p = null;
+  if (caretRow) {
+    let pos = caretRow.bS;
+    for (const x of sorted) {
+      if (x.s < caretRow.bS) pos += x.t.length - (x.e - x.s);
+      else break;
+    }
+    p = pos + caretOff;
+  }
+  return { edits: sorted, p, moved: (r, c) => (c === col ? { k: r, col: k } : c === k ? { k: r, col } : undefined) };
+}
+
+// Row r duplicated directly below itself, preserving all cell contents and the table's rule style
+// (Alt+Shift+R in a table): { edits, p } or { error }
+export function duplicateRow(src, T, r, col = 0) {
+  const row = T.rows[r];
+  if (!row || row.kind !== 'row') return { error: 'Put the caret in a row of the table.' };
+  for (const m of multirows(T)) if (m.top <= r && r <= m.bottom) return { error: 'Rows with cells merged down them cannot be duplicated.' };
+  const span = (rw) => { const c = rw.cells[rw.cells.length - 1]; return !c.empty ? c.ce : rw.cells.length > 1 ? c.s : rw.cs; };
+  const body = src.slice(row.cs, span(row));
+  const hit = cellOfCol(row, col);
+  const colOff = hit ? Math.max(0, hit.cell.rs - row.cs) : 0;
+  const grid = gridRules(src, T);
+  const W = T.eol + indentOf(src, row);
+  const lead = W.endsWith(' ') || W.endsWith('\t') ? body.replace(/^ /, '') : body;
+  const leadTrim = body.length - lead.length;
+  const off = Math.max(0, colOff - leadTrim);
+  if (row.sepS == null) {
+    const end = rowEnd(src, row);
+    const words = lead.trim() ? lead : '{}';
+    const t = ' \\\\' + W + words;
+    return { edits: [{ s: end, e: end, t }], p: end + 3 + W.length + off };
+  }
+  const at = unitEnd(src, T, r, !!grid);
+  const t = W + lead + ' \\\\' + (grid || '');
+  return { edits: [{ s: at, e: at, t }], p: at + W.length + off };
+}
+
 // ---- converting -----------------------------------------------------------------------------------
 // The table as text: each row a paragraph, its cells joined by sep (', ', '; ', ' \quad '), or with
 // sep 'para' each cell a paragraph. Replaces the float too when it holds only the table (its

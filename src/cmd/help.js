@@ -50,7 +50,7 @@ register(
     tab: 'help', group: 'help', el: 'rh-qat', label: 'Quick Access', icon: '<path d="M3.5 6h13M3.5 10h8M3.5 14h10"/>', when: always, run: (app) => app.openQat() },
   { id: 'help-custom-keys', name: 'Customize Keyboard', order: 44, title: 'Give a command the keys you want, and see which command had them', synonyms: ['Customize Keyboard', 'Keyboard shortcuts customize', 'Key bindings', 'customize'],
     tab: 'help', group: 'help', el: 'rh-custom-keys', label: 'Custom keys', icon: '<rect x="2.5" y="5.5" width="15" height="9" rx="1.5"/><path d="M6 11.5h4"/>', when: always, run: (app, args) => app.openCustomKeys(args && args.id) },
-  { id: 'help-keys', name: 'Keyboard shortcuts', order: 40, title: 'Every key of Rikuy, by tab, as it works on this computer', synonyms: ['Shortcuts', 'Keys', 'Hotkeys', 'Key bindings'],
+  { id: 'help-keys', name: 'Keyboard shortcuts', order: 40, title: 'Keyboard shortcuts (Alt+Shift+K): every key of Rikuy, by tab, as it works on this computer', synonyms: ['Shortcuts', 'Keys', 'Hotkeys', 'Key bindings'], keys: ['Alt+Shift+K'], keyScope: 'app', mac: { 'Alt+Shift+K': 'Control+Shift+K' },
     tab: 'help', group: 'help', el: 'rh-keys', label: 'Keyboard shortcuts', icon: '<rect x="2.5" y="5.5" width="15" height="9" rx="1.5"/><path d="M5.5 8.5h.01M8.5 8.5h.01M11.5 8.5h.01M14.5 8.5h.01M6.5 11.5h7"/>', when: always, run: (app) => app.openShortcuts() },
   { id: 'help-new', name: 'What\'s new', order: 50, title: 'What changed in Rikuy lately', synonyms: ['Release notes', 'Changes', 'New features', 'Changelog'],
     tab: 'help', group: 'help', el: 'rh-new', label: 'What\'s new', icon: '<path d="M10 2.5l2 4.6 5 .5-3.8 3.3 1.1 4.9L10 13.3l-4.3 2.5 1.1-4.9L3 7.6l5-.5z"/>', when: always, run: (app) => app.openWhatsNew() },
