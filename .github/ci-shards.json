@@ -419,6 +419,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 56: appendix & robustness scaffolds, preamble macro/package hygiene, submission readiness",
+          "argv": [
+            "python3",
+            "power_ux56.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
