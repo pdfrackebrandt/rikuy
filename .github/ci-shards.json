@@ -554,6 +554,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 75: set operation notation, function arrow & map notation, blackboard number set notation",
+          "argv": [
+            "python3",
+            "power_ux75.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
