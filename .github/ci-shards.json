@@ -599,6 +599,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 80: angle notation, turnstile (provability) relation, dagger (footnote-mark) symbol",
+          "argv": [
+            "python3",
+            "power_ux80.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
