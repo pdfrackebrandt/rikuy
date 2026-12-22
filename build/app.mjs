@@ -1146,7 +1146,7 @@ const PACK = /^tex\/[pbtwm]-[0-9a-f]{16}\.wasm$/;
 const ADDRESSED = /-([0-9a-f]{16})\.[A-Za-z0-9]+$/;
 //     and the question and comparison pages (build/pages.mjs): read on their own, not by the app
 const NOT_SERVED = new Set(['rikuy.html', 'LICENSES.txt', '404.html', '_headers', '_redirects', 'robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'og.png', 'controls.json', ...pageFiles()]);
-const PRECACHE_MAX = 4 * 1024 * 1024;
+const PRECACHE_MAX = 8 * 1024 * 1024;
 const WORD_PART = /^word\/pandoc-[0-9a-f]+-\d+\.bin$/;
 // the dictionaries of spelling (spell/<name>-<hash>.aff and .dic), the thesauri's index and pieces
 // (spell/th_<name>-<hash>.idx and .dat) and the grammar worker: content addressed, but kept the

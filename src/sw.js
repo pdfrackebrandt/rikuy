@@ -36,7 +36,7 @@ const META = 'rikuy-meta';
 const SHARE = 'rikuy-share';
 const HEX16 = /^[0-9a-f]{16}$/;
 // files of at most this size are fetched at install; larger ones the first time they are used
-const PRECACHE_MAX = 4 * 1024 * 1024;
+const PRECACHE_MAX = 8 * 1024 * 1024;
 const at = (rel) => new URL(rel, SCOPE).href;
 
 async function sha256(buf) {
