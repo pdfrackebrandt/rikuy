@@ -590,6 +590,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 79: logical negation notation, existence quantifier notation, vertical arrow notation",
+          "argv": [
+            "python3",
+            "power_ux79.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
