@@ -913,7 +913,7 @@
     },
     {
       "name": "9",
-      "p95_seconds": 916,
+      "p95_seconds": 931,
       "minutes": 28,
       "commands": [
         {
@@ -985,6 +985,15 @@
           "argv": [
             "python3",
             "power_ux46.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 49 (empirical summary/balance tables & float audit, block quotes, inline/footnote citation toggle, Latin abbreviation/spacing audit, referee response & acknowledgments scaffolds, document outline depth audit)",
+          "argv": [
+            "python3",
+            "power_ux49.py"
           ],
           "p95": 15,
           "n": 1
