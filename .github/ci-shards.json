@@ -68,7 +68,7 @@
   "shards": [
     {
       "name": "1",
-      "p95_seconds": 912,
+      "p95_seconds": 932,
       "minutes": 28,
       "commands": [
         {
@@ -150,6 +150,15 @@
             "power_ux13.py"
           ],
           "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 52: URLs/mailto/hyperref links, typography ties & math operators, assumptions/notation/custom symbols",
+          "argv": [
+            "python3",
+            "power_ux52.py"
+          ],
+          "p95": 20,
           "n": 1
         }
       ]
