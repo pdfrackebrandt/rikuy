@@ -401,6 +401,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 54: Beamer frames & columns, BibTeX entries & citation audit, proof qedhere / lemma & label audit",
+          "argv": [
+            "python3",
+            "power_ux54.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
