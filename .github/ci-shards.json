@@ -572,6 +572,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 77: circled & direct-sum operator notation, definition & assignment relation notation, logical conjunction & disjunction notation",
+          "argv": [
+            "python3",
+            "power_ux77.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
