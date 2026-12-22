@@ -428,6 +428,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 57 (multi-file input/include insert/toggle/audit, algorithm & lstlisting scaffolds/audit, cleveref normalize, cite/citep/citet cycle, ref/cite style audit)",
+          "argv": [
+            "python3",
+            "power_ux57.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
