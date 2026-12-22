@@ -627,6 +627,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 83: top & bottom symbol notation, division sign notation, much less & much greater notation",
+          "argv": [
+            "python3",
+            "power_ux83.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
