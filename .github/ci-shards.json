@@ -491,6 +491,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 68 (probability expression, distribution notation, probability & distribution audit, tcolorbox callout, tcolorbox style cycle, tcolorbox audit, subfiles child preamble, subfile include, subfiles & standalone audit)",
+          "argv": [
+            "python3",
+            "power_ux68.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
