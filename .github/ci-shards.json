@@ -674,6 +674,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 47 (custom macros extract/expand/audit, cleveref upgrade, non-breaking spaces before refs/cites, label naming audit, Beamer frame scaffold/fragile toggle/density audit)",
+          "argv": [
+            "python3",
+            "power_ux47.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
