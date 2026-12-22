@@ -464,6 +464,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 67: causal/econometric notation, equation star & notag hygiene, Unicode & deprecated packages",
+          "argv": [
+            "python3",
+            "power_ux67.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
