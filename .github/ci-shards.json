@@ -455,6 +455,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 66 (booktabs cmidrule spanning rules, column alignment spec cycle, spans/cmidrule audit, vector font style cycle, norm/inner product/abs cycle, vector & blackboard notation audit, contents block, secnumdepth cycle, document structure & environment audit)",
+          "argv": [
+            "python3",
+            "power_ux66.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
