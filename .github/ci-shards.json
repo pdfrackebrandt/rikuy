@@ -563,6 +563,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 76: plus-minus & sign notation, multiplication operator notation, perpendicular & parallel relation",
+          "argv": [
+            "python3",
+            "power_ux76.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
