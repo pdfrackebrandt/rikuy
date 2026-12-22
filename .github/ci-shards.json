@@ -464,6 +464,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 64 (optimization & Lagrangian scaffolds, math scripts audit, section slug labels, label prefix normalization, section hierarchy audit, Beamer blocks, list overlays, frames & fragile audit)",
+          "argv": [
+            "python3",
+            "power_ux64.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
