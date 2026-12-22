@@ -545,6 +545,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 74: summation & product notation, approximation & equivalence relations, set membership & inclusion notation",
+          "argv": [
+            "python3",
+            "power_ux74.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
