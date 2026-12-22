@@ -588,6 +588,15 @@
           ],
           "p95": 15,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 50: TikZ/PGFPlots diagrams, algorithms & code listings, multi-file appendices & dependencies",
+          "argv": [
+            "python3",
+            "power_ux50.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
