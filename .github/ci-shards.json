@@ -536,6 +536,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 73: inequality notation, infinity notation, underbrace & overbrace annotations",
+          "argv": [
+            "python3",
+            "power_ux73.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
