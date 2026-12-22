@@ -446,6 +446,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 65: set/calculus notation, nearest-label refs & unreferenced floats, Latin abbreviations & prose",
+          "argv": [
+            "python3",
+            "power_ux65.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
