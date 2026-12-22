@@ -401,6 +401,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 53 (regression equation & IV scaffolds, equation label audit, two-panel subfigures, includegraphics width presets, figure graphics audit, list cycling/sorting/lines toggle)",
+          "argv": [
+            "python3",
+            "power_ux53.py"
+          ],
+          "p95": 15,
+          "n": 1
         }
       ]
     },
