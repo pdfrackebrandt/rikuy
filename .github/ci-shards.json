@@ -755,6 +755,14 @@
           ],
           "p95": 15,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 60: hyperlinks, DOIs & URLs, piecewise cases & equation/align toggling, frontmatter JEL & authors",
+          "argv": [
+            "python3",
+            "power_ux60.py"
+          ],
+          "p95": 60
         }
       ]
     },
