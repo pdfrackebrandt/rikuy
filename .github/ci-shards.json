@@ -518,6 +518,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 71: floor & ceiling notation, modulo & congruence notation, asymptotic (Landau) notation",
+          "argv": [
+            "python3",
+            "power_ux71.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
