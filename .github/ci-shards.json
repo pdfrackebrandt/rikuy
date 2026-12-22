@@ -491,6 +491,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 69: derivative notation, interval & range notation, Greek letters in math",
+          "argv": [
+            "python3",
+            "power_ux69.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
