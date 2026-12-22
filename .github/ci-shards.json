@@ -609,6 +609,16 @@
           "p95": 20,
           "n": 1
         }
+,
+        {
+          "name": "Power-user UI/UX wave 81: nabla (gradient) notation, triangle symbol, harpoon arrow notation",
+          "argv": [
+            "python3",
+            "power_ux81.py"
+          ],
+          "p95": 20,
+          "n": 1
+        }
       ]
     },
     {
