@@ -410,6 +410,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 55: footnotes & note hygiene, LaTeX grid alignment & column count audit, section heading promote/demote/star",
+          "argv": [
+            "python3",
+            "power_ux55.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
