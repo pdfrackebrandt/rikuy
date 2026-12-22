@@ -581,6 +581,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 78: empty set notation, therefore & because notation, precedence (partial-order) relation",
+          "argv": [
+            "python3",
+            "power_ux78.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
