@@ -527,6 +527,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 72: limit notation, integral notation, ellipsis & dots in math",
+          "argv": [
+            "python3",
+            "power_ux72.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
