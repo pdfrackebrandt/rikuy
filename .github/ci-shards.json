@@ -660,6 +660,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 61: quotes/dashes/spacing hygiene, float placement & label order, referee-response & revision markers",
+          "argv": [
+            "python3",
+            "power_ux61.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
