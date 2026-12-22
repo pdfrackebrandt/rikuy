@@ -336,7 +336,7 @@
     },
     {
       "name": "3",
-      "p95_seconds": 913,
+      "p95_seconds": 933,
       "minutes": 28,
       "commands": [
         {
@@ -416,6 +416,15 @@
           "argv": [
             "python3",
             "power_ux55.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 58 (bmatrix scaffold, matrix bracket cycle, matrix transpose, siunitx num/qty wrapper, bare percent escaper, numbers/units/ranges audit, TikZ diagram scaffold, PGFPlots axis scaffold, TikZ/PGFPlots audit)",
+          "argv": [
+            "python3",
+            "power_ux58.py"
           ],
           "p95": 20,
           "n": 1
