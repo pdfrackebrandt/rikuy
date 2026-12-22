@@ -437,6 +437,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 62 (expectation/variance operator & hypothesis pair scaffolds, math operator audit, landscape block, clearpage/newpage divider, spacing & page-break audit, graphicspath directive, bibliography print block & setup audit)",
+          "argv": [
+            "python3",
+            "power_ux62.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
