@@ -509,6 +509,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 70: binomial coefficient notation, radical & root notation, logic, quantifier & implication notation",
+          "argv": [
+            "python3",
+            "power_ux70.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
