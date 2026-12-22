@@ -746,6 +746,15 @@
           ],
           "p95": 15,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 59 (inline/display math conversion & delimiter audit, definition/example pair, theorem env cycling & declaration audit, glossary/acronym entry, gls wrap & glossary/index audit)",
+          "argv": [
+            "python3",
+            "power_ux59.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
