@@ -602,7 +602,7 @@
     },
     {
       "name": "6",
-      "p95_seconds": 917,
+      "p95_seconds": 935,
       "minutes": 28,
       "commands": [
         {
@@ -691,6 +691,15 @@
             "power_ux47.py"
           ],
           "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 51: environment tags, math delimiters/fractions/cases, working-paper front matter",
+          "argv": [
+            "python3",
+            "power_ux51.py"
+          ],
+          "p95": 18,
           "n": 1
         }
       ]
