@@ -618,6 +618,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 82: degree symbol notation, diagonal arrow notation, real & imaginary part notation",
+          "argv": [
+            "python3",
+            "power_ux82.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
