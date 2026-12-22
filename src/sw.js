@@ -72,7 +72,7 @@ async function install() {
   const mine = await caches.open(CACHE_PREFIX + VERSION);
   const imm = await caches.open(IMMUTABLE);
   // (a content addressed file whose fourth field is set, a spelling dictionary, waits for its first use)
-  const todo = Object.entries(FILES).filter(([, f]) => f[2] === 'p' || (f[2] === 'i' && f[1] <= PRECACHE_MAX && !f[3]));
+  const todo = Object.entries(FILES).filter(([rel, f]) => f[2] === 'p' || (f[2] === 'i' && !f[3] && (f[1] <= PRECACHE_MAX || /^app-[0-9a-f]{16}\.js$/.test(rel))));
   let i = 0;
   const lane = async () => {
     while (i < todo.length) {
