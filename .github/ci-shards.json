@@ -699,6 +699,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 91: bent arrow notation, triple arrow notation, curly logical operator notation",
+          "argv": [
+            "python3",
+            "power_ux91.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
