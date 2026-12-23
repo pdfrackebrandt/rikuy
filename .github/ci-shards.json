@@ -966,6 +966,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 103: between relation notation, geometrically equal relation notation, backwards prime symbol notation",
+          "argv": [
+            "python3",
+            "power_ux103.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
