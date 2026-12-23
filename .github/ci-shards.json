@@ -1528,6 +1528,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 95: curly precedence relation notation, slanted less / greater relation notation, rising & falling dotted equality notation",
+          "argv": [
+            "python3",
+            "power_ux95.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
