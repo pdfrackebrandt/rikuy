@@ -681,6 +681,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 89: loop arrow notation, paired arrow notation, multimap, bowtie & pitchfork notation",
+          "argv": [
+            "python3",
+            "power_ux89.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
