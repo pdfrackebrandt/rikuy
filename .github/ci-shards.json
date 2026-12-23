@@ -708,6 +708,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 92: parallel vertical arrow notation, square subset relation notation, barred logical operator notation",
+          "argv": [
+            "python3",
+            "power_ux92.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
