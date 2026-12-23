@@ -340,6 +340,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 104: h-slash symbol notation, mho symbol notation, eth symbol notation",
+          "argv": [
+            "python3",
+            "power_ux104.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
