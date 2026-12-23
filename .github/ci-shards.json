@@ -1,4 +1,513 @@
-[... earlier output omitted: 510 lines, 15942 characters dropped from the start ...]
+{
+  "about": "The editor's browser suites in shards: dev/ci_shards.py runs a shard and gates them, dev/ci_balance.py deals the commands to shards by their p95 (seconds) from main's records. Every command runs in test/.",
+  "workflow": ".github/workflows/ci.yml",
+  "job": "editor shard",
+  "setup_seconds": 420,
+  "split": {
+    "ux.py": "PARTS",
+    "power.py": "PARTS",
+    "tabs.py": "run",
+    "consistency.py": "--schemes"
+  },
+  "elsewhere": {
+    "engines.py": {
+      "file": ".github/tex-shards.json"
+    },
+    "pdf.py": {
+      "file": ".github/tex-shards.json"
+    },
+    "csp.py": {
+      "file": ".github/tex-shards.json"
+    },
+    "preamble.py": {
+      "file": ".github/tex-shards.json"
+    },
+    "arxiv_unpack.py": {
+      "file": "package.json"
+    },
+    "arxiv_collect.py": {
+      "file": "package.json"
+    },
+    "arxiv_limits.py": {
+      "file": "package.json"
+    },
+    "deploy_check.py": {
+      "file": "package.json"
+    },
+    "serve.py": {
+      "why": "a helper: the server the suites start (and npm run serve)"
+    },
+    "git_server.py": {
+      "why": "a helper: the git http-backend git.py starts"
+    },
+    "pages.py": {
+      "why": "a helper: Cloudflare Pages' serving, which ux.py and offline.py start (and npm run serve:app)"
+    },
+    "word_fixture.py": {
+      "why": "a helper: writes test/fixtures/word-*.docx, which npm test reads"
+    },
+    "word_lo.py": {
+      "why": "a helper: word.py's LibreOffice side, where LibreOffice is installed"
+    },
+    "stress.py": {
+      "why": "holds keystroke times to limits a shared runner may miss: run by hand"
+    },
+    "loadbench.py": {
+      "why": "a benchmark, one build against another: run by hand or through suite.yml (AGENTS.md)"
+    },
+    "scripts.py": {
+      "why": "not in CI before the shards either (AGENTS.md: run by hand for direction, the page's fonts or scripts.js); adding it is its own change"
+    },
+    "corpus_browser.py": {
+      "why": "needs the LaTeX-examples corpus: run by hand (AGENTS.md)"
+    },
+    "editor_corpus.py": {
+      "why": "every scripted edit on the corpus, an hour: run by hand (AGENTS.md)"
+    }
+  },
+  "shards": [
+    {
+      "name": "1",
+      "p95_seconds": 932,
+      "minutes": 28,
+      "commands": [
+        {
+          "name": "Insert, interactive graphs, the clipboard, symbols and AutoCorrect",
+          "argv": [
+            "python3",
+            "insert.py"
+          ],
+          "p95": 346.1,
+          "n": 5
+        },
+        {
+          "name": "Review (Track Changes, Display for Review, Accept and Reject, comments, Word Count, Compare, Read Aloud, phones)",
+          "argv": [
+            "python3",
+            "review.py"
+          ],
+          "p95": 80.7,
+          "n": 5
+        },
+        {
+          "name": "The outline (promote, demote, move; the Navigation pane's headings, pages and results; the Outline view)",
+          "argv": [
+            "python3",
+            "outline.py"
+          ],
+          "p95": 43.9,
+          "n": 5
+        },
+        {
+          "name": "Print, outline, problems and rich copy",
+          "argv": [
+            "python3",
+            "frontier.py"
+          ],
+          "p95": 6.7,
+          "n": 5
+        },
+        {
+          "name": "Incremental layoutPass (trySwap), page-break reflow, running headers and footnotes",
+          "argv": [
+            "python3",
+            "fast_layout.py"
+          ],
+          "p95": 8,
+          "n": 1
+        },
+        {
+          "name": "Power-user Outline filter, Find polish, and F8 Problem jump",
+          "argv": [
+            "python3",
+            "power_ux3.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user wave 8 (source sync ergonomics, progressive expand/shrink selection, paragraph move/duplicate, inline peek card)",
+          "argv": [
+            "python3",
+            "power_ux8.py"
+          ],
+          "p95": 18,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 12 (Quick Add BibTeX, whole-section move/promote/demote, outline word counts & markdown copy)",
+          "argv": [
+            "python3",
+            "power_ux12.py"
+          ],
+          "p95": 35,
+          "n": 1
+        },
+        {
+          "name": "Power-user wave 13: Smart Rename Symbol, Preamble & Package Manager, and Table/Equation Power Transforms",
+          "argv": [
+            "python3",
+            "power_ux13.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 52: URLs/mailto/hyperref links, typography ties & math operators, assumptions/notation/custom symbols",
+          "argv": [
+            "python3",
+            "power_ux52.py"
+          ],
+          "p95": 20,
+          "n": 1
+        }
+      ]
+    },
+    {
+      "name": "2",
+      "p95_seconds": 918,
+      "minutes": 28,
+      "commands": [
+        {
+          "name": "Styles (the gallery, every heading and environment, the Styles pane, Modify and Create a Style, the Design tab)",
+          "argv": [
+            "python3",
+            "styles.py"
+          ],
+          "p95": 212.3,
+          "n": 5
+        },
+        {
+          "name": "Word's keyboard shortcuts (each added key pressed on the page, the tooltips, Help's list, a Mac)",
+          "argv": [
+            "python3",
+            "shortcuts.py"
+          ],
+          "p95": 81.8,
+          "n": 5
+        },
+        {
+          "name": "Paragraphs (alignment, line spacing, indents, spacing, breaks, shading and borders, Show marks, the Paragraph dialog)",
+          "argv": [
+            "python3",
+            "para.py"
+          ],
+          "p95": 118.2,
+          "n": 5
+        },
+        {
+          "name": "Projects with several files",
+          "argv": [
+            "python3",
+            "features.py"
+          ],
+          "p95": 7.8,
+          "n": 5
+        },
+        {
+          "name": "One look (the ribbon, the tab row, the title bar and the status bar against UI-PRINCIPLES.md, at six widths, light, dark, forced colours and touch) (part)",
+          "argv": [
+            "python3",
+            "consistency.py",
+            "--schemes",
+            "dark"
+          ],
+          "p95": 57.9,
+          "n": 5
+        },
+        {
+          "name": "Power-user wave 9 (symbol palette, comment/TODO jump, plain text copy, compile/error jump)",
+          "argv": [
+            "python3",
+            "power_ux9.py"
+          ],
+          "p95": 35,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 11 (Ref/Citation Inspector, Wrap Picker, Toggle Inline Math, Zen Mode, Typewriter Scroll)",
+          "argv": [
+            "python3",
+            "power_ux11.py"
+          ],
+          "p95": 35,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 14 (academic snippet palette, unified element navigator & smart comment toggle)",
+          "argv": [
+            "python3",
+            "power_ux14.py"
+          ],
+          "p95": 35,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 17 (Section Focus, Auto-Generate Semantic Label & Writing Target / Focus Sprint)",
+          "argv": [
+            "python3",
+            "power_ux17.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user UX wave 15 (project-wide search & replace, math delimiters & matching pair, environment unwrap & rename)",
+          "argv": [
+            "python3",
+            "power_ux15.py"
+          ],
+          "p95": 35,
+          "n": 1
+        },
+        {
+          "name": "Power-user wave 18: Footnote/Endnote conversions, Table Column Alignments & Numeric Row Sorting, Draft Snapshots & Diff",
+          "argv": [
+            "python3",
+            "power_ux18.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user wave 21: Float ergonomics, list conversions, revision markup & prose inspector",
+          "argv": [
+            "python3",
+            "power_ux21.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UX wave 19 (BibTeX formatter/deduplicator/unused cleaner, math transforms & matrix builder, manuscript review mode & extractors)",
+          "argv": [
+            "python3",
+            "power_ux19.py"
+          ],
+          "p95": 40,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 23 (Custom macro expander/inliner, smart theorem & proof ergonomics, structural jumps & whitespace hygiene)",
+          "argv": [
+            "python3",
+            "power_ux23.py"
+          ],
+          "p95": 25,
+          "n": 1
+        },
+        {
+          "name": "Power-user wave 20: multi-file input tools, citation cycling & cleveref, & column aligner & comment stripper",
+          "argv": [
+            "python3",
+            "power_ux20.py"
+          ],
+          "p95": 30,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 28 (table transpose/sort/booktabs, unwrap/rename environment, left-right delimiters, footnote toggle, extract macro, section outline markdown)",
+          "argv": [
+            "python3",
+            "power_ux28.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 34 (citation command cycle, sort/dedupe cite keys, cited keys modal, duplicate table row, delete/insert table column, side-by-side minipages, arXiv comment strip, acknowledgments/ethics block)",
+          "argv": [
+            "python3",
+            "power_ux34.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 35 (fraction style cycle, slash-to-frac, aligned/gathered block, subfigure grid, includegraphics width presets, figure/table caption-label audit, enclosing list cycle, selection to itemize, appendix divider)",
+          "argv": [
+            "python3",
+            "power_ux35.py"
+          ],
+          "p95": 20,
+          "n": 1
+        }
+      ]
+    },
+    {
+      "name": "3",
+      "p95_seconds": 913,
+      "minutes": 28,
+      "commands": [
+        {
+          "name": "Find, Replace and Go To (the Navigation pane's search, the Find and Replace dialog, Select)",
+          "argv": [
+            "python3",
+            "find.py"
+          ],
+          "p95": 48.9,
+          "n": 5
+        },
+        {
+          "name": "Home's Font group, the Format Painter and the Font dialog",
+          "argv": [
+            "python3",
+            "font.py"
+          ],
+          "p95": 204.3,
+          "n": 5
+        },
+        {
+          "name": "Tables (the grid of sizes, Table Design and Table Layout, round trips, the page's drawing)",
+          "argv": [
+            "python3",
+            "table.py"
+          ],
+          "p95": 90.9,
+          "n": 5
+        },
+        {
+          "name": "A paper written fast, keys first (the dogfood's cases)",
+          "argv": [
+            "python3",
+            "dogfood.py"
+          ],
+          "p95": 118.5,
+          "n": 5
+        },
+        {
+          "name": "Equation extras",
+          "argv": [
+            "python3",
+            "eqextras.py"
+          ],
+          "p95": 30.1,
+          "n": 5
+        },
+        {
+          "name": "Power-user wave 25: reference & citation tie-up, blind submission & layout, preamble hygiene",
+          "argv": [
+            "python3",
+            "power_ux25.py"
+          ],
+          "p95": 30,
+          "n": 1
+        },
+        {
+          "name": "Power-user wave 22: Equation & align ergonomics, table column operations, pre-submission checklist",
+          "argv": [
+            "python3",
+            "power_ux22.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 54: Beamer frames & columns, BibTeX entries & citation audit, proof qedhere / lemma & label audit",
+          "argv": [
+            "python3",
+            "power_ux54.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 55: footnotes & note hygiene, LaTeX grid alignment & column count audit, section heading promote/demote/star",
+          "argv": [
+            "python3",
+            "power_ux55.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 56: appendix & robustness scaffolds, preamble macro/package hygiene, submission readiness",
+          "argv": [
+            "python3",
+            "power_ux56.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 57 (multi-file input/include insert/toggle/audit, algorithm & lstlisting scaffolds/audit, cleveref normalize, cite/citep/citet cycle, ref/cite style audit)",
+          "argv": [
+            "python3",
+            "power_ux57.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 62 (expectation/variance operator & hypothesis pair scaffolds, math operator audit, landscape block, clearpage/newpage divider, spacing & page-break audit, graphicspath directive, bibliography print block & setup audit)",
+          "argv": [
+            "python3",
+            "power_ux62.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 63 (booktabs panel header rows, table notes minipage footer, booktabs/notes audit, left/right sizing toggle, big delimiter size cycle, math delimiter audit, extract selection to newcommand, DeclareMathOperator preamble, custom macro audit)",
+          "argv": [
+            "python3",
+            "power_ux63.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 65: set/calculus notation, nearest-label refs & unreferenced floats, Latin abbreviations & prose",
+          "argv": [
+            "python3",
+            "power_ux65.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 66 (booktabs cmidrule spanning rules, column alignment spec cycle, spans/cmidrule audit, vector font style cycle, norm/inner product/abs cycle, vector & blackboard notation audit, contents block, secnumdepth cycle, document structure & environment audit)",
+          "argv": [
+            "python3",
+            "power_ux66.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 67: causal/econometric notation, equation star & notag hygiene, Unicode & deprecated packages",
+          "argv": [
+            "python3",
+            "power_ux67.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 64 (optimization & Lagrangian scaffolds, math scripts audit, section slug labels, label prefix normalization, section hierarchy audit, Beamer blocks, list overlays, frames & fragile audit)",
+          "argv": [
+            "python3",
+            "power_ux64.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 69: derivative notation, interval & range notation, Greek letters in math",
+          "argv": [
+            "python3",
+            "power_ux69.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 68 (probability expression, distribution notation, probability & distribution audit, tcolorbox callout, tcolorbox style cycle, tcolorbox audit, subfiles child preamble, subfile include, subfiles & standalone audit)",
+          "argv": [
+            "python3",
+            "power_ux68.py"
+          ],
+          "p95": 20,
           "n": 1
         },
         {
