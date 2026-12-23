@@ -654,6 +654,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 86: complement symbol notation, surd symbol notation, dotless i & j notation",
+          "argv": [
+            "python3",
+            "power_ux86.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
