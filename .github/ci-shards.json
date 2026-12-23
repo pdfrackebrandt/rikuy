@@ -966,6 +966,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 110: vertical negated inequality relation notation, not-approximately inequality relation notation, vertical negated inequality family relation notation",
+          "argv": [
+            "python3",
+            "power_ux110.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
