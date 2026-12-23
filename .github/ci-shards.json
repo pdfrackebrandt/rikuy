@@ -664,6 +664,15 @@
           "p95": 20,
           "n": 1
         }
+,        {
+          "name": "Power-user UI/UX wave 87: boxed operator notation, square cup & square cap notation, squiggly arrow notation",
+          "argv": [
+            "python3",
+            "power_ux87.py"
+          ],
+          "p95": 20,
+          "n": 1
+        }
       ]
     },
     {
