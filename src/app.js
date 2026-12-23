@@ -3780,6 +3780,11 @@ class App {
       const A = this.wrapBreak(el, f, c.a);
       if (A.refuse) w = A;
       else if (A.close && A.p === c.a) w = A;
+      // (a selection from the end of \texttt or \textbf, or from its start, on into later words:
+      // the break goes after the closing brace, or before the command, as a caret there gets it.
+      // It went in at the selection's start, before the brace, "\texttt{tt w" then a blank line
+      // and "}", or after the opening one: "Paragraph ended before \text@command was complete")
+      else if (!A.close && !A.refuse && A.p !== c.a) w = { p: A.p, close: '', open: '' };
     }
     if (w.refuse) {
       // (\\ then the words after it on the next line; {} where a [ or a * follows, which \\ takes)
