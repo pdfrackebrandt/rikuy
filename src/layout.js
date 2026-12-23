@@ -375,11 +375,15 @@ export class Layout {
     S.setProperty('--fs', (g.pt * px) + 'px');
     S.setProperty('--lh', (lh * px) + 'px');
     S.setProperty('--lhr', (lh / g.pt).toFixed(4));
-    S.setProperty('--pw', (g.pw * px) + 'px');
+    // (cut: the left margin a phone leaves out of view, src/cmd/view.js marginCut; the even pages of a
+    // two sided document have another left margin, so another width then)
+    const cl = g.cut ? g.cut.l : 0, ce = g.cut ? g.cut.e : 0;
+    S.setProperty('--pw', ((g.pw - cl) * px) + 'px');
+    S.setProperty('--pwe', ((g.pw - ce) * px) + 'px');
     S.setProperty('--ph', (g.ph * px) + 'px');
-    S.setProperty('--ml', (g.ml * px) + 'px');
+    S.setProperty('--ml', ((g.ml - cl) * px) + 'px');
     // (a two sided document's even pages have the outer margin on the left)
-    S.setProperty('--mle', ((g.mlE ?? g.ml) * px) + 'px');
+    S.setProperty('--mle', (((g.mlE ?? g.ml) - ce) * px) + 'px');
     S.setProperty('--mt', (g.mt * px) + 'px');
     S.setProperty('--tw', (g.tw * px) + 'px');
     S.setProperty('--th', (g.th * px) + 'px');
@@ -1246,15 +1250,17 @@ export class Layout {
   // even page); the header and footer where TeX set them, upright on the portrait page, so
   // running down the right and the left side
   turn(P, pg) {
-    const el = P.el, g = this.g, px = this.px, VARS = ['--pw', '--ph', '--ml', '--mle', '--mt', '--tw', '--th'];
+    const el = P.el, g = this.g, px = this.px, VARS = ['--pw', '--pwe', '--ph', '--ml', '--mle', '--mt', '--tw', '--th'];
     const on = !!pg.land;
     el.classList.toggle('land', on);
     for (const x of [P.hd, P.ft]) { x.style.left = x.style.top = x.style.width = x.style.transform = x.style.transformOrigin = ''; }
     if (!on) { for (const v of VARS) el.style.removeProperty(v); return; }
     const even = el.classList.contains('even'), side = (even ? g.mlE ?? g.ml : g.ml);
     const set = (v, pt) => el.style.setProperty(v, (pt * px) + 'px');
-    set('--pw', g.ph); set('--ph', g.pw); set('--ml', g.ph - g.mt - g.th); set('--mle', g.ph - g.mt - g.th); set('--mt', side); set('--tw', g.th); set('--th', g.tw);
-    const place = (x, top) => { x.style.left = ((g.ph - top) * px).toFixed(2) + 'px'; x.style.top = (side * px).toFixed(2) + 'px'; x.style.width = (g.tw * px).toFixed(2) + 'px'; x.style.transformOrigin = '0 0'; x.style.transform = 'rotate(90deg)'; };
+    // (its left margin out of view on a phone too, but for 6 px: its lines are longer than the portrait ones)
+    const ml = g.ph - g.mt - g.th, cut = g.cut ? Math.max(0, ml - 6 / px) : 0;
+    set('--pw', g.ph - cut); set('--pwe', g.ph - cut); set('--ph', g.pw); set('--ml', ml - cut); set('--mle', ml - cut); set('--mt', side); set('--tw', g.th); set('--th', g.tw);
+    const place = (x, top) => { x.style.left = ((g.ph - cut - top) * px).toFixed(2) + 'px'; x.style.top = (side * px).toFixed(2) + 'px'; x.style.width = (g.tw * px).toFixed(2) + 'px'; x.style.transformOrigin = '0 0'; x.style.transform = 'rotate(90deg)'; };
     place(P.hd, g.mt - (g.headsep ?? 25) - g.pt);
     place(P.ft, g.mt + g.th + g.footskip - g.pt);
     if (P.wm) P.wm.style.transform = P.wm.style.transform.replace(/rotate\((-?[\d.]+)deg\)/, (m, a) => 'rotate(' + (+a + 90) + 'deg)');

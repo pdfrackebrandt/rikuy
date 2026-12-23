@@ -1746,6 +1746,7 @@ body.nav-on.nav-outline #nav { width: 460px; }
 }
 /* ---- the page's set up (src/layout.js, src/cmd/page.js): headers and footers, two sided
    pages, columns, line numbers, the watermark and the page's border ---- */
+.page.even { width: var(--pwe, var(--pw)); }
 .page.even .pb, .page.even .hd, .page.even .ft { left: var(--mle); }
 .hd, .ft { position: absolute; left: var(--ml); width: var(--tw); height: var(--fs); font-size: var(--fs); line-height: 1; user-select: none; white-space: nowrap; }
 .hd { top: calc(var(--mt) - var(--headsep) - var(--fs)); }
