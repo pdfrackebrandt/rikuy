@@ -645,6 +645,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 85: Hebrew letter symbol notation, script letter symbol notation, card suit symbol notation",
+          "argv": [
+            "python3",
+            "power_ux85.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
