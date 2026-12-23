@@ -1428,6 +1428,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 101: precedence / succession not-equal relation notation, less / greater not-similar relation notation, not less / greater similar relation notation",
+          "argv": [
+            "python3",
+            "power_ux101.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
