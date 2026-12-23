@@ -856,8 +856,11 @@ class App {
     else if (z === 'fit') px = Math.min(PX_PER_PT * 1.25, avail / P.pw);
     else px = PX_PER_PT * z;
     px = Math.round(px * 1000) / 1000;
-    const changed = px !== this.px;
-    this.px = px;
+    // (the left margin a phone leaves out of view, marginCut in src/cmd/view.js: it follows the
+    // window, printing and the view as well as the zoom, so a change of it alone is laid out too)
+    const cut = this.marginCut(P, px), csig = cut ? cut.l + ':' + cut.e : '';
+    const changed = px !== this.px || csig !== (this.cutSig || '');
+    this.px = px; this.cutSig = csig;
     // (the zoom as a percentage, the one the status bar shows, as Word's does; fitting the width is
     // what a press does, its name)
     // (written when it changes: written at every keystroke, it was the status bar laid out again)
@@ -869,7 +872,9 @@ class App {
     // said 62 % beside the bar's 97 % after a phone was turned or a pane narrowed the page)
     if (this.zoomShow) this.zoomShow();
     // with the text block as wide as the screen, the view starts at the text, not at the margin
-    if (this.textFit && changed) requestAnimationFrame(() => { if (this.textFit) this.desk.scrollLeft = Math.max(0, P.ml * px - 6); });
+    // (at the page's own left edge where marginCut took the margin away; scrolled past it where the
+    // margin stays, with line numbers or a page border in it)
+    if (this.textFit && changed) requestAnimationFrame(() => { if (this.textFit) this.desk.scrollLeft = this.textLeft(); });
     else if (web && changed) requestAnimationFrame(() => { if (!this.textFit) this.desk.scrollLeft = 0; });
     return changed;
   }
@@ -8096,15 +8101,18 @@ srcHint() {
     }
   }
 
-  // which page lies under the point (x, y) of the window, and where on it, as fractions of its size
+  // which page lies under the point (x, y) of the window, and where on it: down as a fraction of the
+  // page's height, across as one of its text block's width (a phone's page has more or less of its
+  // left margin at another zoom, marginCut: a fraction of the page would be another place there)
   pagePoint(x, y) {
     const pages = [...this.root.querySelectorAll('.page')];
     for (let i = 0; i < pages.length; i++) {
       const q = pages[i].getBoundingClientRect();
-      if (y < q.bottom || i === pages.length - 1) return { k: i, fx: (x - q.left) / q.width, fy: (y - q.top) / q.height };
+      if (y < q.bottom || i === pages.length - 1) { const t = this.textRect(pages[i]); return { k: i, fx: (x - t.left) / t.width, fy: (y - q.top) / q.height }; }
     }
     return { k: -1, fx: 0, fy: 0 };
   }
+  textRect(page) { const b = page.querySelector(':scope > .pb'), r = b && b.getBoundingClientRect(); return r && r.width ? r : page.getBoundingClientRect(); }
 
   // The zoom set to z (a scale, 1 is actual size), with the point at (x, y) of the window kept
   // where it is: the page under it and the place on that page.
@@ -8141,8 +8149,8 @@ srcHint() {
     }
     const pg = k >= 0 && this.root.querySelectorAll('.page')[k];
     if (!pg) return;
-    const q = pg.getBoundingClientRect();
-    desk.scrollLeft += q.left + fx * q.width - x;
+    const q = pg.getBoundingClientRect(), tb = this.textRect(pg);
+    desk.scrollLeft += tb.left + fx * tb.width - x;
     desk.scrollTop += q.top + fy * q.height - y;
   }
 
@@ -8170,6 +8178,9 @@ srcHint() {
     }
     store(PREFS, this.prefs);
     if (this.computePx()) this.relayout(true);
+    // (the zoom button on a phone: actual size starts at the lines' beginning, wherever the page
+    // was scrolled to sideways)
+    if (dir === 0 && this.prefs.zoom === 1 && window.innerWidth <= 520) this.desk.scrollLeft = this.textLeft();
   }
 
   // ---- files ----------------------------------------------------------------------

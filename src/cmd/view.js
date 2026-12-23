@@ -501,15 +501,44 @@ export const methods = {
   },
   // The page's geometry for the view (App.layoutPass): in Web Layout a sheet as wide as the window
   // at this zoom, a quarter inch of margin, one column, no page ends; else as TeX sets it
+  // (on a phone's Print Layout the pages without their left margin, marginCut: g keeps the page's
+  // true measures, and cut says how much of the left one is out of view)
   viewGeometry(g) {
-    if (!this.webOn() || !this.desk || !this.px) return g;
+    if (!this.desk || !this.px) return g;
+    if (!this.webOn()) { const cut = this.marginCut(g, this.px); return cut ? { ...g, cut } : g; }
     const avail = Math.max(240, this.desk.clientWidth - (window.innerWidth < 640 ? 16 : 56));
     const pw = Math.max(144, avail / this.px), m = Math.min(18, pw / 16);
     return { ...g, pw, ml: m, mlE: m, tw: pw - 2 * m, mt: m, ph: 1e6, th: 1e6 - 2 * m, cols: 1, twoside: false, web: true };
   },
+  // The left margin a phone leaves out of view in Print Layout, in points (l; e on a two sided
+  // document's even pages), or null. A page wider than the screen began with its margin: scrolled to
+  // its left edge, or at 100 %, the text stood 50 to 110 px to the right and its lines ran off the
+  // screen's right side. What stays is what the lines leave free, half on each side, and 6 px at
+  // least, so the text is in the middle, or starts at the screen's edge where it cannot fit. The
+  // right margin stays: a table wider than the text runs into it.
+  // Not in print, nor with pages across, nor where the margin has something to show or to take hold
+  // of: line numbers, a page border, the ruler's markers.
+  marginCut(g, px) {
+    const D = this.desk, pg = (this.model && this.model.opts.page) || {};
+    if (!D || !px || !narrowNow() || this.webOn() || this.printing || this.printZoom !== undefined) return null;
+    if (cls().contains('pg-side') || cls().contains('pg-grid') || this.prefs.ruler) return null;
+    if ((pg.lineno && pg.lineno.on) || pg.border) return null;
+    const w = D.clientWidth;
+    if (!w || g.pw * px <= w) return null;
+    const keep = Math.max(6, (w - g.tw * px) / 2) / px;
+    const l = Math.max(0, g.ml - keep), e = Math.max(0, (g.mlE ?? g.ml) - keep);
+    return l || e ? { l, e } : null;
+  },
+  // how far the desk scrolls sideways for the text to start 6 px from its left edge
+  textLeft() {
+    const pg = this.root.querySelector('.page');
+    return pg ? Math.max(0, Math.round(this.textRect(pg).left - this.desk.getBoundingClientRect().left + this.desk.scrollLeft - 6)) : 0;
+  },
   // ---- the rulers (src/ui/ruler.js)
   setRuler(on) {
     this.prefs.ruler = !!on; this.savePrefs();
+    // (a narrow window's pages get their left margin back for its marker, marginCut)
+    if (this.model && this.computePx()) this.relayout(true);
     rulerSync(this);
     this.ribbonSync();
   },

@@ -424,6 +424,65 @@ def phones(p):
         browser.close()
 
 
+# where the first page (k: another) and its text block stand on the desk, scrolled to its left end
+EDGES = """(k) => { const d = document.getElementById('desk'); d.scrollLeft = 0; const D = d.getBoundingClientRect(), pg = document.querySelectorAll('#pages .page')[k], a = pg.getBoundingClientRect(), b = pg.querySelector('.pb').getBoundingClientRect();
+  return { page: [Math.round(a.left - D.left), Math.round(a.right - D.left)], text: [Math.round(b.left - D.left), Math.round(b.right - D.left)], w: d.clientWidth, more: d.scrollWidth - d.clientWidth, zoom: document.getElementById('zoomv').textContent }; }"""
+
+
+def phone_margin(p):
+    """A phone's Print Layout (src/cmd/view.js marginCut): the page's left margin is out of view, so
+    the text starts at the screen's edge with the desk scrolled to its left end, at the size the
+    page opens at and at 100 % (it stood 50 to 110 px to the right, its lines cut off); the page
+    whole again in print, where line numbers stand in the margin, and in a wide window."""
+    body = 'A line of text that is long enough to be broken at the right margin of the page, twice over. ' * 6
+    for w in (360, 390, 430):
+        tag = ' (%d px)' % w
+        browser, page, errors = open_page(p, w, 844, touch=True)
+        until(page, FONTS); settle(page, 200, full=True)
+        for name in ('the opening document', 'Learn Rikuy'):
+            if name == 'Learn Rikuy':
+                page.evaluate("window.rikuy.runCommand('help-tour')"); until(page, TOUR_IN, timeout=1500); settle(page, 1500, full=True)
+            ev(page, "(() => { const a = window.rikuy; a.prefs.phone = 'text'; a.prefs.zoom = 'fit'; if (a.computePx()) a.relayout(true); })()"); settle(page, 200, full=True)
+            r = page.evaluate(EDGES, 0)
+            check('Print Layout, ' + name + ': the lines whole on the screen, as much room left of them as right' + tag, r['page'][0] == 0 and 4 <= r['text'][0] <= 8 and 4 <= r['w'] - r['text'][1] <= 8, r)
+            ev(page, "document.getElementById('desk').scrollLeft = 60"); page.tap('#zoomv'); settle(page, 300, full=True)
+            at = ev(page, "document.getElementById('desk').scrollLeft")
+            r = page.evaluate(EDGES, 0)
+            check('Print Layout at 100 %, ' + name + ': starts at the beginning of the lines' + tag, r['zoom'] == '100%' and at == 0 and r['page'][0] == 0 and 4 <= r['text'][0] <= 8 and r['more'] > 0, (at, r))
+            page.tap('#zoomv'); settle(page, 300, full=True)
+            r = page.evaluate(EDGES, 0)
+            check('the whole sheet, ' + name + ': its margins both there' + tag, r['more'] <= 0 and r['text'][0] - r['page'][0] > 30 and abs((r['text'][0] - r['page'][0]) - (r['page'][1] - r['text'][1])) <= 2, r)
+        if w == 390:
+            fit = "(() => { const a = window.rikuy; a.prefs.phone = 'text'; a.prefs.zoom = 'fit'; if (a.computePx()) a.relayout(true); })()"
+            # a two sided document: its even pages have another left margin
+            load_doc(page, '\\documentclass[twoside]{article}\n\\usepackage[inner=1in,outer=2in]{geometry}\n\\begin{document}\n' + body + '\n\n\\newpage\n\n' + body + '\n\\end{document}\n')
+            ev(page, fit); settle(page, 300, full=True)
+            r = [page.evaluate(EDGES, k) for k in (0, 1)]
+            check('a two sided document: odd and even pages start at the same place', all(x['page'][0] == 0 and 4 <= x['text'][0] <= 8 for x in r), r)
+            # in print the sheet is the paper's size, its margins on it; then the phone's view again
+            z = "(() => { const g = document.querySelector('.page').getBoundingClientRect(), b = document.querySelector('.page .pb').getBoundingClientRect(); return [Math.round(g.width), Math.round(b.left - g.left)]; })()"
+            for zoom in ("'fit'", '1'):
+                ev(page, '(() => { const a = window.rikuy; a.prefs.zoom = %s; if (a.computePx()) a.relayout(true); })()' % zoom); settle(page, 200, full=True)
+                before = ev(page, z)
+                ev(page, 'window.rikuy.preparePrint()'); settle(page, 200, full=True)
+                during = ev(page, z)
+                ev(page, 'window.rikuy.endPrint()'); settle(page, 200, full=True)
+                check('printed from a phone at zoom %s: the whole sheet, its left margin 1 in' % zoom, abs(during[0] - 816) <= 2 and abs(during[1] - 96) <= 1 and ev(page, z) == before and before[1] <= 8, (before, during))
+            # line numbers stand in the margin: it stays, and the view starts at the text beside it
+            load_doc(page, '\\documentclass{article}\n\\usepackage{lineno}\n\\linenumbers\n\\begin{document}\n' + body + '\n\\end{document}\n')
+            ev(page, fit); settle(page, 300, full=True)
+            r = page.evaluate(EDGES, 0)
+            check('line numbers keep the margin they stand in', r['text'][0] > 40 and ev(page, "document.querySelectorAll('.lnum > span').length") > 0, r)
+            # the window widened past a phone's: the page with its margins
+            load_doc(page, '\\documentclass{article}\n\\begin{document}\n' + body + '\n\\end{document}\n')
+            ev(page, "(() => { const a = window.rikuy; a.prefs.zoom = 1; if (a.computePx()) a.relayout(true); })()"); settle(page, 200, full=True)
+            page.set_viewport_size({'width': 760, 'height': 600}); settle(page, 500, full=True)
+            r = page.evaluate(EDGES, 0)
+            check('a window of 760 px has the page with its left margin', r['text'][0] - r['page'][0] > 90, r)
+        check('no errors' + tag, not errors, errors)
+        browser.close()
+
+
 def review(page):
     """B12's hostile review: M3, M4, L1, L2, L3, L10."""
     shown = lambda: ev(page, "[...document.querySelectorAll('.it.tex.texview')].map((b) => b.textContent)")
@@ -697,6 +756,7 @@ with sync_playwright() as p:
     browser.close()
     if not want or 'phones' in want:
         phones(p)
+        phone_margin(p)
     if not want or 'side_fit' in want:
         side_fit(p)
 

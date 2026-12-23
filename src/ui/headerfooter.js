@@ -145,7 +145,9 @@ export function hfPlace(app) {
   const fs = g.pt * px;
   const base = H.where === 'head' ? (g.mt - (g.headsep ?? 25)) * px : (g.mt + g.th + g.footskip) * px;
   const top = r.top + base - fs - 7;
-  H.el.style.left = (r.left + ((even ? g.mlE : g.ml) ?? g.ml) * px) + 'px';
+  // (cut: the left margin a phone leaves out of view, src/cmd/view.js marginCut)
+  const cut = g.cut ? (even ? g.cut.e : g.cut.l) : 0;
+  H.el.style.left = (r.left + (((even ? g.mlE : g.ml) ?? g.ml) - cut) * px) + 'px';
   H.el.style.width = (g.tw * px) + 'px';
   H.el.style.top = top + 'px';
   H.el.style.setProperty('--fs', fs + 'px');

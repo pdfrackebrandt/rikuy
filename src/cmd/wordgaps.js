@@ -297,7 +297,7 @@ Object.assign(methods, {
       this.zoomTo(Math.max(0.25, Math.min(4, (this.desk.clientWidth - 40) / (g.tw * PX_PER_PT))), null);
       // (the text block in the middle of the window, its margins out of sight at the sides)
       const pg = this.root.querySelector('.page');
-      if (pg) this.desk.scrollLeft = Math.max(0, pg.offsetLeft + g.ml * this.px - 20);
+      if (pg) this.desk.scrollLeft = Math.max(0, pg.offsetLeft + (g.ml - (this.layout.g.cut ? this.layout.g.cut.l : 0)) * this.px - 20);
       this.zoomShow();
       return true;
     }
