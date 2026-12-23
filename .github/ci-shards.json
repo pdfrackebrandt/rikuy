@@ -636,6 +636,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 84: star & heavy-dot operator notation, musical accidental notation, square & diamond symbol notation",
+          "argv": [
+            "python3",
+            "power_ux84.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
