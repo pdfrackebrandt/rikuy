@@ -690,6 +690,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 90: negated arrow notation, circular arrow notation, dotted & bumpy equality notation",
+          "argv": [
+            "python3",
+            "power_ux90.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
