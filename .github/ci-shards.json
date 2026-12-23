@@ -1555,6 +1555,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 105: less-equal-greater / greater-equal-less relation notation, not double less/greater-or-equal relation notation, triple contour integral notation",
+          "argv": [
+            "python3",
+            "power_ux105.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
