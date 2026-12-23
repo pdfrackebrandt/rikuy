@@ -336,7 +336,7 @@
     },
     {
       "name": "3",
-      "p95_seconds": 913,
+      "p95_seconds": 1403,
       "minutes": 28,
       "commands": [
         {
@@ -599,130 +599,12 @@
           ],
           "p95": 20,
           "n": 1
-        },
-        {
-          "name": "Power-user UI/UX wave 80: angle notation, turnstile (provability) relation, dagger (footnote-mark) symbol",
-          "argv": [
-            "python3",
-            "power_ux80.py"
-          ],
-          "p95": 20,
-          "n": 1
-        }
-,
-        {
-          "name": "Power-user UI/UX wave 81: nabla (gradient) notation, triangle symbol, harpoon arrow notation",
-          "argv": [
-            "python3",
-            "power_ux81.py"
-          ],
-          "p95": 20,
-          "n": 1
-        },
-        {
-          "name": "Power-user UI/UX wave 82: degree symbol notation, diagonal arrow notation, real & imaginary part notation",
-          "argv": [
-            "python3",
-            "power_ux82.py"
-          ],
-          "p95": 20,
-          "n": 1
-        },
-        {
-          "name": "Power-user UI/UX wave 83: top & bottom symbol notation, division sign notation, much less & much greater notation",
-          "argv": [
-            "python3",
-            "power_ux83.py"
-          ],
-          "p95": 20,
-          "n": 1
-        },
-        {
-          "name": "Power-user UI/UX wave 84: star & heavy-dot operator notation, musical accidental notation, square & diamond symbol notation",
-          "argv": [
-            "python3",
-            "power_ux84.py"
-          ],
-          "p95": 20,
-          "n": 1
-        },
-        {
-          "name": "Power-user UI/UX wave 85: Hebrew letter symbol notation, script letter symbol notation, card suit symbol notation",
-          "argv": [
-            "python3",
-            "power_ux85.py"
-          ],
-          "p95": 20,
-          "n": 1
-        },
-        {
-          "name": "Power-user UI/UX wave 86: complement symbol notation, surd symbol notation, dotless i & j notation",
-          "argv": [
-            "python3",
-            "power_ux86.py"
-          ],
-          "p95": 20,
-          "n": 1
-        }
-,        {
-          "name": "Power-user UI/UX wave 87: boxed operator notation, square cup & square cap notation, squiggly arrow notation",
-          "argv": [
-            "python3",
-            "power_ux87.py"
-          ],
-          "p95": 20,
-          "n": 1
-        },
-        {
-          "name": "Power-user UI/UX wave 88: semidirect product operator notation, smile & frown symbol notation, wreath product & amalgamation notation",
-          "argv": [
-            "python3",
-            "power_ux88.py"
-          ],
-          "p95": 20,
-          "n": 1
-        },
-        {
-          "name": "Power-user UI/UX wave 89: loop arrow notation, paired arrow notation, multimap, bowtie & pitchfork notation",
-          "argv": [
-            "python3",
-            "power_ux89.py"
-          ],
-          "p95": 20,
-          "n": 1
-        },
-        {
-          "name": "Power-user UI/UX wave 90: negated arrow notation, circular arrow notation, dotted & bumpy equality notation",
-          "argv": [
-            "python3",
-            "power_ux90.py"
-          ],
-          "p95": 20,
-          "n": 1
-        },
-        {
-          "name": "Power-user UI/UX wave 91: bent arrow notation, triple arrow notation, curly logical operator notation",
-          "argv": [
-            "python3",
-            "power_ux91.py"
-          ],
-          "p95": 20,
-          "n": 1
-        },
-        {
-          "name": "Power-user UI/UX wave 92: parallel vertical arrow notation, square subset relation notation, barred logical operator notation",
-          "argv": [
-            "python3",
-            "power_ux92.py"
-          ],
-          "p95": 20,
-          "n": 1
         }
       ]
     },
     {
       "name": "4",
-      "p95_seconds": 942,
+      "p95_seconds": 1237,
       "minutes": 28,
       "commands": [
         {
@@ -827,6 +709,123 @@
             "power_ux51.py"
           ],
           "p95": 18,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 80: angle notation, turnstile (provability) relation, dagger (footnote-mark) symbol",
+          "argv": [
+            "python3",
+            "power_ux80.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 81: nabla (gradient) notation, triangle symbol, harpoon arrow notation",
+          "argv": [
+            "python3",
+            "power_ux81.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 82: degree symbol notation, diagonal arrow notation, real & imaginary part notation",
+          "argv": [
+            "python3",
+            "power_ux82.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 83: top & bottom symbol notation, division sign notation, much less & much greater notation",
+          "argv": [
+            "python3",
+            "power_ux83.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 84: star & heavy-dot operator notation, musical accidental notation, square & diamond symbol notation",
+          "argv": [
+            "python3",
+            "power_ux84.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 85: Hebrew letter symbol notation, script letter symbol notation, card suit symbol notation",
+          "argv": [
+            "python3",
+            "power_ux85.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 86: complement symbol notation, surd symbol notation, dotless i & j notation",
+          "argv": [
+            "python3",
+            "power_ux86.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 87: boxed operator notation, square cup & square cap notation, squiggly arrow notation",
+          "argv": [
+            "python3",
+            "power_ux87.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 88: semidirect product operator notation, smile & frown symbol notation, wreath product & amalgamation notation",
+          "argv": [
+            "python3",
+            "power_ux88.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 89: loop arrow notation, paired arrow notation, multimap, bowtie & pitchfork notation",
+          "argv": [
+            "python3",
+            "power_ux89.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 90: negated arrow notation, circular arrow notation, dotted & bumpy equality notation",
+          "argv": [
+            "python3",
+            "power_ux90.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 91: bent arrow notation, triple arrow notation, curly logical operator notation",
+          "argv": [
+            "python3",
+            "power_ux91.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 92: parallel vertical arrow notation, square subset relation notation, barred logical operator notation",
+          "argv": [
+            "python3",
+            "power_ux92.py"
+          ],
+          "p95": 20,
           "n": 1
         }
       ]
