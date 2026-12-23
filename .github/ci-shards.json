@@ -672,6 +672,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 88: semidirect product operator notation, smile & frown symbol notation, wreath product & amalgamation notation",
+          "argv": [
+            "python3",
+            "power_ux88.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
