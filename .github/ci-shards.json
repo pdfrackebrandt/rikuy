@@ -1087,6 +1087,15 @@
             "power_ux60.py"
           ],
           "p95": 60
+        },
+        {
+          "name": "Power-user UI/UX wave 98: small set minus notation, backwards epsilon relation notation, variant proportional-to relation notation",
+          "argv": [
+            "python3",
+            "power_ux98.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
