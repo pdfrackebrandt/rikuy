@@ -331,6 +331,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 97: extended subset relation notation, curly precedence-or-equal relation notation, circle equality relation notation",
+          "argv": [
+            "python3",
+            "power_ux97.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
