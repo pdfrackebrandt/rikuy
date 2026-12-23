@@ -1401,6 +1401,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 94: tailed arrow notation, dashed arrow notation, less-similar relation notation",
+          "argv": [
+            "python3",
+            "power_ux94.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
