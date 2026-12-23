@@ -1224,6 +1224,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 100: negated slanted less / greater relation notation, double less / greater-or-equal relation notation, double less / greater-not-equal relation notation",
+          "argv": [
+            "python3",
+            "power_ux100.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
