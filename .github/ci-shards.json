@@ -948,6 +948,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 96: short mid / parallel relation notation, triangle relation notation, reversed similarity relation notation",
+          "argv": [
+            "python3",
+            "power_ux96.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
