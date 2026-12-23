@@ -1321,6 +1321,15 @@
           ],
           "p95": 25,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 99: less-dot / greater-dot relation notation, double intersection / union notation, divide-on-times operator notation",
+          "argv": [
+            "python3",
+            "power_ux99.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
