@@ -1215,6 +1215,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 108: negated precedence-or-equal relation notation, precedence / succession not-similar relation notation, negated precedence family relation notation",
+          "argv": [
+            "python3",
+            "power_ux108.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
