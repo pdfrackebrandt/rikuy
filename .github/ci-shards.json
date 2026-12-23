@@ -1591,6 +1591,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 102: negated triangle left/right relation notation, negated triangle left/right equal relation notation, negated triangle family relation notation",
+          "argv": [
+            "python3",
+            "power_ux102.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
