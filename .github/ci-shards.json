@@ -1029,6 +1029,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 166: rounded T steel symbol notation, rounded double T steel symbol notation, octagon steel symbol notation",
+          "argv": [
+            "python3",
+            "power_ux166.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
