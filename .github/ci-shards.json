@@ -1168,6 +1168,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 157: ironing symbol notation, wash cotton symbol notation, move up symbol notation",
+          "argv": [
+            "python3",
+            "power_ux157.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
