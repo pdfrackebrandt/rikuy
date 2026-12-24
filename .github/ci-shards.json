@@ -1861,6 +1861,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 132: quadruple integral operator notation, big circled plus operator notation, big circled dot operator notation",
+          "argv": [
+            "python3",
+            "power_ux132.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
