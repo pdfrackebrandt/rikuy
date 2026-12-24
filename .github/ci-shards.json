@@ -1825,6 +1825,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 128: precedence not approximately relation notation, succession not approximately relation notation, less-greater relation notation",
+          "argv": [
+            "python3",
+            "power_ux128.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
