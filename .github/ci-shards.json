@@ -1807,6 +1807,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 126: less but not equal relation notation, greater but not equal relation notation, circled asterisk operator notation",
+          "argv": [
+            "python3",
+            "power_ux126.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
