@@ -331,7 +331,18 @@ def load_doc(page, files, main='main.tex'):
     """Replace the project with these files, as opening them would, without its toasts."""
     if isinstance(files, str):
         files = {main: files}
-    page.evaluate('''([files, main]) => { const g = window.rikuy; g.files = new Map(Object.entries(files)); g.main = main; g.hist = []; g.redoStack = []; g.forceRender = true; g.rebuild(); if (g.cm) g.showSrcFile(main); }''', [files, main])
+    # (and the pictures of the live graphs of the project before go, while the pictures a suite put
+    # in itself stay, as they did: kept, the opening document's live graph adds graphs/saving.pgf
+    # 700 ms after it is placed, plus its drawing, before or after this as the timing falls, and the
+    # new document was a project with that picture or without it. A drawing still under way is let
+    # finish, grBusy, and what it drew goes with the rest. Live graphs keep their pictures under
+    # graphs/, beside the main file)
+    page.evaluate('''async ([files, main]) => { const g = window.rikuy; g.files = new Map(Object.entries(files)); g.main = main; g.hist = []; g.redoStack = []; g.forceRender = true; g.rebuild(); if (g.cm) g.showSrcFile(main);
+      await g.grBusy;
+      const live = (n) => /(^|\/)graphs\//.test(n);
+      for (const n of [...g.assets.keys()]) if (live(n)) { URL.revokeObjectURL(g.assets.get(n)); g.assets.delete(n); }
+      for (const m of [g.assetBlobs, g.extra, g.orig]) for (const n of [...m.keys()]) if (live(n)) m.delete(n); }''', [files, main])
+
     # (rebuild() draws the pages before it returns: the next step finds them drawn)
 
 
