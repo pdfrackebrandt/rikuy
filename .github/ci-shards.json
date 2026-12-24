@@ -1852,6 +1852,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 131: restriction symbol notation, small integral operator notation, big circled times operator notation",
+          "argv": [
+            "python3",
+            "power_ux131.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
