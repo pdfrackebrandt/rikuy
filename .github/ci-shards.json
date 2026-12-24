@@ -1186,6 +1186,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 162: circle steel symbol notation, square steel symbol notation, flat steel symbol notation",
+          "argv": [
+            "python3",
+            "power_ux162.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
