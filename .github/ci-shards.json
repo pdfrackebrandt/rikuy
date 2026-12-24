@@ -1960,6 +1960,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 143: jupiter symbol notation, mercury symbol notation, uranus symbol notation",
+          "argv": [
+            "python3",
+            "power_ux143.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
