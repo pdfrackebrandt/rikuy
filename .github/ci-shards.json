@@ -1762,6 +1762,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 121: succession approximation relation notation, left normal subgroup operator notation, open box symbol notation",
+          "argv": [
+            "python3",
+            "power_ux121.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
