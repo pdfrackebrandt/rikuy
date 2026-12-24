@@ -2041,6 +2041,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 152: industry symbol notation, neutral symbol notation, mine sign symbol notation",
+          "argv": [
+            "python3",
+            "power_ux152.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
