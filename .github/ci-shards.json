@@ -1978,6 +1978,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 145: libra symbol notation, sagittarius symbol notation, aquarius symbol notation",
+          "argv": [
+            "python3",
+            "power_ux145.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
