@@ -1780,6 +1780,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 123: double superset relation notation, black triangle left symbol notation, black triangle right symbol notation",
+          "argv": [
+            "python3",
+            "power_ux123.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
