@@ -1888,6 +1888,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 135: lightning symbol notation, checked symbol notation, yen symbol notation",
+          "argv": [
+            "python3",
+            "power_ux135.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
