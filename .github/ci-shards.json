@@ -1572,6 +1572,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 155: rewind symbol notation, forward symbol notation, earth symbol notation",
+          "argv": [
+            "python3",
+            "power_ux155.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
