@@ -1789,6 +1789,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 124: right normal subgroup operator notation, left normal subgroup or equal operator notation, right normal subgroup or equal operator notation",
+          "argv": [
+            "python3",
+            "power_ux124.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
