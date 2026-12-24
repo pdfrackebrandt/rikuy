@@ -73,7 +73,7 @@ jobs:
           - {shard: 7, minutes: 28}
           - {shard: 8, minutes: 28}
           - {shard: 9, minutes: 28}
-          - {shard: 10, minutes: 28}
+          - {shard: 10, minutes: 45}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
