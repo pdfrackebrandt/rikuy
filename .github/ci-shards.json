@@ -1897,6 +1897,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 136: smiley symbol notation, frownie symbol notation, bell symbol notation",
+          "argv": [
+            "python3",
+            "power_ux136.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
