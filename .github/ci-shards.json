@@ -2014,6 +2014,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 149: keyboard symbol notation, printer symbol notation, letter symbol notation",
+          "argv": [
+            "python3",
+            "power_ux149.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
