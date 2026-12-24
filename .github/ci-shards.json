@@ -1141,6 +1141,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 113: F-turned (Finv) symbol notation, turned-G (Game) symbol notation, circled-S symbol notation",
+          "argv": [
+            "python3",
+            "power_ux113.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
