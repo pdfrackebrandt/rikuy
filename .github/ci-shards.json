@@ -1617,6 +1617,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 160: fixed bearing symbol notation, no chemical cleaning symbol notation, packing waste symbol notation",
+          "argv": [
+            "python3",
+            "power_ux160.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
