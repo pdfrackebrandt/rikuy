@@ -26,7 +26,7 @@ import { loadUi, uiOn, uiStats, setUiForceJs } from './uinative.js';
 import { planStatus } from './ui/plan.js';
 import { minimalRow, makeSame } from './minimal.js';
 import { htmlToTeX, plainToTeX, unwrapMath, oneLineLatex, headingsAsWords } from './paste.js';
-import { keepCodeSyntax, proseAt, codeRuns } from './codeguard.js';
+import { keepCodeSyntax, proseAt, codeRuns, inCodeSyntax } from './codeguard.js';
 import { chainAt, needsOf, preambleFor, hlTakesColor } from './charfmt.js';
 import { mapPos } from './wrap.js';
 import { findProblems, missingFigures, setNativeProblems } from './problems.js';
@@ -3102,8 +3102,13 @@ class App {
     // that lands beside the run, in prose, is written as prose there)
     if (!lands && this.inlineCodeAt(f, at) != null) { const w = proseAt(src, at, end); if (w < 0) return data; at = w; }
     let t = lands ? data : this.typedTeX(f, at, data);
-    if (!lands && /^[A-Za-z]/.test(t) && endsWithControlWord(src, at)) t = '{}' + t;
-    if (!lands && /^[[*]/.test(t) && grabsBracket(src, at, t[0])) t = '{' + t[0] + '}' + t.slice(1);
+    // (a caret in the syntax of \lstinline or \mintinline, among the letters of its name: the
+    // letter goes to the code's start, where no control word ends, so no {} before it; written
+    // there, {}X at the code's start, a Backspace later took one brace and the code ran out:
+    // \lstinline[language=R]{}df %>% q})
+    const syntax = !lands && inCodeSyntax(src, at);
+    if (!lands && !syntax && /^[A-Za-z]/.test(t) && endsWithControlWord(src, at)) t = '{}' + t;
+    if (!lands && !syntax && /^[[*]/.test(t) && grabsBracket(src, at, t[0])) t = '{' + t[0] + '}' + t.slice(1);
     // (a space after a control word and the space that ends it, as in {\large |} the size box
     // opened at a caret: TeX skips it, and the page drew "plainbig" as TeX would; {} keeps it)
     // (a font's switches only: after \item or \noindent a space is no word's)
@@ -4905,8 +4910,9 @@ removeGhost(drop) {
         at = fw.p;
       }
     }
-    if (!raw && /^[A-Za-z]/.test(t) && endsWithControlWord(src, at)) t = '{}' + t;
-    if (!raw && /^[[*]/.test(t) && grabsBracket(src, at, t[0])) t = '{' + t[0] + '}' + t.slice(1);
+    const syntax = !raw && inCodeSyntax(src, at);
+    if (!raw && !syntax && /^[A-Za-z]/.test(t) && endsWithControlWord(src, at)) t = '{}' + t;
+    if (!raw && !syntax && /^[[*]/.test(t) && grabsBracket(src, at, t[0])) t = '{' + t[0] + '}' + t.slice(1);
     // (paragraphs pasted into a list item: items of its list, src/cmd/lists.js listPaste)
     if (!raw) t = this.listPaste(c.f, at, t, c.collapsed ? null : [c.a, c.b]);
     const removedBefore = edits.filter((ed) => ed.e <= at).reduce((s, ed) => s + (ed.e - ed.s), 0);
