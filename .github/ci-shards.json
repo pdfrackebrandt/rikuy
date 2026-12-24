@@ -2059,6 +2059,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 154: CE sign symbol notation, BO logo symbol notation, X box symbol notation",
+          "argv": [
+            "python3",
+            "power_ux154.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
