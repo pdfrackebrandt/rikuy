@@ -2050,6 +2050,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 153: stop sign symbol notation, beam symbol notation, eyes dollar symbol notation",
+          "argv": [
+            "python3",
+            "power_ux153.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
