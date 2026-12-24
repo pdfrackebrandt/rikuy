@@ -1834,6 +1834,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 129: not less relation notation, not greater relation notation, does not precede relation notation",
+          "argv": [
+            "python3",
+            "power_ux129.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
