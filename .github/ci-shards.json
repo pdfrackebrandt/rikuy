@@ -1753,6 +1753,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 120: Maltese cross symbol notation, circled R symbol notation, precedence approximation relation notation",
+          "argv": [
+            "python3",
+            "power_ux120.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
