@@ -1366,6 +1366,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 107: double turnstile (forces) notation, negated double turnstile notation, double turnstile family notation",
+          "argv": [
+            "python3",
+            "power_ux107.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
