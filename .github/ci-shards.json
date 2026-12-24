@@ -1305,6 +1305,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 115: intercal (transpose) operator notation, digamma symbol notation, black lozenge symbol notation",
+          "argv": [
+            "python3",
+            "power_ux115.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
