@@ -1020,6 +1020,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 161: venus symbol notation, mars symbol notation, estimated sign symbol notation",
+          "argv": [
+            "python3",
+            "power_ux161.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
