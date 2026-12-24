@@ -1509,6 +1509,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 109: thick similarity relation notation, thick approx & not-approx relation notation, not-approx & thick similarity family relation notation",
+          "argv": [
+            "python3",
+            "power_ux109.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
