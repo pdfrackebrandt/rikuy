@@ -2032,6 +2032,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 151: bouquet symbol notation, gents room symbol notation, hollow box symbol notation",
+          "argv": [
+            "python3",
+            "power_ux151.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
