@@ -1879,6 +1879,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 134: double contour integral notation, big square cap notation, clockwise contour integral notation",
+          "argv": [
+            "python3",
+            "power_ux134.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
