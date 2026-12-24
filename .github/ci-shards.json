@@ -1906,6 +1906,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 137: sun symbol notation, left moon symbol notation, eighth note symbol notation",
+          "argv": [
+            "python3",
+            "power_ux137.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
