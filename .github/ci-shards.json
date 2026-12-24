@@ -1429,6 +1429,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 116: black triangle symbol notation, black down triangle symbol notation, center dot operator notation",
+          "argv": [
+            "python3",
+            "power_ux116.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
