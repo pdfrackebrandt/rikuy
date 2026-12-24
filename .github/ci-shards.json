@@ -1771,6 +1771,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 122: very much less relation notation, very much greater relation notation, double subset relation notation",
+          "argv": [
+            "python3",
+            "power_ux122.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
