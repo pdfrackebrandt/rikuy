@@ -1744,6 +1744,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 119: check mark symbol notation, not congruent relation notation, not similar relation notation",
+          "argv": [
+            "python3",
+            "power_ux119.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
