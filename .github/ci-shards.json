@@ -1578,7 +1578,7 @@
     {
       "name": "10",
       "p95_seconds": 915,
-      "minutes": 28,
+      "minutes": 45,
       "commands": [
         {
           "name": "The installed app offline, its updates, and none in the artifact build",
@@ -1894,6 +1894,15 @@
           "argv": [
             "python3",
             "power_ux135.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 136: smiley symbol notation, frownie symbol notation, bell symbol notation",
+          "argv": [
+            "python3",
+            "power_ux136.py"
           ],
           "p95": 20,
           "n": 1
