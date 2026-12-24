@@ -1002,6 +1002,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 114: double proper subset-not-equal relation notation, variant proper subset relation notation, variant proper superset relation notation",
+          "argv": [
+            "python3",
+            "power_ux114.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
