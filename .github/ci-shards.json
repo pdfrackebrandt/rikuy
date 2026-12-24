@@ -1465,6 +1465,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 159: cleaning symbol notation, left torque symbol notation, explosion safe symbol notation",
+          "argv": [
+            "python3",
+            "power_ux159.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
