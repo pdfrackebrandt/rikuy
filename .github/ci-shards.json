@@ -1726,6 +1726,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 117: strict square subset relation notation, not subset relation notation, does not divide relation notation",
+          "argv": [
+            "python3",
+            "power_ux117.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
