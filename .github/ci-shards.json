@@ -1870,6 +1870,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 133: blackboard bold k symbol notation, black square symbol notation, quadruple dot accent notation",
+          "argv": [
+            "python3",
+            "power_ux133.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
