@@ -1969,6 +1969,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 144: aries symbol notation, gemini symbol notation, leo symbol notation",
+          "argv": [
+            "python3",
+            "power_ux144.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
