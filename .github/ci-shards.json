@@ -1933,6 +1933,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 140: two notes symbol notation, biohazard symbol notation, yin yang symbol notation",
+          "argv": [
+            "python3",
+            "power_ux140.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
