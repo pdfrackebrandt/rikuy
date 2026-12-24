@@ -65,6 +65,13 @@ export function codeRuns(src, a, b) {
   return out;
 }
 
+// Whether p is inside the syntax of an inline code run, not its code: the command, its options
+// and the opening delimiter (R.S < p < R.is), or the closing delimiter (R.ie < p < R.E). A letter
+// typed there goes to the code's edge next to it (guardOne), so the place it is written is not p.
+export function inCodeSyntax(src, p) {
+  return codeRuns(src, p, p).some((R) => (R.S < p && p < R.is) || (R.ie < p && p < R.E));
+}
+
 // Where the text of a step replacing [a, b) of src lands when a is in a run's code: -1 where it
 // stays in the code (a place there, a range inside it, or one from after its first letter into
 // the words after the run, clipped to the code by guardOne), else the place in the prose it goes
