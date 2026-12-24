@@ -1951,6 +1951,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 142: recycling symbol notation, bicycle symbol notation, wheelchair symbol notation",
+          "argv": [
+            "python3",
+            "power_ux142.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
