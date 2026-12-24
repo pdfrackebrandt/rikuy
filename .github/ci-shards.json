@@ -2023,6 +2023,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 150: info symbol notation, man face symbol notation, woman face symbol notation",
+          "argv": [
+            "python3",
+            "power_ux150.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
