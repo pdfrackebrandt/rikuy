@@ -1735,6 +1735,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 118: approximately equal relation notation, big star symbol notation, big circle symbol notation",
+          "argv": [
+            "python3",
+            "power_ux118.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
