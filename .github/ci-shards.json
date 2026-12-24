@@ -1386,6 +1386,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 168: no wash symbol notation, fax symbol notation, deleatur symbol notation",
+          "argv": [
+            "python3",
+            "power_ux168.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
