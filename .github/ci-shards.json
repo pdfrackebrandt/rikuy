@@ -1924,6 +1924,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 139: female symbol notation, male symbol notation, david star symbol notation",
+          "argv": [
+            "python3",
+            "power_ux139.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
