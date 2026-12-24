@@ -1011,6 +1011,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 156: left scissors symbol notation, right scissors symbol notation, cutting line symbol notation",
+          "argv": [
+            "python3",
+            "power_ux156.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
