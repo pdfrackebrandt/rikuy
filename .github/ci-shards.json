@@ -1915,6 +1915,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 138: diameter symbol notation, permil symbol notation, phone symbol notation",
+          "argv": [
+            "python3",
+            "power_ux138.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
