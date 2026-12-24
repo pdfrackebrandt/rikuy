@@ -1114,6 +1114,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 106: negated short mid relation notation, negated short parallel relation notation, negated short mid / parallel family notation",
+          "argv": [
+            "python3",
+            "power_ux106.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
