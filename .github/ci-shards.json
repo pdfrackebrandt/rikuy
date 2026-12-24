@@ -1816,6 +1816,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 127: neither less nor equal relation notation, neither greater nor equal relation notation, circled dash operator notation",
+          "argv": [
+            "python3",
+            "power_ux127.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
