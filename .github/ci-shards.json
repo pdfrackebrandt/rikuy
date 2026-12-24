@@ -2005,6 +2005,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 148: heart symbol notation, cross symbol notation, computer mouse symbol notation",
+          "argv": [
+            "python3",
+            "power_ux148.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
