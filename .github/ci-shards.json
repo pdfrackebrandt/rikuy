@@ -1681,6 +1681,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 112: diagonal-up stroke notation, diagonal-down stroke notation, crossed diagonal strokes notation",
+          "argv": [
+            "python3",
+            "power_ux112.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
