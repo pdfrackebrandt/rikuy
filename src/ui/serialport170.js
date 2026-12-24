@@ -88,4 +88,16 @@ export function auditSerialport170(src) {
     }
   }
   rows.sort((x, y) => x.pos - y.pos);
-  return { ...counts, issues: rows.l
+  return { ...counts, issues: rows.length, rows };
+}
+
+export function openSerialport170Audit(app, f) {
+  if (!app || !app.files || !app.files.size) { if (app && app.toast) app.toast('Open a document first.'); return false; }
+  if (!f || !app.files.has(f)) f = app.main;
+  const src = app.src(f);
+  if (typeof src !== 'string') return false;
+  const r = auditSerialport170(src);
+  if (!r.issues) { if (app && app.toast) app.toast('Serial Port Symbol notation looks clean in ' + f + '.'); return true; }
+  const summary = 'Serial Port Symbol notation: ' + r.unicode + ' Unicode symbol' + (r.unicode === 1 ? '' : 's') + ' \u00b7 ' + r.spelled + ' spelled-out';
+  return openAuditPop(app, f, 'pop-serialport170-audit', 'Audit Serial Port Symbol Notation', summary, r.rows.map((it) => ({ ...it, f })), 'No serial port notation issues found.');
+}
