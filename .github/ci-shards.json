@@ -1987,6 +1987,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 146: peace dove symbol notation, frowny face symbol notation, mobile phone symbol notation",
+          "argv": [
+            "python3",
+            "power_ux146.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
