@@ -349,6 +349,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 111: lower corner delimiter notation, upper corner delimiter notation, corner quote notation",
+          "argv": [
+            "python3",
+            "power_ux111.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
