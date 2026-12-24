@@ -1942,6 +1942,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 141: clock symbol notation, ankh symbol notation, football symbol notation",
+          "argv": [
+            "python3",
+            "power_ux141.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     }
