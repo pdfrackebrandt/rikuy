@@ -1047,6 +1047,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 176: saturn symbol notation, neptune symbol notation, pluto symbol notation",
+          "argv": [
+            "python3",
+            "power_ux176.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
