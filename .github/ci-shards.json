@@ -1263,6 +1263,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 284: varo plus symbol notation, varo times symbol notation, varo minus symbol notation",
+          "argv": [
+            "python3",
+            "power_ux284.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
