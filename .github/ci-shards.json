@@ -2607,6 +2607,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 270: text marvosym six symbol notation, text marvosym seven symbol notation, text marvosym eight symbol notation",
+          "argv": [
+            "python3",
+            "power_ux270.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
