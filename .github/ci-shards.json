@@ -2043,6 +2043,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 286: varo ast symbol notation, varo bar symbol notation, varo circle symbol notation",
+          "argv": [
+            "python3",
+            "power_ux286.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
