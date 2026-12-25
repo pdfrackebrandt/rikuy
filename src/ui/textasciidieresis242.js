@@ -80,7 +80,7 @@ export function auditTextasciidieresis242(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textasciidieresis'));
     }
-    const reS = /(?<![\\A-Za-z])(textcomp ascii dieresis symbol|textasciimacron symbol|textasciidieresis)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(textcomp ascii dieresis symbol|ascii dieresis symbol|textasciidieresis)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
