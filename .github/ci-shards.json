@@ -2715,6 +2715,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 282: box bar symbol notation, box circle symbol notation, box slash symbol notation",
+          "argv": [
+            "python3",
+            "power_ux282.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
