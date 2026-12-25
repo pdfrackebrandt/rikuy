@@ -2511,6 +2511,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 364: txfonts box right symbol notation, txfonts box left arrow symbol notation, txfonts box right arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux364.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
