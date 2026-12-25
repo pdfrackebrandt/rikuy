@@ -475,6 +475,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 343: halloweenmath over left swishing ghost symbol notation, halloweenmath over right swishing ghost symbol notation, halloweenmath under left swishing ghost symbol notation",
+          "argv": [
+            "python3",
+            "power_ux343.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
