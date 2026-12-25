@@ -1204,6 +1204,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 167: loose bearing symbol notation, writing hand symbol notation, celtic cross symbol notation",
+          "argv": [
+            "python3",
+            "power_ux167.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
