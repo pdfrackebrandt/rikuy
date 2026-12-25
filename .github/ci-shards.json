@@ -2184,6 +2184,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 223: manfnt horizontal pen nib symbol notation, manfnt vertical pen nib symbol notation, manfnt tilted pen nib symbol notation",
+          "argv": [
+            "python3",
+            "power_ux223.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
