@@ -1128,6 +1128,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 224: manfnt pen kidney symbol notation, manfnt left handed pen kidney symbol notation, manfnt bold kidney symbol notation",
+          "argv": [
+            "python3",
+            "power_ux224.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
