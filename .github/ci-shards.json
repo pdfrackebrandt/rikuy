@@ -2439,6 +2439,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 352: pxfonts triple contour counterclockwise integral symbol notation, pxfonts variant double contour clockwise integral symbol notation, pxfonts variant double contour counterclockwise integral symbol notation",
+          "argv": [
+            "python3",
+            "power_ux352.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
