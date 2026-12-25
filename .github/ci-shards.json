@@ -1708,6 +1708,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 297: stmaryrd var curly wedge symbol notation, stmaryrd in plus symbol notation, stmaryrd ni plus symbol notation",
+          "argv": [
+            "python3",
+            "power_ux297.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
