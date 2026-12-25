@@ -1708,6 +1708,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 192: marvosym congruent symbol notation, marvosym corresponds symbol notation, marvosym divides not symbol notation",
+          "argv": [
+            "python3",
+            "power_ux192.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
