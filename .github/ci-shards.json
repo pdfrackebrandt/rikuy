@@ -1137,6 +1137,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 229: textcomp reference mark symbol notation, textcomp left quill bracket symbol notation, textcomp right quill bracket symbol notation",
+          "argv": [
+            "python3",
+            "power_ux229.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
