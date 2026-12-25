@@ -80,7 +80,7 @@ export function auditBignplus281(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\bignplus'));
     }
-    const reS = /(?<![\\A-Za-z])(big n plus symbol|big n plus symbol|bignplus)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(big n plus symbol|big n plus|bignplus)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
