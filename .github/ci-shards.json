@@ -2931,6 +2931,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 306: stmaryrd left arrow triangle symbol notation, stmaryrd right arrow triangle symbol notation, stmaryrd left right arrow triangle symbol notation",
+          "argv": [
+            "python3",
+            "power_ux306.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
