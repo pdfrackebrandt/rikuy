@@ -2223,6 +2223,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 316: halloweenmath pumpkin symbol notation, halloweenmath skull symbol notation, halloweenmath math ghost symbol notation",
+          "argv": [
+            "python3",
+            "power_ux316.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
