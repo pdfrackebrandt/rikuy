@@ -2536,6 +2536,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 305: stmaryrd nnwarrow symbol notation, stmaryrd ssearrow symbol notation, stmaryrd sswarrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux305.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
