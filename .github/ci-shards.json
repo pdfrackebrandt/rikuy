@@ -1537,6 +1537,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 169: angle sign symbol notation, multiplication dot symbol notation, to top symbol notation",
+          "argv": [
+            "python3",
+            "power_ux169.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
