@@ -3633,6 +3633,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 384: txfonts upright nu symbol notation, txfonts upright xi symbol notation, txfonts upright pi symbol notation",
+          "argv": [
+            "python3",
+            "power_ux384.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
