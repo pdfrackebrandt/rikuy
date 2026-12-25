@@ -1654,6 +1654,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 285: varo slash symbol notation, varo dot symbol notation, big box symbol notation",
+          "argv": [
+            "python3",
+            "power_ux285.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
