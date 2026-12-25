@@ -80,7 +80,7 @@ export function auditboxbslash283(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\boxbslash'));
     }
-    const reS = /(?<![\\A-Za-z])(box backslash symbol|big boxbar|boxbslash)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(box backslash symbol|box backslash|boxbslash)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
