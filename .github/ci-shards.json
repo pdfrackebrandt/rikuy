@@ -1780,6 +1780,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 202: marvosym wash synthetics symbol notation, marvosym wash wool symbol notation, marvosym no ironing symbol notation",
+          "argv": [
+            "python3",
+            "power_ux202.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
