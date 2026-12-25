@@ -1429,6 +1429,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 230: textcomp copyleft symbol notation, textcomp circled p symbol notation, textcomp service mark symbol notation",
+          "argv": [
+            "python3",
+            "power_ux230.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
