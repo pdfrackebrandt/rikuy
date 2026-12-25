@@ -1743,6 +1743,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 174: open o symbol notation, wasy lozenge symbol notation, wasy therefore symbol notation",
+          "argv": [
+            "python3",
+            "power_ux174.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
