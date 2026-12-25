@@ -1119,6 +1119,69 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 219: manfnt star symbol notation, manfnt cube symbol notation, manfnt cone symbol notation",
+          "argv": [
+            "python3",
+            "power_ux219.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 224: manfnt pen kidney symbol notation, manfnt left handed pen kidney symbol notation, manfnt bold kidney symbol notation",
+          "argv": [
+            "python3",
+            "power_ux224.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 229: textcomp reference mark symbol notation, textcomp left quill bracket symbol notation, textcomp right quill bracket symbol notation",
+          "argv": [
+            "python3",
+            "power_ux229.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 234: textcomp per ten thousand symbol notation, textcomp section sign symbol notation, textcomp feminine ordinal symbol notation",
+          "argv": [
+            "python3",
+            "power_ux234.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 239: textcomp period centered symbol notation, textcomp fraction solidus symbol notation, textcomp ascii breve symbol notation",
+          "argv": [
+            "python3",
+            "power_ux239.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 244: textcomp mu symbol notation, textcomp low tilde symbol notation, textcomp double hyphen symbol notation",
+          "argv": [
+            "python3",
+            "power_ux244.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 249: textcomp minus symbol notation, textcomp double dagger symbol notation, textcomp up arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux249.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
@@ -1381,6 +1444,78 @@
           "argv": [
             "python3",
             "power_ux215.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 220: manfnt kidney symbol notation, manfnt errata arrow symbol notation, manfnt concentric circles symbol notation",
+          "argv": [
+            "python3",
+            "power_ux220.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 225: marvosym florin symbol notation, marvosym cleaning pp symbol notation, wasy propto symbol notation",
+          "argv": [
+            "python3",
+            "power_ux225.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 230: textcomp copyleft symbol notation, textcomp circled p symbol notation, textcomp service mark symbol notation",
+          "argv": [
+            "python3",
+            "power_ux230.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 235: textcomp masculine ordinal symbol notation, textcomp superscript one symbol notation, textcomp superscript two symbol notation",
+          "argv": [
+            "python3",
+            "power_ux235.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 240: textcomp ascii caron symbol notation, textcomp left double bracket symbol notation, textcomp right double bracket symbol notation",
+          "argv": [
+            "python3",
+            "power_ux240.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 245: textcomp double vertical bar symbol notation, textcomp ascii tilde symbol notation, textcomp ascii macron symbol notation",
+          "argv": [
+            "python3",
+            "power_ux245.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 250: textcomp down arrow symbol notation, textcomp left arrow symbol notation, textcomp old style cent symbol notation",
+          "argv": [
+            "python3",
+            "power_ux250.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 251: textcomp right arrow symbol notation, textcomp currency symbol notation, textcomp florin symbol notation",
+          "argv": [
+            "python3",
+            "power_ux251.py"
           ],
           "p95": 20,
           "n": 1
@@ -1656,6 +1791,69 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 221: manfnt quarter circle symbol notation, manfnt filled quarter circle symbol notation, manfnt quadrifolium symbol notation",
+          "argv": [
+            "python3",
+            "power_ux221.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 226: textcomp born symbol notation, textcomp died symbol notation, textcomp married symbol notation",
+          "argv": [
+            "python3",
+            "power_ux226.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 231: textcomp won symbol notation, textcomp naira symbol notation, textcomp peso symbol notation",
+          "argv": [
+            "python3",
+            "power_ux231.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 236: textcomp superscript three symbol notation, textcomp ohm symbol notation, textcomp celsius symbol notation",
+          "argv": [
+            "python3",
+            "power_ux236.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 241: textcomp left angle bracket symbol notation, textcomp right angle bracket symbol notation, textcomp straight base quote symbol notation",
+          "argv": [
+            "python3",
+            "power_ux241.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 246: textcomp copyright symbol notation, textcomp registered symbol notation, textcomp trademark symbol notation",
+          "argv": [
+            "python3",
+            "power_ux246.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 252: textcomp centered asterisk symbol notation, textcomp mho symbol notation, textcomp old style dollar symbol notation",
+          "argv": [
+            "python3",
+            "power_ux252.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
@@ -1894,6 +2092,69 @@
           "argv": [
             "python3",
             "power_ux217.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 222: manfnt triangle up symbol notation, manfnt triangle right symbol notation, manfnt triangle down symbol notation",
+          "argv": [
+            "python3",
+            "power_ux222.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 227: textcomp divorced symbol notation, textcomp leaf symbol notation, textcomp musical note symbol notation",
+          "argv": [
+            "python3",
+            "power_ux227.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 232: textcomp lira symbol notation, textcomp baht symbol notation, textcomp dong symbol notation",
+          "argv": [
+            "python3",
+            "power_ux232.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 237: textcomp sterling symbol notation, textcomp blank symbol notation, textcomp one half symbol notation",
+          "argv": [
+            "python3",
+            "power_ux237.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 242: textcomp straight double base quote symbol notation, textcomp ascii acute symbol notation, textcomp ascii dieresis symbol notation",
+          "argv": [
+            "python3",
+            "power_ux242.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 247: textcomp pilcrow symbol notation, textcomp logical not symbol notation, textcomp times symbol notation",
+          "argv": [
+            "python3",
+            "power_ux247.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 253: textcomp big circle symbol notation, textcomp three quarters emdash symbol notation, textcomp broken bar symbol notation",
+          "argv": [
+            "python3",
+            "power_ux253.py"
           ],
           "p95": 20,
           "n": 1
@@ -2145,6 +2406,60 @@
           "argv": [
             "python3",
             "power_ux218.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 223: manfnt horizontal pen nib symbol notation, manfnt vertical pen nib symbol notation, manfnt tilted pen nib symbol notation",
+          "argv": [
+            "python3",
+            "power_ux223.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 228: textcomp interrobang symbol notation, textcomp inverted interrobang symbol notation, textcomp recipe symbol notation",
+          "argv": [
+            "python3",
+            "power_ux228.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 233: textcomp guarani symbol notation, textcomp colon sign symbol notation, textcomp discount symbol notation",
+          "argv": [
+            "python3",
+            "power_ux233.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 238: textcomp one quarter symbol notation, textcomp three quarters symbol notation, textcomp numero symbol notation",
+          "argv": [
+            "python3",
+            "power_ux238.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 243: textcomp ascii grave symbol notation, textcomp double acute symbol notation, textcomp double grave symbol notation",
+          "argv": [
+            "python3",
+            "power_ux243.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 248: textcomp division symbol notation, textcomp plus minus symbol notation, textcomp surd symbol notation",
+          "argv": [
+            "python3",
+            "power_ux248.py"
           ],
           "p95": 20,
           "n": 1
