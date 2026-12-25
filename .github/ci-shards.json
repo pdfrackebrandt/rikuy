@@ -3121,6 +3121,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 383: txfonts upright kappa symbol notation, txfonts upright lambda symbol notation, txfonts upright mu symbol notation",
+          "argv": [
+            "python3",
+            "power_ux383.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
