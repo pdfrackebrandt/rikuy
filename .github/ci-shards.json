@@ -2823,6 +2823,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 294: stmaryrd right slice symbol notation, stmaryrd fat backslash symbol notation, stmaryrd fat semi symbol notation",
+          "argv": [
+            "python3",
+            "power_ux294.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
