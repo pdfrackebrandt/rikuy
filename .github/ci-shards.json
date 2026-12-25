@@ -1816,6 +1816,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 207: wasy conjunction symbol notation, wasy inverse diameter symbol notation, wasy kreuz symbol notation",
+          "argv": [
+            "python3",
+            "power_ux207.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
