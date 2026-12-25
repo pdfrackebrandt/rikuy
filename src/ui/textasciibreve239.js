@@ -80,7 +80,7 @@ export function auditTextasciibreve239(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textasciibreve'));
     }
-    const reS = /(?<![\\A-Za-z])(textcomp ascii breve symbol|textasciicaron symbol|textasciibreve)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(textcomp ascii breve symbol|ascii breve symbol|textasciibreve)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

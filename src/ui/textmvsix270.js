@@ -80,7 +80,7 @@ export function auditTextmvsix270(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textMVSix'));
     }
-    const reS = /(?<![\\A-Za-z])(text marvosym six symbol|text marvosym six symbol|textMVSix)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(text marvosym six symbol|text marvosym six|textMVSix)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
