@@ -2463,6 +2463,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 254: textcomp zero oldstyle symbol notation, textcomp dagger symbol notation, textcomp degree symbol notation",
+          "argv": [
+            "python3",
+            "power_ux254.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
