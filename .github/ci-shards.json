@@ -502,6 +502,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 361: txfonts multimap dot both a symbol notation, txfonts multimap dot both b symbol notation, txfonts multimap inverse symbol notation",
+          "argv": [
+            "python3",
+            "power_ux361.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
