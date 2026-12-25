@@ -248,7 +248,7 @@ def main():
         page.on('pageerror', lambda e: page_errors.append(str(e)))
 
         # ---- 0. Tell Me (Alt+Q) discoverability & zero new global shortcuts ----
-        load_doc(page, '\\documentclass{article}\n\\begin{document}\nHtextinterrobango world.\n\\end{document}\n')
+        load_doc(page, '\\documentclass{article}\n\\begin{document}\nHello world.\n\\end{document}\n')
         settle(page, 300)
         found_all, zero_keys, tm_details = True, True, []
         for cid, q in WAVE228:
@@ -256,7 +256,7 @@ def main():
             page.keyboard.type(q)
             settle(page, 300)
             hit = page.evaluate("""(expected) => {
-                const rows = [...document.querySelectorAll('#ttextinterrobangme-pop .tm-row, .pop-ttextinterrobangme .tm-row, .tm-item, [role=option]')];
+                const rows = [...document.querySelectorAll('#tellme-pop .tm-row, .pop-tellme .tm-row, .tm-item, [role=option]')];
                 const row = rows.find(r => r.textContent.includes(expected));
                 if (!row) return { found: false, keyBadge: '' };
                 const k = row.querySelector('.tm-key, kbd, .key');
@@ -271,7 +271,7 @@ def main():
         key(page, 'Alt+q', 228)
         page.keyboard.type('bul')
         settle(page, 300)
-        bul = page.evaluate("() => [...document.querySelectorAll('#ttextinterrobangme-pop .tm-row, .pop-ttextinterrobangme .tm-row, .tm-item, [role=option]')].map(r => r.textContent)")
+        bul = page.evaluate("() => [...document.querySelectorAll('#tellme-pop .tm-row, .pop-tellme .tm-row, .tm-item, [role=option]')].map(r => r.textContent)")
         check('"bul" search shows no Wave 228 command', not any(n in ' '.join(bul) for _, n in WAVE228), str(bul[:6]))
         key(page, 'Escape', 120)
 

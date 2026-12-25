@@ -80,7 +80,7 @@ export function auditMvleftbracket267(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\MVLeftBracket'));
     }
-    const reS = /(?<![\\A-Za-z])(marvosym left bracket symbol|MVRightBracket symbol|MVLeftBracket)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(marvosym left bracket symbol|marvosym left bracket|MVLeftBracket)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

@@ -80,7 +80,7 @@ export function auditManconcentricdiamond273(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\manconcentricdiamond'));
     }
-    const reS = /(?<![\\A-Za-z])(manfnt concentric diamond symbol|manconcentriccircles symbol|manconcentricdiamond)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(manfnt concentric diamond symbol|manfnt concentric diamond|manconcentricdiamond)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
