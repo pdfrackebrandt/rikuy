@@ -1074,6 +1074,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 194: marvosym minus symbol notation, marvosym multiplication symbol notation, marvosym division symbol notation",
+          "argv": [
+            "python3",
+            "power_ux194.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
