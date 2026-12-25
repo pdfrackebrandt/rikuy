@@ -2068,6 +2068,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 242: textcomp straight double base quote symbol notation, textcomp ascii acute symbol notation, textcomp ascii dieresis symbol notation",
+          "argv": [
+            "python3",
+            "power_ux242.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
