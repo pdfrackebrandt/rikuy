@@ -80,7 +80,7 @@ export function auditTextdblhyphen244(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textdblhyphen'));
     }
-    const reS = /(?<![\\A-Za-z])(textcomp double hyphen symbol|texttwelveudash symbol|textdblhyphen)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(textcomp double hyphen symbol|double hyphen symbol|textdblhyphen)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
