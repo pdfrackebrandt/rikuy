@@ -2581,6 +2581,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 311: stmaryrd curly wedge down arrow symbol notation, esint dots int symbol notation, esint fint symbol notation",
+          "argv": [
+            "python3",
+            "power_ux311.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
