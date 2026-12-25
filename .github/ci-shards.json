@@ -1465,6 +1465,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 240: textcomp ascii caron symbol notation, textcomp left double bracket symbol notation, textcomp right double bracket symbol notation",
+          "argv": [
+            "python3",
+            "power_ux240.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
