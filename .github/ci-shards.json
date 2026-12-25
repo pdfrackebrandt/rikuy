@@ -1485,6 +1485,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 186: apl down arrow box symbol notation, apl right arrow box symbol notation, var hex star symbol notation",
+          "argv": [
+            "python3",
+            "power_ux186.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
