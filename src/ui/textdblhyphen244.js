@@ -75,7 +75,7 @@ export function auditTextdblhyphen244(src) {
   const counts = { unicode: 0, spelled: 0 };
   for (const r of topRegions(masked, bStart)) {
     const seg = masked.slice(r.s, r.e);
-    const reU = /-/gu;
+    const reU = /[⸗]/gu;
     for (let m; (m = reU.exec(seg));) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textdblhyphen'));

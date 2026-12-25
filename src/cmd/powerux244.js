@@ -175,7 +175,7 @@ register([
     'Cycle the textcomp low tilde symbol at the caret between \\texttildelow and \\textasciitilde (adds \\usepackage{amssymb} when needed)',
     ['texttildelow textasciitilde Cycle', 'Textcomp Low Tilde Symbol Cycle', 'texttildelow Cycle'], runCycleTexttildelow244),
   cmd('audit-textcomp-low-tilde-symbol-notation', 'Audit Textcomp Low Tilde Symbol Notation',
-    'Check math for pasted Unicode ~, and spelled-out "textcomp low tilde symbol" / "low tilde symbol", with Jump buttons (read-only)',
+    'Check math for pasted Unicode ˷, and spelled-out "textcomp low tilde symbol" / "low tilde symbol", with Jump buttons (read-only)',
     ['Unicode Textcomp Low Tilde Symbol Check', 'Spelled Textcomp Low Tilde Symbol Check', 'texttildelow Check'], runAuditTexttildelow244),
   cmd('insert-textcomp-double-hyphen-symbol', 'Insert Textcomp Double Hyphen Symbol',
     'Insert \\textdblhyphen at the caret (replacing the selection; in $...$ outside math; adds \\usepackage{amssymb} when needed)',
@@ -184,7 +184,7 @@ register([
     'Cycle the textcomp double hyphen symbol at the caret between \\textdblhyphen and \\texttwelveudash (adds \\usepackage{amssymb} when needed)',
     ['textdblhyphen texttwelveudash Cycle', 'Textcomp Double Hyphen Symbol Cycle', 'textdblhyphen Cycle'], runCycleTextdblhyphen244),
   cmd('audit-textcomp-double-hyphen-symbol-notation', 'Audit Textcomp Double Hyphen Symbol Notation',
-    'Check math for pasted Unicode -, and spelled-out "textcomp double hyphen symbol" / "double hyphen symbol", with Jump buttons (read-only)',
+    'Check math for pasted Unicode ⸗, and spelled-out "textcomp double hyphen symbol" / "double hyphen symbol", with Jump buttons (read-only)',
     ['Unicode Textcomp Double Hyphen Symbol Check', 'Spelled Textcomp Double Hyphen Symbol Check', 'textdblhyphen Check'], runAuditTextdblhyphen244),
 ]);
 
