@@ -1609,6 +1609,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 179: full moon symbol notation, new moon symbol notation, vernal symbol notation",
+          "argv": [
+            "python3",
+            "power_ux179.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
