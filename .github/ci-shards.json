@@ -1200,6 +1200,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 261: textcomp four oldstyle symbol notation, textcomp five oldstyle symbol notation, textcomp six oldstyle symbol notation",
+          "argv": [
+            "python3",
+            "power_ux261.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
