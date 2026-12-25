@@ -3255,6 +3255,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 342: halloweenmath over right witch on pitchfork symbol notation, halloweenmath under left witch on pitchfork symbol notation, halloweenmath under right witch on pitchfork symbol notation",
+          "argv": [
+            "python3",
+            "power_ux342.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
