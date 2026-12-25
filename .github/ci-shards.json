@@ -3309,6 +3309,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 348: eurosym euro bars wide symbol notation, eurosym generic euro symbol notation, eurosym generic euro narrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux348.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
