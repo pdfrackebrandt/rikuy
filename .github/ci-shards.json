@@ -1353,6 +1353,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 314: wasysym LHD symbol notation, wasysym RHD symbol notation, wasysym text LHD symbol notation",
+          "argv": [
+            "python3",
+            "power_ux314.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
