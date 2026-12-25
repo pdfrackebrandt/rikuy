@@ -3076,6 +3076,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 377: txfonts negated two head left arrow symbol notation, txfonts double colon approx symbol notation, txfonts double colon sim symbol notation",
+          "argv": [
+            "python3",
+            "power_ux377.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
