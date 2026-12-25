@@ -385,6 +385,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 283: box empty symbol notation, box backslash symbol notation, box box symbol notation",
+          "argv": [
+            "python3",
+            "power_ux283.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
