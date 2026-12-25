@@ -1213,6 +1213,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 171: ascending node symbol notation, descending node symbol notation, opposition symbol notation",
+          "argv": [
+            "python3",
+            "power_ux171.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
