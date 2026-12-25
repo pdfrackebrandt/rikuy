@@ -1249,6 +1249,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 181: left half circle symbol notation, right half circle symbol notation, atari box symbol notation",
+          "argv": [
+            "python3",
+            "power_ux181.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
