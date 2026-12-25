@@ -1971,6 +1971,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 274: wasy down arrow symbol notation, wasy up arrow symbol notation, wasy left arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux274.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
