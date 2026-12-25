@@ -2274,6 +2274,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 233: textcomp guarani symbol notation, textcomp colon sign symbol notation, textcomp discount symbol notation",
+          "argv": [
+            "python3",
+            "power_ux233.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
