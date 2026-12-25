@@ -2446,6 +2446,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 293: stmaryrd vartimes symbol notation, stmaryrd fat slash symbol notation, stmaryrd left slice symbol notation",
+          "argv": [
+            "python3",
+            "power_ux293.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
