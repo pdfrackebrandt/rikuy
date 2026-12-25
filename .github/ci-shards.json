@@ -2059,6 +2059,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 375: txfonts colon sim symbol notation, txfonts northeast double arrow symbol notation, txfonts northwest double arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux375.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
