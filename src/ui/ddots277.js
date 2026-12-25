@@ -80,7 +80,7 @@ export function auditDdots277(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\ddots'));
     }
-    const reS = /(?<![\\A-Za-z])(diagonal dots symbol|diagonal dots symbol|ddots)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(diagonal dots symbol|diagonal dots|ddots)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
