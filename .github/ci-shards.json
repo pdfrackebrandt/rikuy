@@ -1888,6 +1888,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 217: marvosym HERMAPHRODITE symbol notation, marvosym IRONING symbol notation, marvosym lowercase ironing symbol notation",
+          "argv": [
+            "python3",
+            "power_ux217.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
