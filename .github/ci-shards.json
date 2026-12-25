@@ -2004,6 +2004,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 203: marvosym laserbeam symbol notation, marvosym coffeecup symbol notation, marvosym radioactivity symbol notation",
+          "argv": [
+            "python3",
+            "power_ux203.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
