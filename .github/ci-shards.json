@@ -1110,6 +1110,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 214: marvosym forward to end symbol notation, marvosym forward to index symbol notation, marvosym rewind to index symbol notation",
+          "argv": [
+            "python3",
+            "power_ux214.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
