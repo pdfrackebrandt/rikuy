@@ -229,7 +229,6 @@ export function openProjectSearch(app, at) {
 
   // Header
   const head = mk('div', 'ps-head');
-  head.append(mk('span', 'ps-title', 'Search & Replace Across Project'));
   const filterWrap = mk('label', 'ps-filter-wrap');
   filterWrap.append(mk('span', 'ps-filter-lbl', 'Files:'));
   const filterSel = mk('select', 'ps-filter');
@@ -359,7 +358,6 @@ export function openProjectSearch(app, at) {
 
     if (!q) {
       summary.textContent = 'Type to search across ' + projectTextFiles(app, state.fileFilter).length + ' project ' + (projectTextFiles(app, state.fileFilter).length === 1 ? 'file' : 'files') + '.';
-      results.append(mk('div', 'ps-empty', 'Enter a search term or regular expression.'));
       updateReplaceButtons();
       return;
     }

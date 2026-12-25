@@ -409,7 +409,8 @@ export function openMacroInspector(app) {
   };
 
   const head = mk('div', 'macro-head');
-  const titleEl = mk('span', 'macro-title', 'Macro & Notation Inspector');
+  // The dialog's own header already names it; this line only carries the count.
+  const titleEl = mk('span', 'macro-title', '');
   const defToggle = mk('button', 'macro-def-btn', '+ Define Macro');
   defToggle.type = 'button';
   defToggle.dataset.action = 'toggle-define';
@@ -494,7 +495,7 @@ export function openMacroInspector(app) {
       return (m.name + ' ' + m.body + ' ' + m.f + ' ' + m.kind).toLowerCase().includes(q);
     });
     if (idx >= filtered.length) idx = Math.max(0, filtered.length - 1);
-    titleEl.textContent = 'Macro & Notation Inspector (' + macros.length + ')';
+    titleEl.textContent = macros.length + (macros.length === 1 ? ' macro' : ' macros');
 
     listEl.textContent = '';
     if (!filtered.length) {

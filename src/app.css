@@ -938,13 +938,13 @@ body.pdf-on #pdfpane { display: flex; }
    drawn here, not in the page's text, so it is never selected or copied; its spoken form is
    empty, the paragraph says "LaTeX paragraph" itself. The box keeps its look when the PDF view's
    colours or the dark theme change: it sits on the paper. */
-.it.tex { white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; hyphens: manual; -webkit-hyphens: manual; text-align: left; text-indent: 0 !important; text-wrap: wrap; font-family: var(--font-doc-tt); font-size: .86em; line-height: 1.42; font-variant-ligatures: none; tab-size: 4; color: #1F2933; background: #F4F6F8; border-radius: 4px; box-shadow: inset 2px 0 0 #C6D0DA; padding: .4em .75em .5em .85em; caret-color: var(--rk-color-caret-tex); }
+.it.tex { white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; hyphens: manual; -webkit-hyphens: manual; text-align: left; text-indent: 0 !important; text-wrap: wrap; font-family: var(--font-doc-tt); font-size: .86em; line-height: 1.42; font-variant-ligatures: none; tab-size: 4; color: #1F2933; background: #F4F6F8; border-radius: 4px; padding: .4em .75em .5em .85em; caret-color: var(--rk-color-caret-tex); }
 .it.tex::before { content: "LaTeX" / ""; display: block; font: 600 10px/1.2 var(--font-ui); letter-spacing: .05em; color: #56626E; margin-bottom: .35em; white-space: normal; user-select: none; pointer-events: none; }
 .it.tex.split-b::before { content: none; }
 .it.tex.split-a { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .it.tex.split-b { border-top-left-radius: 0; border-top-right-radius: 0; }
 /* the box the caret is in */
-.it.tex.cur { box-shadow: inset 2px 0 0 #2B74B0; background: #F0F5FA; }
+.it.tex.cur { background: #F0F5FA; }
 .it.tex.cur::before { color: #1D5C91; }
 /* on paper the source prints plain, in a light frame: no label, no mark of where the caret was */
 @media print {
@@ -2349,7 +2349,7 @@ body.view-latex #cmhost .CodeMirror { font-size: 14px; }
 body.view-latex #cmhost .CodeMirror-lines { max-width: 980px; }
 
 /* Show LaTeX: a block shown as its source for now, not a LaTeX paragraph of the document's */
-.it.tex.texview { box-shadow: inset 2px 0 0 var(--blue), 0 0 0 1px color-mix(in srgb, var(--blue) 30%, transparent); background: #F2F7FC; }
+.it.tex.texview { box-shadow: 0 0 0 1px color-mix(in srgb, var(--blue) 30%, transparent); background: #F2F7FC; }
 .it.tex.texview::before { content: "LaTeX view \00B7  Esc shows it typeset" / ""; color: #1D5C91; }
 
 /* Draft: the pages run on, a dotted line where TeX turns the page */
@@ -2366,9 +2366,9 @@ body.pg-side .page, body.pg-grid .page { margin: 0; }
 /* Dark page: on the screen only */
 body.dark-page .sheet { --paper: #1E2227; --ink: #E4E7EB; color: var(--ink); }
 body.dark-page .page { box-shadow: 0 0 0 1px #343C46, 0 8px 28px rgba(0, 0, 0, .35); }
-body.dark-page .sheet .it.tex { background: #262C33; color: #D9DEE4; box-shadow: inset 2px 0 0 #4B5866; }
+body.dark-page .sheet .it.tex { background: #262C33; color: #D9DEE4; }
 body.dark-page .sheet .it.tex::before { color: #9AA7B4; }
-body.dark-page .sheet .it.tex.texview { background: #1C2C3B; box-shadow: inset 2px 0 0 var(--blue); }
+body.dark-page .sheet .it.tex.texview { background: #1C2C3B; }
 body.dark-page #pages { caret-color: var(--rk-color-caret-dark-page); }
 @media print { body.dark-page .sheet { --paper: #fff; --ink: #141414; } }
 
@@ -3725,6 +3725,7 @@ body.zen-mode #desk { display: block !important; }
 
 .pop.pop-sprint { width: min(420px, calc(100vw - 16px)); gap: 10px; padding: 12px; box-sizing: border-box; }
 .ws-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ws-head .ws-cur { margin-left: auto; }
 .ws-title { font-weight: 600; font-size: 13px; color: var(--ink-ui); }
 .ws-cur { font-size: 11.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
 .ws-sec { display: flex; flex-direction: column; gap: 6px; }
@@ -3772,6 +3773,7 @@ body.zen-mode #desk { display: block !important; }
 .ps-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ps-title { font-size: 13px; font-weight: 600; color: var(--ink-ui); }
 .ps-filter-wrap { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mute); }
+.ps-head .ps-filter-wrap { margin-left: auto; }
 .ps-filter { padding: 3px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface, transparent); color: var(--ink-ui); font: 12px/1.2 var(--font-ui); }
 .ps-filter:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .ps-row { display: flex; align-items: center; gap: 6px; }
@@ -4017,10 +4019,13 @@ body.zen-mode #desk { display: block !important; }
 .chk-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--line); outline: none; cursor: pointer; }
 .chk-row.on, .chk-row:focus-visible { background: var(--blue-wash); }
 .chk-badge { flex: none; min-width: 44px; text-align: center; padding: 1px 6px; border-radius: 10px; font: 600 11px/1.5 var(--font-ui); letter-spacing: .04em; }
-.chk-badge.chk-pass { background: rgba(40, 150, 80, .16); color: #1d7a42; }
+.chk-badge.chk-pass { background: none; color: var(--mute); font-weight: 500; }
 .chk-badge.chk-warn { background: rgba(210, 140, 20, .18); color: #9a6200; }
 .chk-main { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; font: 12.5px/1.35 var(--font-ui); color: var(--ink-ui); }
 .chk-title { font-weight: 600; }
 .chk-detail { font-size: 11.5px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chk-jump { flex: none; }
 @media (hover: hover) { .chk-row:hover { background: var(--blue-wash); } }
+
+/* Unslop: inner headings that repeated the dialog title are gone; keep the remaining control on the right. */
+.pkg-head .pkg-jump { margin-left: auto; }

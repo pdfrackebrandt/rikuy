@@ -501,7 +501,8 @@ export function openSnippetPalette(app, opts = {}) {
       main.type = 'button';
       const head = mk('div', 'snip-item-h');
       head.append(mk('span', 'snip-name', s.name));
-      head.append(mk('span', 'snip-badge ' + (s.category === 'custom' ? 'snip-badge-custom' : ''), s.category === 'custom' ? 'Custom' : 'Built-in'));
+      // A badge marks the exception only: a custom snippet. Built-in is the default.
+      if (s.category === 'custom') head.append(mk('span', 'snip-badge snip-badge-custom', 'Custom'));
       const desc = mk('div', 'snip-desc', s.desc || '');
       main.append(head, desc);
       main.addEventListener('click', () => choose(s));
