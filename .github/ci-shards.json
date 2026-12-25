@@ -1173,6 +1173,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 249: textcomp minus symbol notation, textcomp double dagger symbol notation, textcomp up arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux249.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
@@ -1489,6 +1498,15 @@
           "argv": [
             "python3",
             "power_ux245.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 250: textcomp down arrow symbol notation, textcomp left arrow symbol notation, textcomp old style cent symbol notation",
+          "argv": [
+            "python3",
+            "power_ux250.py"
           ],
           "p95": 20,
           "n": 1
@@ -2406,6 +2424,15 @@
           "argv": [
             "python3",
             "power_ux243.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 248: textcomp division symbol notation, textcomp plus minus symbol notation, textcomp surd symbol notation",
+          "argv": [
+            "python3",
+            "power_ux248.py"
           ],
           "p95": 20,
           "n": 1
