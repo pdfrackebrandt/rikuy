@@ -2185,6 +2185,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 258: math paragraph sign notation, right guillemet notation, right single guillemet notation",
+          "argv": [
+            "python3",
+            "power_ux258.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
