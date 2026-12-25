@@ -403,6 +403,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 295: stmaryrd short left arrow symbol notation, stmaryrd short right arrow symbol notation, stmaryrd short up arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux295.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
