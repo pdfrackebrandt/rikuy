@@ -2409,6 +2409,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 248: textcomp division symbol notation, textcomp plus minus symbol notation, textcomp surd symbol notation",
+          "argv": [
+            "python3",
+            "power_ux248.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
