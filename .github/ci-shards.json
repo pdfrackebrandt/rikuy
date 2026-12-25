@@ -1404,6 +1404,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 172: gluon symbol notation, photon symbol notation, left turn symbol notation",
+          "argv": [
+            "python3",
+            "power_ux172.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
