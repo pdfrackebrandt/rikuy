@@ -80,7 +80,7 @@ export function auditstmarybbslash292(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\bbslash'));
     }
-    const reS = /(?<![\\A-Za-z])(stmaryrd bbslash symbol|stmaryrd bbslash symbol|bbslash)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(stmaryrd bbslash symbol|stmaryrd bbslash|bbslash)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
