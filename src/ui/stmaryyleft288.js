@@ -80,7 +80,7 @@ export function auditStmaryyleft288(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\Yleft'));
     }
-    const reS = /(?<![\\A-Za-z])(stmaryrd y left symbol|stmaryrd y left symbol|Yleft)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(stmaryrd y left symbol|stmaryrd y left|Yleft)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
