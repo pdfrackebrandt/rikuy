@@ -1636,6 +1636,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 182: pentagon symbol notation, hexagon symbol notation, half note symbol notation",
+          "argv": [
+            "python3",
+            "power_ux182.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
