@@ -412,6 +412,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 301: stmaryrd oless than symbol notation, stmaryrd ogreater than symbol notation, stmaryrd ovee symbol notation",
+          "argv": [
+            "python3",
+            "power_ux301.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
