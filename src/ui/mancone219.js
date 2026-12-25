@@ -1,18 +1,19 @@
 // Power-user UI/UX wave 219: Manfnt Cone Symbol Notation Ergonomics (Tell Me only).
 //  - Insert Manfnt Cone Symbol (\mancone, in $...$ outside math); adds \usepackage{amssymb}
 //    when the preamble lacks it, in the same Undo step.
-//  - Cycle Manfnt Cone Symbol at Caret (\mancone <-> \mankidney); adds
+//  - Cycle Manfnt Cone Symbol at Caret (\mancone <-> \triangledown); adds
 //    \usepackage{amssymb} when the preamble lacks it, in the same Undo step.
-//    \mankidney is the partner form. \manstar and \mancube are left alone.
+//    \triangledown (the amssymb outline down-pointing triangle, the same shape as the
+//    manfnt cone) is the partner form. \manstar, \mancube and \mankidney are left alone.
 //  - Audit Manfnt Cone Symbol Notation (read-only), with Jump buttons.
 import { openAuditPop } from './proseergo.js';
 import { maskedOf, topRegions, bounds, inside, insertCore, row, bodyStartOf } from './notate71.js';
 import { missingPackages, preambleEndOf } from './tikzergo.js';
 import { addPackagesEdit } from './econpower.js';
 
-const SYM_RE = /\\(mancone|mankidney)(?![A-Za-z])/g;
-const RING = ['mancone', 'mankidney'];
-const AMS_NEEDED = new Set(['mancone', 'mankidney']);
+const SYM_RE = /\\(mancone|triangledown)(?![A-Za-z])/g;
+const RING = ['mancone', 'triangledown'];
+const AMS_NEEDED = new Set(['mancone', 'triangledown']);
 
 // An \usepackage{amssymb} edit when the preamble lacks amssymb (and does not load a package
 // that already provides the manfnt cone symbol).

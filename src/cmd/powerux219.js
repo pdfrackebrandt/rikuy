@@ -142,7 +142,7 @@ function runCycleMancone219(app, at) {
   const ctx = ctxOf(app, at);
   if (!ctx) { toast(app, OPEN_FIRST); return false; }
   const res = cycleMancone219Edits(ctx.src, ctx.cur.a, ctx.cur.b);
-  if (res.error) { toast(app, 'Place the caret on a manfnt cone symbol such as \\mancone or \\mankidney.'); return false; }
+  if (res.error) { toast(app, 'Place the caret on a manfnt cone symbol such as \\mancone or \\triangledown.'); return false; }
   if (!commitEdits(app, ctx.cur, res.edits, 'cycle-manfnt-cone-symbol-at-caret', res.pos)) return false;
   toast(app, 'Manfnt Cone Symbol: ' + res.from + ' ▽ ' + res.to + (res.addedAmssymb ? ' (added \\usepackage{amssymb})' : '') + '.');
   return true;
@@ -181,8 +181,8 @@ register([
     'Insert \\mancone at the caret (replacing the selection; in $...$ outside math; adds \\usepackage{amssymb} when needed)',
     ['mancone Insert', 'Manfnt Cone Symbol Insert', 'mancone Insert'], runInsertMancone219),
   cmd('cycle-manfnt-cone-symbol-at-caret', 'Cycle Manfnt Cone Symbol at Caret',
-    'Cycle the manfnt cone symbol at the caret between \\mancone and \\mankidney (adds \\usepackage{amssymb} when needed)',
-    ['mancone mankidney Cycle', 'Manfnt Cone Symbol Cycle', 'mancone Cycle'], runCycleMancone219),
+    'Cycle the manfnt cone symbol at the caret between \\mancone and \\triangledown (adds \\usepackage{amssymb} when needed)',
+    ['mancone triangledown Cycle', 'Manfnt Cone Symbol Cycle', 'mancone Cycle'], runCycleMancone219),
   cmd('audit-manfnt-cone-symbol-notation', 'Audit Manfnt Cone Symbol Notation',
     'Check math for pasted Unicode ▽, and spelled-out "manfnt cone symbol" / "manfnt cone", with Jump buttons (read-only)',
     ['Unicode Manfnt Cone Symbol Check', 'Spelled Manfnt Cone Symbol Check', 'mancone Check'], runAuditMancone219),

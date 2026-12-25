@@ -352,19 +352,19 @@ def main():
         insert_with_ams('insert-manfnt-cone-symbol', '\\mancone', 'marvosym mancone symbol')
 
         # ---- 8. Cycle Manfnt Cone Symbol at Caret ----
-        D6 = BASE + '$a \\mancone b$ and $\\manstar$ and $\\mancube$ and plain TXT.\n\\end{document}\n'
+        D6 = BASE + '$a \\mancone b$ and $\\manstar$ and $\\mancube$ and $\\mankidney$ and plain TXT.\n\\end{document}\n'
         D6A = D6.replace('\\begin{document}', AMS)
         ams_cycle(page, 'cycle-manfnt-cone-symbol-at-caret', D6, [
-            D6A.replace('$a \\mancone b$', '$a \\mankidney b$'),
+            D6A.replace('$a \\mancone b$', '$a \\triangledown b$'),
             D6A,
-        ], '\\mancone b', 'marvosym mancone symbol cycle', miss=['$\\manstar$', '$\\mancube$'])
-        E6 = BASE + '$a \\mankidney b$ and plain TXT.\n\\end{document}\n'
+        ], '\\mancone b', 'marvosym mancone symbol cycle', miss=['$\\manstar$', '$\\mancube$', '$\\mankidney$'])
+        E6 = BASE + '$a \\triangledown b$ and plain TXT.\n\\end{document}\n'
         load_doc(page, E6)
         settle(page, 300)
         open_src_pane(page)
-        src_mode_caret(page, '\\mankidney b', 2)
+        src_mode_caret(page, '\\triangledown b', 2)
         run_cmd(page, 'cycle-manfnt-cone-symbol-at-caret')
-        check('marvosym mancone symbol cycle: \\mankidney -> \\mancone adds \\usepackage{amssymb}', src(page) == E6.replace('$a \\mankidney b$', '$a \\mancone b$').replace('\\begin{document}', AMS), src(page))
+        check('marvosym mancone symbol cycle: \\triangledown -> \\mancone adds \\usepackage{amssymb}', src(page) == E6.replace('$a \\triangledown b$', '$a \\mancone b$').replace('\\begin{document}', AMS), src(page))
         check('marvosym mancone symbol cycle: single undo reverts symbol and package together', undo_once(page, E6), src(page))
         close_src_pane(page)
 
