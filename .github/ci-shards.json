@@ -2356,6 +2356,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 281: box ast symbol notation, big interleave symbol notation, big n plus symbol notation",
+          "argv": [
+            "python3",
+            "power_ux281.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
