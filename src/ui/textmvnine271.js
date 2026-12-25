@@ -80,7 +80,7 @@ export function auditTextmvnine271(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textMVNine'));
     }
-    const reS = /(?<![\\A-Za-z])(text marvosym nine symbol|text marvosym nine symbol|textMVNine)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(text marvosym nine symbol|text marvosym nine|textMVNine)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
