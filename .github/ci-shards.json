@@ -1065,6 +1065,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 189: apple command symbol notation, reversed not symbol notation, marvosym right arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux189.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
