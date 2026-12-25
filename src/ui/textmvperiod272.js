@@ -80,7 +80,7 @@ export function auditTextmvperiod272(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textMVPeriod'));
     }
-    const reS = /(?<![\\A-Za-z])(text marvosym period symbol|text marvosym period symbol|textMVPeriod)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(text marvosym period symbol|text marvosym period|textMVPeriod)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
