@@ -367,6 +367,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 271: text marvosym nine symbol notation, text marvosym at symbol notation, text marvosym comma symbol notation",
+          "argv": [
+            "python3",
+            "power_ux271.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
