@@ -2139,6 +2139,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 218: dangerous bend symbol notation, left handed dangerous bend symbol notation, reversed video dangerous bend symbol notation",
+          "argv": [
+            "python3",
+            "power_ux218.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
