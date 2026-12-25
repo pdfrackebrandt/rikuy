@@ -1564,6 +1564,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 173: right turn symbol notation, thorn symbol notation, inverted e symbol notation",
+          "argv": [
+            "python3",
+            "power_ux173.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
