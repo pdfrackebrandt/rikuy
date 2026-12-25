@@ -1146,6 +1146,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 234: textcomp per ten thousand symbol notation, textcomp section sign symbol notation, textcomp feminine ordinal symbol notation",
+          "argv": [
+            "python3",
+            "power_ux234.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
