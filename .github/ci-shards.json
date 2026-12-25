@@ -1285,6 +1285,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 190: marvosym down arrow symbol notation, marvosym equivalence symbol notation, marvosym divides symbol notation",
+          "argv": [
+            "python3",
+            "power_ux190.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
