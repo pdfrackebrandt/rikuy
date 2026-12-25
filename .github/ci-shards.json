@@ -2032,6 +2032,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 369: txfonts open times symbol notation, txfonts lambda bar symbol notation, txfonts lambda slash symbol notation",
+          "argv": [
+            "python3",
+            "power_ux369.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
