@@ -1816,6 +1816,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 321: keystroke ins symbol notation, keystroke pgup symbol notation, keystroke pgdown symbol notation",
+          "argv": [
+            "python3",
+            "power_ux321.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
