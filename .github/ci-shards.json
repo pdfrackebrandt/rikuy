@@ -2619,6 +2619,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 382: txfonts upright eta symbol notation, txfonts upright theta symbol notation, txfonts upright iota symbol notation",
+          "argv": [
+            "python3",
+            "power_ux382.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
