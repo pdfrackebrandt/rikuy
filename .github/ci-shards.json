@@ -1897,6 +1897,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 339: halloweenmath overscript left pitchfork symbol notation, halloweenmath overscript right pitchfork symbol notation, halloweenmath underscript left pitchfork symbol notation",
+          "argv": [
+            "python3",
+            "power_ux339.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
