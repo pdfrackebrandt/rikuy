@@ -2941,6 +2941,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 359: txfonts circled dot right symbol notation, txfonts circle left symbol notation, txfonts circle right symbol notation",
+          "argv": [
+            "python3",
+            "power_ux359.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
