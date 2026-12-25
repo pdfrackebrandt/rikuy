@@ -1173,6 +1173,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 249: textcomp minus symbol notation, textcomp double dagger symbol notation, textcomp up arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux249.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
