@@ -1872,6 +1872,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 257: left single quotation mark notation, double low quotation mark notation, math section sign notation",
+          "argv": [
+            "python3",
+            "power_ux257.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
