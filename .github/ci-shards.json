@@ -1357,6 +1357,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 210: wasy recorder symbol notation, wasy currency symbol notation, wasy ac symbol notation",
+          "argv": [
+            "python3",
+            "power_ux210.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
