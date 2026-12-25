@@ -1483,6 +1483,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 245: textcomp double vertical bar symbol notation, textcomp ascii tilde symbol notation, textcomp ascii macron symbol notation",
+          "argv": [
+            "python3",
+            "power_ux245.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
