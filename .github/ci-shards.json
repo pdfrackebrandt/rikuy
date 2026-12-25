@@ -1789,6 +1789,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 315: wasysym text RHD symbol notation, wasysym var oint symbol notation, wasysym earth symbol notation",
+          "argv": [
+            "python3",
+            "power_ux315.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
