@@ -2049,6 +2049,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 208: marvosym bat symbol notation, marvosym valve symbol notation, marvosym crossed box symbol notation",
+          "argv": [
+            "python3",
+            "power_ux208.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
