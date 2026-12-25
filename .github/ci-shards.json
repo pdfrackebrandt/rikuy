@@ -2311,6 +2311,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 275: wasy right arrow symbol notation, wasy approx less or equal symbol notation, wasy approx greater or equal symbol notation",
+          "argv": [
+            "python3",
+            "power_ux275.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
