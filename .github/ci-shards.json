@@ -1681,6 +1681,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 291: stmaryrd bindnasrepma symbol notation, stmaryrd oblong symbol notation, stmaryrd sslash symbol notation",
+          "argv": [
+            "python3",
+            "power_ux291.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
