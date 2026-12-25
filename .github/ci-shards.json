@@ -1371,6 +1371,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 320: keystroke del symbol notation, keystroke home symbol notation, keystroke end symbol notation",
+          "argv": [
+            "python3",
+            "power_ux320.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
