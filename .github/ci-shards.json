@@ -1303,6 +1303,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 195: marvosym plus symbol notation, wasy HF symbol notation, wasy VHF symbol notation",
+          "argv": [
+            "python3",
+            "power_ux195.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
