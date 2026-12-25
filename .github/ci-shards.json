@@ -1533,6 +1533,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 374: txfonts medium circle symbol notation, txfonts left right times symbol notation, txfonts colon approx symbol notation",
+          "argv": [
+            "python3",
+            "power_ux374.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
