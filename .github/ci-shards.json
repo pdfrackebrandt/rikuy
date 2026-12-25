@@ -3201,6 +3201,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 336: halloweenmath overscript right arrow symbol notation, halloweenmath overscript left right arrow symbol notation, halloweenmath underscript left arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux336.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
