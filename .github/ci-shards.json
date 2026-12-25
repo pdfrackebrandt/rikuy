@@ -1845,6 +1845,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 252: textcomp centered asterisk symbol notation, textcomp mho symbol notation, textcomp old style dollar symbol notation",
+          "argv": [
+            "python3",
+            "power_ux252.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
