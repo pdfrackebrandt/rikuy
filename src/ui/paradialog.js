@@ -328,7 +328,10 @@ export function openParagraphDialog(app, at, p, args = {}) {
   // (a field the command named keeps the focus on a phone too, src/app.js makePop)
   if (named) named.dataset.named = '';
   const focus = named || (ok ? alignSel : dls);
-  if (args.tab === 'breaks') panels[1][0].focus(); else focus.focus();
+  // (without scrolling: in a short window the document's line spacing, focused when the
+  // paragraph's own fields are off, lies under the pinned buttons, and scrolling it into view
+  // carried the dialog's top, General and Alignment, up under the tabs)
+  if (args.tab === 'breaks') panels[1][0].focus({ preventScroll: true }); else focus.focus({ preventScroll: true });
   return d;
 }
 const by1Same = (by, di) => { const v = fieldPt(by.input.value, 'cm'); return v != null && Math.abs(v - di) < 0.01; };
