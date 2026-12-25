@@ -1960,6 +1960,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 227: textcomp divorced symbol notation, textcomp leaf symbol notation, textcomp musical note symbol notation",
+          "argv": [
+            "python3",
+            "power_ux227.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
