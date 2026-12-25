@@ -2229,6 +2229,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 228: textcomp interrobang symbol notation, textcomp inverted interrobang symbol notation, textcomp recipe symbol notation",
+          "argv": [
+            "python3",
+            "power_ux228.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
