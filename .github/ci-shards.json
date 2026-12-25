@@ -448,6 +448,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 325: keystroke larrow symbol notation, keystroke rarrow symbol notation, halloweenmath big pumpkin symbol notation",
+          "argv": [
+            "python3",
+            "power_ux325.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
