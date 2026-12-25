@@ -2079,6 +2079,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 292: stmaryrd bbslash symbol notation, stmaryrd minuso symbol notation, stmaryrd moo symbol notation",
+          "argv": [
+            "python3",
+            "power_ux292.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
