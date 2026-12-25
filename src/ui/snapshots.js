@@ -211,7 +211,6 @@ export function openSaveSnapshotPrompt(app, at) {
 
   const head = mk('div', 'snap-head');
   head.append(
-    mk('span', 'snap-title', 'Save Draft Snapshot'),
     mk('span', 'snap-meta', countDocWords(app.src(f)) + ' words · ' + f),
   );
   p.append(head);
@@ -288,11 +287,10 @@ export function openCompareSnapshotModal(app, at) {
   }
 
   const head = mk('div', 'snap-head');
-  const titleEl = mk('span', 'snap-title', 'Compare Draft Snapshot');
   const saveNowBtn = mk('button', 'snap-btn', '+ New Snapshot');
   saveNowBtn.type = 'button';
   saveNowBtn.dataset.action = 'new-snapshot';
-  head.append(titleEl, saveNowBtn);
+  head.append(saveNowBtn);
   p.append(head);
 
   const body = mk('div', 'snap-body');
@@ -422,7 +420,7 @@ export function openCompareSnapshotModal(app, at) {
   const renderList = () => {
     listCol.innerHTML = '';
     if (!snaps.length) {
-      listCol.append(mk('div', 'snap-list-empty', 'No snapshots'));
+      // The detail pane already says there are no snapshots; don't repeat it here.
       renderDiff();
       return;
     }

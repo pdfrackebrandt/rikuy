@@ -477,7 +477,8 @@ export function openLatexLint(app) {
   };
 
   const head = mk('div', 'lint-head');
-  const titleEl = mk('span', 'lint-title', 'LaTeX Typography Lint');
+  // The dialog's own header already names it; this line only carries the count.
+  const titleEl = mk('span', 'lint-title', '');
   const fixAllBtn = mk('button', 'lint-fixall', 'Fix All');
   fixAllBtn.type = 'button';
   fixAllBtn.dataset.action = 'fix-all';
@@ -519,7 +520,7 @@ export function openLatexLint(app) {
     const counts = { all: allIssues.length, quotes: 0, tie: 0, ellipsis: 0, 'math-op': 0, 'double-space': 0 };
     for (const iss of allIssues) counts[iss.kind] = (counts[iss.kind] || 0) + 1;
 
-    titleEl.textContent = 'LaTeX Typography Lint (' + allIssues.length + ')';
+    titleEl.textContent = allIssues.length + (allIssues.length === 1 ? ' issue' : ' issues');
     fixAllBtn.textContent = 'Fix All (' + allIssues.length + ')';
     fixAllBtn.disabled = allIssues.length === 0;
 

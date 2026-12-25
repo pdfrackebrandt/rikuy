@@ -149,7 +149,6 @@ export function openTableColumnAlignPopover(app, at) {
 
   const head = mk('div', 'tca-head');
   head.append(
-    mk('span', 'tca-title', 'Table Column Alignments'),
     mk('span', 'tca-spec', '{' + chosen.join('') + '}'),
   );
   const specBadge = head.lastChild;

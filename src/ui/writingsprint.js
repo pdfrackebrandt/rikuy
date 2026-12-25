@@ -211,13 +211,10 @@ export function openWritingSprint(app) {
 
   const head = document.createElement('div');
   head.className = 'ws-head';
-  const title = document.createElement('div');
-  title.className = 'ws-title';
-  title.textContent = 'Writing Target & Focus Sprint';
   const curBadge = document.createElement('span');
   curBadge.className = 'ws-cur';
   curBadge.textContent = fmtNum(nowWords) + ' words now';
-  head.append(title, curBadge);
+  head.append(curBadge);
 
   // --- Goal section ---
   const goalSec = document.createElement('div');

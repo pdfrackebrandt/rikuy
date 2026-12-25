@@ -154,7 +154,6 @@ export function openPackageManager(app, at) {
   app.pop.returnCaret = origCaret;
 
   const head = mk('div', 'pkg-head');
-  head.append(mk('span', 'pkg-title', 'Preamble & Packages'));
   const jumpBtn = mk('button', 'pkg-jump', 'Jump to Preamble');
   jumpBtn.type = 'button';
   jumpBtn.title = 'Open the LaTeX source pane at the document preamble';
