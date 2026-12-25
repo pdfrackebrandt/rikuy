@@ -1411,6 +1411,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 225: marvosym florin symbol notation, marvosym cleaning pp symbol notation, wasy propto symbol notation",
+          "argv": [
+            "python3",
+            "power_ux225.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
