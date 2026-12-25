@@ -1497,6 +1497,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 362: txfonts multimap dot inverse symbol notation, txfonts box dot left symbol notation, txfonts box dot right symbol notation",
+          "argv": [
+            "python3",
+            "power_ux362.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
