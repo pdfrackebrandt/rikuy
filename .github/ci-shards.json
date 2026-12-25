@@ -394,6 +394,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 289: stmaryrd y right symbol notation, stmaryrd y up symbol notation, stmaryrd y down symbol notation",
+          "argv": [
+            "python3",
+            "power_ux289.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
