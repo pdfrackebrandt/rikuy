@@ -421,6 +421,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 307: stmaryrd left right arrow eq symbol notation, stmaryrd ntriangle left eq slant symbol notation, stmaryrd ntriangle right eq slant symbol notation",
+          "argv": [
+            "python3",
+            "power_ux307.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
