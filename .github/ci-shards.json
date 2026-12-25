@@ -2491,6 +2491,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 299: stmaryrd supset plus symbol notation, stmaryrd subset plus eq symbol notation, stmaryrd supset plus eq symbol notation",
+          "argv": [
+            "python3",
+            "power_ux299.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
