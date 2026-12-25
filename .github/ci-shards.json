@@ -1566,6 +1566,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 201: marvosym short sixty wash symbol notation, marvosym short forty wash symbol notation, marvosym short ninety five wash symbol notation",
+          "argv": [
+            "python3",
+            "power_ux201.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
