@@ -1515,6 +1515,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 368: txfonts diamond black symbol notation, txfonts square cap plus symbol notation, txfonts square cup plus symbol notation",
+          "argv": [
+            "python3",
+            "power_ux368.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
