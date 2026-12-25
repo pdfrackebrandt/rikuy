@@ -1227,6 +1227,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 272: text marvosym period symbol notation, text marvosym plus symbol notation, text marvosym minus symbol notation",
+          "argv": [
+            "python3",
+            "power_ux272.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
