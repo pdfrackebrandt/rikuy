@@ -1332,6 +1332,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 158: bleach symbol notation, tumbler symbol notation, hand wash symbol notation",
+          "argv": [
+            "python3",
+            "power_ux158.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
