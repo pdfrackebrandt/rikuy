@@ -3471,6 +3471,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 366: txfonts diamond dot left arrow symbol notation, txfonts diamond dot right arrow symbol notation, txfonts diamond left symbol notation",
+          "argv": [
+            "python3",
+            "power_ux366.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
