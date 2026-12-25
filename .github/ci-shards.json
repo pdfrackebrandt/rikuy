@@ -2148,6 +2148,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Messages clear of dialogs and the outline panel, selection toolbar hidden over File",
+          "argv": [
+            "python3",
+            "ui_dialog_toast.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
