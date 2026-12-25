@@ -1707,6 +1707,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 170: line load symbol notation, serial port symbol notation, parallel port symbol notation",
+          "argv": [
+            "python3",
+            "power_ux170.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
