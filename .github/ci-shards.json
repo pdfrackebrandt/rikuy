@@ -457,6 +457,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 331: halloweenmath extensible left pitchfork symbol notation, halloweenmath extensible right pitchfork symbol notation, halloweenmath over left broom symbol notation",
+          "argv": [
+            "python3",
+            "power_ux331.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
