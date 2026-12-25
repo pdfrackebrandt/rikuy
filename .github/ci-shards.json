@@ -520,6 +520,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 373: txfonts left squiggly arrow symbol notation, txfonts dashed left right arrow symbol notation, txfonts medium bullet symbol notation",
+          "argv": [
+            "python3",
+            "power_ux373.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
