@@ -1359,6 +1359,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 163: hexagon steel symbol notation, rectangle steel symbol notation, L steel symbol notation",
+          "argv": [
+            "python3",
+            "power_ux163.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
