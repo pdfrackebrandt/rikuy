@@ -1281,6 +1281,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 290: stmaryrd baro symbol notation, stmaryrd tall oblong symbol notation, stmaryrd bin ampersand symbol notation",
+          "argv": [
+            "python3",
+            "power_ux290.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
