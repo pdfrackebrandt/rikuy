@@ -2007,6 +2007,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 280: big curly vee symbol notation, big curly wedge symbol notation, big parallel symbol notation",
+          "argv": [
+            "python3",
+            "power_ux280.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
