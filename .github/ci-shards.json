@@ -1701,6 +1701,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 226: textcomp born symbol notation, textcomp died symbol notation, textcomp married symbol notation",
+          "argv": [
+            "python3",
+            "power_ux226.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
