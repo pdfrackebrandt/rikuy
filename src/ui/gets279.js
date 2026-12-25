@@ -80,7 +80,7 @@ export function auditGets279(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\gets'));
     }
-    const reS = /(?<![\\A-Za-z])(gets arrow symbol|gets arrow symbol|gets)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(gets arrow symbol|gets arrow|gets)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
