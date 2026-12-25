@@ -1299,6 +1299,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 296: stmaryrd short down arrow symbol notation, stmaryrd var big circ symbol notation, stmaryrd var curly vee symbol notation",
+          "argv": [
+            "python3",
+            "power_ux296.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
