@@ -2149,6 +2149,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 253: textcomp big circle symbol notation, textcomp open bullet symbol notation, textcomp broken bar symbol notation",
+          "argv": [
+            "python3",
+            "power_ux253.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
