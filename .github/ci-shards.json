@@ -1155,6 +1155,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 239: textcomp period centered symbol notation, textcomp fraction solidus symbol notation, textcomp ascii breve symbol notation",
+          "argv": [
+            "python3",
+            "power_ux239.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
