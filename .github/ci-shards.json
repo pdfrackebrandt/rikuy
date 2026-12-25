@@ -1539,6 +1539,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 196: wasy not slash symbol notation, wasy not backslash symbol notation, wasy agemo symbol notation",
+          "argv": [
+            "python3",
+            "power_ux196.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
