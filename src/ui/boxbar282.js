@@ -80,7 +80,7 @@ export function auditboxbar282(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\boxbar'));
     }
-    const reS = /(?<![\\A-Za-z])(box bar symbol|box bar symbol|boxbar)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(box bar symbol|box bar|boxbar)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
