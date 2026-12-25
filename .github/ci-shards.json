@@ -1267,6 +1267,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 185: apl input symbol notation, apl up arrow box symbol notation, apl left arrow box symbol notation",
+          "argv": [
+            "python3",
+            "power_ux185.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
