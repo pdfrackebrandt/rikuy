@@ -80,7 +80,7 @@ export function auditMvfive264(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\MVFive'));
     }
-    const reS = /(?<![\\A-Za-z])(marvosym five symbol|marvosym five symbol|MVFive)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(marvosym five symbol|marvosym five|MVFive)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

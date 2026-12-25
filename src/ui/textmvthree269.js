@@ -80,7 +80,7 @@ export function auditTextmvthree269(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textMVThree'));
     }
-    const reS = /(?<![\\A-Za-z])(text marvosym three symbol|text marvosym three symbol|textMVThree)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(text marvosym three symbol|text marvosym three|textMVThree)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
