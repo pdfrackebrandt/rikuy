@@ -1321,6 +1321,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 200: marvosym fax symbol notation, marvosym email ct symbol notation, marvosym striking through symbol notation",
+          "argv": [
+            "python3",
+            "power_ux200.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
