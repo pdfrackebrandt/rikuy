@@ -376,6 +376,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 277: diagonal dots symbol notation, vertical dots symbol notation, long left arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux277.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
