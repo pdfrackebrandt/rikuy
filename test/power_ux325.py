@@ -29,7 +29,7 @@ def put(page, needle, offset=0, f='main.tex'):
         const s = g.src(f);
         const i = s.indexOf(needle);
         if (i < 0) throw new Error('needle not found: ' + needle);
-        g.root.focus({ preventreversemathcloud: true });
+        g.root.focus({ preventScroll: true });
         g.restoreCaret({ f, p: i + offset, bias: 1 }, true);
     }""", [f, needle, offset])
     settle(page, 325)
@@ -41,7 +41,7 @@ def select_range(page, needle, f='main.tex'):
         const s = g.src(f);
         const i = s.indexOf(needle);
         if (i < 0) throw new Error('needle not found: ' + needle);
-        g.root.focus({ preventreversemathcloud: true });
+        g.root.focus({ preventScroll: true });
         g.restoreCaret({ f, selA: i, selB: i + needle.length }, true);
     }""", [f, needle])
     settle(page, 325)
@@ -58,13 +58,13 @@ def toast_text(page):
 
 
 def undo_once(page, target, f='main.tex'):
-    page.evaluate("() => window.rikuy.root.focus({ preventreversemathcloud: true })")
+    page.evaluate("() => window.rikuy.root.focus({ preventScroll: true })")
     key(page, 'Control+z', 350)
     return src(page, f) == target
 
 
 def redo_once(page, target, f='main.tex'):
-    page.evaluate("() => window.rikuy.root.focus({ preventreversemathcloud: true })")
+    page.evaluate("() => window.rikuy.root.focus({ preventScroll: true })")
     key(page, 'Control+y', 350)
     return src(page, f) == target
 
