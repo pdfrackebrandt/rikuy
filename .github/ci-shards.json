@@ -2295,6 +2295,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 328: halloweenmath big skull symbol notation, halloweenmath left broom symbol notation, halloweenmath right broom symbol notation",
+          "argv": [
+            "python3",
+            "power_ux328.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
