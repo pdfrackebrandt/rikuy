@@ -80,7 +80,7 @@ export function auditTextmvcomma271(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textMVComma'));
     }
-    const reS = /(?<![\\A-Za-z])(text marvosym comma symbol|text marvosym comma symbol|textMVComma)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(text marvosym comma symbol|text marvosym comma|textMVComma)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

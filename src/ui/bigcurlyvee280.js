@@ -80,7 +80,7 @@ export function auditbigcurlyvee280(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\bigcurlyvee'));
     }
-    const reS = /(?<![\\A-Za-z])(big curly vee symbol|big curly vee symbol|bigcurlyvee)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(big curly vee symbol|big curly vee|bigcurlyvee)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

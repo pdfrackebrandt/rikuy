@@ -80,7 +80,7 @@ export function auditBigparallel280(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\bigparallel'));
     }
-    const reS = /(?<![\\A-Za-z])(big parallel symbol|big parallel symbol|bigparallel)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(big parallel symbol|big parallel|bigparallel)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

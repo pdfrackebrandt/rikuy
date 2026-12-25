@@ -80,7 +80,7 @@ export function auditWasleftarrow274(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\LEFTarrow'));
     }
-    const reS = /(?<![\\A-Za-z])(wasy left arrow symbol|wasy left arrow symbol|LEFTarrow)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(wasy left arrow symbol|wasy left arrow|LEFTarrow)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
