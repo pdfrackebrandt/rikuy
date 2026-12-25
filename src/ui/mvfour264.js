@@ -80,7 +80,7 @@ export function auditMvfour264(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\MVFour'));
     }
-    const reS = /(?<![\\A-Za-z])(marvosym four symbol|MVFive symbol|MVFour)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(marvosym four symbol|marvosym four|MVFour)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
