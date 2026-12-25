@@ -80,7 +80,7 @@ export function auditTextminus249(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textminus'));
     }
-    const reS = /(?<![\\A-Za-z])(textcomp minus symbol|textpm symbol|textminus)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(textcomp minus symbol|minus symbol|textminus)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
