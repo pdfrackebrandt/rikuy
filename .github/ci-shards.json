@@ -2877,6 +2877,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 300: stmaryrd triangle left eq slant symbol notation, stmaryrd triangle right eq slant symbol notation, stmaryrd obslash symbol notation",
+          "argv": [
+            "python3",
+            "power_ux300.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
