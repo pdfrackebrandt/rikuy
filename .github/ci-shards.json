@@ -1339,6 +1339,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 205: wasy bowtie symbol notation, wasy square symbol notation, wasy varangle symbol notation",
+          "argv": [
+            "python3",
+            "power_ux205.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
