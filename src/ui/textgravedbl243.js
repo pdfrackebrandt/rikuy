@@ -80,7 +80,7 @@ export function auditTextgravedbl243(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textgravedbl'));
     }
-    const reS = /(?<![\\A-Za-z])(textcomp double grave symbol|textacutedbl symbol|textgravedbl)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(textcomp double grave symbol|double grave symbol|textgravedbl)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
