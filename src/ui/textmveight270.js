@@ -80,7 +80,7 @@ export function auditTextmveight270(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textMVEight'));
     }
-    const reS = /(?<![\\A-Za-z])(text marvosym eight symbol|text marvosym eight symbol|textMVEight)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(text marvosym eight symbol|text marvosym eight|textMVEight)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
