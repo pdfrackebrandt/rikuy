@@ -1996,6 +1996,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 232: textcomp lira symbol notation, textcomp baht symbol notation, textcomp dong symbol notation",
+          "argv": [
+            "python3",
+            "power_ux232.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
