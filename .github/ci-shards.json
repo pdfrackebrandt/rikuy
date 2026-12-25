@@ -1335,6 +1335,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 308: stmaryrd big Lbag symbol notation, stmaryrd big Rbag symbol notation, stmaryrd arrow not symbol notation",
+          "argv": [
+            "python3",
+            "power_ux308.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
