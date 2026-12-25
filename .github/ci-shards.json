@@ -1672,6 +1672,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 187: left circle symbol notation, right circle symbol notation, apl minus symbol notation",
+          "argv": [
+            "python3",
+            "power_ux187.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
