@@ -529,6 +529,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 379: txfonts equals double colon symbol notation, txfonts double colon dash symbol notation, txfonts dash double colon symbol notation",
+          "argv": [
+            "python3",
+            "power_ux379.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
