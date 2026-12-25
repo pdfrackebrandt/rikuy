@@ -1440,6 +1440,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 178: cancer symbol notation, capricornus symbol notation, pisces symbol notation",
+          "argv": [
+            "python3",
+            "power_ux178.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
