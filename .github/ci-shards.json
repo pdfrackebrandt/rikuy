@@ -1,4 +1,1970 @@
-[... earlier output omitted: 1967 lines, 60965 characters dropped from the start ...]
+{
+  "about": "The editor's browser suites in shards: dev/ci_shards.py runs a shard and gates them, dev/ci_balance.py deals the commands to shards by their p95 (seconds) from main's records. Every command runs in test/.",
+  "workflow": ".github/workflows/ci.yml",
+  "job": "editor shard",
+  "setup_seconds": 420,
+  "split": {
+    "ux.py": "PARTS",
+    "power.py": "PARTS",
+    "tabs.py": "run",
+    "consistency.py": "--schemes"
+  },
+  "elsewhere": {
+    "engines.py": {
+      "file": ".github/tex-shards.json"
+    },
+    "pdf.py": {
+      "file": ".github/tex-shards.json"
+    },
+    "csp.py": {
+      "file": ".github/tex-shards.json"
+    },
+    "preamble.py": {
+      "file": ".github/tex-shards.json"
+    },
+    "arxiv_unpack.py": {
+      "file": "package.json"
+    },
+    "arxiv_collect.py": {
+      "file": "package.json"
+    },
+    "arxiv_limits.py": {
+      "file": "package.json"
+    },
+    "deploy_check.py": {
+      "file": "package.json"
+    },
+    "serve.py": {
+      "why": "a helper: the server the suites start (and npm run serve)"
+    },
+    "git_server.py": {
+      "why": "a helper: the git http-backend git.py starts"
+    },
+    "pages.py": {
+      "why": "a helper: Cloudflare Pages' serving, which ux.py and offline.py start (and npm run serve:app)"
+    },
+    "word_fixture.py": {
+      "why": "a helper: writes test/fixtures/word-*.docx, which npm test reads"
+    },
+    "word_lo.py": {
+      "why": "a helper: word.py's LibreOffice side, where LibreOffice is installed"
+    },
+    "stress.py": {
+      "why": "holds keystroke times to limits a shared runner may miss: run by hand"
+    },
+    "loadbench.py": {
+      "why": "a benchmark, one build against another: run by hand or through suite.yml (AGENTS.md)"
+    },
+    "scripts.py": {
+      "why": "not in CI before the shards either (AGENTS.md: run by hand for direction, the page's fonts or scripts.js); adding it is its own change"
+    },
+    "corpus_browser.py": {
+      "why": "needs the LaTeX-examples corpus: run by hand (AGENTS.md)"
+    },
+    "editor_corpus.py": {
+      "why": "every scripted edit on the corpus, an hour: run by hand (AGENTS.md)"
+    }
+  },
+  "shards": [
+    {
+      "name": "1",
+      "p95_seconds": 932,
+      "minutes": 28,
+      "commands": [
+        {
+          "name": "Insert, interactive graphs, the clipboard, symbols and AutoCorrect",
+          "argv": [
+            "python3",
+            "insert.py"
+          ],
+          "p95": 346.1,
+          "n": 5
+        },
+        {
+          "name": "Review (Track Changes, Display for Review, Accept and Reject, comments, Word Count, Compare, Read Aloud, phones)",
+          "argv": [
+            "python3",
+            "review.py"
+          ],
+          "p95": 80.7,
+          "n": 5
+        },
+        {
+          "name": "The outline (promote, demote, move; the Navigation pane's headings, pages and results; the Outline view)",
+          "argv": [
+            "python3",
+            "outline.py"
+          ],
+          "p95": 43.9,
+          "n": 5
+        },
+        {
+          "name": "Print, outline, problems and rich copy",
+          "argv": [
+            "python3",
+            "frontier.py"
+          ],
+          "p95": 6.7,
+          "n": 5
+        },
+        {
+          "name": "Incremental layoutPass (trySwap), page-break reflow, running headers and footnotes",
+          "argv": [
+            "python3",
+            "fast_layout.py"
+          ],
+          "p95": 8,
+          "n": 1
+        },
+        {
+          "name": "Power-user Outline filter, Find polish, and F8 Problem jump",
+          "argv": [
+            "python3",
+            "power_ux3.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user wave 8 (source sync ergonomics, progressive expand/shrink selection, paragraph move/duplicate, inline peek card)",
+          "argv": [
+            "python3",
+            "power_ux8.py"
+          ],
+          "p95": 18,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 12 (Quick Add BibTeX, whole-section move/promote/demote, outline word counts & markdown copy)",
+          "argv": [
+            "python3",
+            "power_ux12.py"
+          ],
+          "p95": 35,
+          "n": 1
+        },
+        {
+          "name": "Power-user wave 13: Smart Rename Symbol, Preamble & Package Manager, and Table/Equation Power Transforms",
+          "argv": [
+            "python3",
+            "power_ux13.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 52: URLs/mailto/hyperref links, typography ties & math operators, assumptions/notation/custom symbols",
+          "argv": [
+            "python3",
+            "power_ux52.py"
+          ],
+          "p95": 20,
+          "n": 1
+        }
+      ]
+    },
+    {
+      "name": "2",
+      "p95_seconds": 918,
+      "minutes": 28,
+      "commands": [
+        {
+          "name": "Styles (the gallery, every heading and environment, the Styles pane, Modify and Create a Style, the Design tab)",
+          "argv": [
+            "python3",
+            "styles.py"
+          ],
+          "p95": 212.3,
+          "n": 5
+        },
+        {
+          "name": "Word's keyboard shortcuts (each added key pressed on the page, the tooltips, Help's list, a Mac)",
+          "argv": [
+            "python3",
+            "shortcuts.py"
+          ],
+          "p95": 81.8,
+          "n": 5
+        },
+        {
+          "name": "Paragraphs (alignment, line spacing, indents, spacing, breaks, shading and borders, Show marks, the Paragraph dialog)",
+          "argv": [
+            "python3",
+            "para.py"
+          ],
+          "p95": 118.2,
+          "n": 5
+        },
+        {
+          "name": "Projects with several files",
+          "argv": [
+            "python3",
+            "features.py"
+          ],
+          "p95": 7.8,
+          "n": 5
+        },
+        {
+          "name": "One look (the ribbon, the tab row, the title bar and the status bar against UI-PRINCIPLES.md, at six widths, light, dark, forced colours and touch) (part)",
+          "argv": [
+            "python3",
+            "consistency.py",
+            "--schemes",
+            "dark"
+          ],
+          "p95": 57.9,
+          "n": 5
+        },
+        {
+          "name": "Power-user wave 9 (symbol palette, comment/TODO jump, plain text copy, compile/error jump)",
+          "argv": [
+            "python3",
+            "power_ux9.py"
+          ],
+          "p95": 35,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 11 (Ref/Citation Inspector, Wrap Picker, Toggle Inline Math, Zen Mode, Typewriter Scroll)",
+          "argv": [
+            "python3",
+            "power_ux11.py"
+          ],
+          "p95": 35,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 14 (academic snippet palette, unified element navigator & smart comment toggle)",
+          "argv": [
+            "python3",
+            "power_ux14.py"
+          ],
+          "p95": 35,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 17 (Section Focus, Auto-Generate Semantic Label & Writing Target / Focus Sprint)",
+          "argv": [
+            "python3",
+            "power_ux17.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user UX wave 15 (project-wide search & replace, math delimiters & matching pair, environment unwrap & rename)",
+          "argv": [
+            "python3",
+            "power_ux15.py"
+          ],
+          "p95": 35,
+          "n": 1
+        },
+        {
+          "name": "Power-user wave 18: Footnote/Endnote conversions, Table Column Alignments & Numeric Row Sorting, Draft Snapshots & Diff",
+          "argv": [
+            "python3",
+            "power_ux18.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user wave 21: Float ergonomics, list conversions, revision markup & prose inspector",
+          "argv": [
+            "python3",
+            "power_ux21.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UX wave 19 (BibTeX formatter/deduplicator/unused cleaner, math transforms & matrix builder, manuscript review mode & extractors)",
+          "argv": [
+            "python3",
+            "power_ux19.py"
+          ],
+          "p95": 40,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 23 (Custom macro expander/inliner, smart theorem & proof ergonomics, structural jumps & whitespace hygiene)",
+          "argv": [
+            "python3",
+            "power_ux23.py"
+          ],
+          "p95": 25,
+          "n": 1
+        },
+        {
+          "name": "Power-user wave 20: multi-file input tools, citation cycling & cleveref, & column aligner & comment stripper",
+          "argv": [
+            "python3",
+            "power_ux20.py"
+          ],
+          "p95": 30,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 28 (table transpose/sort/booktabs, unwrap/rename environment, left-right delimiters, footnote toggle, extract macro, section outline markdown)",
+          "argv": [
+            "python3",
+            "power_ux28.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 34 (citation command cycle, sort/dedupe cite keys, cited keys modal, duplicate table row, delete/insert table column, side-by-side minipages, arXiv comment strip, acknowledgments/ethics block)",
+          "argv": [
+            "python3",
+            "power_ux34.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 35 (fraction style cycle, slash-to-frac, aligned/gathered block, subfigure grid, includegraphics width presets, figure/table caption-label audit, enclosing list cycle, selection to itemize, appendix divider)",
+          "argv": [
+            "python3",
+            "power_ux35.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 97: extended subset relation notation, curly precedence-or-equal relation notation, circle equality relation notation",
+          "argv": [
+            "python3",
+            "power_ux97.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 104: h-slash symbol notation, mho symbol notation, eth symbol notation",
+          "argv": [
+            "python3",
+            "power_ux104.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 111: lower corner delimiter notation, upper corner delimiter notation, corner quote notation",
+          "argv": [
+            "python3",
+            "power_ux111.py"
+          ],
+          "p95": 20,
+          "n": 1
+        }
+      ]
+    },
+    {
+      "name": "3",
+      "p95_seconds": 1403,
+      "minutes": 28,
+      "commands": [
+        {
+          "name": "Find, Replace and Go To (the Navigation pane's search, the Find and Replace dialog, Select)",
+          "argv": [
+            "python3",
+            "find.py"
+          ],
+          "p95": 48.9,
+          "n": 5
+        },
+        {
+          "name": "Home's Font group, the Format Painter and the Font dialog",
+          "argv": [
+            "python3",
+            "font.py"
+          ],
+          "p95": 204.3,
+          "n": 5
+        },
+        {
+          "name": "Tables (the grid of sizes, Table Design and Table Layout, round trips, the page's drawing)",
+          "argv": [
+            "python3",
+            "table.py"
+          ],
+          "p95": 90.9,
+          "n": 5
+        },
+        {
+          "name": "A paper written fast, keys first (the dogfood's cases)",
+          "argv": [
+            "python3",
+            "dogfood.py"
+          ],
+          "p95": 118.5,
+          "n": 5
+        },
+        {
+          "name": "Equation extras",
+          "argv": [
+            "python3",
+            "eqextras.py"
+          ],
+          "p95": 30.1,
+          "n": 5
+        },
+        {
+          "name": "Power-user wave 25: reference & citation tie-up, blind submission & layout, preamble hygiene",
+          "argv": [
+            "python3",
+            "power_ux25.py"
+          ],
+          "p95": 30,
+          "n": 1
+        },
+        {
+          "name": "Power-user wave 22: Equation & align ergonomics, table column operations, pre-submission checklist",
+          "argv": [
+            "python3",
+            "power_ux22.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 54: Beamer frames & columns, BibTeX entries & citation audit, proof qedhere / lemma & label audit",
+          "argv": [
+            "python3",
+            "power_ux54.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 55: footnotes & note hygiene, LaTeX grid alignment & column count audit, section heading promote/demote/star",
+          "argv": [
+            "python3",
+            "power_ux55.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 56: appendix & robustness scaffolds, preamble macro/package hygiene, submission readiness",
+          "argv": [
+            "python3",
+            "power_ux56.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 57 (multi-file input/include insert/toggle/audit, algorithm & lstlisting scaffolds/audit, cleveref normalize, cite/citep/citet cycle, ref/cite style audit)",
+          "argv": [
+            "python3",
+            "power_ux57.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 62 (expectation/variance operator & hypothesis pair scaffolds, math operator audit, landscape block, clearpage/newpage divider, spacing & page-break audit, graphicspath directive, bibliography print block & setup audit)",
+          "argv": [
+            "python3",
+            "power_ux62.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 63 (booktabs panel header rows, table notes minipage footer, booktabs/notes audit, left/right sizing toggle, big delimiter size cycle, math delimiter audit, extract selection to newcommand, DeclareMathOperator preamble, custom macro audit)",
+          "argv": [
+            "python3",
+            "power_ux63.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 65: set/calculus notation, nearest-label refs & unreferenced floats, Latin abbreviations & prose",
+          "argv": [
+            "python3",
+            "power_ux65.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 66 (booktabs cmidrule spanning rules, column alignment spec cycle, spans/cmidrule audit, vector font style cycle, norm/inner product/abs cycle, vector & blackboard notation audit, contents block, secnumdepth cycle, document structure & environment audit)",
+          "argv": [
+            "python3",
+            "power_ux66.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 67: causal/econometric notation, equation star & notag hygiene, Unicode & deprecated packages",
+          "argv": [
+            "python3",
+            "power_ux67.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 64 (optimization & Lagrangian scaffolds, math scripts audit, section slug labels, label prefix normalization, section hierarchy audit, Beamer blocks, list overlays, frames & fragile audit)",
+          "argv": [
+            "python3",
+            "power_ux64.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 69: derivative notation, interval & range notation, Greek letters in math",
+          "argv": [
+            "python3",
+            "power_ux69.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 68 (probability expression, distribution notation, probability & distribution audit, tcolorbox callout, tcolorbox style cycle, tcolorbox audit, subfiles child preamble, subfile include, subfiles & standalone audit)",
+          "argv": [
+            "python3",
+            "power_ux68.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 70: binomial coefficient notation, radical & root notation, logic, quantifier & implication notation",
+          "argv": [
+            "python3",
+            "power_ux70.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 71: floor & ceiling notation, modulo & congruence notation, asymptotic (Landau) notation",
+          "argv": [
+            "python3",
+            "power_ux71.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 72: limit notation, integral notation, ellipsis & dots in math",
+          "argv": [
+            "python3",
+            "power_ux72.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 73: inequality notation, infinity notation, underbrace & overbrace annotations",
+          "argv": [
+            "python3",
+            "power_ux73.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 74: summation & product notation, approximation & equivalence relations, set membership & inclusion notation",
+          "argv": [
+            "python3",
+            "power_ux74.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 75: set operation notation, function arrow & map notation, blackboard number set notation",
+          "argv": [
+            "python3",
+            "power_ux75.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 76: plus-minus & sign notation, multiplication operator notation, perpendicular & parallel relation",
+          "argv": [
+            "python3",
+            "power_ux76.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 77: circled & direct-sum operator notation, definition & assignment relation notation, logical conjunction & disjunction notation",
+          "argv": [
+            "python3",
+            "power_ux77.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 78: empty set notation, therefore & because notation, precedence (partial-order) relation",
+          "argv": [
+            "python3",
+            "power_ux78.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 79: logical negation notation, existence quantifier notation, vertical arrow notation",
+          "argv": [
+            "python3",
+            "power_ux79.py"
+          ],
+          "p95": 20,
+          "n": 1
+        }
+      ]
+    },
+    {
+      "name": "4",
+      "p95_seconds": 1237,
+      "minutes": 28,
+      "commands": [
+        {
+          "name": "Versions and track changes",
+          "argv": [
+            "python3",
+            "history.py"
+          ],
+          "p95": 18.6,
+          "n": 5
+        },
+        {
+          "name": "One look (the ribbon, the tab row, the title bar and the status bar against UI-PRINCIPLES.md, at six widths, light, dark, forced colours and touch) (part)",
+          "argv": [
+            "python3",
+            "consistency.py",
+            "--schemes",
+            "forced"
+          ],
+          "p95": 48,
+          "n": 5
+        },
+        {
+          "name": "Lists (levels by Tab, the libraries, numbering values, multilevel lists, sorting, automatic lists)",
+          "argv": [
+            "python3",
+            "lists.py"
+          ],
+          "p95": 120.6,
+          "n": 5
+        },
+        {
+          "name": "A power user's keys (footnotes, formulas typed as LaTeX, Tab, the pickers, KeyTips, Alt+Q, the insert list, F4, Go to File) (part)",
+          "argv": [
+            "python3",
+            "power.py",
+            "accept",
+            "dollars",
+            "tab",
+            "pickers",
+            "linear",
+            "keytips",
+            "burst",
+            "paste",
+            "power_more",
+            "word_math",
+            "power_ux_wave2"
+          ],
+          "p95": 112,
+          "n": 5
+        },
+        {
+          "name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)",
+          "argv": [
+            "python3",
+            "ux.py",
+            "bar_room",
+            "tooltips",
+            "text_spacing",
+            "menus",
+            "focus_rules",
+            "place_kept",
+            "pane_room",
+            "wide_print",
+            "sample_spelling",
+            "doc_name",
+            "dialogs",
+            "phone_dialogs",
+            "box_tab",
+            "math_selection",
+            "sticky_hover",
+            "place_relayout",
+            "nav_drawer",
+            "bubble_touch",
+            "pinch_zoom"
+          ],
+          "p95": 200,
+          "n": 5
+        },
+        {
+          "name": "Power-user UI/UX wave 37 (matrix template/bracket cycle/transpose, footnote selection/audit/marginpar, unused bib audit, bib sort/format)",
+          "argv": [
+            "python3",
+            "power_ux37.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 40 (table column swap/booktabs rules/ampersand alignment, operator limits/script swap/piecewise block, broken internal refs audit, draft mode, author ORCID metadata)",
+          "argv": [
+            "python3",
+            "power_ux40.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 51: environment tags, math delimiters/fractions/cases, working-paper front matter",
+          "argv": [
+            "python3",
+            "power_ux51.py"
+          ],
+          "p95": 18,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 80: angle notation, turnstile (provability) relation, dagger (footnote-mark) symbol",
+          "argv": [
+            "python3",
+            "power_ux80.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 81: nabla (gradient) notation, triangle symbol, harpoon arrow notation",
+          "argv": [
+            "python3",
+            "power_ux81.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 82: degree symbol notation, diagonal arrow notation, real & imaginary part notation",
+          "argv": [
+            "python3",
+            "power_ux82.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 83: top & bottom symbol notation, division sign notation, much less & much greater notation",
+          "argv": [
+            "python3",
+            "power_ux83.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 84: star & heavy-dot operator notation, musical accidental notation, square & diamond symbol notation",
+          "argv": [
+            "python3",
+            "power_ux84.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 85: Hebrew letter symbol notation, script letter symbol notation, card suit symbol notation",
+          "argv": [
+            "python3",
+            "power_ux85.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 86: complement symbol notation, surd symbol notation, dotless i & j notation",
+          "argv": [
+            "python3",
+            "power_ux86.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 87: boxed operator notation, square cup & square cap notation, squiggly arrow notation",
+          "argv": [
+            "python3",
+            "power_ux87.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 88: semidirect product operator notation, smile & frown symbol notation, wreath product & amalgamation notation",
+          "argv": [
+            "python3",
+            "power_ux88.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 89: loop arrow notation, paired arrow notation, multimap, bowtie & pitchfork notation",
+          "argv": [
+            "python3",
+            "power_ux89.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 90: negated arrow notation, circular arrow notation, dotted & bumpy equality notation",
+          "argv": [
+            "python3",
+            "power_ux90.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 91: bent arrow notation, triple arrow notation, curly logical operator notation",
+          "argv": [
+            "python3",
+            "power_ux91.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 92: parallel vertical arrow notation, square subset relation notation, barred logical operator notation",
+          "argv": [
+            "python3",
+            "power_ux92.py"
+          ],
+          "p95": 20,
+          "n": 1
+        }
+      ]
+    },
+    {
+      "name": "5",
+      "p95_seconds": 917,
+      "minutes": 28,
+      "commands": [
+        {
+          "name": "Opening .tex, .bib and .zip with the installed app, and sharing files to it",
+          "argv": [
+            "python3",
+            "launch.py"
+          ],
+          "p95": 6.2,
+          "n": 5
+        },
+        {
+          "name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)",
+          "argv": [
+            "python3",
+            "ux.py",
+            "motion",
+            "tap_alternatives",
+            "dialog_kinds",
+            "widen",
+            "caret_back",
+            "help_pane",
+            "mobile_view",
+            "first_comment",
+            "status_bar",
+            "first_visit",
+            "android_input",
+            "keyboard_caret",
+            "desktop_input",
+            "file_short",
+            "phone_status"
+          ],
+          "p95": 190,
+          "n": 5
+        },
+        {
+          "name": "Motion (each animation's duration, curve and properties, reduced and off, clicks during one, the animated caret)",
+          "argv": [
+            "python3",
+            "motion.py"
+          ],
+          "p95": 98.2,
+          "n": 5
+        },
+        {
+          "name": "The File tab (templates, recent documents, properties, accessibility, Export as)",
+          "argv": [
+            "python3",
+            "file.py"
+          ],
+          "p95": 121.1,
+          "n": 5
+        },
+        {
+          "name": "Word, both ways, and a coauthor's edits back (LibreOffice's checks run where it is installed)",
+          "argv": [
+            "python3",
+            "word.py"
+          ],
+          "p95": 66.1,
+          "n": 5
+        },
+        {
+          "name": "Power-user UX wave 10 (quick style picker, paragraph pins, math-safe cycle case, unwrap lines, sort A-Z/Z-A)",
+          "argv": [
+            "python3",
+            "power_ux10.py"
+          ],
+          "p95": 25,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 16 (Project Macro & Notation Inspector, Academic LaTeX Typography Lint, Copy Cited BibTeX & Minimal MWE)",
+          "argv": [
+            "python3",
+            "power_ux16.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 36 (math operators/macros/accents, theorem picker/proof audit/cases, double-spacing/lineno/overfull audit)",
+          "argv": [
+            "python3",
+            "power_ux36.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 50: TikZ/PGFPlots diagrams, algorithms & code listings, multi-file appendices & dependencies",
+          "argv": [
+            "python3",
+            "power_ux50.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 61: quotes/dashes/spacing hygiene, float placement & label order, referee-response & revision markers",
+          "argv": [
+            "python3",
+            "power_ux61.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 93: curve arrow notation, vertical harpoon notation, two-headed arrow notation",
+          "argv": [
+            "python3",
+            "power_ux93.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 96: short mid / parallel relation notation, triangle relation notation, reversed similarity relation notation",
+          "argv": [
+            "python3",
+            "power_ux96.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 103: between relation notation, geometrically equal relation notation, backwards prime symbol notation",
+          "argv": [
+            "python3",
+            "power_ux103.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 110: vertical negated inequality relation notation, not-approximately inequality relation notation, vertical negated inequality family relation notation",
+          "argv": [
+            "python3",
+            "power_ux110.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 114: double proper subset-not-equal relation notation, variant proper subset relation notation, variant proper superset relation notation",
+          "argv": [
+            "python3",
+            "power_ux114.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 156: left scissors symbol notation, right scissors symbol notation, cutting line symbol notation",
+          "argv": [
+            "python3",
+            "power_ux156.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 161: venus symbol notation, mars symbol notation, estimated sign symbol notation",
+          "argv": [
+            "python3",
+            "power_ux161.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 166: rounded T steel symbol notation, rounded double T steel symbol notation, octagon steel symbol notation",
+          "argv": [
+            "python3",
+            "power_ux166.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 175: cent sign symbol notation, APL star symbol notation, filled circle symbol notation",
+          "argv": [
+            "python3",
+            "power_ux175.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 176: saturn symbol notation, neptune symbol notation, pluto symbol notation",
+          "argv": [
+            "python3",
+            "power_ux176.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 184: full note symbol notation, broken vertical bar symbol notation, wasy paragraph symbol notation",
+          "argv": [
+            "python3",
+            "power_ux184.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 189: apple command symbol notation, reversed not symbol notation, marvosym right arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux189.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 194: marvosym minus symbol notation, marvosym multiplication symbol notation, marvosym division symbol notation",
+          "argv": [
+            "python3",
+            "power_ux194.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 199: marvosym short thirty wash symbol notation, marvosym short fifty wash symbol notation, marvosym special forty wash symbol notation",
+          "argv": [
+            "python3",
+            "power_ux199.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 204: marvosym mundus symbol notation, marvosym ladiesroom symbol notation, marvosym hermaphrodite symbol notation",
+          "argv": [
+            "python3",
+            "power_ux204.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 209: marvosym no tumbler symbol notation, marvosym cleaning a symbol notation, marvosym bse free symbol notation",
+          "argv": [
+            "python3",
+            "power_ux209.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 214: marvosym forward to end symbol notation, marvosym forward to index symbol notation, marvosym rewind to index symbol notation",
+          "argv": [
+            "python3",
+            "power_ux214.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 219: manfnt star symbol notation, manfnt cube symbol notation, manfnt cone symbol notation",
+          "argv": [
+            "python3",
+            "power_ux219.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 224: manfnt pen kidney symbol notation, manfnt left handed pen kidney symbol notation, manfnt bold kidney symbol notation",
+          "argv": [
+            "python3",
+            "power_ux224.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 229: textcomp reference mark symbol notation, textcomp left quill bracket symbol notation, textcomp right quill bracket symbol notation",
+          "argv": [
+            "python3",
+            "power_ux229.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 234: textcomp per ten thousand symbol notation, textcomp section sign symbol notation, textcomp feminine ordinal symbol notation",
+          "argv": [
+            "python3",
+            "power_ux234.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 239: textcomp period centered symbol notation, textcomp fraction solidus symbol notation, textcomp ascii breve symbol notation",
+          "argv": [
+            "python3",
+            "power_ux239.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 244: textcomp mu symbol notation, textcomp low tilde symbol notation, textcomp double hyphen symbol notation",
+          "argv": [
+            "python3",
+            "power_ux244.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 249: textcomp minus symbol notation, textcomp double dagger symbol notation, textcomp up arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux249.py"
+          ],
+          "p95": 20,
+          "n": 1
+        }
+      ]
+    },
+    {
+      "name": "6",
+      "p95_seconds": 932,
+      "minutes": 28,
+      "commands": [
+        {
+          "name": "The views (Page, LaTeX, PDF), Show LaTeX, the View and Help tabs, on phones too",
+          "argv": [
+            "python3",
+            "view.py"
+          ],
+          "p95": 76.5,
+          "n": 5
+        },
+        {
+          "name": "Share links, comments, the copy back, Overleaf and .tex out",
+          "argv": [
+            "python3",
+            "share.py"
+          ],
+          "p95": 38.7,
+          "n": 5
+        },
+        {
+          "name": "What a newcomer meets outside the ribbon (dialogs, the File view, the status bar, panes, phones) (part)",
+          "argv": [
+            "python3",
+            "ux.py",
+            "consistency",
+            "target_gaps",
+            "keyboard_room",
+            "empty_panes",
+            "contrast",
+            "verify_lows",
+            "lows",
+            "download_pdf",
+            "pdf_bar",
+            "panes",
+            "file_view",
+            "tab_picker",
+            "ios_autocorrect",
+            "r6_save_words",
+            "ui_leftovers"
+          ],
+          "p95": 159.4,
+          "n": 5
+        },
+        {
+          "name": "The ribbon's frame (tabs, contextual tabs, folding, keys, search, the right click menu, the kit) (part)",
+          "argv": [
+            "python3",
+            "tabs.py",
+            "contextual",
+            "widths",
+            "collapse",
+            "every_command",
+            "search_box",
+            "round_trips",
+            "kept_braces",
+            "review_fixes",
+            "tablet",
+            "frontier"
+          ],
+          "p95": 121.4,
+          "n": 5
+        },
+        {
+          "name": "The page's set up (margins, size, breaks, columns, headers and footers, line numbers, background)",
+          "argv": [
+            "python3",
+            "page.py"
+          ],
+          "p95": 101.2,
+          "n": 5
+        },
+        {
+          "name": "Power-user UI/UX wave 45: section headings & labels, emphasis/quotes/prose audit, package order & preamble setup",
+          "argv": [
+            "python3",
+            "power_ux45.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 47 (custom macros extract/expand/audit, cleveref upgrade, non-breaking spaces before refs/cites, label naming audit, Beamer frame scaffold/fragile toggle/density audit)",
+          "argv": [
+            "python3",
+            "power_ux47.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 49 (empirical summary/balance tables & float audit, block quotes, inline/footnote citation toggle, Latin abbreviation/spacing audit, referee response & acknowledgments scaffolds, document outline depth audit)",
+          "argv": [
+            "python3",
+            "power_ux49.py"
+          ],
+          "p95": 15,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 59 (inline/display math conversion & delimiter audit, definition/example pair, theorem env cycling & declaration audit, glossary/acronym entry, gls wrap & glossary/index audit)",
+          "argv": [
+            "python3",
+            "power_ux59.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 60: hyperlinks, DOIs & URLs, piecewise cases & equation/align toggling, frontmatter JEL & authors",
+          "argv": [
+            "python3",
+            "power_ux60.py"
+          ],
+          "p95": 60
+        },
+        {
+          "name": "Power-user UI/UX wave 98: small set minus notation, backwards epsilon relation notation, variant proportional-to relation notation",
+          "argv": [
+            "python3",
+            "power_ux98.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 106: negated short mid relation notation, negated short parallel relation notation, negated short mid / parallel family notation",
+          "argv": [
+            "python3",
+            "power_ux106.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 113: F-turned (Finv) symbol notation, turned-G (Game) symbol notation, circled-S symbol notation",
+          "argv": [
+            "python3",
+            "power_ux113.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 157: ironing symbol notation, wash cotton symbol notation, move up symbol notation",
+          "argv": [
+            "python3",
+            "power_ux157.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 162: circle steel symbol notation, square steel symbol notation, flat steel symbol notation",
+          "argv": [
+            "python3",
+            "power_ux162.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 167: loose bearing symbol notation, writing hand symbol notation, celtic cross symbol notation",
+          "argv": [
+            "python3",
+            "power_ux167.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 171: ascending node symbol notation, descending node symbol notation, opposition symbol notation",
+          "argv": [
+            "python3",
+            "power_ux171.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 177: taurus symbol notation, virgo symbol notation, scorpio symbol notation",
+          "argv": [
+            "python3",
+            "power_ux177.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 181: left half circle symbol notation, right half circle symbol notation, atari box symbol notation",
+          "argv": [
+            "python3",
+            "power_ux181.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 185: apl input symbol notation, apl up arrow box symbol notation, apl left arrow box symbol notation",
+          "argv": [
+            "python3",
+            "power_ux185.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 190: marvosym down arrow symbol notation, marvosym equivalence symbol notation, marvosym divides symbol notation",
+          "argv": [
+            "python3",
+            "power_ux190.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 195: marvosym plus symbol notation, wasy HF symbol notation, wasy VHF symbol notation",
+          "argv": [
+            "python3",
+            "power_ux195.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 200: marvosym fax symbol notation, marvosym email ct symbol notation, marvosym striking through symbol notation",
+          "argv": [
+            "python3",
+            "power_ux200.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 205: wasy bowtie symbol notation, wasy square symbol notation, wasy varangle symbol notation",
+          "argv": [
+            "python3",
+            "power_ux205.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 210: wasy recorder symbol notation, wasy currency symbol notation, wasy ac symbol notation",
+          "argv": [
+            "python3",
+            "power_ux210.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 215: marvosym courier euro symbol notation, marvosym helvetica euro symbol notation, marvosym times euro symbol notation",
+          "argv": [
+            "python3",
+            "power_ux215.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 220: manfnt kidney symbol notation, manfnt errata arrow symbol notation, manfnt concentric circles symbol notation",
+          "argv": [
+            "python3",
+            "power_ux220.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 225: marvosym florin symbol notation, marvosym cleaning pp symbol notation, wasy propto symbol notation",
+          "argv": [
+            "python3",
+            "power_ux225.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 230: textcomp copyleft symbol notation, textcomp circled p symbol notation, textcomp service mark symbol notation",
+          "argv": [
+            "python3",
+            "power_ux230.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 235: textcomp masculine ordinal symbol notation, textcomp superscript one symbol notation, textcomp superscript two symbol notation",
+          "argv": [
+            "python3",
+            "power_ux235.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 240: textcomp ascii caron symbol notation, textcomp left double bracket symbol notation, textcomp right double bracket symbol notation",
+          "argv": [
+            "python3",
+            "power_ux240.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 245: textcomp double vertical bar symbol notation, textcomp ascii tilde symbol notation, textcomp ascii macron symbol notation",
+          "argv": [
+            "python3",
+            "power_ux245.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 250: textcomp down arrow symbol notation, textcomp left arrow symbol notation, textcomp old style cent symbol notation",
+          "argv": [
+            "python3",
+            "power_ux250.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 251: textcomp right arrow symbol notation, textcomp currency symbol notation, textcomp florin symbol notation",
+          "argv": [
+            "python3",
+            "power_ux251.py"
+          ],
+          "p95": 20,
+          "n": 1
+        }
+      ]
+    },
+    {
+      "name": "7",
+      "p95_seconds": 931,
+      "minutes": 28,
+      "commands": [
+        {
+          "name": "Whole projects saved byte for byte",
+          "argv": [
+            "python3",
+            "files.py"
+          ],
+          "p95": 151.1,
+          "n": 5
+        },
+        {
+          "name": "Interactive graphs as the edge, Graph this, the web page with live graphs, speed, phones",
+          "argv": [
+            "python3",
+            "graphs.py",
+            "opening",
+            "aligned",
+            "graph_this",
+            "dialog",
+            "hand_edits",
+            "upgrade",
+            "keyboard",
+            "webpage",
+            "speed",
+            "phones"
+          ],
+          "p95": 123.5,
+          "n": 4
+        },
+        {
+          "name": "The ribbon's frame (tabs, contextual tabs, folding, keys, search, the right click menu, the kit) (part)",
+          "argv": [
+            "python3",
+            "tabs.py",
+            "mouse_and_keys",
+            "keys",
+            "context_menu",
+            "kit",
+            "word_layout",
+            "fold_sweep",
+            "mac_keytips",
+            "downloads_group",
+            "no_caret",
+            "focus_kept",
+            "names_at_laptop_widths",
+            "pointer_sweep"
+          ],
+          "p95": 111.8,
+          "n": 5
+        },
+        {
+          "name": "Spelling (Hunspell in its worker, only prose marked, suggestions, Ignore, Add to Dictionary, languages, the Spelling pane, phones)",
+          "argv": [
+            "python3",
+            "spell.py"
+          ],
+          "p95": 73.1,
+          "n": 5
+        },
+        {
+          "name": "Paste from Word, Google Docs, web pages and chat assistants",
+          "argv": [
+            "python3",
+            "paste.py"
+          ],
+          "p95": 31.4,
+          "n": 5
+        },
+        {
+          "name": "Power-user wave 24: table CSV/TSV & Markdown I/O, math delimiter modernizers, & journal-ready LaTeX modernizers",
+          "argv": [
+            "python3",
+            "power_ux24.py"
+          ],
+          "p95": 30,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 38 (regression table template, significance stars, SE parentheses, math delimiter size, math font cycle, optimization problem, section extract/inline, section word balance)",
+          "argv": [
+            "python3",
+            "power_ux38.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 41 (algorithm template/line numbers/label audit, code listing/language cycle/inline code, appendix scaffold/abstract audit/keywords & JEL)",
+          "argv": [
+            "python3",
+            "power_ux41.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 44: table cells & rows, environment wrapping, PDF metadata & URLs",
+          "argv": [
+            "python3",
+            "power_ux44.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 42 (subfigure grid template, float placement cycle, figure/graphics audit, list type cycle, alphabetical list sort, compact list spacing, dollar math to LaTeX delimiters, display math cycle, math delimiter/label audit)",
+          "argv": [
+            "python3",
+            "power_ux42.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 48 (matrix scaffold/bracket cycle/transpose, siunitx num/S-columns/units audit, glossary entry/strip comments/arXiv readiness)",
+          "argv": [
+            "python3",
+            "power_ux48.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 100: negated slanted less / greater relation notation, double less / greater-or-equal relation notation, double less / greater-not-equal relation notation",
+          "argv": [
+            "python3",
+            "power_ux100.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 108: negated precedence-or-equal relation notation, precedence / succession not-similar relation notation, negated precedence family relation notation",
+          "argv": [
+            "python3",
+            "power_ux108.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 115: intercal (transpose) operator notation, digamma symbol notation, black lozenge symbol notation",
+          "argv": [
+            "python3",
+            "power_ux115.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 158: bleach symbol notation, tumbler symbol notation, hand wash symbol notation",
+          "argv": [
+            "python3",
+            "power_ux158.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 163: hexagon steel symbol notation, rectangle steel symbol notation, L steel symbol notation",
+          "argv": [
+            "python3",
+            "power_ux163.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 168: no wash symbol notation, fax symbol notation, deleatur symbol notation",
+          "argv": [
+            "python3",
+            "power_ux168.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 172: gluon symbol notation, photon symbol notation, left turn symbol notation",
+          "argv": [
+            "python3",
+            "power_ux172.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 178: cancer symbol notation, capricornus symbol notation, pisces symbol notation",
+          "argv": [
+            "python3",
+            "power_ux178.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 180: apl box symbol notation, apl inverse symbol notation, apl up symbol notation",
+          "argv": [
+            "python3",
+            "power_ux180.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 186: apl down arrow box symbol notation, apl right arrow box symbol notation, var hex star symbol notation",
+          "argv": [
+            "python3",
+            "power_ux186.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 191: circled a symbol notation, arrow over symbol notation, bar over symbol notation",
+          "argv": [
+            "python3",
+            "power_ux191.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 196: wasy not slash symbol notation, wasy not backslash symbol notation, wasy agemo symbol notation",
+          "argv": [
+            "python3",
+            "power_ux196.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 201: marvosym short sixty wash symbol notation, marvosym short forty wash symbol notation, marvosym short ninety five wash symbol notation",
+          "argv": [
+            "python3",
+            "power_ux201.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 206: wasy octagon symbol notation, wasy black smiley symbol notation, wasy quarter note symbol notation",
+          "argv": [
+            "python3",
+            "power_ux206.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 211: wasy apl log symbol notation, wasy apl down symbol notation, wasy apl comment symbol notation",
+          "argv": [
+            "python3",
+            "power_ux211.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 216: marvosym dingbat euro symbol notation, marvosym MALE symbol notation, marvosym FEMALE symbol notation",
+          "argv": [
+            "python3",
+            "power_ux216.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 221: manfnt quarter circle symbol notation, manfnt filled quarter circle symbol notation, manfnt quadrifolium symbol notation",
+          "argv": [
+            "python3",
+            "power_ux221.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 226: textcomp born symbol notation, textcomp died symbol notation, textcomp married symbol notation",
+          "argv": [
+            "python3",
+            "power_ux226.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 231: textcomp won symbol notation, textcomp naira symbol notation, textcomp peso symbol notation",
+          "argv": [
+            "python3",
+            "power_ux231.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 236: textcomp superscript three symbol notation, textcomp ohm symbol notation, textcomp celsius symbol notation",
+          "argv": [
+            "python3",
+            "power_ux236.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 241: textcomp left angle bracket symbol notation, textcomp right angle bracket symbol notation, textcomp straight base quote symbol notation",
+          "argv": [
+            "python3",
+            "power_ux241.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 246: textcomp copyright symbol notation, textcomp registered symbol notation, textcomp trademark symbol notation",
+          "argv": [
+            "python3",
+            "power_ux246.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 252: textcomp centered asterisk symbol notation, textcomp mho symbol notation, textcomp old style dollar symbol notation",
+          "argv": [
+            "python3",
+            "power_ux252.py"
+          ],
+          "p95": 20,
+          "n": 1
+        }
+      ]
+    },
+    {
+      "name": "8",
+      "p95_seconds": 918,
+      "minutes": 28,
+      "commands": [
+        {
+          "name": "Live figures (rikuy.sty), under the host's policy",
+          "argv": [
+            "python3",
+            "widgets.py"
+          ],
+          "p95": 38.5,
+          "n": 5
+        },
+        {
+          "name": "References (the table of contents, notes, sources and the bibliography, captions, cross references, the index, links, phones)",
+          "argv": [
+            "python3",
+            "refs.py"
+          ],
+          "p95": 117.5,
+          "n": 5
+        },
+        {
+          "name": "The Equation tab",
+          "argv": [
+            "python3",
+            "eqtab.py"
+          ],
+          "p95": 142.9,
+          "n": 5
+        },
+        {
+          "name": "Rikuy as an agent meets it (the scripting surface, every control by its name, the WebMCP tools, the page in the accessibility tree)",
+          "argv": [
+            "python3",
+            "agent.py"
+          ],
+          "p95": 127,
+          "n": 5
+        },
+        {
+          "name": "Git, push and pull through git http-backend",
+          "argv": [
+            "python3",
+            "git.py"
+          ],
+          "p95": 71.7,
+          "n": 5
+        },
+        {
+          "name": "Power-user bug hunt: menus, dialogs and Split give the keys back to the page",
+          "argv": [
+            "python3",
+            "hunt.py"
+          ],
+          "p95": 25,
+          "n": 1
+        },
+        {
+          "name": "Power-user math, table, theorem, list, and view keyboard ergonomics",
+          "argv": [
+            "python3",
+            "power_ux2.py"
+          ],
+          "p95": 25,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 5: the keyboard shortcuts cheat sheet, Go Back / Go Forward over jumps, Quick Switch File",
+          "argv": [
+            "python3",
+            "power_ux5.py"
+          ],
+          "p95": 40,
+          "n": 1
+        },
+        {
+          "name": "Power-user Quick Access Toolbar, academic document stats, and keyboard-first dialogs",
+          "argv": [
+            "python3",
+            "power_ux7.py"
+          ],
+          "p95": 30,
+          "n": 1
+        },
+        {
+          "name": "Power-user wave 6: Copy as LaTeX, Insert Macro, footnotes by keys",
+          "argv": [
+            "python3",
+            "power_ux6.py"
+          ],
+          "p95": 25,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 99: less-dot / greater-dot relation notation, double intersection / union notation, divide-on-times operator notation",
+          "argv": [
+            "python3",
+            "power_ux99.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 107: double turnstile (forces) notation, negated double turnstile notation, double turnstile family notation",
+          "argv": [
+            "python3",
             "power_ux107.py"
           ],
           "p95": 20,
