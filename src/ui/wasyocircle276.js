@@ -80,7 +80,7 @@ export function auditWasyocircle276(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\ocircle'));
     }
-    const reS = /(?<![\\A-Za-z])(wasy open circle symbol|wasy open circle symbol|ocircle)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(wasy open circle symbol|wasy open circle|ocircle)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
