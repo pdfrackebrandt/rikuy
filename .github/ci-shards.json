@@ -1407,6 +1407,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 332: halloweenmath over right broom symbol notation, halloweenmath under left broom symbol notation, halloweenmath under right broom symbol notation",
+          "argv": [
+            "python3",
+            "power_ux332.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
