@@ -2230,6 +2230,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 264: marvosym three symbol notation, marvosym four symbol notation, marvosym five symbol notation",
+          "argv": [
+            "python3",
+            "power_ux264.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
