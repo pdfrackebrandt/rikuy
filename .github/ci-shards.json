@@ -1755,6 +1755,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 236: textcomp superscript three symbol notation, textcomp ohm symbol notation, textcomp celsius symbol notation",
+          "argv": [
+            "python3",
+            "power_ux236.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
