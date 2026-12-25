@@ -1843,6 +1843,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 327: halloweenmath math right bat symbol notation, halloweenmath math left ghost symbol notation, halloweenmath math right ghost symbol notation",
+          "argv": [
+            "python3",
+            "power_ux327.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
