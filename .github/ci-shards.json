@@ -2985,6 +2985,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 312: esint land down int symbol notation, esint land up int symbol notation, esint square double int symbol notation",
+          "argv": [
+            "python3",
+            "power_ux312.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
