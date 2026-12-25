@@ -1551,6 +1551,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 380: txfonts upright alpha symbol notation, txfonts upright beta symbol notation, txfonts upright gamma symbol notation",
+          "argv": [
+            "python3",
+            "power_ux380.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
