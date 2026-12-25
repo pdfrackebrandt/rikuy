@@ -1744,6 +1744,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 197: marvosym female female symbol notation, marvosym female male symbol notation, marvosym male male symbol notation",
+          "argv": [
+            "python3",
+            "power_ux197.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
