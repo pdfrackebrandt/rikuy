@@ -1728,6 +1728,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 231: textcomp won symbol notation, textcomp naira symbol notation, textcomp peso symbol notation",
+          "argv": [
+            "python3",
+            "power_ux231.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
