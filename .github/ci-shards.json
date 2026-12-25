@@ -1914,6 +1914,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 193: marvosym not congruent symbol notation, marvosym larger or equal symbol notation, marvosym less or equal symbol notation",
+          "argv": [
+            "python3",
+            "power_ux193.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
