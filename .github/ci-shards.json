@@ -1393,6 +1393,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 220: manfnt kidney symbol notation, manfnt errata arrow symbol notation, manfnt concentric circles symbol notation",
+          "argv": [
+            "python3",
+            "power_ux220.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
