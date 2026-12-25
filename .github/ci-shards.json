@@ -2187,6 +2187,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 310: stmaryrd curly vee up arrow symbol notation, stmaryrd curly vee down arrow symbol notation, stmaryrd curly wedge up arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux310.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
