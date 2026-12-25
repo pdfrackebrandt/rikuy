@@ -2626,6 +2626,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 317: halloweenmath math bat symbol notation, halloweenmath math witch symbol notation, halloweenmath math cloud symbol notation",
+          "argv": [
+            "python3",
+            "power_ux317.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
