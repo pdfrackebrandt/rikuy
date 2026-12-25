@@ -3525,6 +3525,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 372: txfonts left join symbol notation, txfonts right join symbol notation, txfonts open join symbol notation",
+          "argv": [
+            "python3",
+            "power_ux372.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
