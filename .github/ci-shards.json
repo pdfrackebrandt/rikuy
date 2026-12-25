@@ -3031,6 +3031,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 371: txfonts strict if symbol notation, txfonts strict fi symbol notation, txfonts strict iff symbol notation",
+          "argv": [
+            "python3",
+            "power_ux371.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
