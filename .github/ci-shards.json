@@ -1908,6 +1908,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 263: marvosym zero symbol notation, marvosym one symbol notation, marvosym two symbol notation",
+          "argv": [
+            "python3",
+            "power_ux263.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
