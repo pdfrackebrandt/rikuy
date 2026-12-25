@@ -80,7 +80,7 @@ export function auditTextquotestraightbase241(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textquotestraightbase'));
     }
-    const reS = /(?<![\\A-Za-z])(textcomp straight base quote symbol|textquotestraightdblbase symbol|textquotestraightbase)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(textcomp straight base quote symbol|straight base quote symbol|textquotestraightbase)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
