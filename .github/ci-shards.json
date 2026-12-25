@@ -3363,6 +3363,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 354: txfonts mapped from symbol notation, txfonts double mapped from symbol notation, txfonts long mapped from symbol notation",
+          "argv": [
+            "python3",
+            "power_ux354.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
