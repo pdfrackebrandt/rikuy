@@ -2005,6 +2005,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 363: txfonts box dot left arrow symbol notation, txfonts box dot right arrow symbol notation, txfonts box left symbol notation",
+          "argv": [
+            "python3",
+            "power_ux363.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
