@@ -1101,6 +1101,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 209: marvosym no tumbler symbol notation, marvosym cleaning a symbol notation, marvosym bse free symbol notation",
+          "argv": [
+            "python3",
+            "power_ux209.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
