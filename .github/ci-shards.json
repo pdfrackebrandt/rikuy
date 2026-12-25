@@ -1647,6 +1647,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 216: marvosym dingbat euro symbol notation, marvosym MALE symbol notation, marvosym FEMALE symbol notation",
+          "argv": [
+            "python3",
+            "power_ux216.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
