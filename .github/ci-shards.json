@@ -1501,6 +1501,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 250: textcomp down arrow symbol notation, textcomp left arrow symbol notation, textcomp old style cent symbol notation",
+          "argv": [
+            "python3",
+            "power_ux250.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
