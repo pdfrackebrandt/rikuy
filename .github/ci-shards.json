@@ -1101,6 +1101,51 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 209: marvosym no tumbler symbol notation, marvosym cleaning a symbol notation, marvosym bse free symbol notation",
+          "argv": [
+            "python3",
+            "power_ux209.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 214: marvosym forward to end symbol notation, marvosym forward to index symbol notation, marvosym rewind to index symbol notation",
+          "argv": [
+            "python3",
+            "power_ux214.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 219: manfnt star symbol notation, manfnt cube symbol notation, manfnt cone symbol notation",
+          "argv": [
+            "python3",
+            "power_ux219.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 224: manfnt pen kidney symbol notation, manfnt left handed pen kidney symbol notation, manfnt bold kidney symbol notation",
+          "argv": [
+            "python3",
+            "power_ux224.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 229: textcomp reference mark symbol notation, textcomp left quill bracket symbol notation, textcomp right quill bracket symbol notation",
+          "argv": [
+            "python3",
+            "power_ux229.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
@@ -1345,6 +1390,51 @@
           "argv": [
             "python3",
             "power_ux205.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 210: wasy recorder symbol notation, wasy currency symbol notation, wasy ac symbol notation",
+          "argv": [
+            "python3",
+            "power_ux210.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 215: marvosym courier euro symbol notation, marvosym helvetica euro symbol notation, marvosym times euro symbol notation",
+          "argv": [
+            "python3",
+            "power_ux215.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 220: manfnt kidney symbol notation, manfnt errata arrow symbol notation, manfnt concentric circles symbol notation",
+          "argv": [
+            "python3",
+            "power_ux220.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 225: marvosym florin symbol notation, marvosym cleaning pp symbol notation, wasy propto symbol notation",
+          "argv": [
+            "python3",
+            "power_ux225.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 230: textcomp copyleft symbol notation, textcomp circled p symbol notation, textcomp service mark symbol notation",
+          "argv": [
+            "python3",
+            "power_ux230.py"
           ],
           "p95": 20,
           "n": 1
@@ -1602,6 +1692,42 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 211: wasy apl log symbol notation, wasy apl down symbol notation, wasy apl comment symbol notation",
+          "argv": [
+            "python3",
+            "power_ux211.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 216: marvosym dingbat euro symbol notation, marvosym MALE symbol notation, marvosym FEMALE symbol notation",
+          "argv": [
+            "python3",
+            "power_ux216.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 221: manfnt quarter circle symbol notation, manfnt filled quarter circle symbol notation, manfnt quadrifolium symbol notation",
+          "argv": [
+            "python3",
+            "power_ux221.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 226: textcomp born symbol notation, textcomp died symbol notation, textcomp married symbol notation",
+          "argv": [
+            "python3",
+            "power_ux226.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
@@ -1822,6 +1948,42 @@
           "argv": [
             "python3",
             "power_ux207.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 212: marvosym cleaning p symbol notation, marvosym cleaning f symbol notation, marvosym cleaning ff symbol notation",
+          "argv": [
+            "python3",
+            "power_ux212.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 217: marvosym HERMAPHRODITE symbol notation, marvosym IRONING symbol notation, marvosym lowercase ironing symbol notation",
+          "argv": [
+            "python3",
+            "power_ux217.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 222: manfnt triangle up symbol notation, manfnt triangle right symbol notation, manfnt triangle down symbol notation",
+          "argv": [
+            "python3",
+            "power_ux222.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 227: textcomp divorced symbol notation, textcomp leaf symbol notation, textcomp musical note symbol notation",
+          "argv": [
+            "python3",
+            "power_ux227.py"
           ],
           "p95": 20,
           "n": 1
@@ -2046,6 +2208,51 @@
           "argv": [
             "python3",
             "power_ux203.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 208: marvosym bat symbol notation, marvosym valve symbol notation, marvosym crossed box symbol notation",
+          "argv": [
+            "python3",
+            "power_ux208.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 213: marvosym move down symbol notation, marvosym to bottom symbol notation, marvosym rewind to start symbol notation",
+          "argv": [
+            "python3",
+            "power_ux213.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 218: dangerous bend symbol notation, left handed dangerous bend symbol notation, reversed video dangerous bend symbol notation",
+          "argv": [
+            "python3",
+            "power_ux218.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 223: manfnt horizontal pen nib symbol notation, manfnt vertical pen nib symbol notation, manfnt tilted pen nib symbol notation",
+          "argv": [
+            "python3",
+            "power_ux223.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 228: textcomp interrobang symbol notation, textcomp inverted interrobang symbol notation, textcomp recipe symbol notation",
+          "argv": [
+            "python3",
+            "power_ux228.py"
           ],
           "p95": 20,
           "n": 1
