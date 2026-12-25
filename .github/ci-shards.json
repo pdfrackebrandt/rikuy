@@ -2319,6 +2319,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 238: textcomp one quarter symbol notation, textcomp three quarters symbol notation, textcomp numero symbol notation",
+          "argv": [
+            "python3",
+            "power_ux238.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
