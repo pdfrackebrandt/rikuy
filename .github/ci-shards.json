@@ -2769,6 +2769,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 288: varo vee symbol notation, varo wedge symbol notation, stmaryrd y left symbol notation",
+          "argv": [
+            "python3",
+            "power_ux288.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
