@@ -1094,6 +1094,8 @@ body.dropping .dropzone { display: grid; }
 /* (and on two rows where one is wider than the screen: with Ask Claude it ran 10 px off a 320 px one) */
 @media (pointer: coarse) { .bubble { max-width: calc(100vw - 16px); flex-wrap: wrap; box-sizing: border-box; } }
 .bubble .mono { font-family: var(--font-mono); font-size: 12px; }
+/* File is a view over the page: the selection toolbar of the page under it stays hidden there */
+body.file-open #bubble { display: none !important; }
 /* border-box: the max height set from the window then holds the padding too, so a tall popover
    (the help) ends inside the window instead of 22px below it */
 .pop { box-sizing: border-box; position: fixed; z-index: 40; width: min(440px, calc(100vw - 16px)); background: var(--panel); color: var(--ink-ui); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 40px rgba(10, 20, 30, .22); padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 70px); overflow: auto; }
