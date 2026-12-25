@@ -1447,6 +1447,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 235: textcomp masculine ordinal symbol notation, textcomp superscript one symbol notation, textcomp superscript two symbol notation",
+          "argv": [
+            "python3",
+            "power_ux235.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
