@@ -1869,6 +1869,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 188: logof symbol notation, left half filled circle symbol notation, right half filled circle symbol notation",
+          "argv": [
+            "python3",
+            "power_ux188.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
