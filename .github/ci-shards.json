@@ -2104,6 +2104,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 247: textcomp pilcrow symbol notation, textcomp logical not symbol notation, textcomp times symbol notation",
+          "argv": [
+            "python3",
+            "power_ux247.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
