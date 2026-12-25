@@ -1449,6 +1449,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 180: apl box symbol notation, apl inverse symbol notation, apl up symbol notation",
+          "argv": [
+            "python3",
+            "power_ux180.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
