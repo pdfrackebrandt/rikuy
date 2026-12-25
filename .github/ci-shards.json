@@ -1627,6 +1627,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 279: long left right double arrow symbol notation, implied by symbol notation, gets arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux279.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
