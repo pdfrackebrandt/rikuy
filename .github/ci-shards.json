@@ -1182,6 +1182,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 255: textcomp cent symbol notation, textcomp euro symbol notation, textcomp estimated symbol notation",
+          "argv": [
+            "python3",
+            "power_ux255.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
