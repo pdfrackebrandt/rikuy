@@ -2364,6 +2364,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 243: textcomp ascii grave symbol notation, textcomp double acute symbol notation, textcomp double grave symbol notation",
+          "argv": [
+            "python3",
+            "power_ux243.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
