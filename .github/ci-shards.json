@@ -2086,6 +2086,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 381: txfonts upright delta symbol notation, txfonts upright epsilon symbol notation, txfonts upright zeta symbol notation",
+          "argv": [
+            "python3",
+            "power_ux381.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
