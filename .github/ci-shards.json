@@ -1852,6 +1852,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 212: marvosym cleaning p symbol notation, marvosym cleaning f symbol notation, marvosym cleaning ff symbol notation",
+          "argv": [
+            "python3",
+            "power_ux212.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
