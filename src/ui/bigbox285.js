@@ -80,7 +80,7 @@ export function auditBigbox285(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\bigbox'));
     }
-    const reS = /(?<![\\A-Za-z])(big box symbol|big box symbol|bigbox)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(big box symbol|big box|bigbox)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
