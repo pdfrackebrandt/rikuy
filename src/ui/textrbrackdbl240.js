@@ -80,7 +80,7 @@ export function auditTextrbrackdbl240(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textrbrackdbl'));
     }
-    const reS = /(?<![\\A-Za-z])(textcomp right double bracket symbol|textlbrackdbl symbol|textrbrackdbl)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(textcomp right double bracket symbol|right double bracket symbol|textrbrackdbl)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
