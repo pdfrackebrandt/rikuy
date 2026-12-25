@@ -1620,6 +1620,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 211: wasy apl log symbol notation, wasy apl down symbol notation, wasy apl comment symbol notation",
+          "argv": [
+            "python3",
+            "power_ux211.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
