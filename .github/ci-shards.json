@@ -2401,6 +2401,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 287: varo backslash symbol notation, varo less than symbol notation, varo greater than symbol notation",
+          "argv": [
+            "python3",
+            "power_ux287.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
