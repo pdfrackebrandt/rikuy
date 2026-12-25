@@ -484,6 +484,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 349: eurosym generic euro wide symbol notation, trsym horizontal transform symbol notation, trsym inverse horizontal transform symbol notation",
+          "argv": [
+            "python3",
+            "power_ux349.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
