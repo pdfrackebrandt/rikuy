@@ -3093,6 +3093,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 324: keystroke numlock symbol notation, keystroke uarrow symbol notation, keystroke darrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux324.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
