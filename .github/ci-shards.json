@@ -1782,6 +1782,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 241: textcomp left angle bracket symbol notation, textcomp right angle bracket symbol notation, textcomp straight base quote symbol notation",
+          "argv": [
+            "python3",
+            "power_ux241.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
