@@ -2851,6 +2851,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 347: eurosym official euro symbol notation, eurosym euro bars symbol notation, eurosym euro bars narrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux347.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
