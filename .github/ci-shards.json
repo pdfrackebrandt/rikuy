@@ -1164,6 +1164,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 244: textcomp mu symbol notation, textcomp low tilde symbol notation, textcomp double hyphen symbol notation",
+          "argv": [
+            "python3",
+            "power_ux244.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
