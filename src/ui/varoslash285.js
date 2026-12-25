@@ -80,7 +80,7 @@ export function auditvaroslash285(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\varoslash'));
     }
-    const reS = /(?<![\\A-Za-z])(varo slash symbol|varo slash symbol|varoslash)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(varo slash symbol|varo slash|varoslash)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

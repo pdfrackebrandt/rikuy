@@ -80,7 +80,7 @@ export function auditstmarybindnasrepma291(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\bindnasrepma'));
     }
-    const reS = /(?<![\\A-Za-z])(stmaryrd bindnasrepma symbol|stmaryrd bindnasrepma symbol|bindnasrepma)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(stmaryrd bindnasrepma symbol|stmaryrd bindnasrepma|bindnasrepma)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

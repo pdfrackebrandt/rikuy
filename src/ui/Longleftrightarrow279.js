@@ -80,7 +80,7 @@ export function auditLongleftrightarrow279(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\Longleftrightarrow'));
     }
-    const reS = /(?<![\\A-Za-z])(long left right double arrow symbol|long left right double arrow symbol|Longleftrightarrow)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(long left right double arrow symbol|long left right double arrow|Longleftrightarrow)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

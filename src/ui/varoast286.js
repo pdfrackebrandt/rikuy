@@ -80,7 +80,7 @@ export function auditvaroast286(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\varoast'));
     }
-    const reS = /(?<![\\A-Za-z])(varo ast symbol|varo ast symbol|varoast)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(varo ast symbol|varo ast|varoast)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
