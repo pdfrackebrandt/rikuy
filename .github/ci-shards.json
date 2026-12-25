@@ -439,6 +439,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 319: keystroke shift symbol notation, keystroke ctrl symbol notation, keystroke alt symbol notation",
+          "argv": [
+            "python3",
+            "power_ux319.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
