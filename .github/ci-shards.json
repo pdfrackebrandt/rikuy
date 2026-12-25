@@ -2032,6 +2032,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 237: textcomp sterling symbol notation, textcomp blank symbol notation, textcomp one half symbol notation",
+          "argv": [
+            "python3",
+            "power_ux237.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
