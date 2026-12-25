@@ -1389,6 +1389,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 326: halloweenmath reverse math witch symbol notation, halloweenmath reverse math cloud symbol notation, halloweenmath math left bat symbol notation",
+          "argv": [
+            "python3",
+            "power_ux326.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
