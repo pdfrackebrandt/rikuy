@@ -430,6 +430,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 313: esint square int symbol notation, esint var oint clockwise symbol notation, esint var oint counterclockwise symbol notation",
+          "argv": [
+            "python3",
+            "power_ux313.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
