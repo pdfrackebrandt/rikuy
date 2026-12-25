@@ -80,7 +80,7 @@ export function auditManrotatedquadrifolium273(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\manrotatedquadrifolium'));
     }
-    const reS = /(?<![\\A-Za-z])(manfnt rotated quadrifolium symbol|manfnt rotated quadrifolium symbol|manrotatedquadrifolium)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(manfnt rotated quadrifolium symbol|manfnt rotated quadrifolium|manrotatedquadrifolium)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

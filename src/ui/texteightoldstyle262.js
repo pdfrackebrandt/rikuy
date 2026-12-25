@@ -80,7 +80,7 @@ export function auditTexteightoldstyle262(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\texteightoldstyle'));
     }
-    const reS = /(?<![\\A-Za-z])(textcomp eight oldstyle symbol|textnineoldstyle symbol|texteightoldstyle)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(textcomp eight oldstyle symbol|eight oldstyle symbol|texteightoldstyle)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

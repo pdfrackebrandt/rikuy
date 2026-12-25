@@ -80,7 +80,7 @@ export function auditTextmvplus272(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textMVPlus'));
     }
-    const reS = /(?<![\\A-Za-z])(text marvosym plus symbol|textMVMinus symbol|textMVPlus)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(text marvosym plus symbol|text marvosym plus|textMVPlus)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
