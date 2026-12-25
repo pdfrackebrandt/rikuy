@@ -3417,6 +3417,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 360: txfonts multimap both symbol notation, txfonts multimap dot symbol notation, txfonts multimap dot both symbol notation",
+          "argv": [
+            "python3",
+            "power_ux360.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
