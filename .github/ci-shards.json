@@ -2148,6 +2148,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Dialogs taller than a short window: above the status bar, Paragraph's tabs and buttons in view, phone sheet buttons reachable",
+          "argv": [
+            "python3",
+            "ui_short_dialog.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },

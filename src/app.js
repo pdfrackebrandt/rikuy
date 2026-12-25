@@ -5375,7 +5375,11 @@ removeGhost(drop) {
     const el = P.el;
     const w = el.offsetWidth;
     const VH = window.innerHeight - (this.kbH || 0);
-    el.style.maxHeight = Math.max(160, VH - 60) + 'px';
+    // (a dialog stays above the status bar, as Word's dialogs stay inside the window)
+    const sb = /(^| )pop-dlg( |$)/.test(el.className) && window.innerWidth >= 640 ? document.getElementById('status') : null;
+    const sbTop = sb && sb.getClientRects().length ? sb.getBoundingClientRect().top : VH;
+    const floor = Math.min(VH - 8, sbTop - 8);
+    el.style.maxHeight = Math.max(160, Math.min(VH - 60, floor - 52)) + 'px';
     const h = el.offsetHeight;
     const chip = () => { if (P.wordTyping) requestAnimationFrame(() => P.wordTyping && P.wordTyping.reposition()); };
     if (window.innerWidth < 640) { el.classList.add('sheet-mode'); chip(); return; }
@@ -5383,7 +5387,7 @@ removeGhost(drop) {
     x = Math.max(8, Math.min(window.innerWidth - w - 8, x));
     let y = r.bottom + 8;
     if (y + h > VH - 8) y = r.top - h - 8;
-    y = Math.max(52, Math.min(VH - h - 8, y));
+    y = Math.max(52, Math.min(floor - h, y));
     el.style.left = x + 'px';
     el.style.top = y + 'px';
     chip();
