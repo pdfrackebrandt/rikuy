@@ -2259,6 +2259,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 322: keystroke prtsc symbol notation, keystroke scroll symbol notation, keystroke break symbol notation",
+          "argv": [
+            "python3",
+            "power_ux322.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
