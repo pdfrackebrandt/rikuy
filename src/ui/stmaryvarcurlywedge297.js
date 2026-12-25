@@ -80,7 +80,7 @@ export function auditstmaryvarcurlywedge297(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\varcurlywedge'));
     }
-    const reS = /(?<![\\A-Za-z])(stmaryrd var curly wedge symbol|stmaryrd var curly wedge symbol|varcurlywedge)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(stmaryrd var curly wedge symbol|stmaryrd var curly wedge|varcurlywedge)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

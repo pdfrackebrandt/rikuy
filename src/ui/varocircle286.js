@@ -80,7 +80,7 @@ export function auditVarocircle286(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\varocircle'));
     }
-    const reS = /(?<![\\A-Za-z])(varo circle symbol|varo circle symbol|varocircle)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(varo circle symbol|varo circle|varocircle)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
