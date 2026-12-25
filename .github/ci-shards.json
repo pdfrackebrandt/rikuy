@@ -2583,6 +2583,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 376: txfonts southeast double arrow symbol notation, txfonts southwest double arrow symbol notation, txfonts negated two head right arrow symbol notation",
+          "argv": [
+            "python3",
+            "power_ux376.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
