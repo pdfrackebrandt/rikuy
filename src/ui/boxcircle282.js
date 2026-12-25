@@ -80,7 +80,7 @@ export function auditboxcircle282(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\boxcircle'));
     }
-    const reS = /(?<![\\A-Za-z])(box circle symbol|big boxbar|boxcircle)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(box circle symbol|box circle|boxcircle)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
