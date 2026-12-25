@@ -1573,6 +1573,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 267: marvosym period symbol notation, marvosym left bracket symbol notation, marvosym right bracket symbol notation",
+          "argv": [
+            "python3",
+            "power_ux267.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
