@@ -2547,6 +2547,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 370: txfonts variant product symbol notation, txfonts variant parallel symbol notation, txfonts variant parallel inverse symbol notation",
+          "argv": [
+            "python3",
+            "power_ux370.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
