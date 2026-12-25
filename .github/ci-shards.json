@@ -2661,6 +2661,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 276: wasy open circle symbol notation, manfnt rotated quarter circle symbol notation, manfnt impossible cube symbol notation",
+          "argv": [
+            "python3",
+            "power_ux276.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
