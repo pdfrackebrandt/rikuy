@@ -1375,6 +1375,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 215: marvosym courier euro symbol notation, marvosym helvetica euro symbol notation, marvosym times euro symbol notation",
+          "argv": [
+            "python3",
+            "power_ux215.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
