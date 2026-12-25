@@ -80,7 +80,7 @@ export function auditTextbardbl245(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\textbardbl'));
     }
-    const reS = /(?<![\\A-Za-z])(textcomp double vertical bar symbol|textbrokenbar symbol|textbardbl)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(textcomp double vertical bar symbol|double vertical bar symbol|textbardbl)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
