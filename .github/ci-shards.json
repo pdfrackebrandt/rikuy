@@ -2094,6 +2094,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 213: marvosym move down symbol notation, marvosym to bottom symbol notation, marvosym rewind to start symbol notation",
+          "argv": [
+            "python3",
+            "power_ux213.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
