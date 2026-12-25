@@ -1528,6 +1528,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 256: left guillemet notation, left single guillemet notation, left double quotation mark notation",
+          "argv": [
+            "python3",
+            "power_ux256.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
