@@ -80,7 +80,7 @@ export function auditvaroplus284(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\varoplus'));
     }
-    const reS = /(?<![\\A-Za-z])(varo plus symbol|varo plus symbol|varoplus)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(varo plus symbol|varo plus|varoplus)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

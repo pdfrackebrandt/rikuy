@@ -80,7 +80,7 @@ export function auditStmaryfatsemi294(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\fatsemi'));
     }
-    const reS = /(?<![\\A-Za-z])(stmaryrd fat semi symbol|stmaryrd fat semi symbol|fatsemi)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(stmaryrd fat semi symbol|stmaryrd fat semi|fatsemi)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

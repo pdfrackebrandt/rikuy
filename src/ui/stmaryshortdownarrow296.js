@@ -80,7 +80,7 @@ export function auditstmaryshortdownarrow296(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\shortdownarrow'));
     }
-    const reS = /(?<![\\A-Za-z])(stmaryrd short down arrow symbol|stmaryrd short down arrow symbol|shortdownarrow)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(stmaryrd short down arrow symbol|stmaryrd short down arrow|shortdownarrow)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
