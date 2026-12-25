@@ -1501,6 +1501,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 164: square pipe symbol notation, rectangle pipe symbol notation, circle pipe symbol notation",
+          "argv": [
+            "python3",
+            "power_ux164.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
