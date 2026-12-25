@@ -3579,6 +3579,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 378: txfonts big square cap plus symbol notation, txfonts big square cup plus symbol notation, txfonts double colon equals symbol notation",
+          "argv": [
+            "python3",
+            "power_ux378.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
