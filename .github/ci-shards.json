@@ -1600,6 +1600,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 273: text marvosym division symbol notation, manfnt concentric diamond symbol notation, manfnt rotated quadrifolium symbol notation",
+          "argv": [
+            "python3",
+            "power_ux273.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
