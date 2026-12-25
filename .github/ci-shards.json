@@ -2115,6 +2115,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 298: stmaryrd lbag symbol notation, stmaryrd rbag symbol notation, stmaryrd subset plus symbol notation",
+          "argv": [
+            "python3",
+            "power_ux298.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
