@@ -1809,6 +1809,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 246: textcomp copyright symbol notation, textcomp registered symbol notation, textcomp trademark symbol notation",
+          "argv": [
+            "python3",
+            "power_ux246.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },

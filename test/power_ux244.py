@@ -341,10 +341,10 @@ def main():
 
         # ---- 6. Audit Textcomp Low Tilde Symbol Notation ----
         audit(page, 'audit-textcomp-low-tilde-symbol-notation', 'pop-texttildelow244-audit',
-              BASE + '$a \\texttildelow b$ and $c ~ d$ and $e texttildelow f$ and $g textcomp low tilde symbol h$\\n'
-              '% $c ~ d$\n'
+              BASE + '$a \\texttildelow b$ and $c ˷ d$ and $e texttildelow f$ and $g textcomp low tilde symbol h$\\n'
+              '% $c ˷ d$\n'
               '\\end{document}\n',
-              [('Unicode "~" in math', 1), ('Spelled-out "texttildelow" in math', 1), ('Spelled-out "textcomp low tilde symbol" in math', 1)],
+              [('Unicode "˷" in math', 1), ('Spelled-out "texttildelow" in math', 1), ('Spelled-out "textcomp low tilde symbol" in math', 1)],
               BASE + '$a \\texttildelow b$ and $c \\textasciitilde d$ and $e \\textasciitilde f$\\n\\end{document}\\n',
               'audit marvosym texttildelow symbols')
 
@@ -370,10 +370,10 @@ def main():
 
         # ---- 9. Audit Textcomp Double Hyphen Symbol Notation ----
         audit(page, 'audit-textcomp-double-hyphen-symbol-notation', 'pop-textdblhyphen244-audit',
-              BASE + '$a \\textdblhyphen b$ and $c - d$ and $e textdblhyphen f$ and $g textcomp double hyphen symbol h$\\n'
-              '% $c - d$\n'
+              BASE + '$a \\textdblhyphen b$ and $c ⸗ d$ and $e textdblhyphen f$ and $g textcomp double hyphen symbol h$\\n'
+              '% $c ⸗ d$\n'
               '\\end{document}\n',
-              [('Unicode "-" in math', 1), ('Spelled-out "textdblhyphen" in math', 1), ('Spelled-out "textcomp double hyphen symbol" in math', 1)],
+              [('Unicode "⸗" in math', 1), ('Spelled-out "textdblhyphen" in math', 1), ('Spelled-out "textcomp double hyphen symbol" in math', 1)],
               BASE + '$a \\textdblhyphen b$ and $c \\texttwelveudash d$ and $e \\texttwelveudash f$\\n\\end{document}\\n',
               'audit marvosym textdblhyphen symbols')
 
