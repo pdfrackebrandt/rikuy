@@ -138,9 +138,9 @@ WAVE235 = [
     ('insert-textcomp-superscript-one-symbol', 'Insert Textcomp Superscript One Symbol'),
     ('cycle-textcomp-superscript-one-symbol-at-caret', 'Cycle Textcomp Superscript One Symbol at Caret'),
     ('audit-textcomp-superscript-one-symbol-notation', 'Audit Textcomp Superscript One Symbol Notation'),
-    ('insert-textcomp-superscript-two-symbol', 'Insert Textcomp Feminine Ordinal Symbol'),
-    ('cycle-textcomp-superscript-two-symbol-at-caret', 'Cycle Textcomp Feminine Ordinal Symbol at Caret'),
-    ('audit-textcomp-superscript-two-symbol-notation', 'Audit Textcomp Feminine Ordinal Symbol Notation'),
+    ('insert-textcomp-superscript-two-symbol', 'Insert Textcomp Superscript Two Symbol'),
+    ('cycle-textcomp-superscript-two-symbol-at-caret', 'Cycle Textcomp Superscript Two Symbol at Caret'),
+    ('audit-textcomp-superscript-two-symbol-notation', 'Audit Textcomp Superscript Two Symbol Notation'),
 ]
 def close_src_pane(page):
     if src_pane_open(page):
@@ -248,7 +248,7 @@ def main():
         page.on('pageerror', lambda e: page_errors.append(str(e)))
 
         # ---- 0. Tell Me (Alt+Q) discoverability & zero new global shortcuts ----
-        load_doc(page, '\\documentclass{article}\n\\begin{document}\nHtextonesuperioro world.\n\\end{document}\n')
+        load_doc(page, '\\documentclass{article}\n\\begin{document}\nHello world.\n\\end{document}\n')
         settle(page, 300)
         found_all, zero_keys, tm_details = True, True, []
         for cid, q in WAVE235:
@@ -256,7 +256,7 @@ def main():
             page.keyboard.type(q)
             settle(page, 300)
             hit = page.evaluate("""(expected) => {
-                const rows = [...document.querySelectorAll('#ttextonesuperiorme-pop .tm-row, .pop-ttextonesuperiorme .tm-row, .tm-item, [role=option]')];
+                const rows = [...document.querySelectorAll('#tellme-pop .tm-row, .pop-tellme .tm-row, .tm-item, [role=option]')];
                 const row = rows.find(r => r.textContent.includes(expected));
                 if (!row) return { found: false, keyBadge: '' };
                 const k = row.querySelector('.tm-key, kbd, .key');
@@ -271,7 +271,7 @@ def main():
         key(page, 'Alt+q', 235)
         page.keyboard.type('bul')
         settle(page, 300)
-        bul = page.evaluate("() => [...document.querySelectorAll('#ttextonesuperiorme-pop .tm-row, .pop-ttextonesuperiorme .tm-row, .tm-item, [role=option]')].map(r => r.textContent)")
+        bul = page.evaluate("() => [...document.querySelectorAll('#tellme-pop .tm-row, .pop-tellme .tm-row, .tm-item, [role=option]')].map(r => r.textContent)")
         check('"bul" search shows no Wave 235 command', not any(n in ' '.join(bul) for _, n in WAVE235), str(bul[:6]))
         key(page, 'Escape', 120)
 
