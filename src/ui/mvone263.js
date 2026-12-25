@@ -80,7 +80,7 @@ export function auditMvone263(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\MVOne'));
     }
-    const reS = /(?<![\\A-Za-z])(marvosym one symbol|MVTwo symbol|MVOne)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(marvosym one symbol|marvosym one|MVOne)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
