@@ -1735,6 +1735,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 303: stmaryrd llceil symbol notation, stmaryrd rrceil symbol notation, stmaryrd llparenthesis symbol notation",
+          "argv": [
+            "python3",
+            "power_ux303.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
