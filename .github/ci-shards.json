@@ -1824,6 +1824,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Power-user UI/UX wave 183: pointer symbol notation, long s symbol notation, wasy euro symbol notation",
+          "argv": [
+            "python3",
+            "power_ux183.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
