@@ -80,7 +80,7 @@ export function auditstmarybaro290(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\baro'));
     }
-    const reS = /(?<![\\A-Za-z])(stmaryrd baro symbol|stmaryrd baro symbol|baro)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(stmaryrd baro symbol|stmaryrd baro|baro)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

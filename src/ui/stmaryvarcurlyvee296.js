@@ -80,7 +80,7 @@ export function auditStmaryvarcurlyvee296(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\varcurlyvee'));
     }
-    const reS = /(?<![\\A-Za-z])(stmaryrd var curly vee symbol|stmaryrd var curly vee symbol|varcurlyvee)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(stmaryrd var curly vee symbol|stmaryrd var curly vee|varcurlyvee)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];

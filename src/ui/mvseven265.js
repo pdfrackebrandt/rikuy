@@ -80,7 +80,7 @@ export function auditMvseven265(src) {
       counts.unicode++;
       rows.push(row(src, r.s + m.index, 'Unicode "' + m[0] + '" in math', 'Write the symbol as \\MVSeven'));
     }
-    const reS = /(?<![\\A-Za-z])(marvosym seven symbol|MVEight symbol|MVSeven)(?![A-Za-z])/g;
+    const reS = /(?<![\\A-Za-z])(marvosym seven symbol|marvosym seven|MVSeven)(?![A-Za-z])/g;
     for (let m; (m = reS.exec(seg));) {
       counts.spelled++;
       const w = m[1];
