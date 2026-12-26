@@ -2193,6 +2193,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Touch-landscape panels and menus: Compare Draft Snapshot, prose inspector, shortcuts sheet, checklist, Line numbers, Page number and Watermark stay above the status bar",
+          "argv": [
+            "python3",
+            "ui_touch_panels_status.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
