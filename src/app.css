@@ -4030,10 +4030,10 @@ body.zen-mode #desk { display: block !important; }
 @media (min-width: 640px) {
   .pop.pop-dlg { scroll-padding-top: 72px; scroll-padding-bottom: 56px; }
   .pop.pop-dlg > .pop-h { position: sticky; top: -10px; z-index: 3; background: var(--panel); margin: -10px -10px 0; padding: 10px 10px 0; }
-  .pop.pop-dlg > .pd-tabs { position: sticky; top: 28px; z-index: 3; background: var(--panel); }
-  .pop.pop-dlg > :is(.pop-row, .fd-btns):last-child { position: sticky; bottom: -10px; z-index: 3; background: var(--panel); margin: 0 -10px -10px; padding: 8px 10px 10px; }
+  .pop.pop-dlg > :is(.pd-tabs, .fd-tabs) { position: sticky; top: 28px; z-index: 3; background: var(--panel); }
+  .pop.pop-dlg > :is(.pop-row, .fd-btns, .tb-btns):last-child { position: sticky; bottom: -10px; z-index: 3; background: var(--panel); margin: 0 -10px -10px; padding: 8px 10px 10px; }
 }
 /* (a touch screen's close button is 44 px tall, so the title row is too: the tabs stop under it) */
 @media (min-width: 640px) and (pointer: coarse) {
-  .pop.pop-dlg > .pd-tabs { top: 44px; }
+  .pop.pop-dlg > :is(.pd-tabs, .fd-tabs) { top: 44px; }
 }
