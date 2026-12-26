@@ -2175,6 +2175,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Import CSV / TSV in a short window: above the status bar, Insert Table and Cancel in view, title stays, preview keeps its height",
+          "argv": [
+            "python3",
+            "ui_import_csv_short.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
