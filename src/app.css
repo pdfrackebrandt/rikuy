@@ -4004,6 +4004,8 @@ body.zen-mode #desk { display: block !important; }
 .tio-float-row[hidden] { display: none; }
 .tio-float-row .tio-text { min-width: 150px; }
 .tio-preview { margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--chrome); font-size: 11.5px; max-height: 170px; overflow: auto; white-space: pre; }
+/* (before any rows are pasted, the preview holds a hint sentence: on a phone it wraps, so it is not cut off at the right edge) */
+.tio-preview.tio-preview-hint { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tio-acts { display: flex; justify-content: flex-end; gap: 6px; }
 .tio-input:focus-visible, .tio-sel:focus-visible, .tio-text:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 @media (pointer: coarse) {

@@ -355,6 +355,8 @@ export function openImportCsvModal(app, at) {
     floatRow.hidden = !cFloat.cb.checked;
     const { latex } = currentLatex();
     pre.textContent = latex || '% Paste CSV or TSV rows above to preview LaTeX output';
+    // (the hint is a sentence, not LaTeX: on a phone it wraps instead of running past the edge)
+    pre.classList.toggle('tio-preview-hint', !latex);
     ins.disabled = !latex;
   };
 
