@@ -2157,6 +2157,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Table Properties in a short window: tabs and Cancel and OK in view, phone sheet buttons reachable",
+          "argv": [
+            "python3",
+            "ui_table_props_short.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
