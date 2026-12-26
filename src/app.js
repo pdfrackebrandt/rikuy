@@ -5388,8 +5388,9 @@ removeGhost(drop) {
     const el = P.el;
     const w = el.offsetWidth;
     const VH = window.innerHeight - (this.kbH || 0);
-    // (a dialog stays above the status bar, as Word's dialogs stay inside the window)
-    const sb = /(^| )(pop-dlg|pop-tableio)( |$)/.test(el.className) && window.innerWidth >= 640 ? document.getElementById('status') : null;
+    // (a dialog stays above the status bar, as Word's dialogs stay inside the window; so do the
+    // panels and menus that ran under it on a touch screen in landscape)
+    const sb = /(^| )(pop-dlg|pop-tableio|pop-snap-diff|pop-prose|pop-ks|pop-checklist|pop-menu)( |$)/.test(el.className) && window.innerWidth >= 640 ? document.getElementById('status') : null;
     const sbTop = sb && sb.getClientRects().length ? sb.getBoundingClientRect().top : VH;
     const floor = Math.min(VH - 8, sbTop - 8);
     el.style.maxHeight = Math.max(160, Math.min(VH - 60, floor - 52)) + 'px';
