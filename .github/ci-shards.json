@@ -2166,6 +2166,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Dialogs open at their top: Paragraph from a table cell and Zoom on a touch screen, and Tab still brings the focused field into sight",
+          "argv": [
+            "python3",
+            "ui_dialog_opens_at_top.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },

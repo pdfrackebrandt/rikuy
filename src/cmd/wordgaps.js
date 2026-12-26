@@ -279,7 +279,7 @@ function zoomDialog(app) {
   p.append(row('tb-sec', g), row('tb-sec', f('Many pages', many), f('Percent', pct)), btns);
   p.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input:not([type=radio]), select')) { e.preventDefault(); ok(); } });
   app.positionPop();
-  (inputs.find((i) => i.checked) || inputs[1]).focus();
+  (inputs.find((i) => i.checked) || inputs[1]).focus({ preventScroll: true });
   return true;
 }
 
