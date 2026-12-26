@@ -566,8 +566,9 @@ if (typeof document !== 'undefined') {
 // Keywords). The page itself is the browser's to scroll.
 if (typeof window !== 'undefined') {
   let kt = 0;
-  const inSight = () => {
+  const inSight = (ev) => {
     cancelAnimationFrame(kt);
+    const opening = ev && ev.type === 'focusin';
     kt = requestAnimationFrame(() => {
       const a = document.activeElement;
       if (!a || !a.matches || !a.matches('input, textarea, select') || !a.closest('.pop, #fr, .stp, .help-pane, .sp-pane, #rp-file')) return;
@@ -576,6 +577,13 @@ if (typeof window !== 'undefined') {
       for (let e = a.parentElement; e && e !== document.body; e = e.parentElement) {
         if (/auto|scroll/.test(getComputedStyle(e).overflowY)) { const q = e.getBoundingClientRect(); top = Math.max(top, q.top); low = Math.min(low, q.bottom); }
       }
+      // (a dialog opens at its top: the focus it takes as it opens, a field low in it, was
+      // scrolled into view here, and Paragraph from a table cell, or Zoom on a touch screen in
+      // landscape, opened part way down with its top hidden. Until the user presses or types in
+      // the dialog, its opening focus does not scroll it; a later focus, and the keyboard
+      // shrinking the window, still bring the field into sight)
+      const pop = a.closest('.pop');
+      if (opening && pop && pop.hasAttribute('data-opening') && pop.scrollTop === 0) return;
       if (r.top < top || r.bottom > low) a.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
   };
@@ -5308,6 +5316,11 @@ removeGhost(drop) {
     const pageHad = had === this.root || (!matchMedia('(pointer: coarse)').matches && (!had || had === document.body || !!had.closest('#ribbon, #rb-top')));
     const back = hand ? hand.back : at && !at.ghost && !at.crossFile && pageHad ? { c: at.collapsed ? { f: at.f, p: at.p } : { f: at.f, selA: at.a, selB: at.b }, text: this.files.get(at.f) } : null;
     document.body.appendChild(p);
+    // (opening: until a press or a key in it, see inSight)
+    p.setAttribute('data-opening', '');
+    const opened = () => p.removeAttribute('data-opening');
+    p.addEventListener('pointerdown', opened, { once: true });
+    p.addEventListener('keydown', opened, { once: true });
     // (the control it was opened from, by the keys: the focus goes back to it when the page does
     // not take it, as a dialog's opener does; File's commands under File's view)
     const opener = hand ? hand.opener : had && had !== this.root && had !== document.body && had.closest && !had.closest('#pages') ? had : null;
