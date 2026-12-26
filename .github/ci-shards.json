@@ -2184,6 +2184,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Import CSV / TSV on a phone: the preview hint wraps instead of being cut off at the right edge",
+          "argv": [
+            "python3",
+            "ui_import_csv_hint.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
