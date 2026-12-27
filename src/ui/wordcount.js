@@ -217,7 +217,7 @@ export function openWordCount(app) {
   fill();
   p.append(tab, doc, lab, row);
   app.rvPlace();
-  close.focus();
+  close.focus({ preventScroll: true });
 }
 
 // ---- languages as LaTeX -------------------------------------------------------------------------
