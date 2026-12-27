@@ -2202,6 +2202,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Word Count on a touch screen: opens at its top, with its title, Pages and Words in view",
+          "argv": [
+            "python3",
+            "ui_word_count_touch_top.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
