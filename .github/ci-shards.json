@@ -2229,6 +2229,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Word Count on touch landscape: opens with its Lines row wholly in view, clear of the pinned Copy Stats and Close",
+          "argv": [
+            "python3",
+            "ui_word_count_lines.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },

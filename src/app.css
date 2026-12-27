@@ -4055,3 +4055,15 @@ body.zen-mode #desk { display: block !important; }
 @media (min-width: 640px) and (max-height: 440px) and (pointer: coarse) {
   .pop.pop-tableio .tio-input { min-height: 60px; height: 76px; }
 }
+/* (on a touch screen in landscape the pinned Copy Stats and Close covered the Lines row when Word
+   Count opened: the statistics rows are a little tighter, so Lines is in view above the buttons) */
+@media (min-width: 640px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.rv-count .rv-stats th, .pop.rv-count .rv-stats td { padding-top: 1px; padding-bottom: 1px; }
+}
+/* (in a landscape window up to 380 px tall, Lines was still under the buttons: the caption and
+   the statistics rows are tighter still, so Lines is in view above the buttons) */
+@media (min-width: 640px) and (max-height: 380px) and (pointer: coarse) {
+  .pop.rv-count .rv-stats { margin-top: 0; }
+  .pop.rv-count .rv-stats caption { padding-bottom: 0; }
+  .pop.rv-count .rv-stats th, .pop.rv-count .rv-stats td { padding-top: 0; padding-bottom: 0; }
+}
