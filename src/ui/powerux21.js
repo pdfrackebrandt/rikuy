@@ -687,6 +687,10 @@ export function openProseInspector(app, at) {
     focusRow();
   };
 
+  // (opening: the inspector opens at the top of its list. The first row can be below the
+  // section headings, and scrolling it into view as the inspector opened, on a touch screen in
+  // landscape, put the first heading "Duplicate adjacent words" above the visible list)
+  let opening = true;
   const syncSel = () => {
     const els = list.querySelectorAll('.prose-row');
     els.forEach((r, idx) => {
@@ -695,7 +699,7 @@ export function openProseInspector(app, at) {
       r.tabIndex = idx === selIdx ? 0 : -1;
     });
     const cur = els[selIdx];
-    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+    if (!opening && cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
   };
   const focusRow = () => {
     const els = list.querySelectorAll('.prose-row');
@@ -781,6 +785,6 @@ export function openProseInspector(app, at) {
 
   render();
   app.positionPop();
-  requestAnimationFrame(() => { if (rows.length) focusRow(); });
+  requestAnimationFrame(() => { if (rows.length) focusRow(); opening = false; });
   return true;
 }
