@@ -2211,6 +2211,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Prose inspector on touch landscape: opens at the top of its list, with its first heading in view",
+          "argv": [
+            "python3",
+            "ui_prose_inspector_top.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
