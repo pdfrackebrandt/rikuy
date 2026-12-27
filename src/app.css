@@ -4067,3 +4067,71 @@ body.zen-mode #desk { display: block !important; }
   .pop.rv-count .rv-stats caption { padding-bottom: 0; }
   .pop.rv-count .rv-stats th, .pop.rv-count .rv-stats td { padding-top: 0; padding-bottom: 0; }
 }
+
+/* Touch landscape: pinned dialog buttons covered the next row of Font, Page setup, Paragraph,
+   Cross-reference, Insert Table and Import CSV / TSV. The title and button rows are a little
+   tighter, the Font and Paragraph tabs share the title row, and the dialogs use the width to put
+   rows side by side, so the covered rows are in view above the buttons. */
+@media (min-width: 640px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-dlg, .pop.pop-tableio { padding-top: 4px !important; padding-bottom: 6px !important; }
+  .pop.pop-dlg > .pop-h, .pop.pop-tableio > .pop-h { padding-top: 4px !important; top: -4px !important; }
+  .pop.pop-dlg > :is(.pop-row, .fd-btns, .tb-btns):last-child { padding-top: 6px !important; padding-bottom: 6px !important; bottom: -6px !important; margin-bottom: -6px !important; }
+  .pop.pop-tableio > .tio-acts:last-child { padding-top: 6px !important; padding-bottom: 6px !important; bottom: -6px !important; margin-bottom: -6px !important; }
+  /* tabs share the title row */
+  .pop.pop-font > .fd-tabs, .pop.pop-pd > .pd-tabs { top: 4px !important; margin: -44px 44px -8px auto !important; width: max-content; border-bottom: 0; }
+  .pop.pop-font { width: min(760px, calc(100vw - 16px)) !important; }
+  .pop.pop-font > .fd-panel { padding-top: 2px; }
+  .pop.pop-font .fd-panel { gap: 4px; }
+  .pop.pop-font .fd-grid { row-gap: 4px; }
+  /* cross-reference */
+  .pop.pop-ps, .pop.pop-refs { gap: 4px; }
+  .pop.pop-dlg .ps-grid { row-gap: 4px; }
+  /* page setup */
+  .pop.pop-ps:not(.pop-refs) { width: min(640px, calc(100vw - 16px)) !important; }
+  .pop.pop-ps > .ps-sec:first-of-type { display: grid; grid-template-columns: 1fr 1fr; align-items: center; row-gap: 4px; padding-top: 4px; }
+  .pop.pop-ps > .ps-sec:first-of-type > legend { grid-column: 1 / -1; }
+  .pop.pop-ps > .ps-sec:first-of-type > .ps-grid { display: contents; }
+  .pop.pop-ps .ps-check { white-space: nowrap; }
+  /* insert table */
+  .pop.pop-tb.tb-insert { width: min(760px, calc(100vw - 16px)); }
+  .pop.tb-insert > .tb-sec:nth-of-type(2) { display: grid; grid-template-columns: auto 1fr auto 1fr; align-items: center; column-gap: 12px; }
+  .pop.tb-insert > .tb-sec:nth-of-type(2) > .tb-gl { grid-column: 1 / -1; }
+  .pop.tb-insert .tb-l { white-space: nowrap; }
+  .pop.tb-insert > .tb-sec:nth-of-type(3) { display: grid; grid-template-columns: max-content max-content max-content auto; align-items: center; column-gap: 18px; }
+  .pop.tb-insert > .tb-sec:nth-of-type(3) > .tb-radios { display: contents; }
+  .pop.tb-insert > .tb-sec:nth-of-type(3) > .tb-radios > .tb-gl { grid-column: 1 / -1; }
+  /* import csv */
+  .pop.pop-tableio { width: min(760px, calc(100vw - 16px)) !important; }
+  .pop.pop-tableio > .tio-controls { flex-direction: row; align-items: flex-start; flex-wrap: wrap; column-gap: 16px; }
+  .pop.pop-tableio .tio-lab { width: auto; }
+  .pop.pop-tableio .tio-checks { flex: 1 1 280px; width: auto; align-items: center; }
+  /* paragraph: indentation and spacing fields side by side */
+  .pop.pop-pd .pd-row { min-width: 0; }
+  .pop.pop-pd .pd-sel { min-width: 0; max-width: 100%; }
+}
+@media (min-width: 800px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-tableio { width: min(920px, calc(100vw - 16px)) !important; }
+  .pop.pop-tableio .tio-checks { flex-wrap: nowrap; }
+  .pop.pop-tableio .tio-ck { white-space: nowrap; }
+}
+@media (min-width: 640px) and (max-width: 779px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-font .fd-note { font-size: 11px; }
+  .pop.pop-pd { width: min(640px, calc(100vw - 16px)) !important; }
+  .pop.pop-pd .pd-sec > .pd-grid { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+  .pop.pop-pd .pd-sec:nth-of-type(2) > .pd-grid, .pop.pop-pd .pd-sec:nth-of-type(3) > .pd-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px 10px; }
+}
+/* paragraph: section names beside their fields, so each section is one row */
+@media (min-width: 780px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-pd { width: min(828px, calc(100vw - 16px)) !important; }
+  .pop.pop-pd .pd-sec { display: block; }
+  .pop.pop-pd .pd-sec > legend { float: left; width: 104px; margin: 12px 8px 0 0; }
+  .pop.pop-pd .pd-sec > .pd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+  .pop.pop-pd .pd-sec:nth-of-type(2) > .pd-grid, .pop.pop-pd .pd-sec:nth-of-type(3) > .pd-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; }
+}
+/* (the Orientation section starts just under the buttons: keep its cut-off heading out of view) */
+@media (min-width: 640px) and (max-height: 400px) and (pointer: coarse) {
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(2) { margin-top: 14px; }
+}
+@media (min-width: 640px) and (min-height: 401px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(2) { margin-top: 52px; }
+}
