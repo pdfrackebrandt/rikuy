@@ -2238,6 +2238,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Font, Page setup, Paragraph, Cross-reference, Insert Table and Import CSV / TSV on touch landscape: open with the row the pinned buttons covered in view",
+          "argv": [
+            "python3",
+            "ui_touch_landscape_dialog_rows.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
