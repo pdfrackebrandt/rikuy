@@ -4049,3 +4049,9 @@ body.zen-mode #desk { display: block !important; }
   .pop.pop-tableio > .pop-h { position: sticky; top: -10px; z-index: 3; background: var(--panel); margin: -10px -12px 0; padding: 10px 12px 0; }
   .pop.pop-tableio > .tio-acts:last-child { position: sticky; bottom: -10px; z-index: 3; background: var(--panel); margin: 0 -12px -10px; padding: 8px 12px 10px; }
 }
+/* (on a touch screen in landscape the pinned Insert Table and Cancel covered the Delimiter row
+   when Import CSV / TSV opened: the paste box gives up some of its height, down to three lines,
+   so the Delimiter row is in view above the buttons) */
+@media (min-width: 640px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-tableio .tio-input { min-height: 60px; height: 76px; }
+}
