@@ -2220,6 +2220,15 @@
           ],
           "p95": 20,
           "n": 1
+        },
+        {
+          "name": "Import CSV / TSV on touch landscape: opens with its Delimiter row in view, clear of the pinned Insert Table and Cancel",
+          "argv": [
+            "python3",
+            "ui_import_csv_delimiter.py"
+          ],
+          "p95": 20,
+          "n": 1
         }
       ]
     },
