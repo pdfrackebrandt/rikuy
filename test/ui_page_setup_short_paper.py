@@ -8,6 +8,12 @@ buttons. The longest paper name, Executive, fits in the Paper size list. The Ori
 stays visible, and the dialog stays above the status bar. At 844x368 the dialog is as it was,
 and at 844x380 Paper size is still beside the margins. A 1280x640 desktop window keeps Paper
 size below the margins.
+
+From 640 to 799 px wide, at 740x370, Paper size was still out of view, and the pinned buttons cut
+the bottoms of Gutter and Mirror margins. From 369 to 422 px tall, Paper size sits under
+Orientation beside the margins there too, and Paper size, Gutter and Mirror margins are wholly
+above the buttons; Mirror margins may wrap onto two lines. At 740x368 and 740x423 the dialog is
+as it was, and so is 639x370, below 640 px wide.
 """
 import os
 import sys
@@ -115,6 +121,10 @@ def main():
             run_touch(p, W, H, True)
         run_touch(p, 844, 368, False)
         run_touch(p, 844, 380, True)
+        for W, H in ((740, 370), (740, 369), (740, 422), (640, 369), (640, 422), (667, 380), (799, 400), (780, 370)):
+            run_touch(p, W, H, True)
+        for W, H in ((740, 368), (740, 423), (639, 370)):
+            run_touch(p, W, H, False)
         run_desktop(p)
     print('\nSummary: %d/%d passed' % (sum(1 for r in results if r), len(results)))
     sys.exit(0 if all(results) else 1)

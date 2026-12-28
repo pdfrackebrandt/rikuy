@@ -4262,6 +4262,31 @@ body.zen-mode #desk { display: block !important; }
   .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(3) > .ps-row > .ps-sel { width: 100%; }
   .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(3) > .ps-grid { grid-column: 1 / -1; grid-row: 6; margin-top: 44px !important; }
 }
+/* Page setup on a shorter touch screen in landscape, from 640 to 799 px wide and 369 to 422 px tall:
+   at 740x370 Paper size was still out of view, and the pinned buttons cut the bottoms of Gutter and
+   Mirror margins. Paper size sits under Orientation beside the margins, the dialog uses the width of
+   the screen and starts just under the title bar, and the margin rows are closer, so Paper size,
+   Gutter and Mirror margins are wholly above the buttons. The right column is 236 px wide, so the
+   longest paper name fits; Mirror margins wraps onto two lines where it is narrow. Width and Height
+   stay below the buttons until the dialog is scrolled. Below 369 px tall the buttons would still cut
+   Gutter, and from 423 px tall the top of the Width row would show above the buttons, so there the
+   dialog stays as it was. Below 640 px wide the dialog stays as it was. */
+@media (min-width: 640px) and (max-width: 799px) and (min-height: 369px) and (max-height: 422px) and (pointer: coarse) {
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) { display: grid !important; grid-template-columns: minmax(0, 1fr) 236px !important; column-gap: 8px !important; width: calc(100vw - 16px) !important; align-content: start; top: 44px !important; max-height: calc(100vh - 97px) !important; padding-left: 6px !important; padding-right: 6px !important; }
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > * { min-width: 0; }
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .pop-h { grid-column: 1 / -1; }
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(1) { grid-column: 1; grid-row: 2 / span 4; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) !important; row-gap: 0 !important; padding-top: 2px !important; padding-bottom: 0 !important; }
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(1) .ps-row { min-width: 0; }
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(1) .ps-check { white-space: normal; line-height: 1.15; }
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(2) { grid-column: 2; grid-row: 2 !important; align-self: start; margin-top: 0 !important; }
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(3) { margin-top: 0 !important; display: contents !important; }
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(3) > legend { grid-column: 2; grid-row: 3; align-self: end; }
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(3) > .ps-row { grid-column: 2; grid-row: 4; align-self: start; flex-direction: column; align-items: stretch; gap: 1px; }
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(3) > .ps-row > .ps-sel { width: 100%; }
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(3) > .ps-grid { grid-column: 1 / -1; grid-row: 6; margin-top: 44px !important; }
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(4) { grid-column: 1 / -1; grid-row: 7; }
+  .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .pop-row:last-child { grid-column: 1 / -1; }
+}
 /* Paragraph's Line and Page Breaks tab on touch landscape: the pinned buttons cut through Page
    break before up to 390 px tall, and through Formatting exceptions and its checkboxes from
    about 410 px tall. The Pagination checkboxes sit in two columns and Formatting exceptions
