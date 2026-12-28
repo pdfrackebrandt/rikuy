@@ -7,6 +7,11 @@ tall, and below 780 px between 356 and 363 px tall. The dialog stays above the s
 Whole document section stays below the buttons, and the Line and Page Breaks tab keeps its
 checkboxes and headings wholly above the buttons. At 844x360 and 740x366 the Spacing fields were
 already clear, and a 1280x640 desktop window keeps the dialog where it was.
+
+Still shorter, the dialog reaches the status bar, so the Spacing fields are wholly above the
+buttons: from 640 to 779 px wide between 348 and 355 px tall, and from 780 px wide between 340
+and 347 px tall. At 740x347 and 844x339 the buttons still cut the fields, and the dialog stays
+where it was.
 """
 import os
 import sys
@@ -97,6 +102,19 @@ def run_touch(p, W, H):
     b.close()
 
 
+
+def run_unchanged(p, W, H):
+    b, page, errs = open_page(p, width=W, height=H, touch=True, layout='print')
+    settle(page)
+    load_doc(page, DOC)
+    settle(page)
+    open_dialog(page)
+    top = page.evaluate("() => " + POP + ".getBoundingClientRect().top")
+    check(f'{W}x{H} touch Paragraph stays where it was, below the title bar', top >= 52 - 0.5, top)
+    check(f'{W}x{H} touch zero page errors', not errs, errs[:3])
+    b.close()
+
+
 def run_desktop(p):
     b, page, errs = open_page(p, width=1280, height=640, touch=False, layout='print')
     settle(page)
@@ -113,8 +131,12 @@ def main():
     with sync_playwright() as p:
         for W, H in ((844, 350), (844, 348), (844, 359), (780, 350), (932, 350),
                      (740, 360), (740, 356), (740, 363), (667, 360), (640, 360),
-                     (844, 360), (740, 366)):
+                     (844, 360), (740, 366),
+                     (740, 355), (740, 348), (640, 348), (667, 350), (779, 348),
+                     (844, 347), (844, 340), (780, 340), (932, 346)):
             run_touch(p, W, H)
+        for W, H in ((740, 347), (844, 339)):
+            run_unchanged(p, W, H)
         run_desktop(p)
     print('\nSummary: %d/%d passed' % (sum(1 for r in results if r), len(results)))
     sys.exit(0 if all(results) else 1)
