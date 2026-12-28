@@ -4255,6 +4255,21 @@ body.zen-mode #desk { display: block !important; }
 @media (min-width: 640px) and (max-width: 779px) and (min-height: 348px) and (max-height: 355px) and (pointer: coarse) {
   .pop.pop-pd { top: 44px !important; max-height: calc(100vh - 89px) !important; }
 }
+/* Paragraph on a lower touch screen in landscape: below 348 px tall from 640 to 779 px wide, and
+   below 340 px tall from 780 px wide, the pinned buttons still cut off the bottoms of the Spacing
+   fields. The dialog starts just under the title bar and reaches the status bar, and the pinned
+   buttons keep their 44 px height with less padding above and below them, so the Spacing fields
+   are wholly above the buttons: from 640 to 779 px wide between 340 and 347 px tall, and from
+   780 px wide between 332 and 339 px tall. Below those heights the buttons would still cut the
+   fields, and the dialog stays where it was. */
+@media (min-width: 780px) and (min-height: 332px) and (max-height: 339px) and (pointer: coarse) {
+  .pop.pop-pd { top: 44px !important; max-height: calc(100vh - 89px) !important; }
+  .pop.pop-dlg.pop-pd > .pop-row.pd-acts:last-child { padding-top: 1px !important; padding-bottom: 2px !important; }
+}
+@media (min-width: 640px) and (max-width: 779px) and (min-height: 340px) and (max-height: 347px) and (pointer: coarse) {
+  .pop.pop-pd { top: 44px !important; max-height: calc(100vh - 89px) !important; }
+  .pop.pop-dlg.pop-pd > .pop-row.pd-acts:last-child { padding-top: 1px !important; padding-bottom: 2px !important; }
+}
 /* Page setup on a shorter touch screen in landscape, from 800 px wide and 369 to 379 px tall: Paper
    size stayed under the margins, out of view, and at 844x370 the pinned buttons cut off the bottoms
    of Gutter and Mirror margins. Paper size sits under Orientation beside the margins, as it does from
