@@ -4260,3 +4260,13 @@ body.zen-mode #desk { display: block !important; }
   .title-name { flex: 0 1 auto; justify-content: flex-start; display: flex; }
   .savestate { display: none; }
 }
+
+/* A touch screen from 521 to 860 px wide: the middle of the title bar, between the Rikuy mark and
+   the buttons at the right, could shrink to nothing, and the search's magnifier, 44 px, then
+   spilled out of it over the mark (from 521 to about 620 px, "Rikuy" lost its last letters under
+   the magnifier) and into the Share button (Comments is hidden up to 860 px). The middle keeps
+   at least the magnifier's 44 px;
+   the buttons at the right, which scroll sideways where they do not all fit, give up the room. */
+@media (pointer: coarse) and (min-width: 521px) and (max-width: 860px) {
+  #bar { grid-template-columns: auto minmax(44px, 1fr) auto; }
+}

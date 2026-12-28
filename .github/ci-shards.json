@@ -2274,6 +2274,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Title bar on a touch screen 521 to 860 px wide: the search magnifier does not cover \"Rikuy\" or run into the buttons at the right",
+          "argv": [
+            "python3",
+            "ui_touch_title_search_clear.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
