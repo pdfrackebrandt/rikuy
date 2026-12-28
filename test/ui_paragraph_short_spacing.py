@@ -10,8 +10,11 @@ already clear, and a 1280x640 desktop window keeps the dialog where it was.
 
 Still shorter, the dialog reaches the status bar, so the Spacing fields are wholly above the
 buttons: from 640 to 779 px wide between 348 and 355 px tall, and from 780 px wide between 340
-and 347 px tall. At 740x347 and 844x339 the buttons still cut the fields, and the dialog stays
-where it was.
+and 347 px tall. Lower still, the dialog reaches the status bar and the pinned buttons keep their
+44 px height with less padding, so the Spacing fields are wholly above the buttons:
+from 640 to 779 px wide between 340 and 347 px tall, and from 780 px wide between
+332 and 339 px tall. At 740x339 and 844x331 the buttons still cut the fields, and
+the dialog stays where it was.
 """
 import os
 import sys
@@ -135,7 +138,10 @@ def main():
                      (740, 355), (740, 348), (640, 348), (667, 350), (779, 348),
                      (844, 347), (844, 340), (780, 340), (932, 346)):
             run_touch(p, W, H)
-        for W, H in ((740, 347), (844, 339)):
+        for W, H in ((740, 347), (740, 340), (640, 340), (667, 344), (779, 340),
+                     (844, 339), (844, 332), (780, 332), (932, 335)):
+            run_touch(p, W, H)
+        for W, H in ((740, 339), (844, 331)):
             run_unchanged(p, W, H)
         run_desktop(p)
     print('\nSummary: %d/%d passed' % (sum(1 for r in results if r), len(results)))
