@@ -106,6 +106,23 @@ const wideScreen = () => !window.matchMedia || window.matchMedia('(min-width: 86
 const wideLay = () => !window.matchMedia || window.matchMedia('(min-width: 900px) and (pointer: fine)').matches;
 // where groups fold to fit the row (on a phone's width the row scrolls instead)
 // (a touch screen from 900 px: the groups that fold are chosen by what they leave, ribbonFit; a mouse's row, and a phone's, fold by rank)
+// a touch screen up to 860 px wide shows the open tab's panel scrolling beside Download (app.css)
+// Download's toolbar: its own parent, or, beside the panel on a touch screen up to 860 px wide,
+// the open panel's toolbar (placeDownload)
+const dlToolbar = (dl) => dl.parentElement && dl.parentElement.classList.contains('rb-tb') ? dl.parentElement : dl.parentElement && dl.parentElement.querySelector(':scope > .rb-tb');
+// On a touch screen up to 860 px wide Download stands beside the open panel, a child of the panel
+// after its toolbar, so the toolbar's clip (clipRibbonEdge) does not clip it; File keeps it in its toolbar.
+function placeDownload() {
+  const dl = document.querySelector('#ribbon .rb-dl');
+  if (!dl) return;
+  const open = [...document.querySelectorAll('#ribbon .rb-panel')].find((p) => !p.hidden);
+  if (!open) return;
+  const tb = open.querySelector(':scope > .rb-tb');
+  if (!tb) return;
+  if (besideDownload() && open.id !== 'rp-file') { if (dl.parentElement !== open) open.append(dl); }
+  else if (dl.parentElement !== tb) tb.append(dl);
+}
+const besideDownload = () => !!window.matchMedia && window.matchMedia('(pointer: coarse) and (max-width: 860px)').matches && !document.body.classList.contains('file-open');
 const smartFolds = () => !!window.matchMedia && window.matchMedia('(min-width: 900px) and (pointer: coarse)').matches;
 const foldsGroups = () => !window.matchMedia || window.matchMedia('(min-width: 521px)').matches;
 
@@ -352,8 +369,9 @@ export const tabs = {
     for (const p of $('#ribbon').querySelectorAll('.rb-panel')) { p.hidden = p.dataset.tab !== id; if (!p.hidden) panel = p; }
     // the downloads at the end of the open toolbar
     if (panel) panel.querySelector('.rb-tb').append($('.rb-dl'));
+    placeDownload();
     $('#rb-tabsel').value = id;
-    if (was !== id) $('#ribbon').scrollLeft = 0;
+    if (was !== id) { $('#ribbon').scrollLeft = 0; if (panel) { panel.scrollLeft = 0; const tb0 = panel.querySelector(':scope > .rb-tb'); if (tb0) tb0.scrollLeft = 0; } }
     if (focus) $('#rt-' + id).focus();
     document.body.classList.toggle('file-open', id === 'file');
     // (File as a view: where it came from, the caret it leaves, its Back button: src/ui/fileview.js)
@@ -451,7 +469,22 @@ export const tabs = {
     tagKinds($('#bar'), 'bar'); tagKinds($('#status'), 'status');
     const panel = $('#rp-' + this.rbTab), gw = $('#rb-gw'), gal = !!panel && panel.contains(gw);
     const groups = panel ? [...panel.querySelectorAll('.rb-grp')] : [];
-    const fits = () => rb.scrollWidth <= rb.clientWidth + 1;
+    // (a touch screen up to 860 px wide: the panel scrolls beside Download, which stands at the
+    // ribbon's right edge, so the ribbon itself never scrolls and its scrollWidth says nothing;
+    // the row's length is the last group's right edge and Download's width, as foldSets measures it)
+    placeDownload();
+    const beside = besideDownload();
+    const dlNow = rb.querySelector('.rb-dl');
+    const rowLength = () => {
+      const tb = dlNow && dlToolbar(dlNow);
+      const kids = tb ? [...tb.children].filter((x) => x !== dlNow && x.offsetParent) : [];
+      let e = 0;
+      for (const x of kids) e = Math.max(e, x.getBoundingClientRect().right);
+      const sc = panel && (panel.querySelector(':scope > .rb-tb') || panel).scrollLeft || 0;
+      return e + sc - rb.getBoundingClientRect().left + (dlNow && dlNow.offsetParent ? dlNow.offsetWidth : 0);
+    };
+    const rowWidth = () => beside ? Math.max(rb.scrollWidth, rowLength()) : rb.scrollWidth;
+    const fits = () => rowWidth() <= rb.clientWidth + 1;
     const tiles = (n) => { if (gal && n !== this.rbTiles) { this.rbTiles = n; this.rbFollow = true; this.paintGallery(); } };
     const flag = (c) => ({ do: () => rb.classList.add(c), undo: () => rb.classList.remove(c) });
     for (const g of groups) g.classList.remove('folded', 'ico', 'sm', 'nm');
@@ -512,9 +545,9 @@ export const tabs = {
       for (const g of order) {
         if (fits()) break;
         if (g.classList.contains('folded')) continue;
-        const w = rb.scrollWidth;
+        const w = rowWidth();
         fold(g).do();
-        if (!plain && rb.scrollWidth >= w) fold(g).undo(); else applied.push(g);
+        if (!plain && rowWidth() >= w) fold(g).undo(); else applied.push(g);
       }
       for (let i = applied.length - 1; i >= 0; i--) { fold(applied[i]).undo(); if (!fits()) fold(applied[i]).do(); }
       giveBack();
@@ -544,6 +577,7 @@ export const tabs = {
       foldAll(best ? best.set : sets[0] || []);
     } else giveBack();
     this.rbFitting = false;
+    clipRibbonEdge();
     // (the icons on the grid of the size each is now drawn at: a group made small draws its large
     // icons at 16 px, src/ui/icongrid.js)
     gridIcons(panel); gridIcons(rb.querySelector('.rb-dl')); gridIcons($('#bar'));
@@ -563,7 +597,7 @@ export const tabs = {
     };
     // (the row's length, where scrollWidth stops at the window's width: the last group's right edge
     // and the downloads' width, which are sticky at the right, so their own edge says nothing)
-    const dl = rb.querySelector('.rb-dl'), tb = dl && dl.parentElement;
+    const dl = rb.querySelector('.rb-dl'), tb = dl && dlToolbar(dl);
     const last = tb ? [...tb.children].filter((x) => x !== dl && x.offsetParent) : [];
     const extent = () => { let e = 0; for (const x of last) e = Math.max(e, x.getBoundingClientRect().right); return e + rb.scrollLeft - rb.getBoundingClientRect().left + (dl && dl.offsetParent ? dl.offsetWidth : 0); };
     const E0 = extent(), need = Math.max(rb.scrollWidth, E0) - rb.clientWidth - 1;
@@ -969,3 +1003,29 @@ function installKeyTips(app) {
   addEventListener('blur', away);
   $('#ribbon').addEventListener('scroll', away);
 }
+
+// A control that the scrolling panel's right edge would cut in two is hidden whole until the panel
+// is scrolled to it: the panel is clipped at that control's left edge (app.css, the Download button
+// on a touch screen up to 860 px wide).
+function clipRibbonEdge() {
+  const rb = document.getElementById('ribbon');
+  if (!rb) return;
+  const panels = [...rb.querySelectorAll('.rb-panel')];
+  const on = besideDownload();
+  for (const p of panels) {
+    const tb0 = p.querySelector(':scope > .rb-tb') || p;
+    if (!on || p.hidden) { if (tb0.style.clipPath) tb0.style.clipPath = ''; continue; }
+    const tb = p.querySelector(':scope > .rb-tb') || p;
+    const pr = tb.getBoundingClientRect();
+    let cut = pr.right;
+    for (const c of tb.querySelectorAll('button, select, input, .fbx, .rb-split')) {
+      if (!c.offsetParent || c.closest('.rb-dl') || (c.parentElement && c.parentElement.closest('.rb-split'))) continue;
+      const r = c.getBoundingClientRect();
+      if (r.width && r.left < pr.right - 1 && r.right > pr.right + 1) cut = Math.min(cut, r.left);
+    }
+    const v = cut < pr.right - 0.5 ? 'inset(0 ' + Math.ceil(pr.right - cut) + 'px 0 0)' : '';
+    if (tb0.style.clipPath !== v) tb0.style.clipPath = v;
+  }
+}
+document.addEventListener('scroll', (e) => { if (e.target && e.target.classList && e.target.classList.contains('rb-tb')) clipRibbonEdge(); }, true);
+addEventListener('resize', () => requestAnimationFrame(clipRibbonEdge));
