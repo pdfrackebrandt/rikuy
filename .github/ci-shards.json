@@ -2283,6 +2283,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Navigation panel on a short screen up to 980 px wide: the panel scrolls so Help and the outline can be reached, and on a tall phone the action list stays in place",
+          "argv": [
+            "python3",
+            "ui_nav_short_scroll.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
