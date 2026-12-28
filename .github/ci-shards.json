@@ -2292,6 +2292,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Download on a touch screen up to 860 px wide: the ribbon's toolbar scrolls beside Download, and no shown control is under it or cut",
+          "argv": [
+            "python3",
+            "ui_download_beside_ribbon.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
