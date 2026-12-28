@@ -2267,6 +2267,15 @@
           "n": 1
         },
         {
+          "name": "Page setup on a shorter touch screen in landscape, from 800 px wide and 369 to 379 px tall: Paper size is beside the margins, and Gutter and Mirror margins are wholly above the pinned buttons",
+          "argv": [
+            "python3",
+            "ui_page_setup_short_paper.py"
+          ],
+          "p95": 40,
+          "n": 1
+        },
+        {
           "name": "Title bar on a touch screen 861 to 1109 px wide: the search box does not run over Comments, and the document name keeps its first letters",
           "argv": [
             "python3",
