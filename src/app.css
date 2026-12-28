@@ -4244,6 +4244,14 @@ body.zen-mode #desk { display: block !important; }
   .srch:not(:focus-within) input::placeholder { color: transparent; }
   .srch:focus-within { position: fixed; left: 6px; right: 6px; top: 6px; width: auto; z-index: 30; }
   .srch:focus-within input { padding: 0 10px 0 30px; color: var(--ink-ui); cursor: text; }
+  /* The ribbon's tabs are a row of their own here, right under the 44 px title bar, and their
+     labels start at the row's top. The focused box, 44 px tall from 6 px down, ended 6 px into
+     that row and cut the tops off File, Home, Insert and the other tabs while nothing was typed
+     yet; once something was typed, its list began 4 px under the box and the tops of the labels
+     showed in that gap. The focused box starts at the top of the window, so it ends where the
+     title bar ends, and its list starts right under it. */
+  .srch:focus-within { top: 0; }
+  .srch:focus-within .srch-list { top: 100%; }
   #bar .srch:not(:focus-within) input { background: transparent; border-color: transparent; border-radius: 4px; }
   #bar .srch:not(:focus-within) > svg { left: 50%; margin-left: -9px; width: 18px; height: 18px; margin-top: -9px; stroke: var(--bar-ink); }
   /* (no container: under 120 px the container rule below 861 px hid the name, which still has
