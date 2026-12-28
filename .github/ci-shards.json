@@ -2258,6 +2258,15 @@
           "n": 1
         },
         {
+          "name": "Paragraph on a shorter touch screen in landscape: the Spacing fields are wholly above the pinned buttons at 844x350 and 740x360",
+          "argv": [
+            "python3",
+            "ui_paragraph_short_spacing.py"
+          ],
+          "p95": 40,
+          "n": 1
+        },
+        {
           "name": "Title bar on a touch screen 861 to 1109 px wide: the search box does not run over Comments, and the document name keeps its first letters",
           "argv": [
             "python3",
