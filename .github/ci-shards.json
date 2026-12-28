@@ -2247,6 +2247,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Font, Page setup and Paragraph on touch landscape: the Effects heading, Paper size and the Spacing fields are wholly above the pinned buttons",
+          "argv": [
+            "python3",
+            "ui_touch_landscape_dialog_leftovers.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },

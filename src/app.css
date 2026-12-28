@@ -4128,10 +4128,81 @@ body.zen-mode #desk { display: block !important; }
   .pop.pop-pd .pd-sec > .pd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
   .pop.pop-pd .pd-sec:nth-of-type(2) > .pd-grid, .pop.pop-pd .pd-sec:nth-of-type(3) > .pd-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; }
 }
-/* (the Orientation section starts just under the buttons: keep its cut-off heading out of view) */
-@media (min-width: 640px) and (max-height: 400px) and (pointer: coarse) {
+@media (min-width: 800px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-ps:not(.pop-refs) { display: grid !important; grid-template-columns: 624px minmax(0, 1fr); column-gap: 16px; width: min(880px, calc(100vw - 16px)) !important; align-content: start; }
+  .pop.pop-ps:not(.pop-refs) > * { min-width: 0; }
+  .pop.pop-ps:not(.pop-refs) > .pop-h { grid-column: 1 / -1; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(1) { grid-column: 1; grid-row: 2 / span 4; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(2) { grid-column: 2; grid-row: 2; align-self: start; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(3) { grid-column: 1 / -1; grid-row: 6; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(4) { grid-column: 1 / -1; grid-row: 7; }
+  .pop.pop-ps:not(.pop-refs) > .pop-row:last-child { grid-column: 1 / -1; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(2) > .ps-row { flex-wrap: wrap; }
+}
+@media (min-width: 800px) and (min-height: 401px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(3) { display: block; padding-top: 2px; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(3) > legend { float: left; width: 70px; margin: 14px 8px 0 0; }
+}
+
+/* Touch landscape leftovers: a heading or a row was sliced by the pinned buttons, and Page setup
+   kept Orientation below them with a fixed top margin that left empty space under Gutter. */
+/* Font at 844x390: the Effects heading's bottom edge was cut by the buttons. The rows above it
+   are a little closer, so the heading is wholly above the buttons. */
+@media (min-width: 780px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-font .fd-panel { gap: 1px; }
+}
+/* Font from 371 px tall: the Effects heading still sat on the button row at 844x390, and the
+   buttons cut it at 844x375. The labels sit closer to their fields and the rows closer together,
+   so the heading and the top of its box are wholly above the buttons. Below 371 px the heading
+   is left as it was, where lifting it would bring it back under the buttons. */
+@media (min-width: 640px) and (min-height: 371px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-font > .fd-panel { padding-top: 0; }
+  .pop.pop-font .fd-panel { gap: 0; }
+  .pop.pop-font .fd-grid { row-gap: 0; }
+  .pop.pop-font .fd-f { gap: 0; }
+}
+/* Paragraph at 667x375: the Spacing heading showed, but the tops of its fields sat behind the
+   buttons. Section names sit beside their fields, and the rows are a little closer, so the
+   Spacing fields are wholly above the buttons. */
+@media (min-width: 640px) and (max-width: 779px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-pd .pd-panel { gap: 2px; }
+  .pop.pop-pd .pd-sec { display: block; padding-top: 3px; padding-bottom: 2px; }
+  .pop.pop-pd .pd-panel > .pd-sec:first-child { padding-top: 2px; }
+  .pop.pop-pd .pd-sec > legend { float: left; width: 78px; margin: 12px 6px 0 0; }
+  .pop.pop-pd .pd-sec:nth-of-type(2) > .pd-grid { grid-template-columns: minmax(0, 0.95fr) minmax(0, 0.95fr) minmax(0, 1.45fr) minmax(0, 0.8fr) !important; gap: 4px 6px; }
+  .pop.pop-pd .pd-sec:nth-of-type(3) > .pd-grid { grid-template-columns: minmax(0, 0.85fr) minmax(0, 0.85fr) minmax(0, 1.7fr) minmax(0, 0.7fr) !important; gap: 4px 6px; }
+  .pop.pop-pd .pd-row { gap: 4px; }
+  .pop.pop-pd .pd-num { min-width: 0; flex: 1 1 auto; }
+  .pop.pop-pd .pd-num input.pd-in { width: 100%; min-width: 0; }
+  .pop.pop-pd .pd-sel { flex: 1 1 auto; }
+  .pop.pop-pd .pd-sec:nth-of-type(4) { margin-top: 12px; }
+}
+/* Page setup: the Width and Height row started just above the buttons. */
+@media (min-width: 800px) and (min-height: 428px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(3) > .ps-grid { margin-top: 16px; }
+}
+/* Narrow touch landscape: keep the #747 spacing that moves a cut Orientation heading out of view. */
+@media (min-width: 640px) and (max-width: 799px) and (max-height: 400px) and (pointer: coarse) {
   .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(2) { margin-top: 14px; }
 }
-@media (min-width: 640px) and (min-height: 401px) and (max-height: 440px) and (pointer: coarse) {
+@media (min-width: 640px) and (max-width: 799px) and (min-height: 401px) and (max-height: 440px) and (pointer: coarse) {
   .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(2) { margin-top: 52px; }
+}
+/* Shorter landscape from 800px: Paper size sits under Orientation in the right column, so it is
+   not pushed down by a fixed margin that left empty space under Gutter. Width and Height stay
+   below the buttons until there is room for them. */
+@media (min-width: 800px) and (min-height: 380px) and (max-height: 427px) and (pointer: coarse) {
+  .pop.pop-ps:not(.pop-refs) { grid-template-columns: minmax(0, 1fr) 250px !important; column-gap: 12px !important; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(1) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; row-gap: 2px !important; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(1) .ps-row { min-width: 0; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(1) .ps-check { white-space: normal; line-height: 1.2; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(3) { margin-top: 0 !important; display: contents !important; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(2) { grid-row: 2 !important; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(3) > legend { grid-column: 2; grid-row: 3; align-self: end; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(3) > .ps-row { grid-column: 2; grid-row: 4; align-self: start; flex-direction: column; align-items: stretch; gap: 1px; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(3) > .ps-row > .ps-sel { width: 100%; }
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(3) > .ps-grid { grid-column: 1 / -1; grid-row: 6; margin-top: 0 !important; }
+}
+@media (min-width: 800px) and (min-height: 380px) and (max-height: 427px) and (pointer: coarse) {
+  .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(3) > .ps-grid { margin-top: 44px !important; }
 }
