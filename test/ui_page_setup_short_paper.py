@@ -14,6 +14,11 @@ the bottoms of Gutter and Mirror margins. From 369 to 422 px tall, Paper size si
 Orientation beside the margins there too, and Paper size, Gutter and Mirror margins are wholly
 above the buttons; Mirror margins may wrap onto two lines. At 740x368 and 740x423 the dialog is
 as it was, and so is 639x370, below 640 px wide.
+
+From 800 px wide, at 844x360 and 844x350, Paper size was still out of view, and the pinned
+buttons cut the bottoms of Gutter and Mirror margins. From 348 to 368 px tall, Paper size sits
+under Orientation beside the margins there too, and Paper size, Gutter and Mirror margins are
+wholly above the buttons. At 844x347 the dialog is as it was.
 """
 import os
 import sys
@@ -119,7 +124,9 @@ def main():
     with sync_playwright() as p:
         for W, H in ((844, 370), (844, 369), (844, 379), (800, 370), (932, 370), (1024, 375)):
             run_touch(p, W, H, True)
-        run_touch(p, 844, 368, False)
+        for W, H in ((844, 368), (844, 360), (844, 350), (844, 348), (800, 350), (932, 350), (1024, 360)):
+            run_touch(p, W, H, True)
+        run_touch(p, 844, 347, False)
         run_touch(p, 844, 380, True)
         for W, H in ((740, 370), (740, 369), (740, 422), (640, 369), (640, 422), (667, 380), (799, 400), (780, 370)):
             run_touch(p, W, H, True)
