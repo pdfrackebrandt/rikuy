@@ -4229,3 +4229,26 @@ body.zen-mode #desk { display: block !important; }
   .pop.pop-pd #pd-p-breaks > .pd-sec:nth-child(2) > legend { float: none; width: auto; margin: 0; position: relative; top: 14px; }
   .pop.pop-pd #pd-p-breaks > .pd-sec:nth-child(2) > .pd-check:first-of-type { margin-top: 16px; }
 }
+
+/* A touch screen from 861 to 1109 px wide (a tablet in landscape, a small tablet in portrait): the
+   title bar's buttons are 44 px, so the search box, at least 140 px, ran over the Comments button
+   (861 to about 1025 px), and the document's name was squeezed to nothing (861 to about 930 px) or
+   to a few letters, with "Saved" over the Rikuy mark. There the search box is its magnifier until
+   it has the focus, when it covers the bar, as on a narrower touch screen; the name takes the room
+   beside it, cut with an ellipsis where it is long; and whether the document is saved is its
+   tooltip, as below 861 px. From 1110 px the name, "Saved" and the search box all fit. */
+@media (pointer: coarse) and (min-width: 861px) and (max-width: 1109px) {
+  .srch:not(:focus-within) { flex: none; width: 44px; min-width: 44px; }
+  .srch-key { display: none; }
+  .srch:not(:focus-within) input { padding: 0; color: transparent; cursor: pointer; }
+  .srch:not(:focus-within) input::placeholder { color: transparent; }
+  .srch:focus-within { position: fixed; left: 6px; right: 6px; top: 6px; width: auto; z-index: 30; }
+  .srch:focus-within input { padding: 0 10px 0 30px; color: var(--ink-ui); cursor: text; }
+  #bar .srch:not(:focus-within) input { background: transparent; border-color: transparent; border-radius: 4px; }
+  #bar .srch:not(:focus-within) > svg { left: 50%; margin-left: -9px; width: 18px; height: 18px; margin-top: -9px; stroke: var(--bar-ink); }
+  /* (no container: under 120 px the container rule below 861 px hid the name, which still has
+     room for its first letters here) */
+  .title-mid { gap: 6px; container-type: normal; }
+  .title-name { flex: 0 1 auto; justify-content: flex-start; display: flex; }
+  .savestate { display: none; }
+}

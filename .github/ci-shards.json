@@ -2256,6 +2256,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Title bar on a touch screen 861 to 1109 px wide: the search box does not run over Comments, and the document name keeps its first letters",
+          "argv": [
+            "python3",
+            "ui_touch_tablet_title_bar.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
