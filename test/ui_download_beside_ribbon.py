@@ -10,8 +10,8 @@ read "Styl", at 600x900 the font-size box was covered, and at 390x844 the Font g
 - Scrolled to the end, the tab's last control is shown whole, left of Download.
 - The ribbon stays one short row (under 60 px).
 - Changing tab starts the new tab's toolbar at its beginning.
-- A touch screen wider than 860 px (861x600, 1024x768) and a mouse window (800x500) keep Download
-  sticky at the end of the row.
+- A mouse window (800x500, 1280x800) keeps Download sticky at the end of the row. A touch screen
+  wider than 860 px has the same layout beside Download (ui_touch_references_download.py).
 """
 import os
 import sys
@@ -125,7 +125,8 @@ def run_other(p, W, H, touch):
 with sync_playwright() as p:
     for W, H in [(390, 844), (600, 900), (667, 375), (740, 360), (800, 500), (844, 390), (860, 600)]:
         run_touch(p, W, H)
-    for W, H, t in [(861, 600, True), (1024, 768, True), (800, 500, False)]:
+    # (a wider touch screen too, since the same layout reaches it: References at 900x600)
+    for W, H, t in [(800, 500, False), (1280, 800, False)]:
         run_other(p, W, H, t)
 
 print(f'{sum(results)}/{len(results)} passed')

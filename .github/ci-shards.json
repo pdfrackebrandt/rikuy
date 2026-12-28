@@ -2301,6 +2301,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "References on a touch screen wider than 860 px: Download stands beside the ribbon, and no shown label is cut",
+          "argv": [
+            "python3",
+            "ui_touch_references_download.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
