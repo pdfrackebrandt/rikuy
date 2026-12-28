@@ -2265,6 +2265,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Focused search on a touch screen 861 to 1109 px wide: the ribbon tab labels are not cut by the search box or left showing between it and its list",
+          "argv": [
+            "python3",
+            "ui_touch_tablet_search_focus.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
