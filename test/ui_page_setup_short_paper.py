@@ -12,8 +12,15 @@ size below the margins.
 From 640 to 799 px wide, at 740x370, Paper size was still out of view, and the pinned buttons cut
 the bottoms of Gutter and Mirror margins. From 369 to 422 px tall, Paper size sits under
 Orientation beside the margins there too, and Paper size, Gutter and Mirror margins are wholly
-above the buttons; Mirror margins may wrap onto two lines. At 740x368 and 740x423 the dialog is
+above the buttons; Mirror margins may wrap onto two lines. At 740x423 the dialog is
 as it was, and so is 639x370, below 640 px wide.
+
+From 640 to 799 px wide, at 740x368 and 740x360, Paper size was still out of view, and the pinned
+buttons cut the bottoms of Gutter and Mirror margins. From 346 to 368 px tall, Paper size sits
+under Orientation beside the margins there too, and Paper size, Gutter and Mirror margins are
+wholly above the buttons; Mirror margins may wrap onto two or three lines. When the dialog is
+scrolled to its end, the Width and Height row is wholly below the sticky title. At 740x345 the
+dialog is as it was.
 
 From 800 px wide, at 844x360 and 844x350, Paper size was still out of view, and the pinned
 buttons cut the bottoms of Gutter and Mirror margins. From 348 to 368 px tall, Paper size sits
@@ -79,6 +86,20 @@ PAGE = r'''() => {
 }'''
 
 
+END = r'''() => {
+  const e = ''' + POP + r''';
+  e.scrollTop = e.scrollHeight;
+  const head = e.querySelector(':scope > .pop-h').getBoundingClientRect();
+  const pw = document.getElementById('ps-pw');
+  const label = e.querySelector('label[for="ps-pw"]');
+  const ph = document.getElementById('ps-ph');
+  const label2 = e.querySelector('label[for="ps-ph"]');
+  const top = q => q.getBoundingClientRect().top;
+  return { ok: [pw, label, ph, label2].every(q => q && top(q) >= head.bottom - 0.5),
+    headBottom: head.bottom, width: top(pw), widthLabel: label ? top(label) : null, height: top(ph), heightLabel: label2 ? top(label2) : null };
+}'''
+
+
 def open_dialog(page, cmd):
     click_text(page, 'After.', 0)
     page.wait_for_timeout(300)
@@ -87,7 +108,7 @@ def open_dialog(page, cmd):
     page.evaluate("() => { const t = document.getElementById('toast'); if (t) t.style.visibility = 'hidden'; }")
 
 
-def run_touch(p, W, H, beside):
+def run_touch(p, W, H, beside, end=False):
     b, page, errs = open_page(p, width=W, height=H, touch=True, layout='print')
     settle(page)
     load_doc(page, DOC)
@@ -102,6 +123,9 @@ def run_touch(p, W, H, beside):
         check(f'{tag} Page setup: the margin values are wholly above the buttons and not cut', s['valuesClear'] and not s['clipped'] and len(s['values']) >= 5, s)
         check(f'{tag} Page setup: the Orientation label is visible', s['orientShown'] and s['orientText'] == 'Orientation', s)
         check(f'{tag} Page setup: the dialog stays above the status bar', s['statusTop'] is None or s['bottom'] <= s['statusTop'] + 0.5, s)
+        if end:
+            e = page.evaluate(END)
+            check(f'{tag} Page setup scrolled to its end: Width and Height are wholly below the sticky title', e['ok'], e)
     else:
         check(f'{tag} Page setup stays as it was, Paper size below the margins', not s['paperBesideMargins'], s)
     check(f'{tag} zero page errors', not errs, errs[:3])
@@ -130,7 +154,9 @@ def main():
         run_touch(p, 844, 380, True)
         for W, H in ((740, 370), (740, 369), (740, 422), (640, 369), (640, 422), (667, 380), (799, 400), (780, 370)):
             run_touch(p, W, H, True)
-        for W, H in ((740, 368), (740, 423), (639, 370)):
+        for W, H in ((740, 368), (740, 360), (740, 350), (740, 346), (640, 346), (640, 360), (667, 350), (799, 346)):
+            run_touch(p, W, H, True, end=True)
+        for W, H in ((740, 345), (640, 345), (740, 423), (639, 370)):
             run_touch(p, W, H, False)
         run_desktop(p)
     print('\nSummary: %d/%d passed' % (sum(1 for r in results if r), len(results)))
