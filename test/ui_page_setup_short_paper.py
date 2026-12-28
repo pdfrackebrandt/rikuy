@@ -26,6 +26,13 @@ From 800 px wide, at 844x360 and 844x350, Paper size was still out of view, and 
 buttons cut the bottoms of Gutter and Mirror margins. From 348 to 368 px tall, Paper size sits
 under Orientation beside the margins there too, and Paper size, Gutter and Mirror margins are
 wholly above the buttons. At 844x347 the dialog is as it was.
+
+From 640 to 799 px wide, at 740x345, and from 800 px wide, at 844x347, Paper size was still out
+of view, and the pinned buttons cut the bottoms of Gutter and Mirror margins. From 339 to 345 px
+tall from 640 to 799 px wide, and from 342 to 347 px tall from 800 px wide, Paper size sits under
+Orientation beside the margins, and Paper size, Gutter and Mirror margins are wholly above the
+buttons. When the dialog is scrolled to its end, the Width and Height row is wholly below the
+sticky title. At 740x338 and 844x341 the dialog is as it was.
 """
 import os
 import sys
@@ -150,13 +157,18 @@ def main():
             run_touch(p, W, H, True)
         for W, H in ((844, 368), (844, 360), (844, 350), (844, 348), (800, 350), (932, 350), (1024, 360)):
             run_touch(p, W, H, True)
-        run_touch(p, 844, 347, False)
         run_touch(p, 844, 380, True)
         for W, H in ((740, 370), (740, 369), (740, 422), (640, 369), (640, 422), (667, 380), (799, 400), (780, 370)):
             run_touch(p, W, H, True)
         for W, H in ((740, 368), (740, 360), (740, 350), (740, 346), (640, 346), (640, 360), (667, 350), (799, 346)):
             run_touch(p, W, H, True, end=True)
-        for W, H in ((740, 345), (640, 345), (740, 423), (639, 370)):
+        for W, H in ((740, 423), (639, 370)):
+            run_touch(p, W, H, False)
+        for W, H in ((740, 345), (740, 339), (640, 339), (667, 342), (779, 339)):
+            run_touch(p, W, H, True, end=True)
+        for W, H in ((844, 347), (844, 342), (800, 342), (932, 344), (1024, 345)):
+            run_touch(p, W, H, True, end=True)
+        for W, H in ((740, 338), (640, 338), (844, 341), (800, 341)):
             run_touch(p, W, H, False)
         run_desktop(p)
     print('\nSummary: %d/%d passed' % (sum(1 for r in results if r), len(results)))
