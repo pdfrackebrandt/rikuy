@@ -4206,3 +4206,26 @@ body.zen-mode #desk { display: block !important; }
 @media (min-width: 800px) and (min-height: 380px) and (max-height: 427px) and (pointer: coarse) {
   .pop.pop-ps:not(.pop-refs) > .ps-sec:nth-of-type(3) > .ps-grid { margin-top: 44px !important; }
 }
+/* Paragraph on touch landscape, from 780 px wide and up to 384 px tall: the pinned buttons cut
+   through the Spacing fields (at 844x375 their bottom edges were behind the buttons). The rows
+   above are closer together, so the Spacing fields are wholly above the buttons from 360 px
+   tall. The Whole document section keeps its distance below, so it stays under the buttons
+   rather than coming up into them. */
+@media (min-width: 780px) and (max-height: 384px) and (pointer: coarse) {
+  .pop.pop-pd .pd-panel { gap: 0; }
+  .pop.pop-pd .pd-sec { padding-top: 2px; padding-bottom: 1px; }
+  .pop.pop-pd .pd-sec > legend { margin-top: 8px; }
+  .pop.pop-pd .pd-panel > .pd-sec:nth-of-type(4) { margin-top: 30px; }
+}
+/* Paragraph's Line and Page Breaks tab on touch landscape: the pinned buttons cut through Page
+   break before up to 390 px tall, and through Formatting exceptions and its checkboxes from
+   about 410 px tall. The Pagination checkboxes sit in two columns and Formatting exceptions
+   beside them, so every checkbox and both headings are wholly above the buttons. */
+@media (min-width: 640px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-pd #pd-p-breaks:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) max-content; column-gap: 24px; align-items: start; }
+  .pop.pop-pd #pd-p-breaks > .pd-sec:first-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .pop.pop-pd #pd-p-breaks > .pd-sec:first-child > legend { grid-column: 1 / -1; }
+  .pop.pop-pd #pd-p-breaks > .pd-sec:nth-child(2) { border-top: 0; padding-top: 2px; display: flex; flex-direction: column; }
+  .pop.pop-pd #pd-p-breaks > .pd-sec:nth-child(2) > legend { float: none; width: auto; margin: 0; position: relative; top: 14px; }
+  .pop.pop-pd #pd-p-breaks > .pd-sec:nth-child(2) > .pd-check:first-of-type { margin-top: 16px; }
+}

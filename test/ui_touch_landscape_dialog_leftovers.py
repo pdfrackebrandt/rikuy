@@ -8,6 +8,13 @@ buttons still cut after the dialogs opened with their covered row in view.
   margins, so it is in view and no empty space is left under Gutter. The margin values, Gutter
   and Mirror margins stay wholly above the buttons, and the decimal values are not cut.
 - Paragraph at 667x375: the Spacing fields stay wholly above the buttons.
+- Paragraph from 780 px wide and up to 384 px tall: the bottoms of the Spacing fields sat behind
+  the pinned buttons (844x375, 780x375). The rows above are closer together from 360 px tall, so
+  the Spacing fields are wholly above the buttons.
+- Paragraph's Line and Page Breaks tab: the buttons cut through Page break before (844x375) and
+  through Formatting exceptions (932x430). The Pagination checkboxes sit in two columns and
+  Formatting exceptions beside them, so every checkbox and both headings are wholly above the
+  buttons.
 - A 1280x640 desktop window and a 390x844 phone keep the Font, Page setup and Paragraph dialogs
   as they were: tabs on their own row under the title.
 """
@@ -92,6 +99,19 @@ PARA = r'''() => {
     .map(q => q.tagName + ' ' + (q.value || q.textContent || '').trim().slice(0, 20) + ' b' + Math.round(q.getBoundingClientRect().bottom)) };
 }'''
 
+BREAKS = r'''() => {
+  const e = ''' + POP + r''';
+  const foot = e.querySelector(':scope > .pop-row:last-child');
+  const ft = foot.getBoundingClientRect().top;
+  const panel = document.getElementById('pd-p-breaks');
+  const els = [...panel.querySelectorAll('legend, label, input')].filter(q => q.getClientRects().length);
+  const shown = q => { const r = q.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!t && (t === q || q.contains(t) || t.contains(q)); };
+  return { ft, n: els.length,
+    cut: els.filter(q => q.getBoundingClientRect().bottom > ft + 0.5 || !shown(q))
+      .map(q => q.tagName + ' ' + (q.textContent || '').trim().slice(0, 24) + ' b' + Math.round(q.getBoundingClientRect().bottom)) };
+}'''
+
 LAYOUT = '''() => {
   const e = ''' + POP + ''';
   const tabs = e.querySelector(':scope > :is(.fd-tabs, .pd-tabs)');
@@ -109,7 +129,7 @@ def open_dialog(page, cmd):
     page.evaluate("() => { const t = document.getElementById('toast'); if (t) t.style.visibility = 'hidden'; }")
 
 
-def run_touch(p, W, H, font=False, page_setup=False, paragraph=False):
+def run_touch(p, W, H, font=False, page_setup=False, paragraph=False, breaks=False):
     b, page, errs = open_page(p, width=W, height=H, touch=True, layout='print')
     settle(page)
     load_doc(page, DOC)
@@ -135,6 +155,14 @@ def run_touch(p, W, H, font=False, page_setup=False, paragraph=False):
         open_dialog(page, 'paragraph-settings')
         s = page.evaluate(PARA)
         check(f'{tag} Paragraph: the Spacing fields are wholly above the pinned buttons', s['n'] > 0 and not s['cut'], s)
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(300)
+    if breaks:
+        open_dialog(page, 'paragraph-settings')
+        page.evaluate("() => { const t = [...document.querySelectorAll('.pop .pd-tabs [role=tab], .pop .pd-tabs button')].find(x => /Line and Page Breaks/.test(x.textContent)); if (t) t.click(); }")
+        page.wait_for_timeout(500)
+        s = page.evaluate(BREAKS)
+        check(f'{tag} Paragraph Line and Page Breaks: every checkbox and both headings are wholly above the pinned buttons', s['n'] >= 8 and not s['cut'], s)
         page.keyboard.press('Escape')
         page.wait_for_timeout(300)
     check(f'{tag} zero page errors', not errs, errs[:3])
@@ -167,8 +195,12 @@ def main():
         run_touch(p, 844, 384, font=True, page_setup=True)
         run_touch(p, 844, 380, page_setup=True)
         run_touch(p, 844, 375, font=True)
-        run_touch(p, 667, 375, font=True, paragraph=True)
-        run_touch(p, 932, 430, font=True)
+        run_touch(p, 667, 375, font=True, paragraph=True, breaks=True)
+        run_touch(p, 932, 430, font=True, breaks=True)
+        run_touch(p, 844, 375, paragraph=True, breaks=True)
+        run_touch(p, 844, 360, paragraph=True, breaks=True)
+        run_touch(p, 780, 375, paragraph=True)
+        run_touch(p, 640, 360, breaks=True)
         run_unchanged(p, 1280, 640, False)
         run_unchanged(p, 390, 844, True)
     print('\nSummary: %d/%d passed' % (sum(1 for r in results if r), len(results)))
