@@ -4286,13 +4286,14 @@ body.zen-mode #desk { display: block !important; }
   #bar { grid-template-columns: auto minmax(44px, 1fr) auto; }
 }
 
-/* The Download button on a touch screen up to 860 px wide: it stood sticky over the end of the row,
+/* The Download button on a touch screen: it stood sticky over the end of the row,
    and the controls that ran on under it were cut ("Styles" read "Styl" at 800x500, the font-size box
-   was covered at 600x900). There the open tab's toolbar scrolls beside Download instead of under it:
+   was covered at 600x900, and on a wider touch screen References cut "Table of Authorities" to
+   "Table of Au" before Download at 900x600). There the open tab's toolbar scrolls beside Download instead of under it:
    Download stands after the toolbar, at the right edge (placeDownload, src/ribbon/tabs.js). A control
    that the toolbar's edge would cut in two is hidden whole until the toolbar is scrolled to it
    (clipRibbonEdge). File is a view of its own and keeps its layout. */
-@media (pointer: coarse) and (max-width: 860px) {
+@media (pointer: coarse) {
   body:not(.file-open) #ribbon { overflow: hidden; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) { flex: 1 1 auto; min-width: 0; overflow: hidden; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) > .rb-tb { flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }

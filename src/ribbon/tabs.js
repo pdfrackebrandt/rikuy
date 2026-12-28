@@ -106,11 +106,11 @@ const wideScreen = () => !window.matchMedia || window.matchMedia('(min-width: 86
 const wideLay = () => !window.matchMedia || window.matchMedia('(min-width: 900px) and (pointer: fine)').matches;
 // where groups fold to fit the row (on a phone's width the row scrolls instead)
 // (a touch screen from 900 px: the groups that fold are chosen by what they leave, ribbonFit; a mouse's row, and a phone's, fold by rank)
-// a touch screen up to 860 px wide shows the open tab's panel scrolling beside Download (app.css)
-// Download's toolbar: its own parent, or, beside the panel on a touch screen up to 860 px wide,
+// a touch screen shows the open tab's panel scrolling beside Download (app.css)
+// Download's toolbar: its own parent, or, beside the panel on a touch screen,
 // the open panel's toolbar (placeDownload)
 const dlToolbar = (dl) => dl.parentElement && dl.parentElement.classList.contains('rb-tb') ? dl.parentElement : dl.parentElement && dl.parentElement.querySelector(':scope > .rb-tb');
-// On a touch screen up to 860 px wide Download stands beside the open panel, a child of the panel
+// On a touch screen Download stands beside the open panel, a child of the panel
 // after its toolbar, so the toolbar's clip (clipRibbonEdge) does not clip it; File keeps it in its toolbar.
 function placeDownload() {
   const dl = document.querySelector('#ribbon .rb-dl');
@@ -122,7 +122,7 @@ function placeDownload() {
   if (besideDownload() && open.id !== 'rp-file') { if (dl.parentElement !== open) open.append(dl); }
   else if (dl.parentElement !== tb) tb.append(dl);
 }
-const besideDownload = () => !!window.matchMedia && window.matchMedia('(pointer: coarse) and (max-width: 860px)').matches && !document.body.classList.contains('file-open');
+const besideDownload = () => !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !document.body.classList.contains('file-open');
 const smartFolds = () => !!window.matchMedia && window.matchMedia('(min-width: 900px) and (pointer: coarse)').matches;
 const foldsGroups = () => !window.matchMedia || window.matchMedia('(min-width: 521px)').matches;
 
@@ -469,7 +469,7 @@ export const tabs = {
     tagKinds($('#bar'), 'bar'); tagKinds($('#status'), 'status');
     const panel = $('#rp-' + this.rbTab), gw = $('#rb-gw'), gal = !!panel && panel.contains(gw);
     const groups = panel ? [...panel.querySelectorAll('.rb-grp')] : [];
-    // (a touch screen up to 860 px wide: the panel scrolls beside Download, which stands at the
+    // (a touch screen: the panel scrolls beside Download, which stands at the
     // ribbon's right edge, so the ribbon itself never scrolls and its scrollWidth says nothing;
     // the row's length is the last group's right edge and Download's width, as foldSets measures it)
     placeDownload();
@@ -1006,7 +1006,7 @@ function installKeyTips(app) {
 
 // A control that the scrolling panel's right edge would cut in two is hidden whole until the panel
 // is scrolled to it: the panel is clipped at that control's left edge (app.css, the Download button
-// on a touch screen up to 860 px wide).
+// on a touch screen).
 function clipRibbonEdge() {
   const rb = document.getElementById('ribbon');
   if (!rb) return;
@@ -1018,7 +1018,7 @@ function clipRibbonEdge() {
     const tb = p.querySelector(':scope > .rb-tb') || p;
     const pr = tb.getBoundingClientRect();
     let cut = pr.right;
-    for (const c of tb.querySelectorAll('button, select, input, .fbx, .rb-split')) {
+    for (const c of tb.querySelectorAll('button, select, input, .fbx, .rb-split, .rb-glab')) {
       if (!c.offsetParent || c.closest('.rb-dl') || (c.parentElement && c.parentElement.closest('.rb-split'))) continue;
       const r = c.getBoundingClientRect();
       if (r.width && r.left < pr.right - 1 && r.right > pr.right + 1) cut = Math.min(cut, r.left);
