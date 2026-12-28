@@ -1,0 +1,124 @@
+"""Page setup on a shorter touch screen in landscape, from 800 px wide and below 380 px tall:
+Paper size stayed under the margins, out of view, and at 844x370 the pinned buttons cut off the
+bottoms of Gutter and Mirror margins.
+
+From 369 to 379 px tall, Paper size sits under Orientation beside the margins, as it does from
+380 px tall, and Gutter, Mirror margins and the margin values are wholly above the pinned
+buttons. The longest paper name, Executive, fits in the Paper size list. The Orientation label
+stays visible, and the dialog stays above the status bar. At 844x368 the dialog is as it was,
+and at 844x380 Paper size is still beside the margins. A 1280x640 desktop window keeps Paper
+size below the margins.
+"""
+import os
+import sys
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from browser import open_page, settle, load_doc, click_text  # noqa: E402
+
+results = []
+
+
+def check(name, ok, detail=''):
+    results.append(bool(ok))
+    print(('PASS ' if ok else 'FAIL ') + name + ('' if ok else '  -- ' + str(detail)))
+
+
+DOC = r'\documentclass{article}\n\begin{document}\nBefore.\n\nAfter.\n\end{document}\n'
+
+POP = """(() => [...document.body.querySelectorAll(':scope > .pop')].filter(e => !e.hidden && e.getClientRects().length).pop())()"""
+
+PAGE = r'''() => {
+  const e = ''' + POP + r''';
+  const pr = e.getBoundingClientRect();
+  const foot = e.querySelector(':scope > .pop-row:last-child');
+  const ft = foot.getBoundingClientRect().top;
+  const sb = document.getElementById('status');
+  const box = q => q.getBoundingClientRect();
+  const above = q => box(q).bottom <= ft + 0.5;
+  const paper = document.getElementById('ps-paper');
+  const paperLabel = e.querySelector('label[for="ps-paper"]');
+  const margins = document.getElementById('ps-top').closest('.ps-sec');
+  const gutter = document.getElementById('ps-gutter').closest('.nf') || document.getElementById('ps-gutter');
+  const mirror = document.getElementById('ps-mirror');
+  const mirrorText = document.getElementById('ps-mirror').closest('.ps-check').querySelector('span');
+  const orientSec = document.getElementById('ps-orient').closest('.ps-sec');
+  const orientLegend = orientSec.querySelector('legend');
+  const vals = [...margins.querySelectorAll('input.nf-v')];
+  const c = document.createElement('canvas').getContext('2d');
+  const clipped = vals.filter(q => q.scrollWidth > q.clientWidth + 0.5).map(q => q.id + '=' + q.value);
+  const shown = q => { const r = box(q); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!t && (t === q || q.contains(t) || t.contains(q)); };
+  const paperName = () => { const cs = getComputedStyle(paper); c.font = cs.font;
+    const longest = [...paper.options].map(o => o.text).sort((a, b) => c.measureText(b).width - c.measureText(a).width)[0];
+    return { longest, fits: c.measureText(longest).width <= paper.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 16 }; };
+  return { ft, top: pr.top, bottom: pr.bottom,
+    statusTop: sb && sb.getClientRects().length ? sb.getBoundingClientRect().top : null,
+    paperBesideMargins: box(paper).left >= box(margins).right - 1,
+    paperClear: above(paper) && above(paperLabel) && shown(paper),
+    paperName: paperName(),
+    gutterClear: above(gutter) && shown(gutter),
+    mirrorClear: box(mirror).bottom <= ft + 0.5 && box(mirrorText).bottom <= ft + 0.5 && shown(mirror),
+    mirrorOneLine: box(mirrorText).height <= 24,
+    valuesClear: vals.every(above),
+    values: vals.map(q => q.value),
+    clipped,
+    orientShown: shown(orientLegend) && box(orientLegend).width > 20 && getComputedStyle(orientLegend).clip === 'auto',
+    orientText: orientLegend.textContent.trim() };
+}'''
+
+
+def open_dialog(page, cmd):
+    click_text(page, 'After.', 0)
+    page.wait_for_timeout(300)
+    page.evaluate(f"() => window.rikuy.runCommand('{cmd}')")
+    page.wait_for_timeout(900)
+    page.evaluate("() => { const t = document.getElementById('toast'); if (t) t.style.visibility = 'hidden'; }")
+
+
+def run_touch(p, W, H, beside):
+    b, page, errs = open_page(p, width=W, height=H, touch=True, layout='print')
+    settle(page)
+    load_doc(page, DOC)
+    settle(page)
+    tag = f'{W}x{H} touch'
+    open_dialog(page, 'page-setup')
+    s = page.evaluate(PAGE)
+    if beside:
+        check(f'{tag} Page setup: Paper size is beside the margins and wholly above the pinned buttons', s['paperBesideMargins'] and s['paperClear'], s)
+        check(f'{tag} Page setup: the longest paper name fits in Paper size', s['paperName']['fits'], s['paperName'])
+        check(f'{tag} Page setup: Gutter and Mirror margins are wholly above the pinned buttons', s['gutterClear'] and s['mirrorClear'], s)
+        check(f'{tag} Page setup: the margin values are wholly above the buttons and not cut', s['valuesClear'] and not s['clipped'] and len(s['values']) >= 5, s)
+        check(f'{tag} Page setup: the Orientation label is visible', s['orientShown'] and s['orientText'] == 'Orientation', s)
+        check(f'{tag} Page setup: the dialog stays above the status bar', s['statusTop'] is None or s['bottom'] <= s['statusTop'] + 0.5, s)
+    else:
+        check(f'{tag} Page setup stays as it was, Paper size below the margins', not s['paperBesideMargins'], s)
+    check(f'{tag} zero page errors', not errs, errs[:3])
+    b.close()
+
+
+def run_desktop(p):
+    b, page, errs = open_page(p, width=1280, height=640, touch=False, layout='print')
+    settle(page)
+    load_doc(page, DOC)
+    settle(page)
+    open_dialog(page, 'page-setup')
+    s = page.evaluate(PAGE)
+    check('1280x640 desktop Page setup keeps Paper size below the margins', not s['paperBesideMargins'], s)
+    check('1280x640 desktop zero page errors', not errs, errs[:3])
+    b.close()
+
+
+def main():
+    with sync_playwright() as p:
+        for W, H in ((844, 370), (844, 369), (844, 379), (800, 370), (932, 370), (1024, 375)):
+            run_touch(p, W, H, True)
+        run_touch(p, 844, 368, False)
+        run_touch(p, 844, 380, True)
+        run_desktop(p)
+    print('\nSummary: %d/%d passed' % (sum(1 for r in results if r), len(results)))
+    sys.exit(0 if all(results) else 1)
+
+
+if __name__ == '__main__':
+    main()
