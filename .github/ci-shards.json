@@ -2312,6 +2312,15 @@
           "n": 1
         },
         {
+          "name": "Side panel, comment and Source Manager: placeholders at least 4.5:1 in light and dark, and the Source Manager's search one line high with its first source in view",
+          "argv": [
+            "python3",
+            "ui_sidebars_dark_contrast.py"
+          ],
+          "p95": 40,
+          "n": 1
+        },
+        {
           "name": "Download on a touch screen up to 860 px wide: the ribbon's toolbar scrolls beside Download, and no shown control is under it or cut",
           "argv": [
             "python3",
