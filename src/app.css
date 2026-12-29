@@ -4475,3 +4475,40 @@ body.zen-mode #desk { display: block !important; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) > .rb-dl { position: static; flex: none; }
   body:not(.file-open) #ribbon .rb-dl::before { display: none; }
 }
+
+
+/* Search commands: a long command name ends in an ellipsis inside the list instead of
+   widening it and making the list scroll sideways (narrow windows, phones) */
+.srch-list { overflow-x: hidden; }
+.srch-opt { max-width: 100%; box-sizing: border-box; }
+.srch-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.srch-w, .srch-k { flex: none; }
+/* Find and Replace on a narrow window: the spacer goes, so Find Next no longer drops alone
+   onto a second row at the left; on a phone the four Replace buttons sit in two even rows */
+@media (max-width: 640px) {
+  .fr:not(.sp-pane) .fr-btns > .grow { display: none; }
+  .fr:not(.sp-pane) .fr-btns > .grow + .btn { margin-left: auto; }
+}
+@media (max-width: 400px) {
+  .fr:not(.sp-pane) .fr-btns { display: grid; grid-template-columns: max-content max-content; justify-content: end; }
+  .fr:not(.sp-pane) .fr-btns > .grow + .btn { margin-left: 0; }
+  .fr:not(.sp-pane) .fr-btns > .btn { justify-content: center; }
+}
+/* Find and Replace on a short window, wider than a phone: the dialog ends above the status
+   bar instead of running under it, so its last row and buttons stay wholly visible */
+@media (min-width: 641px) {
+  .fr:not(.sp-pane) { max-height: min(calc(100vh - 130px), calc(100dvh - 150px)); }
+}
+@media (min-width: 641px) and (pointer: coarse) {
+  .fr:not(.sp-pane) { max-height: min(calc(100vh - 130px), calc(100dvh - 166px)); }
+}
+
+/* Find and Replace scrolled to its end on a short or narrow screen: the title, Close and the
+   tabs stay pinned at the top of the dialog instead of scrolling out of sight */
+@media (max-width: 640px), (min-width: 641px) and (max-height: 560px) {
+  .fr:not(.sp-pane) > .fr-head { position: sticky; top: 0; z-index: 3; background: var(--panel); }
+  .fr:not(.sp-pane) > .fr-tabs { position: sticky; top: 40px; z-index: 3; background: var(--panel); }
+}
+@media (max-width: 640px) and (pointer: coarse), (min-width: 641px) and (max-height: 560px) and (pointer: coarse) {
+  .fr:not(.sp-pane) > .fr-tabs { top: 56px; }
+}
