@@ -366,7 +366,35 @@ export const methods = {
     this.placeInitialCaret();
     const at = this.src('main.tex').indexOf('\\author{Your name}');
     if (at >= 0 && this.caretNow()) this.restoreCaret({ f: 'main.tex', selA: at + 8, selB: at + 17 });
+    // (the selection's toolbar goes above the selected name, where it lay over the title "Learn
+    // Rikuy": under the name it sits in the space before the first heading)
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const b = document.getElementById('bubble'), sel = getSelection();
+      if (!b || b.hidden || !sel.rangeCount || sel.isCollapsed || sel.toString() !== 'Your name') return;
+      const r = sel.getRangeAt(0).getBoundingClientRect(), bb = b.getBoundingClientRect();
+      if (bb.bottom <= r.top + 1 && r.bottom + 8 + bb.height <= window.innerHeight - 8) b.style.top = (r.bottom + 8) + 'px';
+    }));
     this.toast('Learn Rikuy: a document of your own to try things in. The one you had is in File, Recent.', 6000);
+    // (on a short touch screen in landscape the note sat over the title and the selected name:
+    // it goes into the space above the title instead)
+    requestAnimationFrame(() => {
+      const t = document.getElementById('toast');
+      if (!t || t.hidden) return;
+      const block = [...document.querySelectorAll('#pages .it')].find((e) => e.textContent.trim().startsWith('Learn Rikuy'));
+      if (!block) return;
+      const tr = t.getBoundingClientRect(), br = block.getBoundingClientRect();
+      const overText = [...document.querySelectorAll('#pages .it, #pages .ln')].some((e) => { const q = e.getBoundingClientRect(); return q.height && q.bottom > tr.top + 1 && q.top < tr.bottom - 1 && q.right > tr.left && q.left < tr.right; });
+      if (!overText && (tr.bottom <= br.top || tr.top >= br.bottom)) return;
+      if (window.innerHeight > 480) return;
+      const ribbon = document.getElementById('ribbon');
+      const topMin = (ribbon && ribbon.getClientRects().length ? ribbon.getBoundingClientRect().bottom : 52) + 8;
+      if (br.top - 8 - tr.height < topMin) return;
+      t.style.bottom = 'auto';
+      t.style.top = (br.top - 8 - tr.height) + 'px';
+      const clear = () => { t.style.bottom = ''; t.style.top = ''; };
+      const obs = new MutationObserver(() => { if (t.hidden) { clear(); obs.disconnect(); } });
+      obs.observe(t, { attributes: true, attributeFilter: ['hidden'] });
+    });
     return true;
   },
 

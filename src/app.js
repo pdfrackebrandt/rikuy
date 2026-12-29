@@ -5393,7 +5393,12 @@ removeGhost(drop) {
     const sb = /(^| )(pop-dlg|pop-tableio|pop-snap-diff|pop-prose|pop-ks|pop-checklist|pop-menu)( |$)/.test(el.className) && window.innerWidth >= 640 ? document.getElementById('status') : null;
     const sbTop = sb && sb.getClientRects().length ? sb.getBoundingClientRect().top : VH;
     const floor = Math.min(VH - 8, sbTop - 8);
-    el.style.maxHeight = Math.max(160, Math.min(VH - 60, floor - 52)) + 'px';
+    // (the math keyboard up on a short touch screen in landscape leaves the equation's box less
+    // than 160 px above it: held at 160, the box ran on under the keyboard, its LaTeX line squashed
+    // to a sliver and its field and Done hidden. It ends above the keyboard and scrolls instead)
+    const mathKb = !!this.kbH && /(^| )pop-math( |$)/.test(el.className);
+    el.classList.toggle('pop-math-kb', mathKb);
+    el.style.maxHeight = (mathKb ? Math.max(72, VH - 52) : Math.max(160, Math.min(VH - 60, floor - 52))) + 'px';
     const h = el.offsetHeight;
     const chip = () => { if (P.wordTyping) requestAnimationFrame(() => P.wordTyping && P.wordTyping.reposition()); };
     if (window.innerWidth < 640) { el.classList.add('sheet-mode'); chip(); return; }

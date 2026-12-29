@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Inline math box above the math keyboard on a short touch screen, and Learn Rikuy's selection toolbar and note",
+          "argv": [
+            "python3",
+            "ui_inline_context_ux.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
