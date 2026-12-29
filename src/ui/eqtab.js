@@ -406,9 +406,16 @@ export function eqMenu(app, anchor, sections, o = {}) {
   const R = anchor && anchor.isConnected && anchor.offsetParent ? anchor.getBoundingClientRect() : (o.rect || new DOMRect(innerWidth / 2 - 150, 60, 0, 0));
   const fit = () => {
     const vv = window.visualViewport, VH = Math.min(innerHeight, vv ? vv.height + vv.offsetTop : innerHeight) - (app.kbH || 0);
-    p.style.maxHeight = Math.max(96, VH - R.bottom - 10) + 'px';
+    // (as the ribbon's other menus: the status bar stays clear, and a taller menu scrolls above it)
+    const sb = document.getElementById('status');
+    const sr = sb && sb.getClientRects().length && getComputedStyle(sb).visibility !== 'hidden' ? sb.getBoundingClientRect() : null;
+    const bottom = sr && sr.height > 0 ? Math.min(VH, sr.top) : VH;
+    let top = R.bottom + 4;
+    // (an anchor near the bottom: the menu moves up to keep two rows in reach)
+    if (bottom - top - 6 < 96) top = Math.max(8, bottom - 6 - 96);
+    p.style.maxHeight = Math.max(96, bottom - top - 6) + 'px';
     p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, R.left)) + 'px';
-    p.style.top = (R.bottom + 4) + 'px';
+    p.style.top = top + 'px';
   };
   fit();
   if (anchor && anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'true');
