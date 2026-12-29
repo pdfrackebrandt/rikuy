@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Visual polish: section labels in sentence case, and the Outline's current heading marked by a rounded wash",
+          "argv": [
+            "python3",
+            "ui_visual_polish.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
