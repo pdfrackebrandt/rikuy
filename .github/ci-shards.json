@@ -2204,6 +2204,15 @@
           "n": 1
         },
         {
+          "name": "Command search and Find and Replace on narrow and short screens: long commands end in an ellipsis, buttons fit, dialog stays above the status bar, title and tabs stay pinned",
+          "argv": [
+            "python3",
+            "ui_find_palette_status.py"
+          ],
+          "p95": 40,
+          "n": 1
+        },
+        {
           "name": "Word Count on a touch screen: opens at its top, with its title, Pages and Words in view",
           "argv": [
             "python3",
