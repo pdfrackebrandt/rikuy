@@ -4406,6 +4406,24 @@ body.zen-mode #desk { display: block !important; }
   .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(4) { padding-top: 1px !important; padding-bottom: 0 !important; row-gap: 0 !important; }
   .pop.pop-ps:not(.pop-refs):has(#ps-gutter) > .ps-sec:nth-of-type(4) > .ps-grid { margin-top: -6px !important; }
 }
+/* Paragraph on a touch screen in landscape, from 844 px wide and 385 to 398 px tall: scrolled to
+   its end, the Paragraph tabs, which share the title row, stayed in that row over the title
+   instead of stopping under it (844x390). The tabs sit beside General, under the title row, and
+   the Indents and Spacing rows are closer together, so the dialog fits without scrolling and the
+   tabs stay under the title row. The Whole document fields sit in one row, and Formatting
+   exceptions starts below the tabs. Below 844 px wide the Whole document fields would run into
+   each other, and the dialog stays as it was. */
+@media (min-width: 844px) and (min-height: 385px) and (max-height: 398px) and (pointer: coarse) {
+  .pop.pop-pd > .pd-tabs { top: 44px !important; margin: 0 -10px -44px auto !important; width: max-content; border-bottom: 0; z-index: 4; }
+  .pop.pop-pd #pd-p-indents > .pd-sec:nth-of-type(4) > .pd-grid { grid-template-columns: repeat(4, auto) !important; justify-content: space-between; gap: 4px 6px !important; }
+  .pop.pop-pd #pd-p-indents > .pd-sec:nth-of-type(4) .pd-row { gap: 4px; }
+  .pop.pop-pd #pd-p-indents > .pd-sec:nth-of-type(n+2) { margin-top: 0 !important; }
+  .pop.pop-pd #pd-p-indents { gap: 0 !important; }
+  .pop.pop-pd #pd-p-indents > .pd-sec { padding-top: 0 !important; padding-bottom: 0 !important; }
+  .pop.pop-pd { top: 44px !important; max-height: calc(100vh - 89px) !important; }
+  .pop.pop-dlg.pop-pd > .pop-row.pd-acts:last-child { padding-top: 1px !important; padding-bottom: 2px !important; }
+  .pop.pop-pd #pd-p-breaks > .pd-sec:nth-child(2) { margin-top: 44px; }
+}
 /* Paragraph's Line and Page Breaks tab on touch landscape: the pinned buttons cut through Page
    break before up to 390 px tall, and through Formatting exceptions and its checkboxes from
    about 410 px tall. The Pagination checkboxes sit in two columns and Formatting exceptions
