@@ -2204,6 +2204,15 @@
           "n": 1
         },
         {
+          "name": "Mobile and touch dialogs: Quick Add BibTeX, Zoom, Equation Options, Create a Style, Properties, Create Source, Symbol Palette and other dialogs stay in view above the status bar",
+          "argv": [
+            "python3",
+            "ui_mobile_touch_dialogs.py"
+          ],
+          "p95": 49,
+          "n": 1
+        },
+        {
           "name": "Word Count on a touch screen: opens at its top, with its title, Pages and Words in view",
           "argv": [
             "python3",

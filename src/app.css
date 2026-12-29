@@ -4475,3 +4475,99 @@ body.zen-mode #desk { display: block !important; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) > .rb-dl { position: static; flex: none; }
   body:not(.file-open) #ribbon .rb-dl::before { display: none; }
 }
+
+
+/* Other dialogs on a narrow screen (up to 860 px wide, phones and touch landscape): the title
+   bar's rule that shrinks labelled buttons to 32 px also shrank the buttons of Quick Add BibTeX
+   Entry, so "Add to Bibliography Only" and "Add & Insert \cite{key}" ran over each other. */
+@media (max-width: 860px) {
+  .pop.pop-qb .qb-foot .btn:not(.icon):not(.sm) { width: auto; padding: 0 12px; }
+}
+
+/* Touch landscape: Quick Add BibTeX Entry, Preamble & Package Manager, the Quick Style Picker,
+   Search & Replace Across Project, Insert Matrix or Cases, Share and Find and Replace ran under
+   the status bar, which cut their bottom edge and the row there (the Title field of Quick Add
+   BibTeX Entry, the Replace with field, the Match case row). They stop above the status bar, and
+   what does not fit scrolls inside them. */
+@media (min-width: 640px) and (max-height: 440px) and (pointer: coarse) {
+  .pop:is(.pop-qb, .pop-pkgmgr, .pop-stp, .pop-proj-search, .pop-matrix, .pop-share) { max-height: calc(100vh - 104px) !important; max-height: calc(100dvh - 104px) !important; }
+  .pop:is(.pop-qb, .pop-stp, .pop-proj-search) { top: 52px !important; }
+  .fr { top: 104px !important; max-height: calc(100vh - 104px - 52px) !important; max-height: calc(100dvh - 104px - 52px) !important; }
+}
+
+/* Touch landscape, other dialogs whose pinned buttons cut a row when the dialog opened:
+   - Zoom: Page width (844x390, 667x375). The seven choices sit in four columns, and the dialog is
+     wide enough for "Page width"; the Many pages and Percent boxes share one row.
+   - Equation Options: Display, no number (667x375, 740x360). The two groups sit side by side.
+   - Create a Style: Bold, Italic and Small caps (844x390, 667x375). Name and Style type share a
+     row, the checks and Colour share one row, and the preview sits at the left of the button row.
+   - Properties: the Author box (844x390, 667x375). The dialog starts under the title bar, as the
+     other dialogs do, instead of under the ribbon.
+   - Create Source: the Journal name field (844x390, 740x360, 667x375). The fields sit in two
+     columns, and Show all bibliography fields sits beside Type of source. */
+@media (min-width: 640px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-zoom { width: min(540px, calc(100vw - 16px)); row-gap: 4px; }
+  .pop.pop-zoom .zd-radios { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; column-gap: 24px; }
+  .pop.pop-zoom .zd-radios > .tb-r { white-space: nowrap; }
+  .pop.pop-zoom > .tb-sec { padding-bottom: 4px; }
+  .pop.pop-zoom > .tb-sec + .tb-sec { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; align-items: center; }
+  .pop.pop-eqopt { width: min(720px, calc(100vw - 16px)); display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; align-content: start; }
+  .pop.pop-eqopt > .pop-h, .pop.pop-eqopt > .tb-note, .pop.pop-eqopt > .tb-btns { grid-column: 1 / -1; }
+  .pop.pop-modstyle { width: min(720px, calc(100vw - 16px)); display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 20px; align-content: start; }
+  .pop.pop-modstyle > .pop-h, .pop.pop-modstyle > .ms-note { grid-column: 1 / -1; }
+  .pop.pop-modstyle > label.ms-row:has(> #cs-name) { grid-column: 1; }
+  .pop.pop-modstyle > label.ms-row:has(> #cs-type) { grid-column: 2 / -1; }
+  .pop.pop-modstyle .ms-form { display: contents; }
+  .pop.pop-modstyle .ms-form > label.ms-row:has(> #ms-family) { grid-column: 1 / -1; }
+  .pop.pop-modstyle .ms-form > .ms-checks { grid-column: 1; padding-left: 0; flex-wrap: nowrap; align-self: center; }
+  .pop.pop-modstyle .ms-checks > .ms-c { white-space: nowrap; }
+  .pop.pop-modstyle .ms-form > label.ms-row:has(> #ms-color) { grid-column: 2 / -1; grid-template-columns: auto minmax(120px, 180px); align-self: center; }
+  .pop.pop-modstyle .ms-form > .ms-preview { grid-column: 1; align-self: center; padding: 4px 12px; min-height: 0; margin-bottom: 0; position: relative; z-index: 4; }
+  .pop.pop-modstyle > .fd-btns { grid-column: 1 / -1; }
+  .pop.pop-props.pop-guide-fit { top: 52px !important; max-height: calc(100vh - 104px) !important; max-height: calc(100dvh - 104px) !important; }
+  .pop.pop-dlg.pop-src { width: min(760px, calc(100vw - 16px)); display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-content: start; }
+  .pop.pop-dlg.pop-src > * { grid-column: 1 / -1; }
+  .pop.pop-dlg.pop-src > .ps-row:has(> #src-type) { grid-column: 1; grid-row: 2; align-self: center; }
+  .pop.pop-dlg.pop-src > label.ps-check:has(> #src-all) { grid-column: 2; grid-row: 2; white-space: nowrap; height: 44px; align-self: center; }
+  /* While only the main fields show, they sit in two columns. Show all bibliography fields sits
+     beside Type of source, whether or not it is checked, so it never covers another field. */
+  .pop.pop-src:not(:has(#src-all:checked)) .src-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; max-height: 92px; grid-auto-rows: 44px; }
+  .pop.pop-src:not(:has(#src-all:checked)) .src-fields > .ps-row { min-width: 0; min-height: 44px; }
+}
+
+/* Create a Style on a shorter touch landscape screen (up to 380 px tall): the pinned buttons reach
+   up over the Colour box. The four checks take the full width, and Colour sits on the preview row,
+   between the preview and the buttons, above them. */
+@media (min-width: 640px) and (max-height: 380px) and (pointer: coarse) {
+  .pop.pop-modstyle .ms-form > .ms-checks { grid-column: 1 / -1; }
+  .pop.pop-modstyle .ms-form > label.ms-row:has(> #ms-color) { grid-column: 2; grid-row: 5; justify-self: start; grid-template-columns: auto 124px; position: relative; z-index: 4; }
+  .pop.pop-modstyle .ms-form > .ms-preview { grid-row: 5; }
+}
+
+/* The Symbol Palette was placed below its anchor point at the top of the window, which put it
+   under the bottom edge on phones and touch landscape screens. It opens under the ribbon, centred;
+   on a phone it is a sheet at the bottom, as the other dialogs are. */
+@media (min-width: 640px) {
+  .pop.pop-sp:not(.pop-sp-over) { top: 70px; left: max(8px, calc((100vw - min(500px, 100vw - 16px)) / 2)); }
+}
+@media (min-width: 640px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-sp:not(.pop-sp-over) { max-height: calc(100vh - 122px); max-height: calc(100dvh - 122px); }
+  .pop.pop-sp:not(.pop-sp-over) > .sp-list { min-height: 0; }
+}
+@media (max-width: 639px) {
+  .pop.pop-sp:not(.pop-sp-over) { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: calc(100dvh - 60px); }
+}
+
+/* Equation Options on a shorter touch landscape screen (up to 380 px tall): Display, no number
+   still ran under the pinned buttons. The two Linear format choices share a row, and the note and
+   the buttons sit below them on the right, so every choice keeps its 44 px touch target. */
+@media (min-width: 640px) and (max-height: 380px) and (pointer: coarse) {
+  .pop.pop-eqopt { top: 52px !important; grid-template-rows: auto auto auto auto; row-gap: 4px; }
+  .pop.pop-eqopt > .pop-h { grid-row: 1; }
+  .pop.pop-eqopt > .tb-sec:has(+ .tb-sec) { grid-column: 1; grid-row: 2 / 5; padding-bottom: 0; align-self: start; }
+  .pop.pop-eqopt > .tb-sec + .tb-sec { grid-column: 2; grid-row: 2; padding-bottom: 0; border-bottom: 0; }
+  .pop.pop-eqopt > .tb-sec + .tb-sec .tb-radios { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 16px; }
+  .pop.pop-eqopt > .tb-sec + .tb-sec .tb-gl { grid-column: 1 / -1; }
+  .pop.pop-eqopt > .tb-note { grid-column: 2; grid-row: 3; }
+  .pop.pop-eqopt > .tb-btns { grid-column: 2; grid-row: 4; position: relative; bottom: auto; margin-left: 0; padding-left: 0; }
+}
