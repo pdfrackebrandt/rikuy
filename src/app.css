@@ -4475,3 +4475,17 @@ body.zen-mode #desk { display: block !important; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) > .rb-dl { position: static; flex: none; }
   body:not(.file-open) #ribbon .rb-dl::before { display: none; }
 }
+
+/* Placeholders in the side panel's search and filter, the comment's name and text, and the Source
+   Manager's search: the browser's own grey (#757575) was 3.5:1 on the dark theme's fields and
+   4.3:1 on the light theme's, under the 4.5:1 of WCAG 1.4.3. They take the quieter interface ink
+   (--mute), as the title bar's search does. The header and footer fields on the white page keep
+   their own colour. */
+input::placeholder, textarea::placeholder { color: var(--mute); opacity: 1; }
+.hf-in::placeholder { color: #8796A5; }
+
+/* The Source Manager's search: a direct child of the dialog, which stacks its children in a column
+   and keeps each at its own size, so the field's flex basis of 200 px (a width, in the rows it was
+   made for) became its height: a 200 px tall box with its placeholder in the middle, pushing the
+   list of sources down and, on a short touch screen, out of view. It keeps one line's height. */
+#srcm-search { flex: none; }
