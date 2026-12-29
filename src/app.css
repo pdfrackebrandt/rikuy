@@ -1098,6 +1098,10 @@ body.dropping .dropzone { display: grid; }
    (the help) ends inside the window instead of 22px below it */
 .pop { box-sizing: border-box; position: fixed; z-index: 40; width: min(440px, calc(100vw - 16px)); background: var(--panel); color: var(--ink-ui); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 40px rgba(10, 20, 30, .22); padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 70px); overflow: auto; }
 .pop.pop-math { width: min(660px, calc(100vw - 16px)); }
+/* (a box made short, above the math keyboard, scrolls: its LaTeX line keeps its height instead of being squashed) */
+.pop.pop-math > * { flex-shrink: 0; }
+/* (with the math keyboard up on a short touch screen in landscape, less padding and gap above the LaTeX line, so the line's lower edge stays above the keyboard) */
+.pop.pop-math.pop-math-kb { padding-top: 4px; padding-bottom: 4px; gap: 4px; }
 .pop.sheet-mode { left: 8px !important; right: 8px; bottom: calc(8px + var(--kb-h, 0px) + env(safe-area-inset-bottom, 0px)); top: auto !important; width: auto; max-height: 60vh; }
 .pop-h { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 12px; letter-spacing: .02em; color: var(--mute); }
 .pop-x { border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--mute); padding: 0 4px; border-radius: 4px; }
