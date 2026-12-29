@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Ribbon menus: the folded Font group's highlight colours are a grid, and the equation gallery ends above the status bar",
+          "argv": [
+            "python3",
+            "ui_ribbon_menu_geometry.py"
+          ],
+          "p95": 55,
+          "n": 1
         }
       ]
     },

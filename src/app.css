@@ -643,6 +643,16 @@ body.file-open #rp-file .rf-back span { display: inline !important; }
 .pop-gal .gal-tile[aria-checked="true"] { background: var(--blue-wash); }
 .pop-gal .gal-tile[aria-checked="true"]::before { display: none; }
 .mi-sw { display: block; width: 18px; height: 18px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
+/* A folded group's menu holds the colour choices of its split buttons too: they stay a grid of
+   swatches, as in the colour picker itself, and the other commands keep a whole row each. */
+.pop.pop-menu:not(.pop-gal):has(> .gal-tile.sw):not(:has(> .li-tile)) { min-width: min(320px, calc(100vw - 16px)); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+.pop.pop-menu:not(.pop-gal):has(> .gal-tile.sw):not(:has(> .li-tile)) > :not(.gal-tile.sw) { grid-column: 1 / -1; min-width: 0; }
+.pop.pop-menu:not(.pop-gal):not(:has(> .li-tile)) > .nav-act.gal-tile.sw { padding: 4px; justify-content: center; align-items: center; }
+.pop.pop-menu:not(.pop-gal):not(:has(> .li-tile)) > .nav-act.gal-tile.sw[aria-checked="true"] { background: var(--blue-wash); }
+.pop.pop-menu:not(.pop-gal):not(:has(> .li-tile)) > .nav-act.gal-tile.sw[aria-checked="true"]::before { display: none; }
+@media (max-width: 319px) {
+  .pop.pop-menu:not(.pop-gal):has(> .gal-tile.sw):not(:has(> .li-tile)) { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+}
 /* a number field with its unit */
 .nf { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); height: 28px; overflow: hidden; }
 .nf-v { width: 52px; height: 100%; border: 0; background: transparent; color: var(--ink-ui); font: 13px var(--font-ui); padding: 0 6px; text-align: right; }
