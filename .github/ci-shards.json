@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Keyboard focus rings that can be seen, light and dark: the File tab, the side panel's tabs and the Package Manager's rows",
+          "argv": [
+            "python3",
+            "ui_keyboard_focus_rings.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
