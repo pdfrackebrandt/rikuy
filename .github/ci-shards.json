@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Save As, Export, Download, the PDF pane and Problems: long error words and file names stay inside Problems, Export as and Download end above a phone's status bar, Export as on a touch landscape does not cut an item, and the PDF pane's error line is 44 px on touch",
+          "argv": [
+            "python3",
+            "ui_export_print_ux.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },

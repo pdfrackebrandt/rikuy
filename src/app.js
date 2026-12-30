@@ -5404,6 +5404,15 @@ removeGhost(drop) {
     y = Math.max(52, Math.min(floor - h, y));
     el.style.left = x + 'px';
     el.style.top = y + 'px';
+    // (Export as on a short touch screen in landscape: the menu scrolled, and its bottom edge cut
+    // through an item, "Plain text (.txt)" at 844x390. It ends between two items instead, and the
+    // rest is reached by scrolling)
+    if (el.getAttribute('aria-label') === 'Export as' && matchMedia('(pointer: coarse)').matches && el.scrollHeight > el.clientHeight + 1) {
+      const cs = getComputedStyle(el);
+      const edge = el.getBoundingClientRect().bottom - parseFloat(cs.borderBottomWidth) - parseFloat(cs.paddingBottom);
+      const cut = [...el.children].map((k) => k.getBoundingClientRect()).find((q) => q.top < edge - 1 && q.bottom > edge + 1);
+      if (cut) el.style.maxHeight = Math.floor(el.offsetHeight - (edge - cut.top)) + 'px';
+    }
     chip();
   }
   findAtomEl(pos) {
