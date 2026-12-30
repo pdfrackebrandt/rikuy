@@ -35,7 +35,7 @@ export function openQuickInsert(app, kind, cmd, base = null, ghost = null, initi
   const rect = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
   const isCite = kind === 'cite';
   const title = isCite ? 'Quick Insert Citation' : 'Quick Insert Cross-Reference';
-  const p = app.makePop(null, 'pop-qi', title);
+  const p = app.makePop(null, isCite ? 'pop-qi pop-qi-cite' : 'pop-qi', title);
   app.pop.rect = rect && (rect.width || rect.height)
     ? rect
     : (sel.anchorNode && sel.anchorNode.parentElement ? sel.anchorNode.parentElement.getBoundingClientRect() : null);

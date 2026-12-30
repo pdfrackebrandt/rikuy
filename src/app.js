@@ -5390,7 +5390,8 @@ removeGhost(drop) {
     const VH = window.innerHeight - (this.kbH || 0);
     // (a dialog stays above the status bar, as Word's dialogs stay inside the window; so do the
     // panels and menus that ran under it on a touch screen in landscape)
-    const sb = /(^| )(pop-dlg|pop-tableio|pop-snap-diff|pop-prose|pop-ks|pop-checklist|pop-menu)( |$)/.test(el.className) && window.innerWidth >= 640 ? document.getElementById('status') : null;
+    const citePeek = el.classList.contains('pop-peek') && el.getAttribute('data-peek-kind') === 'cite';
+    const sb = (/(^| )(pop-dlg|pop-tableio|pop-snap-diff|pop-prose|pop-ks|pop-checklist|pop-menu|pop-cite|pop-qi-cite)( |$)/.test(el.className) || citePeek) && window.innerWidth >= 640 ? document.getElementById('status') : null;
     const sbTop = sb && sb.getClientRects().length ? sb.getBoundingClientRect().top : VH;
     const floor = Math.min(VH - 8, sbTop - 8);
     el.style.maxHeight = Math.max(160, Math.min(VH - 60, floor - 52)) + 'px';
@@ -6861,7 +6862,9 @@ removeGhost(drop) {
       for (const k of keys) {
         const c = document.createElement('span'); c.className = 'chipk';
         const ent = all.find((x) => x.key === k);
-        c.textContent = ent ? ent.label : k + ' (not found)';
+        const name = document.createElement('span'); name.className = 'chipk-name';
+        name.textContent = ent ? ent.label : k + ' (not found)';
+        c.appendChild(name);
         c.title = k;
         if (!ent) c.classList.add('miss');
         const x = document.createElement('button'); x.type = 'button'; x.innerHTML = '&times;'; x.setAttribute('aria-label', 'Remove ' + k);
@@ -6873,6 +6876,11 @@ removeGhost(drop) {
       list.replaceChildren();
       const hits = all.filter((x) => !keys.includes(x.key) && (!q || (x.key + ' ' + x.label + ' ' + x.title).toLowerCase().includes(q))).slice(0, 30);
       if (!all.length) { const n = document.createElement('div'); n.className = 'empty'; n.textContent = 'No bibliography loaded. Open your .bib file to cite from it.'; list.appendChild(n); }
+      if (all.length && !hits.length) {
+        const n = document.createElement('div'); n.className = 'empty';
+        n.textContent = q ? 'No sources match your search.' : 'All sources are already in this citation.';
+        list.appendChild(n);
+      }
       for (const h of hits) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'pitem';
         b.innerHTML = '<b>' + esc(h.label) + '</b><span>' + esc(h.title) + '</span>';

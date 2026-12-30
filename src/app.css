@@ -4475,3 +4475,56 @@ body.zen-mode #desk { display: block !important; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) > .rb-dl { position: static; flex: none; }
   body:not(.file-open) #ribbon .rb-dl::before { display: none; }
 }
+
+/* Citations and references: long authors and titles wrap inside their picker or preview card. */
+.pop-cite .plist, .pop-qi-cite .plist { overflow-x: hidden; }
+.pop-cite .pitem { flex-wrap: wrap; row-gap: 2px; flex-shrink: 0; }
+.pop-cite .pitem > b { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.pop-cite .pitem > span { flex: 1 1 6em; max-width: 100%; }
+.pop-cite .chipk { box-sizing: border-box; min-width: 0; max-width: 100%; border-radius: 12px; }
+.pop-cite .chipk-name { min-width: 0; overflow-wrap: anywhere; }
+.pop-cite .chipk button { flex: none; }
+.pop-peek[data-peek-kind="cite"] { overflow-x: hidden; }
+.pop-peek[data-peek-kind="cite"] > *, .pop-peek[data-peek-kind="cite"] .peek-body,
+.pop-peek[data-peek-kind="cite"] .peek-title, .pop-peek[data-peek-kind="cite"] .peek-sub,
+.pop-peek[data-peek-kind="cite"] .peek-key, .pop-peek[data-peek-kind="cite"] .peek-empty { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+
+/* Keep citation popovers scrolling as a whole when the screen is short; no control shrinks. */
+:is(.pop-cite, .pop-qi-cite, .pop-peek[data-peek-kind="cite"]) > * { flex-shrink: 0; }
+
+/* Secondary text on highlighted citation choices and selected sources needs 4.5:1. */
+.pop-cite .pitem.on > span, .pop-qi-cite .pitem.on .qi-sub, .pop-qi-cite .pitem.on .qi-meta,
+.pop-srcm .refs-it.on small { color: var(--ink-ui); }
+@media (hover: hover) {
+  .pop-cite .pitem:hover > span, .pop-qi-cite .pitem:hover .qi-sub, .pop-qi-cite .pitem:hover .qi-meta { color: var(--ink-ui); }
+}
+.pop-srcm .src-prev[hidden] { display: none; }
+
+@media (pointer: coarse) {
+  .pop.pop-cite :is(input, select, .pitem), .pop.pop-qi-cite :is(input, .pitem) { box-sizing: border-box; min-height: 44px; }
+  .pop-cite .plist { max-height: 264px; }
+  .pop-cite .chipk { padding-top: 0; padding-bottom: 0; padding-right: 0; }
+  .pop-cite .chipk button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; margin-left: auto; }
+}
+
+/* Short wide windows: the citation picker's fields stand beside its list. The style and the
+   search share a row, so the fields and the list fit above the status bar. */
+@media (min-width: 640px) and (max-height: 440px) {
+  .pop.pop-cite {
+    display: grid; width: min(800px, calc(100vw - 16px));
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto);
+    align-items: center; align-content: start; gap: 6px 8px; padding: 4px 10px 8px;
+  }
+  .pop.pop-cite > .pop-h { grid-column: 1 / 3; grid-row: 1; }
+  .pop.pop-cite > .pop-row:not(.notes) { grid-column: 1; grid-row: 2; }
+  .pop.pop-cite > #pop-citesearch { grid-column: 2; grid-row: 2; }
+  .pop.pop-cite > .notes { grid-column: 1 / 3; grid-row: 4; flex-wrap: nowrap; }
+  .pop.pop-cite > .notes input { min-width: 0; }
+  .pop.pop-cite > .chips { grid-column: 1 / 3; grid-row: 3; }
+  .pop.pop-cite > .plist { grid-column: 3; grid-row: 1 / 5; align-self: stretch; min-height: 0; max-height: none; }
+  .pop.pop-cite > .sr { grid-column: 1; grid-row: 1; }
+  .pop.pop-cite:has(> .chips:empty) { grid-template-rows: repeat(3, auto); }
+  .pop.pop-cite:has(> .chips:empty) > .notes { grid-row: 3; }
+  .pop.pop-cite:has(> .chips:empty) > .plist { grid-row: 1 / 4; }
+}

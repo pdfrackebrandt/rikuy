@@ -285,6 +285,7 @@ export function openSourceManager(app) {
     list.replaceChildren();
     const hits = all.filter((e) => !q || (e.key + ' ' + label(e) + ' ' + texToPlain(e.fields.title || '')).toLowerCase().includes(q)).slice(0, 300);
     if (!all.length) list.appendChild(mk('div', 'empty', 'No sources yet. New… writes the first one.'));
+    else if (!hits.length) list.appendChild(mk('div', 'empty', 'No sources match your search.'));
     for (const e of hits) {
       const b = mk('button', 'refs-it' + (e.key === sel ? ' on' : ''));
       b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(e.key === sel));
@@ -295,6 +296,7 @@ export function openSourceManager(app) {
     }
     const E = all.find((e) => e.key === sel);
     prev.textContent = E ? app.src(E.file).slice(E.s, Math.min(E.e, E.s + 600)) : 'Pick a source to cite, edit, copy or delete it.';
+    prev.hidden = !all.length;
     for (const b of [citeB, editB, copyB, delB]) b.disabled = !E;
     const used = builtOn(all);
     delB.disabled = !E || cited.has(E.key) || used.has(E.key);
