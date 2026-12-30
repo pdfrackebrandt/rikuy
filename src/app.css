@@ -4475,3 +4475,37 @@ body.zen-mode #desk { display: block !important; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) > .rb-dl { position: static; flex: none; }
   body:not(.file-open) #ribbon .rb-dl::before { display: none; }
 }
+
+/* ---- Display equation editing ---- */
+/* On a portrait phone the display equation's sheet stays above the status bar, or above the math
+   keyboard when that is up. */
+.pop.pop-math.sheet-mode:has(#pop-env) {
+  --eq-sheet-bottom: max(calc(8px + var(--eq-status-h, 0px)), calc(8px + var(--kb-h, 0px) + var(--vk-h, 0px) + env(safe-area-inset-bottom, 0px)));
+  bottom: var(--eq-sheet-bottom);
+  max-height: calc(100dvh - var(--eq-sheet-bottom) - 52px) !important;
+}
+@media (pointer: coarse) {
+  .pop.pop-math:has(#pop-env) > .pop-h .pop-x,
+  .pop.pop-math:has(#pop-env) > .pop-row .btn,
+  .pop.pop-math:has(#pop-env) > .pop-row select {
+    box-sizing: border-box; min-width: 44px; min-height: 44px;
+  }
+}
+@media (max-width: 639.98px) {
+  .pop.pop-math:has(#pop-env) > .pop-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pop.pop-math:has(#pop-env) > .pop-row > #pop-env,
+  .pop.pop-math:has(#pop-env) > .pop-row > .hint { grid-column: 1 / -1; }
+  .pop.pop-math:has(#pop-env) > .pop-row > #pop-env { width: 100%; }
+}
+/* Empty slots in structure previews */
+.eq-menu .eq-mx .eq-slot { color: #555 !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .eq-menu .eq-mx .eq-slot { color: #d0d7df !important; }
+}
+:root[data-theme="dark"] .eq-menu .eq-mx .eq-slot { color: #d0d7df !important; }
+/* The math keyboard's selected layer, second symbols and empty slots */
+body > .ML__keyboard { --keyboard-accent-color: #084f96; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body > .ML__keyboard { --keyboard-accent-color: #9ccbf0; }
+}
+:root[data-theme="dark"] body > .ML__keyboard { --keyboard-accent-color: #9ccbf0; }
