@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Go To and Font on short touch screens in landscape: Go To is wholly above the status bar without scrolling, and Font below 740 px wide shows the Effects heading wholly above the pinned buttons",
+          "argv": [
+            "python3",
+            "ui_goto_font_short.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
