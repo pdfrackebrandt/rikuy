@@ -27,15 +27,18 @@ function build(app) {
   const sl = mk('div', 'sp-sl', 'Suggestions');
   const list = mk('div', 'sp-list');
   list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Suggestions');
-  const row1 = mk('div', 'fr-btns');
+  const row1 = mk('div', 'fr-btns sp-acts1');
   const bOnce = button('Ignore Once', '', 'Leave this one as it is'), bAll = button('Ignore All', '', 'Leave this word as it is everywhere in this document (kept in this browser)');
   const bAdd = button('Add to Dictionary', '', 'Put the word on this document\'s own list, a % rikuy: words line that travels with the .tex');
   row1.append(bOnce, bAll, bAdd);
-  const row2 = mk('div', 'fr-btns');
+  const row2 = mk('div', 'fr-btns sp-acts2');
   const bChange = button('Change', 'sm', 'Change it to the suggestion chosen (Enter)'), bChangeAll = button('Change All', '', 'Change it everywhere in the document, in one step');
   const bPrev = button('Previous', '', 'The word before'), bNext = button('Next', '', 'The word after');
   bPrev.setAttribute('aria-label', 'Previous error'); bNext.setAttribute('aria-label', 'Next error');
-  row2.append(bChange, bChangeAll, mk('span', 'grow'), bPrev, bNext);
+  // (Previous and Next stay together: in the docked pane, 320 px, Next alone fell to a line of its own)
+  const nav = mk('span', 'sp-nav');
+  nav.append(bPrev, bNext);
+  row2.append(bChange, bChangeAll, mk('span', 'grow'), nav);
   const st = mk('div', 'fr-st');
   st.setAttribute('role', 'status'); st.setAttribute('aria-live', 'polite');
   d.append(head, lab, ctx, sl, list, row1, row2, st);

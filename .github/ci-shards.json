@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Styles pane, Spelling pane and Word Count: long style names wrap, and on touch landscape the panes end above the status bar with their lists and buttons wholly in view",
+          "argv": [
+            "python3",
+            "ui_styles_proofing_ux.py"
+          ],
+          "p95": 60,
+          "n": 1
         }
       ]
     },

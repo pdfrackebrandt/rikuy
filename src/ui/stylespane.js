@@ -165,6 +165,12 @@ export const methods = {
     list.addEventListener('focusin', () => { const s = getSelection(); if (s.rangeCount && this.root.contains(s.anchorNode)) this.rbRange = s.getRangeAt(0).cloneRange(); });
     // (in #main: on a desktop window it docks at the right as Word's panes do, app.css)
     (document.getElementById('main') || document.body).append(P);
+    // (a touch screen in landscape up to 440 px tall: Show preview sits in the title row, so the
+    // footer is one row and the list keeps room for its styles; back in the footer elsewhere)
+    const shortLand = matchMedia('(min-width: 701px) and (max-height: 440px) and (pointer: coarse)');
+    const placePrev = () => { if (!P.isConnected) { shortLand.removeEventListener('change', placePrev); return; } if (shortLand.matches) h.insertBefore(prev, x); else foot.prepend(prev); };
+    shortLand.addEventListener('change', placePrev);
+    placePrev();
     this.paneFill();
     this.ribbonSync();
     const cur = list.querySelector('[aria-selected="true"]') || list.querySelector('[role=option]');
