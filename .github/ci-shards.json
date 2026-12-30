@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Symbol Palette rendering: every symbol shows its glyph on desktop and phone, and other pickers and menus show no broken text",
+          "argv": [
+            "python3",
+            "ui_symbol_palette_render.py"
+          ],
+          "p95": 35,
+          "n": 1
         }
       ]
     },
