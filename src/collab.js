@@ -707,6 +707,20 @@ export const collab = {
 
   // the quoted words lightly marked, and a mark in the margin by each thread
   paintComments() {
+    // (the first comment, the last one resolved, or Show Comments switched: the Web Layout's
+    // text makes room for the marks or takes it back)
+    if (this.model && this.desk && this.px && this.viewGeometry && document.body.classList.contains('pg-web') && this.layout && this.layout.g && this.layout.g.web) {
+      const touch = matchMedia('(pointer: coarse)').matches;
+      const shown = !this.printing && this.prefs.showCmt !== false && this.allComments().length > 0;
+      const g = this.layout.g;
+      const want = shown && (touch ? 50 : 36) / this.px > g.ml + 0.01;
+      if (want !== !!g.commentGutter || (want && Math.abs((g.pw - g.ml - g.tw) * this.px - (touch ? 50 : 36)) > 1)) {
+        if (!this.cmGutterPending) {
+          this.cmGutterPending = true;
+          requestAnimationFrame(() => { this.cmGutterPending = false; this.relayout(false); });
+        }
+      }
+    }
     for (const x of this.root.querySelectorAll('.cm-layer')) x.remove();
     const HL = window.CSS && CSS.highlights;
     if (HL) HL.delete('g-cmt');
@@ -735,7 +749,8 @@ export const collab = {
       if (!L) { L = mk('div', 'cm-layer'); L.contentEditable = 'false'; page.append(L); layers.set(page, L); L.used = []; }
       const P = page.getBoundingClientRect();
       let top = q.top - P.top;
-      while (L.used.some((y) => Math.abs(y - top) < 22)) top += 22;
+      const gap = matchMedia('(pointer: coarse)').matches ? 46 : 22;
+      while (L.used.some((y) => Math.abs(y - top) < gap)) top += gap;
       L.used.push(top);
       const m = mk('button', 'cm-mark'); m.type = 'button';
       m.style.top = top + 'px';

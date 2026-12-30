@@ -4475,3 +4475,84 @@ body.zen-mode #desk { display: block !important; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) > .rb-dl { position: static; flex: none; }
   body:not(.file-open) #ribbon .rb-dl::before { display: none; }
 }
+
+
+/* Review: long comments, author names and threads stay inside their panel and dialogs. */
+.cm-card, .cm-card > *, .cm-q { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.cm-head { width: 100%; box-sizing: border-box; }
+.cm-head:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.pop.pop-comment > :is(.cm-thread, .cm-quote), .pop.pop-comment .cm-msg { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.chg-row > .where { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+.pop-review-menu .nav-act, .pop-menu .nav-act.rv-person { padding-top: 6px; padding-bottom: 6px; height: auto; box-sizing: border-box; }
+.pop-review-menu .nav-act .mi-n, .pop-menu .nav-act.rv-person .mi-n { white-space: normal; overflow-wrap: anywhere; overflow: visible; line-height: 1.35; }
+
+/* Only the conversation scrolls; the title, the reply field and its buttons remain whole. */
+.pop.pop-comment { overflow-x: hidden; }
+.pop.pop-comment > * { flex-shrink: 0; }
+.pop.pop-comment > .cm-thread { flex: 0 1 auto; min-height: 40px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 2px; box-sizing: border-box; }
+.pop.pop-comment.sheet-mode {
+  bottom: var(--cm-sheet-bottom, calc(8px + var(--kb-h, 0px) + var(--vk-h, 0px) + env(safe-area-inset-bottom, 0px)));
+  max-height: var(--cm-sheet-max, calc(100dvh - var(--kb-h, 0px) - var(--vk-h, 0px) - 60px)) !important;
+}
+@media (max-height: 500px) {
+  .pop.pop-comment { gap: 6px; }
+  .pop.pop-comment textarea.cm-body { height: 52px; min-height: 44px; }
+}
+
+/* Comment marks on white paper need a distinct edge. */
+.cm-mark { box-sizing: border-box; border: 1px solid #806017; line-height: 16px; width: auto; min-width: 20px; padding: 0 2px; white-space: nowrap; }
+
+/* Dark page: lighter ink for tracked insertions and stronger deletion and change marks. */
+@media screen {
+  body.dark-page ::highlight(g-ins) { color: #8CE5AC; background-color: rgba(80, 200, 120, .16); text-decoration: underline 1.5px #8CE5AC; }
+  body.dark-page ::highlight(g-ins2) { color: #FFC58A; background-color: rgba(240, 150, 60, .16); text-decoration: underline 1.5px #FFC58A; }
+  body.dark-page ::highlight(g-ins3) { color: #DDBBFF; background-color: rgba(170, 110, 235, .18); text-decoration: underline 1.5px #DDBBFF; }
+  body.dark-page ::highlight(g-ins4) { color: #83DCEB; background-color: rgba(60, 180, 210, .16); text-decoration: underline 1.5px #83DCEB; }
+  body.dark-page .chg-bar { background: #B8C2CE; }
+  body.dark-page .del-mk::before { background: #FF8A80; }
+  body.dark-page .del-mk::after { border-top-color: #FF8A80; }
+  body.dark-page .del-mk.a2::before { background: #FFC58A; }
+  body.dark-page .del-mk.a2::after { border-top-color: #FFC58A; }
+  body.dark-page .del-mk.a3::before { background: #DDBBFF; }
+  body.dark-page .del-mk.a3::after { border-top-color: #DDBBFF; }
+  body.dark-page .del-mk.a4::before { background: #83DCEB; }
+  body.dark-page .del-mk.a4::after { border-top-color: #83DCEB; }
+  body.dark-page .chg-atom { outline-color: #8CE5AC; }
+  body.dark-page tr.chg-row > td { box-shadow: inset 3px 0 0 #8CE5AC; }
+  body.dark-page tr.chg-row-del > td { box-shadow: inset 3px 0 0 #FF8A80; }
+}
+
+@media (pointer: coarse) {
+  #nav-body :is(.cm-card, .chg, .chg-top) .btn { height: auto; min-height: 44px; min-width: 44px; padding: 4px 10px; box-sizing: border-box; }
+  #nav-body .cm-head { display: block; min-height: 44px; padding: 4px 0; }
+  #nav-body .chg-txt { min-height: 44px; padding-top: 4px; padding-bottom: 4px; }
+  #nav-body .chg-show { min-height: 44px; }
+  #nav-body .chg-show input { width: 22px; height: 22px; }
+  #nav-body .chg-bulk { flex-wrap: wrap; gap: 8px; }
+  #nav-body .chg-row { flex-wrap: wrap; gap: 8px; }
+  #nav-body .chg-row > .where { flex: 1 1 100%; }
+  #nav-body .chg-row > .grow { display: none; }
+
+  /* A full-size target, with the same small balloon drawn inside it. */
+  .cm-mark {
+    right: 0; width: auto; min-width: 44px; height: 44px; padding: 0 14px;
+    border: 0; background: transparent; box-shadow: none; line-height: 44px;
+    font-size: 12px; isolation: isolate;
+  }
+  .cm-mark::before {
+    content: ''; position: absolute; left: 6px; right: 6px; top: 9px; bottom: 9px;
+    background: #E3B341; border: 1px solid #806017; border-radius: 5px 5px 5px 0;
+    z-index: -1; pointer-events: none;
+  }
+}
+
+/* Opened from Reviewing pane on a narrow screen: comments and changes come first;
+   the general document actions remain available below them. */
+@media (max-width: 980px) {
+  body.nav-on.nav-review-first #nav > .nav-tabs { order: 1; }
+  body.nav-on.nav-review-first #nav > #nav-body { order: 2; flex: 1 0 auto; }
+  body.nav-on.nav-review-first #nav > #nav-doc { order: 3; border-top: 1px solid var(--line); }
+  body.nav-on.nav-review-first #nav > #nav-acts { order: 4; }
+  body.nav-on.nav-review-first #nav { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+  body.nav-on.nav-review-first #nav > #nav-body { overflow: visible; }
+}

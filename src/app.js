@@ -2171,7 +2171,7 @@ class App {
       if (window.MutationObserver) new MutationObserver(edges).observe(stBar, { childList: true, subtree: true, characterData: true });
       edges();
     }
-    $('#b-nav').addEventListener('click', () => this.toggleNav());
+    $('#b-nav').addEventListener('click', () => { document.body.classList.remove('nav-review-first'); this.toggleNav(); });
     $('#nav-close').addEventListener('click', () => this.toggleNav(false));
     // Where the panel lies over the page (a window under 860 px, a phone) a press outside it closes
     // it, as a drawer does: a tap on the page beside it put the caret under the panel, and Search,
@@ -5390,13 +5390,25 @@ removeGhost(drop) {
     const VH = window.innerHeight - (this.kbH || 0);
     // (a dialog stays above the status bar, as Word's dialogs stay inside the window; so do the
     // panels and menus that ran under it on a touch screen in landscape)
-    const sb = /(^| )(pop-dlg|pop-tableio|pop-snap-diff|pop-prose|pop-ks|pop-checklist|pop-menu)( |$)/.test(el.className) && window.innerWidth >= 640 ? document.getElementById('status') : null;
+    const sb = /(^| )(pop-dlg|pop-tableio|pop-snap-diff|pop-prose|pop-ks|pop-checklist|pop-menu)( |$)/.test(el.className) && window.innerWidth >= 640 ? document.getElementById('status')
+      : el.classList.contains('pop-comment') ? document.getElementById('status') : null;
     const sbTop = sb && sb.getClientRects().length ? sb.getBoundingClientRect().top : VH;
     const floor = Math.min(VH - 8, sbTop - 8);
     el.style.maxHeight = Math.max(160, Math.min(VH - 60, floor - 52)) + 'px';
     const h = el.offsetHeight;
     const chip = () => { if (P.wordTyping) requestAnimationFrame(() => P.wordTyping && P.wordTyping.reposition()); };
-    if (window.innerWidth < 640) { el.classList.add('sheet-mode'); chip(); return; }
+    if (window.innerWidth < 640) {
+      el.classList.add('sheet-mode');
+      if (el.classList.contains('pop-comment') && sb && sb.getClientRects().length && !(this.kbH > 0)) {
+        const bottom = Math.max(8, window.innerHeight - sbTop + 8);
+        el.style.setProperty('--cm-sheet-bottom', bottom + 'px');
+        el.style.setProperty('--cm-sheet-max', Math.max(160, window.innerHeight - bottom - 52) + 'px');
+      } else if (el.classList.contains('pop-comment')) {
+        el.style.removeProperty('--cm-sheet-bottom');
+        el.style.removeProperty('--cm-sheet-max');
+      }
+      chip(); return;
+    }
     let x = r.left;
     x = Math.max(8, Math.min(window.innerWidth - w - 8, x));
     let y = r.bottom + 8;
