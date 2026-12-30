@@ -5394,14 +5394,40 @@ removeGhost(drop) {
     const sbTop = sb && sb.getClientRects().length ? sb.getBoundingClientRect().top : VH;
     const floor = Math.min(VH - 8, sbTop - 8);
     el.style.maxHeight = Math.max(160, Math.min(VH - 60, floor - 52)) + 'px';
+    // A short screen gives a picture's dialog all the height above the status bar.
+    const picDialog = el.matches('.pop-pic.pd-alt, .pop-pic.pd-size');
+    const shortPic = picDialog && window.innerWidth >= 640 && VH <= 500;
+    if (shortPic) el.style.maxHeight = Math.max(160, floor - 8) + 'px';
     const h = el.offsetHeight;
     const chip = () => { if (P.wordTyping) requestAnimationFrame(() => P.wordTyping && P.wordTyping.reposition()); };
-    if (window.innerWidth < 640) { el.classList.add('sheet-mode'); chip(); return; }
+    if (window.innerWidth < 640) {
+      el.classList.add('sheet-mode');
+      if (el.matches('.pop-pic, .pop-pic-menu')) {
+        const st = document.getElementById('status'), sr = st && st.getClientRects().length ? st.getBoundingClientRect() : null;
+        el.style.setProperty('--pic-sheet-bottom', (sr && sr.height ? Math.max(0, window.innerHeight - sr.top) : 0) + 'px');
+      }
+      chip(); return;
+    }
     let x = r.left;
     x = Math.max(8, Math.min(window.innerWidth - w - 8, x));
     let y = r.bottom + 8;
     if (y + h > VH - 8) y = r.top - h - 8;
     y = Math.max(52, Math.min(floor - h, y));
+    if (shortPic) {
+      x = Math.max(8, (window.innerWidth - w) / 2);
+      y = Math.max(8, Math.min(floor - h, 8 + (floor - 8 - h) / 2));
+    } else if (picDialog && this.armed && this.armed.kind === 'img' && this.armed.el && this.armed.el.isConnected) {
+      // Leave the picture in sight while describing or sizing it, where there is room beside it.
+      const pr = this.armed.el.getBoundingClientRect();
+      const overlaps = (X, Y) => X < pr.right + 8 && X + w > pr.left - 8 && Y < pr.bottom + 8 && Y + h > pr.top - 30;
+      if (overlaps(x, y)) {
+        const clampY = (Y) => Math.max(52, Math.min(floor - h, Y));
+        const clampX = (X) => Math.max(8, Math.min(window.innerWidth - w - 8, X));
+        const choices = [[pr.right + 20, clampY(y)], [pr.left - w - 20, clampY(y)], [clampX(x), pr.top - h - 44], [clampX(x), pr.bottom + 16]];
+        const fit = choices.find(([X, Y]) => X >= 8 && X + w <= window.innerWidth - 8 && Y >= 52 && Y + h <= floor && !overlaps(X, Y));
+        if (fit) [x, y] = fit;
+      }
+    }
     el.style.left = x + 'px';
     el.style.top = y + 'px';
     chip();
@@ -8511,7 +8537,10 @@ srcHint() {
       if (placed) {
         this.closeGroup(); this.commit(placed.edits, placed.caret, 'figure'); this.closeGroup();
         // (Insert › Picture: the picture selected, as Word's, for Picture Format and its handles)
-        if (placed.pic && opts.atCaret && this.picSelect) this.picSelect(placed.pic);
+        if (placed.pic && opts.atCaret && this.picSelect) {
+          this.picSelect(placed.pic, { tab: true });
+          if (this.picRevealInserted) this.picRevealInserted();
+        }
       } else { this.rebuild(this.caretNow()); this.pushToSource(); }
       this.updateFileTabs();
       this.saveSoon();

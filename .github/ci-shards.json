@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Pictures and figures on desktop, in dark mode and on phones upright and on their side",
+          "argv": [
+            "python3",
+            "ui_figures_ux.py"
+          ],
+          "p95": 60,
+          "n": 1
         }
       ]
     },

@@ -62,7 +62,7 @@ function finish(app, p, ok, focus) {
   const named = focus && p.querySelector(focus), first = named || p.querySelector('textarea, input, select');
   // (a field the command named keeps the focus on a phone too, src/app.js makePop)
   if (named) named.dataset.named = '';
-  if (first) { first.focus(); if (first.select) first.select(); }
+  if (first) { first.focus({ preventScroll: true }); if (first.select) first.select(); if (p.matches('.pd-alt, .pd-size')) { p.scrollTop = 0; } }
 }
 
 // ---- Alt Text ----------------------------------------------------------------------------------
@@ -75,11 +75,21 @@ export function altDialog(app) {
   ta.rows = 4; ta.value = cur.text; ta.maxLength = 2000; ta.setAttribute('aria-label', 'Alt text');
   ta.placeholder = 'What the picture shows, in a sentence or two';
   const dec = check('Mark as decorative', cur.decorative);
-  const sync = () => { ta.disabled = dec.input.checked; };
+  const label = mk('div', 'tb-gl', 'How would you describe this picture to someone who cannot see it?');
+  const note = mk('p', 'tb-note');
+  note.id = 'pd-alt-note';
+  ta.setAttribute('aria-describedby', note.id);
+  dec.input.setAttribute('aria-describedby', note.id);
+  const sync = () => {
+    const decorative = dec.input.checked;
+    ta.disabled = decorative;
+    if (decorative) note.textContent = ta.value.trim() ? 'Screen readers will skip this picture. Saving it as decorative removes its description.' : 'Screen readers will skip this picture.';
+    else if (h.P.keyval) note.textContent = 'Describe the information the picture conveys. Tagged PDFs and Word documents keep this description.';
+    else note.textContent = 'This picture uses graphics\' bounding box form, which takes no keys: the text goes in a "% alt:" line above it.';
+  };
   dec.input.addEventListener('change', sync);
-  const note = mk('p', 'tb-note', h.P.keyval ? 'Written as \\includegraphics[alt={…}]: tagged PDF reads it aloud, and Word keeps it. Decorative: a "% alt (decorative)" line above the picture (graphicx\'s artifact key needs TeX Live 2024 or later).' : 'This picture uses graphics\' bounding box form, which takes no keys: the text goes in a "% alt:" line above it.');
   const ok = () => { const t = ta.value, d = dec.input.checked; back(app, keep); app.runCommand('picture-alt', { text: t, decorative: d }); };
-  p.append(row('tb-sec', mk('div', 'tb-gl', 'How would you describe this picture to someone who cannot see it?'), ta, dec, note), buttons(app, ok, () => back(app, keep)));
+  p.append(row('tb-sec', label, ta, dec, note), buttons(app, ok, () => back(app, keep)));
   sync();
   finish(app, p, ok, 'textarea');
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } });
@@ -96,6 +106,7 @@ export function sizeDialog(app, focus) {
   const show = (v, pt) => { const sh = X.shareOf(v); if (sh) return Math.round(sh[0] * 1000) / 10 + '%'; if (v && /^\s*[\d.]+\s*(cm|mm|in|pt|bp)\s*$/.test(v)) return v.trim(); return Math.round(pt * 2.54 / 72.27 * 100) / 100 + 'cm'; };
   const w = text(show(S.width, d.w)), hh = text(show(S.height, d.h));
   w.setAttribute('aria-label', 'Width'); hh.setAttribute('aria-label', 'Height');
+  for (const x of [w, hh]) x.title = 'A length (6.5cm, 2in) or a share of the line (50%).';
   const lock = check('Lock aspect ratio', app.picLocked(h));
   const ang = text(String(X.angleOf(h.src, h.P)), 'tb-num');
   ang.setAttribute('aria-label', 'Rotation');
@@ -139,10 +150,11 @@ export function sizeDialog(app, focus) {
   };
   const fw = field('Width', w), fh = field('Height', hh);
   p.append(
-    row('tb-sec', mk('div', 'tb-gl', 'Size'), fw, fh, lock, field('Rotation (degrees, counterclockwise)', ang),
+    row('tb-sec pd-size-main', mk('div', 'tb-gl', 'Size'), fw, fh, lock, field('Rotation (degrees, counterclockwise)', ang),
       mk('p', 'tb-note', 'A length (6.5cm, 2in) or a share of the line (50% writes 0.5\\linewidth).')),
-    row('tb-sec', mk('div', 'tb-gl', 'Crop (cm from each edge)'), row('pd-crop', field('Left', cl), field('Right', cr), field('Top', ct), field('Bottom', cb))),
-    row('tb-sec', mk('div', 'tb-gl', 'Position'), field('Position', sel), fixed ? mk('p', 'tb-note', fixed) : mk('span', 'sr', '')),
+    row('pd-size-side',
+      row('tb-sec pd-size-crop', mk('div', 'tb-gl', 'Crop (cm from each edge)'), row('pd-crop', field('Left', cl), field('Right', cr), field('Top', ct), field('Bottom', cb))),
+      row('tb-sec pd-size-position', mk('div', 'tb-gl', 'Position'), field('Position', sel), fixed ? mk('p', 'tb-note', fixed) : mk('span', 'sr', ''))),
     buttons(app, ok, () => back(app, keep)));
   if (!h.P.keyval) for (const x of [w, hh, ang, cl, cr, ct, cb]) x.disabled = true;
   finish(app, p, ok, { width: '.pd-len', height: '.pd-len:nth-of-type(1)', crop: '.pd-crop input', angle: '[aria-label=Rotation]', place: 'select' }[focus] || null);

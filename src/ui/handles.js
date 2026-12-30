@@ -27,6 +27,7 @@ export function installHandles(app) {
   document.addEventListener('mouseup', tick, true);
   window.addEventListener('resize', tick);
   if (app.desk) app.desk.addEventListener('scroll', tick, { passive: true });
+  if (app.desk && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (H.target() || H.cr) H.soon(); }).observe(app.desk);
   return H;
 }
 
@@ -100,6 +101,25 @@ class Handles {
     this.frame.classList.toggle('locked', !h || !h.P.keyval);
     this.frame.classList.toggle('noturn', !h || !h.P.keyval || !X.angleKnown(h.src, h.P));
     this.frame.classList.toggle('tiny', r.width < 40 || r.height < 40);
+    // Move the rotation handle below the picture when the top of the document area cuts it off.
+    const coarse = matchMedia('(pointer: coarse)').matches, reach = coarse ? 38 : 30;
+    const noTop = r.top - reach < Math.max(0, d.top);
+    const below = noTop && r.bottom + reach <= Math.min(innerHeight, d.bottom);
+    const inside = noTop && !below;
+    this.frame.classList.toggle('rot-below', below);
+    this.frame.classList.toggle('rot-inside', inside);
+    this.clip(this.frame, r.left, r.top, r.width, r.height);
+  }
+  // The frame is fixed over the whole window; only the document area may show it or take its presses.
+  clip(layer, x, y, w, h) {
+    const desk = this.app.desk;
+    if (!desk) return;
+    const d = desk.getBoundingClientRect();
+    if (!d.width || !d.height) { layer.style.clipPath = ''; return; }
+    const left = Math.max(0, d.left + desk.clientLeft), top = Math.max(0, d.top + desk.clientTop);
+    const right = Math.min(innerWidth, left + desk.clientWidth), bottom = Math.min(innerHeight, top + desk.clientHeight);
+    const value = 'inset(' + (top - y) + 'px ' + (x + w - right) + 'px ' + (y + h - bottom) + 'px ' + (left - x) + 'px)';
+    if (layer.style.clipPath !== value) layer.style.clipPath = value;
   }
   hide() { if (this.frame) this.frame.hidden = true; }
 
@@ -159,6 +179,8 @@ class Handles {
     if (el.classList.contains('a-box')) { el.style.width = w + 'px'; el.style.height = hh + 'px'; const inner = el.querySelector('.pic-in'); if (inner) inner.style.transform = 'scale(' + (w / D.r0.width) + ',' + (hh / D.r0.height) + ')'; }
     else { el.style.width = w + 'px'; D.img.style.width = '100%'; D.img.style.height = D.free ? hh + 'px' : ''; }
     Object.assign(this.frame.style, { width: w + 'px', height: hh + 'px', left: (sx < 0 ? D.r0.right - w : D.r0.left) + 'px', top: (sy < 0 ? D.r0.bottom - hh : D.r0.top) + 'px' });
+    const fs = this.frame.style;
+    this.clip(this.frame, parseFloat(fs.left), parseFloat(fs.top), w, hh);
     this.tip.textContent = this.text(D).label;
   }
   // what a press would write: { width, height, label }
@@ -285,6 +307,7 @@ class Handles {
     const x = C.c.l * C.k, y = C.c.t * C.k, w = W - (C.c.l + C.c.r) * C.k, h = Hh - (C.c.t + C.c.b) * C.k;
     Object.assign(C.win.style, { left: x + 'px', top: y + 'px', width: Math.max(4, w) + 'px', height: Math.max(4, h) + 'px' });
     Object.assign(C.lit.style, { width: W + 'px', height: Hh + 'px', left: -x + 'px', top: -y + 'px' });
+    this.clip(C.layer, C.ox, C.oy, W, Hh);
   }
   cropDown(e, k) {
     const C = this.cr;

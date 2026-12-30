@@ -95,6 +95,7 @@ export const methods = {
     // closed with nothing picked (Escape, a press elsewhere), the focus goes back to the page
     this.ctxXY = x != null ? [x, y] : null;
     const menu = openMenu(this, rect, items, { label: 'Context menu', cls: 'pop-ctx', ring: x == null, onClose: () => setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) this.ribbonBack(); }, 0) });
+    if (this.armed && this.armed.kind === 'img') { menu.classList.add('pop-pic-menu'); this.positionPop(); }
     // Shift+F10 or the menu key again: Rikuy's menu goes and the browser's comes (the key is let
     // through, with the focus back on the page)
     menu.addEventListener('keydown', (e) => {
