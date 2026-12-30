@@ -2204,6 +2204,15 @@
           "n": 1
         },
         {
+          "name": "Phone bottom sheets and menus end above the status bar",
+          "argv": [
+            "python3",
+            "ui_phone_sheets_status.py"
+          ],
+          "p95": 20,
+          "n": 1
+        },
+        {
           "name": "Word Count on a touch screen: opens at its top, with its title, Pages and Words in view",
           "argv": [
             "python3",
