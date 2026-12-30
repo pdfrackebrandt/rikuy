@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Ribbon at medium widths: every tab, light and dark and on a touch tablet, whole tab names and folded groups' menu arrows, no control cut or overlapping",
+          "argv": [
+            "python3",
+            "ui_ribbon_medium_widths.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },

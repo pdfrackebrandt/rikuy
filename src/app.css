@@ -4475,3 +4475,31 @@ body.zen-mode #desk { display: block !important; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) > .rb-dl { position: static; flex: none; }
   body:not(.file-open) #ribbon .rb-dl::before { display: none; }
 }
+
+/* Medium widths: the compact tab selector shows the whole name of the open tab. */
+@media (min-width: 640px) and (max-width: 860px) {
+  #ribbon .rb-tabsel { box-sizing: border-box; width: var(--rb-tabsel-width, 124px); appearance: none; -webkit-appearance: none;
+    padding: 0 24px 0 8px; text-overflow: ellipsis;
+    background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%2352606D' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 4px center / 16px 16px; }
+  :root[data-theme="dark"] #ribbon .rb-tabsel { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%238D9AA8' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+}
+@media (min-width: 640px) and (max-width: 860px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #ribbon .rb-tabsel { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%238D9AA8' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+}
+@media (min-width: 640px) and (max-width: 860px) and (forced-colors: active) {
+  #ribbon .rb-tabsel { appearance: auto; -webkit-appearance: auto; }
+}
+
+/* A compact folded group keeps a menu's arrow under its icon, so it does not look like a direct
+   command of that icon. The button stays as wide as before. */
+@media (min-width: 640px) and (max-width: 899px) and (pointer: fine) {
+  #ribbon .rb-grp.folded.ico > .rb-gbtn { flex-direction: column; gap: 3px; justify-content: center; }
+  #ribbon .rb-grp.folded.ico > .rb-gbtn > .rb-gico { display: block; width: 16px; height: 16px; flex: none; }
+  #ribbon .rb-grp.folded.ico > .rb-gbtn::after { content: ""; display: block; box-sizing: border-box; width: 6px; height: 6px; flex: none;
+    border-right: 1.25px solid currentColor; border-bottom: 1.25px solid currentColor; transform: rotate(45deg); margin-top: -2px; }
+}
+
+/* On a tablet the first folded group started 2 px before its scrolling toolbar, which cut its edge. */
+@media (pointer: coarse) and (min-width: 861px) {
+  #ribbon .rb-tb > .rb-grp.ico { margin-left: 0; }
+}

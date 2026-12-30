@@ -126,6 +126,25 @@ const besideDownload = () => !!window.matchMedia && window.matchMedia('(pointer:
 const smartFolds = () => !!window.matchMedia && window.matchMedia('(min-width: 900px) and (pointer: coarse)').matches;
 const foldsGroups = () => !window.matchMedia || window.matchMedia('(min-width: 521px)').matches;
 
+// From 640 to 860 px the tab selector is as wide as the open tab's name and its arrow: at a fixed
+// 86 px "References" read "Reference" and the contextual tabs were cut mid-word.
+let tabCanvas = null;
+function sizeTabSelect() {
+  const sel = $('#rb-tabsel');
+  if (!sel) return;
+  const on = !!window.matchMedia && window.matchMedia('(min-width: 640px) and (max-width: 860px)').matches;
+  if (!on) { if (sel.style.getPropertyValue('--rb-tabsel-width')) sel.style.removeProperty('--rb-tabsel-width'); return; }
+  const o = sel.selectedOptions && sel.selectedOptions[0];
+  if (!o) return;
+  tabCanvas = tabCanvas || document.createElement('canvas').getContext('2d');
+  if (!tabCanvas) return;
+  const cs = getComputedStyle(sel);
+  tabCanvas.font = cs.fontSize + ' ' + cs.fontFamily;
+  const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+  const width = Math.max(86, Math.ceil(tabCanvas.measureText(o.textContent).width + extra + 6)) + 'px';
+  if (sel.style.getPropertyValue('--rb-tabsel-width') !== width) sel.style.setProperty('--rb-tabsel-width', width);
+}
+
 export const tabs = {
   // The tabs, panels, groups and controls, from the registry. The controls written in the
   // template (the gallery, the style list, the downloads) are moved in, never made again.
@@ -473,6 +492,7 @@ export const tabs = {
     // ribbon's right edge, so the ribbon itself never scrolls and its scrollWidth says nothing;
     // the row's length is the last group's right edge and Download's width, as foldSets measures it)
     placeDownload();
+    sizeTabSelect();
     const beside = besideDownload();
     const dlNow = rb.querySelector('.rb-dl');
     const rowLength = () => {
