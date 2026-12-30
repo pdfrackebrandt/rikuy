@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Navigation panel: on a desktop window the Git tab ends before the Close button, so a click on Git opens Git instead of closing the panel, and on a window up to 860 px wide the Files tab's New file button shows its whole label",
+          "argv": [
+            "python3",
+            "ui_nav_status_ux.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
