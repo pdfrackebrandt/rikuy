@@ -4475,3 +4475,72 @@ body.zen-mode #desk { display: block !important; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) > .rb-dl { position: static; flex: none; }
   body:not(.file-open) #ribbon .rb-dl::before { display: none; }
 }
+
+/* Styles and proofing panes */
+/* the Styles pane's list: the Quick Style Picker's .stp-list rule (max-height 290 px, a box
+   border) also reached it, so on a desktop window the list stopped at 290 px inside a box and the
+   footer sat mid-pane with empty pane under it. The pane's list fills the pane down to its footer */
+#stylespane > .stp-list { max-height: none; border: 0; border-radius: 0; padding: 4px 0; }
+/* a long style name wraps onto more lines instead of ending in an ellipsis */
+#stylespane .stp-o .stp-n { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; padding-top: 2px; padding-bottom: 2px; }
+/* Spelling: Previous and Next wrap as one pair */
+.sp-nav { display: flex; gap: 6px; margin-left: auto; flex: none; }
+
+/* a touch screen in landscape, up to 440 px tall: the Styles pane's footer put Show preview on a
+   line of its own, so the list was left a sliver (58 px at 844x390, less than its first style) and
+   the pane's foot ran under the status bar. Show preview moves up into the title row, the footer is
+   one row of buttons, and the pane ends above the status bar */
+@media (min-width: 701px) and (max-height: 440px) and (pointer: coarse) {
+  .stp { bottom: 51px; max-height: none; }
+  .stp-h { flex-wrap: nowrap; gap: 6px; padding-top: 2px; padding-bottom: 2px; }
+  .stp-h .stp-prev { flex: none; margin-left: auto; margin-right: 0; font-size: 12px; white-space: nowrap; }
+  .stp-f { padding-top: 6px; padding-bottom: 6px; }
+  .stp-f .stp-prev { display: none; }
+}
+
+/* a touch screen in landscape, up to 440 px tall: the Spelling pane's suggestions list was squeezed
+   to a sliver (6 to 8 px: a flex item that scrolls may shrink to nothing), and the Change row ran
+   past the pane's foot, which itself ran under the status bar. The pane ends above the status bar,
+   its rows are tighter, and the suggestions keep at least two rows, the pane scrolling if need be */
+@media (min-width: 641px) and (max-height: 440px) and (pointer: coarse) {
+  .fr.sp-pane { bottom: 51px; max-height: none; gap: 6px; padding-bottom: 8px; width: min(720px, calc(100vw - 24px)); right: 12px; }
+  .sp-pane .fr-head { padding-top: 2px; padding-bottom: 2px; }
+  #sp-pane .sp-list { flex-shrink: 0; min-height: 54px; max-height: 140px; }
+  .sp-pane .sp-ctx { padding-top: 5px; padding-bottom: 5px; }
+  /* the buttons stand in three rows of 44 px at the right (four rows ran past the pane's foot, and
+     Previous and Next were cut): Ignore Once and Ignore All, then Add to Dictionary across, then
+     Change, Change All, Previous and Next, so the suggestions and every button are in view */
+  #sp-pane:not(.sp-clear) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; grid-template-rows: auto auto auto minmax(44px, 1fr) minmax(44px, 1fr); align-content: stretch; column-gap: 6px; row-gap: 4px; overflow-y: auto; }
+  #sp-pane:not(.sp-clear) > .fr-head { grid-column: 1 / -1; grid-row: 1; }
+  #sp-pane:not(.sp-clear) > .sp-lab { grid-column: 1 / -1; grid-row: 2; }
+  #sp-pane:not(.sp-clear) > .sp-ctx { grid-column: 1 / -1; grid-row: 3; }
+  #sp-pane:not(.sp-clear) > .sp-sl { display: none; }
+  #sp-pane:not(.sp-clear) > .sp-list { grid-column: 1; grid-row: 4 / 6; min-height: 44px; max-height: none; }
+  #sp-pane:not(.sp-clear) > .fr-btns { display: contents; }
+  #sp-pane:not(.sp-clear) .sp-nav { display: contents; }
+  #sp-pane:not(.sp-clear) .fr-btns .grow { display: none; }
+  #sp-pane:not(.sp-clear) > .sp-acts1 > .btn:nth-child(1) { grid-column: 2 / 4; grid-row: 4; align-self: start; }
+  #sp-pane:not(.sp-clear) > .sp-acts1 > .btn:nth-child(2) { grid-column: 4; grid-row: 4; align-self: start; }
+  #sp-pane:not(.sp-clear) > .sp-acts1 > .btn:nth-child(3) { grid-column: 5; grid-row: 4; align-self: start; }
+  #sp-pane:not(.sp-clear) > .sp-acts2 > .btn { grid-row: 5; align-self: end; }
+  #sp-pane:not(.sp-clear) > .sp-acts2 > .btn:nth-child(1) { grid-column: 2; }
+  #sp-pane:not(.sp-clear) > .sp-acts2 > .btn:nth-child(2) { grid-column: 3; }
+  #sp-pane:not(.sp-clear) > .sp-acts2 .sp-nav > .btn:nth-child(1) { grid-column: 4; grid-row: 5; align-self: end; }
+  #sp-pane:not(.sp-clear) > .sp-acts2 .sp-nav > .btn:nth-child(2) { grid-column: 5; grid-row: 5; align-self: end; }
+  #sp-pane:not(.sp-clear) > .fr-btns .btn { min-height: 44px; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+  /* a long misspelled word wraps the context onto several lines: the context stops at two lines and scrolls */
+  #sp-pane:not(.sp-clear) > .sp-ctx { box-sizing: border-box; max-height: calc(2 * 1.45em + 12px); overflow-y: auto; }
+  /* the count (1 of 3) goes in the title row, left of Close, where it covers no button */
+  #sp-pane:not(.sp-clear) { position: fixed; }
+  #sp-pane:not(.sp-clear) > .fr-st { position: absolute; top: 0; right: 56px; height: 48px; display: flex; align-items: center; }
+}
+
+/* Word Count on a touch screen in landscape: the pinned Copy Stats and Close cut the next
+   statistics row in two (Equations (display) at 844x390). The statistics are in two columns there,
+   so every row and the footnotes box are above the buttons */
+@media (min-width: 641px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.rv-count { width: min(640px, calc(100vw - 32px)); }
+  .pop.rv-count > .rv-stats:not(:has(+ .rv-stats-doc:not(:empty))) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-content: start; }
+  .pop.rv-count > .rv-stats:not(:has(+ .rv-stats-doc:not(:empty))) > caption { grid-column: 1 / -1; }
+  .pop.rv-count > .rv-stats:not(:has(+ .rv-stats-doc:not(:empty))) > tr { display: flex; justify-content: space-between; gap: 8px; }
+}
