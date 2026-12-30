@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Phone and short touch screen dialog leftovers: Find and Replace above the status bar on a portrait phone, the Font Effects heading at 844x370, Paragraph and Page setup at 844x340, and a pinch touchmove that is not cancelable",
+          "argv": [
+            "python3",
+            "ui_phone_dialog_leftovers.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
