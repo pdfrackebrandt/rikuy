@@ -2168,6 +2168,15 @@
           "n": 1
         },
         {
+          "name": "Table editing on touch screens: picker and Column Alignments above the status bar, phone table dialogs, 44 px alignment buttons",
+          "argv": [
+            "python3",
+            "ui_table_editing_ux.py"
+          ],
+          "p95": 31,
+          "n": 1
+        },
+        {
           "name": "Dialogs open at their top: Paragraph from a table cell and Zoom on a touch screen, and Tab still brings the focused field into sight",
           "argv": [
             "python3",
