@@ -4475,3 +4475,44 @@ body.zen-mode #desk { display: block !important; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) > .rb-dl { position: static; flex: none; }
   body:not(.file-open) #ribbon .rb-dl::before { display: none; }
 }
+
+/* Table Column Alignments on a touch screen: the l, c, r and S buttons of each column, and Cancel
+   and Apply, were 22 and 26 px tall, under a finger's 44 px */
+@media (pointer: coarse) {
+  .pop-tbl-align .tca-seg { min-width: 44px; min-height: 44px; }
+  .pop-tbl-align .tca-btn { min-width: 44px; min-height: 44px; }
+}
+
+/* A phone's sheet of Table Properties or Borders and Shading, opened at its top, cut Cancel and OK
+   at the foot; scrolled to its end, it carried its title and close button off the top. Only the
+   tab's panel scrolls, so the title, the tabs and the buttons stay in view */
+@media (max-width: 639px) {
+  .pop.pop-tb.sheet-mode:has(> .fd-panel) { overflow: hidden; }
+  .pop.pop-tb.sheet-mode > .fd-panel:not([hidden]) { flex-shrink: 1; min-height: 0; overflow-y: auto; gap: 4px; padding-top: 4px; }
+  .pop.pop-tb.sheet-mode.tb-props { gap: 6px; }
+  .pop.pop-tb.sheet-mode > * { flex-shrink: 0; }
+  /* other table dialogs, of several sections, scroll as one sheet under a pinned title and above
+     pinned buttons */
+  .pop.pop-tb.sheet-mode:not(:has(> .fd-panel)) { scroll-padding-top: 64px; scroll-padding-bottom: 64px; }
+  .pop.pop-tb.sheet-mode:not(:has(> .fd-panel)) > .pop-h { position: sticky; top: -10px; z-index: 3; background: var(--panel); margin: -10px -10px 0; padding: 10px 10px 0; }
+  .pop.pop-tb.sheet-mode:not(:has(> .fd-panel)) > .tb-btns:last-child { position: sticky; bottom: -10px; z-index: 3; background: var(--panel); margin: 0 -10px -10px; padding: 4px 10px 10px; }
+  /* Borders and Shading: the Setting choices are a little closer, so Page Border… is wholly in view */
+  .pop.pop-tb.sheet-mode .bs-cols .tb-radios { gap: 1px; }
+  /* Table Properties scrolled to its end: room under the last row lets the Table width field go
+     wholly out of view */
+  .pop.pop-tb.sheet-mode.tb-props > .fd-panel { padding-bottom: 16px; }
+  .pop.pop-tb.sheet-mode.tb-insert { gap: 4px; }
+  .pop.pop-tb.sheet-mode.tb-insert > .tb-sec { padding-bottom: 4px; }
+}
+
+/* Table Column Alignments on a short touch screen in landscape sits above the status bar
+   (positionPop). The repeated title goes, its column specification moves into the title row, and
+   the list is as tall as two whole rows */
+@media (min-width: 640px) and (max-height: 440px) and (pointer: coarse) {
+  .pop.pop-tbl-align { gap: 6px; padding-top: 6px; padding-bottom: 6px; }
+  .pop.pop-tbl-align > * { flex-shrink: 0; }
+  .pop.pop-tbl-align > .tca-head { height: 0; margin-top: -6px; position: relative; }
+  .pop.pop-tbl-align .tca-title { display: none; }
+  .pop.pop-tbl-align .tca-spec { position: absolute; right: 52px; bottom: 13px; }
+  .pop.pop-tbl-align > .tca-list { flex-shrink: 1; max-height: 116px; }
+}
