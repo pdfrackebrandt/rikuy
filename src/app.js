@@ -5396,12 +5396,32 @@ removeGhost(drop) {
     el.style.maxHeight = Math.max(160, Math.min(VH - 60, floor - 52)) + 'px';
     const h = el.offsetHeight;
     const chip = () => { if (P.wordTyping) requestAnimationFrame(() => P.wordTyping && P.wordTyping.reposition()); };
-    if (window.innerWidth < 640) { el.classList.add('sheet-mode'); chip(); return; }
+    if (window.innerWidth < 640) {
+      el.classList.add('sheet-mode');
+      // (the display equation's sheet ends above the status bar when the math keyboard is down)
+      if (el.classList.contains('pop-math') && el.querySelector('#pop-env')) {
+        const status = document.getElementById('status');
+        const sr = status && status.getClientRects().length && getComputedStyle(status).visibility !== 'hidden' ? status.getBoundingClientRect() : null;
+        el.style.setProperty('--eq-status-h', (sr && sr.height > 0 ? Math.max(0, Math.ceil(window.innerHeight - sr.top)) : 0) + 'px');
+      }
+      chip(); return;
+    }
     let x = r.left;
     x = Math.max(8, Math.min(window.innerWidth - w - 8, x));
     let y = r.bottom + 8;
     if (y + h > VH - 8) y = r.top - h - 8;
     y = Math.max(52, Math.min(floor - h, y));
+    // (a display equation low on the page opened its box above it, over the Equation tab: keep the
+    // box between the ribbon and the status bar when it fits there)
+    if (P.display && el.classList.contains('pop-math') && !this.kbH) {
+      const ribbon = document.getElementById('ribbon');
+      const rr = ribbon && ribbon.getClientRects().length ? ribbon.getBoundingClientRect() : null;
+      const status = document.getElementById('status');
+      const sr = status && status.getClientRects().length && getComputedStyle(status).visibility !== 'hidden' ? status.getBoundingClientRect() : null;
+      const top = rr && rr.height > 0 ? Math.max(52, Math.ceil(rr.bottom + 8)) : 52;
+      const low = Math.min(floor, sr && sr.height > 0 ? sr.top - 8 : floor);
+      if (top + h <= low) y = Math.max(top, Math.min(low - h, y));
+    }
     el.style.left = x + 'px';
     el.style.top = y + 'px';
     chip();

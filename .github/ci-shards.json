@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Display equation editor: touch controls, placement, and readable previews and math keyboard",
+          "argv": [
+            "python3",
+            "ui_equation_editor_ux.py"
+          ],
+          "p95": 60,
+          "n": 1
         }
       ]
     },

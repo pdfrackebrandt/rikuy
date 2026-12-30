@@ -363,7 +363,14 @@ export function eqMenu(app, anchor, sections, o = {}) {
       a.tabIndex = -1;
       if (it.label != null) a.append(el('span', 'eq-ml', it.label));
       // (KaTeX's markup of a formula, or the code's own; a saved equation's name is text above)
-      if (it.tex != null) { const x = el('span', 'eq-mx'); x.setAttribute('aria-hidden', 'true'); x.innerHTML = drawItem(it); a.append(x); }
+      if (it.tex != null) {
+        const x = el('span', 'eq-mx'); x.setAttribute('aria-hidden', 'true'); x.innerHTML = drawItem(it);
+        // (the empty slots of a template: darker or lighter than the grey they are drawn in, by the theme)
+        if (String(it.tex).includes('#?')) for (const slot of x.querySelectorAll('[style]')) {
+          if (slot.textContent === '□' && /color:\s*#9a9a9a/i.test(slot.getAttribute('style'))) slot.classList.add('eq-slot');
+        }
+        a.append(x);
+      }
       else if (it.html) { const x = el('span', 'eq-mx'); x.setAttribute('aria-hidden', 'true'); x.innerHTML = it.html; a.append(x); }
       if (it.disabled) a.setAttribute('aria-disabled', 'true');
       a.addEventListener('click', () => { if (isOff(a)) return; closeEqMenu(false); if (it.run) it.run(); });
