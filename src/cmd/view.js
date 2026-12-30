@@ -508,7 +508,12 @@ export const methods = {
     if (!this.webOn()) { const cut = this.marginCut(g, this.px); return cut ? { ...g, cut } : g; }
     const avail = Math.max(240, this.desk.clientWidth - (window.innerWidth < 640 ? 16 : 56));
     const pw = Math.max(144, avail / this.px), m = Math.min(18, pw / 16);
-    return { ...g, pw, ml: m, mlE: m, tw: pw - 2 * m, mt: m, ph: 1e6, th: 1e6 - 2 * m, cols: 1, twoside: false, web: true };
+    // (Mobile View and Web Layout have narrow margins: leave a column for the comment marks)
+    const shown = !this.printing && this.prefs.showCmt !== false && this.allComments && this.allComments().length > 0;
+    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    const right = shown ? Math.max(m, (touch ? 50 : 36) / this.px) : m;
+    return { ...g, pw, ml: m, mlE: m, tw: pw - m - right, mt: m, ph: 1e6, th: 1e6 - 2 * m, cols: 1, twoside: false, web: true,
+      ...(right > m ? { commentGutter: true } : {}) };
   },
   // The left margin a phone leaves out of view in Print Layout, in points (l; e on a two sided
   // document's even pages), or null. A page wider than the screen began with its margin: scrolled to

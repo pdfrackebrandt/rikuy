@@ -104,6 +104,7 @@ export const nav = {
 
   toggleNav(force, tab) {
     const on = force ?? !document.body.classList.contains('nav-on');
+    if (!on || (tab && tab !== 'changes')) document.body.classList.remove('nav-review-first');
     document.body.classList.toggle('nav-on', on);
     $('#b-nav').setAttribute('aria-pressed', on ? 'true' : 'false');
     if (tab) this.navTab = tab;

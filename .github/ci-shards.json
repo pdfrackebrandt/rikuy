@@ -2212,6 +2212,15 @@
           "p95": 20,
           "n": 1
         },
+          {
+            "name": "Review comments and tracked changes: wrapping, touch targets, dialogs and dark pages",
+            "argv": [
+              "python3",
+              "ui_review_comments_ux.py"
+            ],
+            "p95": 30,
+            "n": 1
+          },
         {
           "name": "Prose inspector on touch landscape: opens at the top of its list, with its first heading in view",
           "argv": [

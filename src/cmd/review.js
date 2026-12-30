@@ -183,7 +183,12 @@ register(
     run: (app) => app.commentOnSelection() },
   { id: 'reviewing-pane', name: 'Reviewing pane', title: 'Comments, changes since a version, and versions, in the side panel', synonyms: ['Review panel', 'Changes', 'Versions'],
     tab: 'review', group: 'tracking', el: 'rv-pane', kind: 'toggle', order: 40, icon: '<path d="M3.5 4.5h13v11h-13zM8.5 4.5v11M11 8h3M11 11h3"/>', when: () => true,
-    on: (app) => reviewOpen() && app.navTab === 'changes', run: (app) => app.toggleNav(!(reviewOpen() && app.navTab === 'changes'), 'changes') }
+    on: (app) => reviewOpen() && app.navTab === 'changes', run: (app) => {
+      const on = !(reviewOpen() && app.navTab === 'changes');
+      app.toggleNav(on, 'changes');
+      document.body.classList.toggle('nav-review-first', on);
+      if (on) { const n = document.getElementById('nav'); if (n) n.scrollTop = 0; }
+    } }
 );
 
 // the status bar's language and Track Changes (Word's indicators), once the page is there
@@ -206,7 +211,7 @@ export const methods = {
     let a = b && b.offsetParent ? b : null;
     if (!a) { const g = b && b.closest('.rb-grp'), gb = g && g.querySelector('.rb-gbtn'); if (gb && gb.offsetParent) a = gb; }
     if (!a) { const r = document.getElementById('ribbon').getBoundingClientRect(); a = new DOMRect(r.left + 40, r.bottom, 0, 0); }
-    openMenu(this, a, this.commandMenu(c), { label: c.name });
+    openMenu(this, a, this.commandMenu(c), { label: c.name, cls: 'pop-review-menu' });
     return true;
   },
   // a dialog of the Review tab with nothing to hang under: centred below the ribbon, as Word's
@@ -808,7 +813,7 @@ export const methods = {
     if (!people.length) return [];
     const hidden = this.rvHidden || new Set();
     const items = [{ name: 'All Reviewers', checked: !people.some((p) => hidden.has(p)), title: 'Show every reviewer\'s changes', run: () => { this.rvHidden = new Set(); this.rvAfterFilter(); } }];
-    for (const p of people) items.push({ name: p, title: (hidden.has(p) ? 'Show ' : 'Hide ') + p + '\'s changes', checked: !hidden.has(p), run: () => { const H = new Set(this.rvHidden || []); if (H.has(p)) H.delete(p); else H.add(p); this.rvHidden = H; this.rvAfterFilter(); } });
+    for (const p of people) items.push({ name: p, cls: 'rv-person', title: (hidden.has(p) ? 'Show ' : 'Hide ') + p + '\'s changes', checked: !hidden.has(p), run: () => { const H = new Set(this.rvHidden || []); if (H.has(p)) H.delete(p); else H.add(p); this.rvHidden = H; this.rvAfterFilter(); } });
     return items;
   },
   rvAfterFilter() { this.paintChanges(); this.refreshNav(); this.ribbonSoon(); },
@@ -816,7 +821,7 @@ export const methods = {
   byAuthorItems(what) {
     const people = this.rvReviewers();
     if (people.length < 2) return [];
-    return [null, ...people.map((p) => ({ name: (what === 'accept' ? 'Accept' : 'Reject') + ' All by ' + p, title: (what === 'accept' ? 'Keep' : 'Take back') + ' every change ' + p + ' made', run: () => this.rvActByAuthor(what, p) }))];
+    return [null, ...people.map((p) => ({ cls: 'rv-person', name: (what === 'accept' ? 'Accept' : 'Reject') + ' All by ' + p, title: (what === 'accept' ? 'Keep' : 'Take back') + ' every change ' + p + ' made', run: () => this.rvActByAuthor(what, p) }))];
   },
   rvActByAuthor(what, p) {
     const cs = this.currentChanges().filter((c) => !spacingOnly(c) && !commentOnly(c) && this.rvName(c.who) === p);
