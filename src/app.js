@@ -2170,6 +2170,12 @@ class App {
       if (window.ResizeObserver) new ResizeObserver(edges).observe(stBar);
       if (window.MutationObserver) new MutationObserver(edges).observe(stBar, { childList: true, subtree: true, characterData: true });
       edges();
+      // --rk-status-h: the status bar's height, or 0 while it is hidden, so a phone's bottom sheets
+      // and menus can end above it (app.css)
+      const statusH = () => document.documentElement.style.setProperty('--rk-status-h', (stBar.getClientRects().length ? Math.round(stBar.getBoundingClientRect().height) : 0) + 'px');
+      window.addEventListener('resize', statusH);
+      if (window.ResizeObserver) new ResizeObserver(statusH).observe(stBar);
+      statusH();
     }
     $('#b-nav').addEventListener('click', () => this.toggleNav());
     $('#nav-close').addEventListener('click', () => this.toggleNav(false));

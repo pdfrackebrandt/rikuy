@@ -406,7 +406,10 @@ export function eqMenu(app, anchor, sections, o = {}) {
   const R = anchor && anchor.isConnected && anchor.offsetParent ? anchor.getBoundingClientRect() : (o.rect || new DOMRect(innerWidth / 2 - 150, 60, 0, 0));
   const fit = () => {
     const vv = window.visualViewport, VH = Math.min(innerHeight, vv ? vv.height + vv.offsetTop : innerHeight) - (app.kbH || 0);
-    p.style.maxHeight = Math.max(96, VH - R.bottom - 10) + 'px';
+    // (on a phone the status bar is at the window's bottom: the menu ends above it, as the bottom sheets do)
+    const sb = innerWidth < 640 ? document.getElementById('status') : null;
+    const sbH = sb && sb.getClientRects().length ? sb.getBoundingClientRect().height : 0;
+    p.style.maxHeight = Math.max(96, VH - sbH - R.bottom - 10) + 'px';
     p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, R.left)) + 'px';
     p.style.top = (R.bottom + 4) + 'px';
   };
