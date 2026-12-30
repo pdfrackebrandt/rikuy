@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Citations and references: long names, status bar, touch targets, contrast and empty searches",
+          "argv": [
+            "python3",
+            "ui_citations_ux.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
