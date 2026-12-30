@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "File, recent documents and AutoCorrect Options: install controls, whole file names, keyboard access, readable settings and phone app notices",
+          "argv": [
+            "python3",
+            "ui_start_settings_ux.py"
+          ],
+          "p95": 42,
+          "n": 1
         }
       ]
     },

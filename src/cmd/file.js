@@ -329,7 +329,9 @@ export const methods = {
   fileMenu(el, label, items) {
     const b = $('#' + el);
     const at = b && b.offsetParent ? b : ($('#ribbon') && $('#ribbon').offsetParent ? $('#ribbon') : this.root);
-    openMenu(this, at, items, { label });
+    // Recent documents and their Rename and Remove lists show each file's whole name, so names
+    // that differ only at the end can be told apart.
+    openMenu(this, at, items, el === 'rf-recent' ? { label, cls: 'pop-recent' } : { label });
     return true;
   },
 

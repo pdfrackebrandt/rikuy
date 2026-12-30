@@ -517,11 +517,15 @@ def file_view(page, w):
     # N2: the keys in the view: Down along the column, Tab to the pages, the arrows across them, Tab to Recent
     page.focus('#rf-back')
     keys = []
-    for k in ('ArrowDown', 'ArrowDown', 'ArrowUp', 'Tab', 'ArrowRight', 'Tab', 'Tab'):
+    for k in ('ArrowDown', 'ArrowDown', 'ArrowUp', 'Tab', 'ArrowRight', 'Tab', 'Tab', 'Tab'):
         page.keyboard.press(k); settle(page, 60)
         keys.append(page.evaluate("document.activeElement.getAttribute('aria-label') || document.activeElement.id"))
-    check(f'in File the keys go along the column (Down, Up), Tab to the pages, Right along them, Tab to Recent and round to the column ({w})',
-          keys[0] == 'Blank document' and keys[1] == 'New from template' and keys[2] == 'Blank document' and keys[3] == 'New blank document' and keys[4] == 'Article template' and keys[5].startswith('Open ') and keys[6] == 'Blank document', keys)
+    app_control = page.evaluate("!!document.getElementById('rf-apps')")
+    rest = keys[5:]
+    reached_app = not app_control or (rest and rest[0] in ('rf-install', 'rf-desktop-download'))
+    if app_control: rest = rest[1:]
+    check(f'in File the keys go along the column (Down, Up), Tab to the pages, Right along them, Tab to the app controls, Tab to Recent and round to the column ({w})',
+          keys[0] == 'Blank document' and keys[1] == 'New from template' and keys[2] == 'Blank document' and keys[3] == 'New blank document' and keys[4] == 'Article template' and reached_app and len(rest) >= 2 and rest[0].startswith('Open ') and rest[1] == 'Blank document', keys)
     # N3: a dialog opened from File by the keys and closed with Esc gives the focus back to its command
     page.focus('#rf-props'); page.keyboard.press('Enter'); settle(page, 300)
     opened = dialog_open(page)
