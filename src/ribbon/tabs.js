@@ -371,6 +371,8 @@ export const tabs = {
     if (panel) panel.querySelector('.rb-tb').append($('.rb-dl'));
     placeDownload();
     $('#rb-tabsel').value = id;
+    // "Picture Format" is longer than the other tabs: the narrow ribbon's list widens to show it whole.
+    $('#rb-tabsel').classList.toggle('rb-tabsel-picture', id === 'picture-format');
     if (was !== id) { $('#ribbon').scrollLeft = 0; if (panel) { panel.scrollLeft = 0; const tb0 = panel.querySelector(':scope > .rb-tb'); if (tb0) tb0.scrollLeft = 0; } }
     if (focus) $('#rt-' + id).focus();
     document.body.classList.toggle('file-open', id === 'file');

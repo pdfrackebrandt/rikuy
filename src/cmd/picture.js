@@ -654,6 +654,7 @@ export const methods = {
           const s = getSelection(); s.removeAllRanges(); s.addRange(r);
           this.ribbonSync();
           if (this.picHandles) this.picHandles.show();
+          if (this.picInserted && this.picInserted.A === A) this.picInserted.again();
         } else this.disarm();
       }
     });
@@ -681,7 +682,77 @@ export const methods = {
     if (other && other.run && other !== command('picture-caption') && enabled(this, other, this.ribbonAt())) return this.runCommand('caption');
     const h = this.picHere();
     if (!h) { this.toast(WHY); return false; }
-    return this.picApply(h, X.captionEdits(h.src, h.P));
+    const r = X.captionEdits(h.src, h.P);
+    if (r && !r.error && r.p != null && !(r.edits && r.edits.length)) {
+      // An existing caption: put the caret at its end, ready to add to or correct its text.
+      const B = h.P.block, c = B && B.caption;
+      const arg = c && c.args.find((x) => x && !x.o && (c.name === 'caption' || x !== c.args[0]));
+      this.disarm();
+      if (this.picHandles) this.picHandles.hide();
+      this.ourSel = true;
+      this.restoreCaret({ f: h.f, p: arg && arg.ie != null ? arg.ie : r.p, bias: 1 });
+      this.ribbonSync();
+      this.picRevealCaption();
+      return true;
+    }
+    const ok = this.picApply(h, r);
+    if (ok) this.picRevealCaption();
+    return ok;
+  },
+  picRevealCaption() {
+    const s = getSelection(), n = s.rangeCount ? s.anchorNode : null;
+    const e = n && (n.nodeType === 1 ? n : n.parentElement), cap = e && e.closest && e.closest('#pages .cap');
+    if (!cap || !this.desk) return;
+    const d = this.desk.getBoundingClientRect(), r = cap.getBoundingClientRect();
+    if (r.bottom > d.bottom - 8) this.desk.scrollTop += r.bottom - d.bottom + 12;
+    else if (r.top < d.top + 8) this.desk.scrollTop -= d.top + 12 - r.top;
+  },
+  // The file's size arrives after the picture is placed and lays the page out again: reveal it
+  // then too, unless the person has already moved on or scrolled.
+  picRevealInserted() {
+    this.picReveal();
+    const A = this.armed;
+    if (!A || A.kind !== 'img') return;
+    if (this.picInsertedStop) this.picInsertedStop();
+    let stopped = false;
+    const stop = () => {
+      stopped = true;
+      for (const ev of ['pointerdown', 'keydown', 'wheel']) document.removeEventListener(ev, stop, true);
+      if (this.picInserted && this.picInserted.A === A) this.picInserted = null;
+      if (this.picInsertedStop === stop) this.picInsertedStop = null;
+    };
+    for (const ev of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(ev, stop, { capture: true, passive: true });
+    const again = () => {
+      if (stopped) return;
+      if (this.armed !== A) { stop(); return; }
+      this.picReveal();
+    };
+    this.picInserted = { A, again };
+    this.picInsertedStop = stop;
+    requestAnimationFrame(again);
+    const info = atomOfEl(A.el), img = A.el.querySelector('img');
+    const loaded = img && !img.complete ? new Promise((resolve) => {
+      img.addEventListener('load', resolve, { once: true });
+      img.addEventListener('error', resolve, { once: true });
+    }) : Promise.resolve();
+    const natural = info && info.a.file ? this.picNaturalWait(info.a.file) : null;
+    Promise.all([loaded, natural]).then(() => {
+      requestAnimationFrame(() => requestAnimationFrame(() => { again(); stop(); }));
+    });
+  },
+  // A newly inserted picture and its handles brought into the document area, without changing its size.
+  picReveal() {
+    const A = this.armed, desk = this.desk;
+    if (!A || A.kind !== 'img' || !A.el || !A.el.isConnected || !desk) return;
+    const d = desk.getBoundingClientRect(), r = A.el.getBoundingClientRect();
+    const top = d.top + (matchMedia('(pointer: coarse)').matches ? 40 : 32), bottom = d.bottom - 12;
+    if (r.height > bottom - top) desk.scrollTop += (r.top + r.bottom) / 2 - (d.top + d.bottom) / 2;
+    else if (r.top < top) desk.scrollTop -= top - r.top;
+    else if (r.bottom > bottom) desk.scrollTop += r.bottom - bottom;
+    if (r.width > d.width - 24) desk.scrollLeft += (r.left + r.right) / 2 - (d.left + d.right) / 2;
+    else if (r.left < d.left + 12) desk.scrollLeft -= d.left + 12 - r.left;
+    else if (r.right > d.right - 12) desk.scrollLeft += r.right - d.right + 12;
+    if (this.picHandles) this.picHandles.show();
   },
   picMenu(which) {
     const at = this.ribbonAt();
@@ -700,19 +771,20 @@ export const methods = {
         items.push({ name: row[0] === 'tight' ? 'Tight' : 'Through', title: 'LaTeX wraps the text round the picture\'s box: Tight and Through write the same wrapfigure as Square', checked: !!(sq.on && sq.on(this, at)), disabled: !(sq.when(this, at)), run: () => { this.ribbonBack(); this.runCommand('picture-wrap-square'); } });
         continue;
       }
-      if (row[0] === 'behind' || row[0] === 'front') { items.push({ name: row[0] === 'behind' ? 'Behind Text' : 'In Front of Text', title: 'LaTeX has no picture over or under the text\'s lines: TikZ\'s overlay does it by hand', disabled: true }); continue; }
+      if (row[0] === 'behind' || row[0] === 'front') { items.push({ name: row[0] === 'behind' ? 'Behind Text' : 'In Front of Text', title: 'LaTeX has no picture over or under the text\'s lines: TikZ\'s overlay does it by hand', disabled: true, why: 'LaTeX keeps pictures in the text or beside it. Choose Square, Top and Bottom, or In Line with Text.' }); continue; }
       if (row[1] && !row[1].startsWith('picture-')) { const c = command(row[0]); items.push({ name: row[1], title: c.title, disabled: !c.when(this, at), run: () => { this.ribbonBack(); sizeDialog(this, which === 'rotate' ? 'angle' : 'place'); } }); continue; }
       for (const id of row) {
         const c = command(id);
         const on = c.on ? c.on(this, at) : null;
-        items.push({ name: c.name, title: c.title, checked: on == null ? undefined : !!on, radio: which !== 'rotate' && on != null, disabled: !c.when(this, at), run: () => { this.ribbonBack(); this.runCommand(id); } });
+        const disabled = !c.when(this, at), why = disabled && c.whyNot ? c.whyNot(this, at) : null;
+        items.push({ name: c.name, title: c.title, checked: on == null ? undefined : !!on, radio: which !== 'rotate' && on != null, disabled, why: why || undefined, run: () => { this.ribbonBack(); this.runCommand(id); } });
       }
     }
     void h;
     const b = document.getElementById({ position: 'rc-picture-position', wrap: 'rc-picture-wrap', rotate: 'rc-picture-rotate' }[which]);
     const lay = document.getElementById({ position: 'rc-picture-position-layout', wrap: 'rc-picture-wrap-layout', rotate: 'rc-picture-rotate-layout' }[which]);
     const anchor = [b, lay].find((x) => x && x.offsetParent) || (this.armed && this.armed.el) || this.root;
-    openMenu(this, anchor, items, { label: { position: 'Position', wrap: 'Wrap Text', rotate: 'Rotate' }[which] });
+    openMenu(this, anchor, items, { label: { position: 'Position', wrap: 'Wrap Text', rotate: 'Rotate' }[which], cls: 'pop-pic-menu pop-pic-' + which });
     return true;
   },
 
