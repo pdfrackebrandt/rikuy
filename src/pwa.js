@@ -179,6 +179,43 @@ export function registerApp(app) {
   window.addEventListener('online', () => { showNet(); if (APP.reg) APP.reg.update().catch(() => {}); });
   window.addEventListener('offline', showNet);
   showNet();
+  // On a phone the status bar scrolls sideways from about the page number: Offline and an update
+  // sat past its right edge. They get a line of their own above it while either is shown.
+  const status = $('#status');
+  if (status && (net || upd)) {
+    const notices = [net, upd].filter(Boolean);
+    const anchors = notices.map((e) => { const c = document.createComment(''); e.before(c); return c; });
+    const box = document.createElement('div');
+    box.id = 'app-notices';
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', 'App status');
+    box.hidden = true;
+    status.before(box);
+    const narrow = window.matchMedia('(max-width: 699px)');
+    const placeNotices = () => {
+      const apart = narrow.matches && notices.some((e) => !e.hidden);
+      const active = document.activeElement;
+      let moved = false;
+      notices.forEach((e, i) => {
+        const parent = apart ? box : status;
+        if (e.parentElement === parent) return;
+        if (apart) box.append(e); else anchors[i].after(e);
+        e.classList.remove('st-part');
+        moved = true;
+      });
+      box.hidden = !apart;
+      if (moved) {
+        if (notices.includes(active) && !active.hidden) active.focus({ preventScroll: true });
+        if (app && app.statusEdges) app.statusEdges();
+      }
+      box.inert = document.body.classList.contains('file-open');
+    };
+    const watch = new MutationObserver(placeNotices);
+    for (const e of notices) watch.observe(e, { attributes: true, attributeFilter: ['hidden'] });
+    watch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    narrow.addEventListener('change', placeNotices);
+    placeNotices();
+  }
   const sw = navigator.serviceWorker;
   // a page inside a frame, or not on https (or localhost), gets no worker: browsers refuse it there
   if (!sw || !window.isSecureContext || window.top !== window) return;

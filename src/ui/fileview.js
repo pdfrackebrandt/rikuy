@@ -16,7 +16,7 @@ const BACK = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10
 // what lies under the view: out of reach of the keys, Tab and a screen reader while it is open
 // (inert), as Word's backstage leaves nothing of the document to type in; Find and Replace's
 // floating dialog with them (app.css hides it)
-const UNDER = ['#main', '#status', '#fr', '#nav', '#bar'];
+const UNDER = ['#main', '#status', '#app-notices', '#fr', '#nav', '#bar'];
 const under = (on) => { for (const s of UNDER) { const e = $(s); if (e) e.inert = on; } };
 
 // The view's Home, as Word's backstage opens: beside the column of File's commands, a new
@@ -32,6 +32,8 @@ function fillHome(app) {
   if (!panel) return;
   let home = $('#rf-home');
   if (!home) { home = mk('div', 'rf-home'); home.id = 'rf-home'; panel.append(home); }
+  // (on a narrow window the install section is in the column of commands)
+  for (const old of panel.querySelectorAll(':scope > .rb-tb > #rf-apps')) old.remove();
   home.replaceChildren();
   const tile = (label, name, title, run, cls, tid) => {
     const b = mk('button', 'rf-tile' + (cls ? ' ' + cls : ''));
@@ -120,7 +122,26 @@ function fillHome(app) {
       row.append(b); list.append(row);
     }
   }).catch(() => {});
+  placeNarrowApps();
 }
+
+// Below 1000 px File's Home is not shown. Its install section goes to the end of File's column of
+// commands, which still reaches the bottom of the view; wider, it goes back between the templates
+// and Recent.
+const narrowFile = typeof matchMedia === 'function' ? matchMedia('(max-width: 999px)') : null;
+function placeNarrowApps() {
+  const home = $('#rf-home'), sec = $('#rf-apps'), tb = $('#rp-file .rb-tb');
+  if (!home || !sec || !tb || !narrowFile) return;
+  const active = document.activeElement;
+  if (narrowFile.matches) {
+    if (sec.parentElement !== tb) tb.append(sec);
+  } else if (sec.parentElement !== home) {
+    const tiles = home.querySelector(':scope > .rf-tiles');
+    if (tiles) tiles.after(sec); else home.prepend(sec);
+  }
+  if (active && active !== document.activeElement && sec.contains(active)) active.focus({ preventScroll: true });
+}
+if (narrowFile) narrowFile.addEventListener('change', placeNarrowApps);
 
 // whether the last thing the person did was a key (File opened by Alt, F or Enter) or a press
 let byKeys = false;
@@ -219,7 +240,12 @@ export function installFileView(app) {
   // (the column, the pages, Recent) and round again. The ribbon's own keys (one stop for the whole
   // toolbar, Left and Right along it) do not reach here while the view is open.
   const vis = (e) => e.offsetParent !== null && !e.disabled;
-  const parts = () => [[...document.querySelectorAll('#rp-file > .rb-tb button, #rp-file > .rb-tb select')], [...document.querySelectorAll('#rf-home .rf-tile')], [...document.querySelectorAll('#rf-home .rf-doc')]].map((l) => l.filter(vis)).filter((l) => l.length);
+  const parts = () => [
+    [...document.querySelectorAll('#rp-file > .rb-tb button, #rp-file > .rb-tb select')],
+    [...document.querySelectorAll('#rf-home .rf-tile')],
+    [...document.querySelectorAll('#rf-home #rf-apps button, #rf-home #rf-apps a[href], #rf-home > #rf-open-folder')],
+    [...document.querySelectorAll('#rf-home .rf-doc, #rf-home #rf-none-open')],
+  ].map((l) => l.filter(vis)).filter((l) => l.length);
   const last = new Map();
   document.addEventListener('keydown', (e) => {
     if (!isOpen() || app.pop || e.altKey || e.ctrlKey || e.metaKey || window.innerWidth < 1000) return;

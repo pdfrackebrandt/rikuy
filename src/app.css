@@ -4475,3 +4475,62 @@ body.zen-mode #desk { display: block !important; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) > .rb-dl { position: static; flex: none; }
   body:not(.file-open) #ribbon .rb-dl::before { display: none; }
 }
+
+/* ---- File, recent documents, options and the installed app ---- */
+/* The Recent heading stands apart from the install section above it. */
+.rf-apps { margin-bottom: 24px; }
+#rf-open-folder + .rf-h { margin-top: 24px; }
+@media (min-width: 1000px) {
+  #rf-home .rf-doc-n { white-space: normal; overflow-wrap: anywhere; }
+}
+#rf-none-open { align-self: flex-start; }
+
+/* Below 1000 px File keeps its commands; the install section, which alone holds the iPhone and
+   iPad instructions, follows them in the same column (src/ui/fileview.js placeNarrowApps). */
+body.file-open #rp-file > .rb-tb > #rf-apps { flex: none; grid-column: 1 / -1; margin: 8px 0 0; padding: 16px 4px 0; border-top: 1px solid var(--line); }
+body.file-open #rp-file > .rb-tb > #rf-apps .rf-h { margin: 0 0 2px; font: 600 15px var(--font-ui); color: var(--ink-ui); }
+@media (pointer: coarse) {
+  #rp-file .rf-apps-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; box-sizing: border-box; }
+  body.file-open #rp-file #rf-install, body.file-open #rf-home #rf-none-open { height: auto; min-height: 44px; min-width: 44px; white-space: normal; text-align: left; }
+}
+
+/* A short touch screen in landscape: File's groups side by side, so more of them are on the
+   screen and fewer swipes reach the last one. */
+@media (min-width: 640px) and (max-width: 999px) and (max-height: 500px) and (pointer: coarse) {
+  body.file-open #rp-file > .rb-tb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 4px 16px; padding: 8px 12px 12px; max-width: none; }
+  body.file-open #rp-file > .rb-tb > .grow { display: none; }
+  body.file-open #rp-file > .rb-tb > .rf-back { grid-column: 1 / -1; justify-self: start; margin-bottom: 0; }
+  body.file-open #rp-file > .rb-tb > .rb-grp { padding-top: 4px; padding-bottom: 6px; min-width: 0; }
+  body.file-open #rp-file > .rb-tb > .rb-grp > .rb-glab { margin-bottom: 0; }
+  body.file-open #rp-file > .rb-tb > .rb-dl { grid-column: 1 / -1; }
+}
+
+/* Recent documents: whole names, including their ends. */
+.pop-menu.pop-recent .nav-act { height: auto; padding-top: 6px; padding-bottom: 6px; box-sizing: border-box; }
+.pop-menu.pop-recent .nav-act .mi-n { white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; line-height: 1.35; }
+
+/* Offline and app updates on a phone, above the status bar. */
+#app-notices { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; flex: none; min-height: 28px; padding: 0 12px; box-sizing: border-box; background: var(--chrome); border-top: 1px solid var(--line); color: var(--ink-ui); font-size: 12px; line-height: 16px; }
+#app-notices #st-update { display: inline-flex; align-items: center; min-height: 28px; max-width: 100%; padding: 4px 0; border: 0; background: transparent; color: var(--blue-ink); font: inherit; font-weight: 600; text-align: left; text-decoration: underline; white-space: normal; cursor: pointer; }
+#app-notices :focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+@media (pointer: coarse) {
+  #app-notices { min-height: 32px; }
+  #app-notices #st-update { min-height: 44px; min-width: 44px; }
+}
+body.focus #app-notices, body.zen-mode #app-notices { display: none !important; }
+@media print { #app-notices { display: none !important; } }
+
+/* AutoCorrect Options: a long replacement wraps and keeps its Delete button in the row; Add
+   lines up with the fields; placeholders are readable in light and dark. */
+.pop-acopt .ac-row { flex: none; box-sizing: border-box; width: 100%; }
+.pop-acopt .ac-row code { min-width: 0; overflow-wrap: anywhere; }
+/* the word replaced keeps its width up to a share of the row; the replacement takes the rest */
+.pop-acopt .ac-row > code:first-child { flex: none; max-width: 40%; }
+.pop-acopt .ac-row > code:last-of-type { flex: 0 1 auto; }
+.pop-acopt .ac-row > span { flex: none; }
+.pop-acopt .ac-row > .btn { flex: none; margin-left: auto; }
+.pop-acopt .gd-row > .btn { align-self: flex-end; }
+.pop-acopt input::placeholder { color: var(--mute); opacity: 1; }
+@media (pointer: coarse) {
+  .pop-acopt .ac-row:has(> .btn) { min-height: 44px; }
+}
