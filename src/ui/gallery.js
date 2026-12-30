@@ -164,8 +164,9 @@ export const methods = {
     sel.dataset.cat = key;
     sel.textContent = '';
     for (const x of K.all) sel.add(new Option(x.name, x.v));
-    // a style that is none of the list's (a list, a table, a figure) shows as an empty choice
-    sel.add(new Option('', ''));
+    // a style that is none of the list's (a list, a table, a figure): the list still names itself
+    // "Styles" rather than showing an empty box
+    sel.add(new Option('Styles', ''));
     // the Styles pane and Create a Style, which a wide window has under More (a phone has no
     // right click and no More: these are its way to Modify, Update to Match and New Style)
     const more = document.createElement('optgroup');
