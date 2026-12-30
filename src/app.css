@@ -4475,3 +4475,23 @@ body.zen-mode #desk { display: block !important; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) > .rb-dl { position: static; flex: none; }
   body:not(.file-open) #ribbon .rb-dl::before { display: none; }
 }
+
+/* Navigation panel tabs on a desktop window wider than 860 px, on the Outline and Problems tabs
+   (the panel is 280 px there): the row of Outline, Problems, Review and Git was 9 px wider than the
+   panel, so the sticky Close button lay over the right part of the Git tab, and a click there closed
+   the panel instead of opening Git. The tabs have a little less padding at their sides, so Git ends
+   before Close. */
+@media (min-width: 861px) {
+  #nav .nav-tabs .nav-tab { padding-left: 6px; padding-right: 6px; }
+}
+
+/* Files in the navigation panel on a window up to 860 px wide (phones, touch landscape): the phone
+   rule that makes title-bar buttons 32 px squares with no padding squeezed "New file" to 32 px, and
+   its label ran out past both sides, cut at the panel's left edge ("ew fi"). It keeps its label's
+   width and padding there, and is 44 px tall under a finger. */
+@media (max-width: 860px) {
+  #nav .nv-files-bar > .btn:not(.icon):not(.sm) { width: auto; padding: 0 12px; }
+}
+@media (max-width: 860px) and (pointer: coarse) {
+  #nav .nv-files-bar > .btn:not(.icon):not(.sm) { min-height: 44px; }
+}
