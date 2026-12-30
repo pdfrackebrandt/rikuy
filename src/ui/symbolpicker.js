@@ -248,8 +248,9 @@ function renderPreview(app, item) {
   const tex = item.preview || item.tex;
   if (app && app.renderer && typeof app.renderer.katex === 'function') {
     try {
-      const html = app.renderer.katex(tex, false);
-      if (html) { box.innerHTML = html; return box; }
+      // The renderer returns { html, err, loading? }; errors and loading fall back to the glyph.
+      const r = app.renderer.katex(tex, false);
+      if (r && !r.err && !r.loading && typeof r.html === 'string' && r.html) { box.innerHTML = r.html; return box; }
     } catch (e) { /* fall back to unicode glyph */ }
   }
   box.textContent = item.glyph || item.tex;
@@ -451,6 +452,6 @@ export function openSymbolPicker(app) {
   });
 
   draw();
-  if (!overlay && app.placePop) app.placePop();
+  if (!overlay && app.positionPop) app.positionPop();
   requestAnimationFrame(() => inp.focus());
 }
