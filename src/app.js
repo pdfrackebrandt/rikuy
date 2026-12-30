@@ -8106,7 +8106,9 @@ srcHint() {
       }, { passive: true });
       desk.addEventListener('touchmove', (e) => {
         if (!t0 || e.touches.length !== 2) return;
-        e.preventDefault();
+        // (a touchmove the browser has already taken for its own scroll or zoom is not cancelable:
+        // preventDefault would do nothing and log "Ignored attempt to cancel a touchmove event")
+        if (e.cancelable) e.preventDefault();
         const g = two(e);
         // (the point between the fingers moved: the page moves with it, pinching or not)
         desk.scrollLeft -= g.x - last.x;
