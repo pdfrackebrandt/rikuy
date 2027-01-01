@@ -6,6 +6,7 @@
 
 import { dialog } from './kit.js';
 import { mk } from './dom.js';
+import { fitWholeRows, textRows } from './wholerows.js';
 import { near } from './refsdialog.js';
 import { parseBib, bibSpans, SOURCE_TYPES, FIELD_NAMES, MORE_FIELDS, bibEscape, typedInto, bibKey, bibEntryText, bibFieldEdits, bibDeleteEdit, bibAppendEdit, texToPlain, shortAuthors, entryYear } from '../bib.js';
 import { provides, hasPackage, preambleEnd } from '../preamble.js';
@@ -294,7 +295,7 @@ export function openSourceManager(app) {
       list.appendChild(b);
     }
     const E = all.find((e) => e.key === sel);
-    prev.textContent = E ? app.src(E.file).slice(E.s, Math.min(E.e, E.s + 600)) : 'Pick a source to cite, edit, copy or delete it.';
+    prev.textContent = E ? app.src(E.file).slice(E.s, E.e) : 'Pick a source to cite, edit, copy or delete it.';
     for (const b of [citeB, editB, copyB, delB]) b.disabled = !E;
     const used = builtOn(all);
     delB.disabled = !E || cited.has(E.key) || used.has(E.key);
@@ -302,6 +303,7 @@ export function openSourceManager(app) {
   };
   search.addEventListener('input', draw);
   draw();
+  fitWholeRows(prev, textRows);
   app.positionPop();
   search.focus();
   return p;

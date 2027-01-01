@@ -6,6 +6,7 @@
 // foot with 44 px buttons. The data reaches it as text only.
 
 import { mk } from './dom.js';
+import { fitWholeRows, elementRows } from './wholerows.js';
 
 function button(label, cls, title) { const b = mk('button', 'btn ' + (cls || 'ghost sm'), label); b.type = 'button'; if (title) b.title = title; return b; }
 
@@ -37,6 +38,7 @@ function build(app) {
   // (in #main: on a desktop window it docks at the right as Word's panes do, app.css)
   (document.getElementById('main') || document.body).append(d);
   const P = { d, q, list, lab, st, back, trail: [], target: null, seq: 0 };
+  P.fit = fitWholeRows(list, elementRows('.th-mh, .th-t'));
   app.thPane = P;
   const close = () => { d.hidden = true; P.target = null; app.ribbonBack && app.ribbonBack(); };
   x.addEventListener('click', close);
@@ -94,6 +96,7 @@ async function look(app, word, trail) {
     }
     if (grp.children.length > 1) P.list.append(grp);
   }
+  P.fit.fit();
 }
 
 // opened by Shift+F7, the right click menu or a phone's button: with the word at the cursor
