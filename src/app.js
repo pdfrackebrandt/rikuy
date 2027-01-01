@@ -5690,12 +5690,47 @@ removeGhost(drop) {
     if (!this.kbWatch && window.mathVirtualKeyboard) {
       this.kbWatch = true;
       try {
-        window.mathVirtualKeyboard.addEventListener('geometrychange', () => {
+        const MK = window.mathVirtualKeyboard;
+        const phoneKeyboard = window.matchMedia('(pointer: coarse) and (max-width: 599.98px) and (orientation: portrait)');
+        let keyboardOffset = 0;
+        // On a portrait phone the math keyboard ends above the status bar, and shows whole rows
+        // of keys while leaving room for the equation editor.
+        const prepareKeyboard = () => {
+          const root = document.documentElement;
+          keyboardOffset = 0;
+          if (phoneKeyboard.matches) {
+            const status = document.getElementById('status');
+            const r = status && status.getClientRects().length && getComputedStyle(status).visibility !== 'hidden' ? status.getBoundingClientRect() : null;
+            if (r && r.height > 0) keyboardOffset = Math.max(0, Math.ceil(window.innerHeight - r.top));
+            const room = window.innerHeight - keyboardOffset - 52 - 360;
+            let rows = Math.max(3, Math.min(6, Math.floor((room - 4) / 48)));
+            // Every layer has the same height, so switching layers does not move the toolbar or
+            // put the end of the tap on another control. Use the height of the first layer; layers
+            // with more keys scroll.
+            const columns = Math.max(1, Math.floor((window.innerWidth - 8 + 4) / 48));
+            const keyboard = window.mathVirtualKeyboard && window.mathVirtualKeyboard.element;
+            const first = keyboard && keyboard.querySelector('.MLK__rows');
+            const count = first ? first.querySelectorAll(':scope > .MLK__row > div:not(.separator)').length : 0;
+            if (count) rows = Math.min(rows, Math.ceil(count / columns));
+            // (before the keyboard is built again, keep the height it had)
+            if (count || !root.style.getPropertyValue('--math-kb-rows-max')) root.style.setProperty('--math-kb-rows-max', (rows * 48 + 4) + 'px');
+          }
+          root.style.setProperty('--math-kb-status-h', keyboardOffset + 'px');
+        };
+        const keyboardGeometry = () => {
+          prepareKeyboard();
           const K = window.mathVirtualKeyboard;
-          this.kbH = K.visible && K.boundingRect ? K.boundingRect.height : 0;
+          this.kbH = K.visible && K.boundingRect ? K.boundingRect.height + keyboardOffset : 0;
           document.documentElement.style.setProperty('--kb-h', (this.kbH || 0) + 'px');
           this.positionPop();
-        });
+        };
+        prepareKeyboard();
+        MK.addEventListener('before-virtual-keyboard-toggle', prepareKeyboard);
+        MK.addEventListener('geometrychange', keyboardGeometry);
+        const keyboardResize = () => { if (MK.visible) keyboardGeometry(); else prepareKeyboard(); };
+        window.addEventListener('resize', keyboardResize);
+        const statusBar = document.getElementById('status');
+        if (statusBar && window.ResizeObserver) new ResizeObserver(keyboardResize).observe(statusBar);
       } catch (e) { /* ignore */ }
     }
     const strMacros = {};
