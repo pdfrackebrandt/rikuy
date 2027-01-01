@@ -313,6 +313,7 @@ export function closeEqMenu(back) {
   document.removeEventListener('mousedown', m.outside, true);
   document.removeEventListener('keydown', m.esc, true);
   removeEventListener('resize', m.close);
+  if (m.sizeWatch) m.sizeWatch.disconnect();
   if (m.refit) {
     try { if (window.mathVirtualKeyboard) window.mathVirtualKeyboard.removeEventListener('geometrychange', m.refit); } catch (e) { /* no keyboard */ }
     if (window.visualViewport) window.visualViewport.removeEventListener('resize', m.refit);
@@ -407,14 +408,21 @@ export function eqMenu(app, anchor, sections, o = {}) {
   const fit = () => {
     const vv = window.visualViewport, VH = Math.min(innerHeight, vv ? vv.height + vv.offsetTop : innerHeight) - (app.kbH || 0);
     p.style.maxHeight = Math.max(96, VH - R.bottom - 10) + 'px';
-    p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, R.left)) + 'px';
+    // Near the right edge, a fixed menu is measured narrower than its content, then grows and
+    // reaches the edge. The Matrix gallery takes its content's width and keeps 16 px of margin.
+    if (o.label === 'Matrix' && p.classList.contains('eq-structs') && innerWidth >= 640) {
+      p.style.width = 'max-content';
+      p.style.maxWidth = 'min(560px, calc(100vw - 32px))';
+      const w = Math.ceil(p.getBoundingClientRect().width);
+      p.style.left = Math.max(16, Math.min(innerWidth - w - 16, R.left)) + 'px';
+    } else p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, R.left)) + 'px';
     p.style.top = (R.bottom + 4) + 'px';
   };
   fit();
   if (anchor && anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'true');
   const m = { el: p, anchor, app, back: o.back || (() => { if (anchor && anchor.isConnected) anchor.focus(); }) };
   // (the app's popover closed by its own means, a press elsewhere: the menu is gone too)
-  if (o.pop) app.pop.onClose = () => { if (OPEN === m) { OPEN = null; document.removeEventListener('mousedown', m.outside, true); document.removeEventListener('keydown', m.esc, true); removeEventListener('resize', m.close); if (anchor && anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'false'); } };
+  if (o.pop) app.pop.onClose = () => { if (OPEN === m) { OPEN = null; if (m.sizeWatch) m.sizeWatch.disconnect(); document.removeEventListener('mousedown', m.outside, true); document.removeEventListener('keydown', m.esc, true); removeEventListener('resize', m.close); if (anchor && anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'false'); } };
   m.outside = (e) => { if (!p.contains(e.target) && !(anchor && anchor.contains(e.target))) closeEqMenu(false); };
   m.close = () => closeEqMenu(false);
   // (the keyboard coming or going while it is open: the room is measured again)
@@ -427,6 +435,11 @@ export function eqMenu(app, anchor, sections, o = {}) {
   document.addEventListener('keydown', m.esc, true);
   addEventListener('resize', m.close);
   OPEN = m;
+  // (the formulas' fonts can arrive after the gallery opens and widen it)
+  if (o.label === 'Matrix' && p.classList.contains('eq-structs') && innerWidth >= 640 && window.ResizeObserver) {
+    m.sizeWatch = new ResizeObserver(() => { if (OPEN === m) fit(); });
+    m.sizeWatch.observe(p);
+  }
   if (o.focus) { const first = items()[0]; if (first) first.focus(); }
   return p;
 }

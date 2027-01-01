@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Matrix gallery inside the window, and 44 px math keyboard keys on portrait phones",
+          "argv": [
+            "python3",
+            "ui_math_matrix_keys.py"
+          ],
+          "p95": 60,
+          "n": 1
         }
       ]
     },

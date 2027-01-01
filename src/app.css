@@ -4475,3 +4475,79 @@ body.zen-mode #desk { display: block !important; }
   body:not(.file-open) #ribbon > .rb-panel:not([hidden]) > .rb-dl { position: static; flex: none; }
   body:not(.file-open) #ribbon .rb-dl::before { display: none; }
 }
+
+/* ---- The math keyboard on a portrait phone ---- */
+/* Keys of at least 44 by 44 px, wrapped into rows in their original order. Rows beyond the
+   available height scroll a whole row at a time. The keyboard ends above the status bar. */
+@media (pointer: coarse) and (max-width: 599.98px) and (orientation: portrait) {
+  body > .ML__keyboard { height: calc(100% - var(--math-kb-status-h, 0px)); }
+  html body > .ML__keyboard.is-visible > .MLK__backdrop {
+    border-top: 0;
+    box-shadow: 0 -1px 0 var(--_border), rgba(0, 0, 0, .08) 0 -5px 6px;
+  }
+  body > .ML__keyboard .MLK__rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    grid-auto-flow: row;
+    grid-auto-rows: 44px;
+    align-items: stretch;
+    gap: 4px;
+    padding: 4px;
+    box-sizing: border-box;
+    margin: 0;
+    width: 100%;
+    height: var(--math-kb-rows-max, 292px);
+    max-height: var(--math-kb-rows-max, 292px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+    scroll-snap-type: y mandatory;
+    scroll-padding-top: 4px;
+    scrollbar-width: none;
+  }
+  body > .ML__keyboard .MLK__rows::-webkit-scrollbar { display: none; }
+  body > .ML__keyboard .MLK__rows > .MLK__row { display: contents; }
+  body > .ML__keyboard .MLK__rows > .MLK__row > div:not(.separator) {
+    box-sizing: border-box;
+    grid-column: auto;
+    width: auto;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    touch-action: pan-y;
+    scroll-snap-align: start;
+  }
+  /* The empty spaces between groups are not needed once the keys wrap. */
+  body > .ML__keyboard .MLK__rows > .MLK__row > div.separator { display: none; }
+  body > .ML__keyboard .MLK__rows > .MLK__row > div.shift,
+  body > .ML__keyboard .MLK__rows > .MLK__row > div.action { padding: 2px; }
+  body > .ML__keyboard .MLK__toolbar { flex: none; }
+  body > .ML__keyboard .MLK__toolbar > div { flex-wrap: wrap; }
+  body > .ML__keyboard .MLK__toolbar > div > div {
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 4px;
+    margin-bottom: 2px;
+  }
+  body > .ML__keyboard .MLK__toolbar > div > div.selected { padding-bottom: 2px; margin-bottom: 2px; }
+}
+
+/* When the editor is shorter than its contents, scroll the editor instead of squeezing its fields. */
+@media (pointer: coarse) and (max-width: 599.98px) and (orientation: portrait) {
+  body:has(> .ML__keyboard.is-visible) .pop.pop-math.sheet-mode > * { flex-shrink: 0; }
+}
+
+/* Shorter portrait phones: less space between the editor's fields while the math keyboard is up. */
+@media (pointer: coarse) and (max-width: 599.98px) and (orientation: portrait) and (max-height: 799.98px) {
+  body:has(> .ML__keyboard.is-visible) .pop.pop-math.sheet-mode { padding: 4px 8px; gap: 4px; }
+  body:has(> .ML__keyboard.is-visible) .pop.pop-math.sheet-mode > math-field.mfield { padding-top: 4px; padding-bottom: 4px; height: auto; }
+  body:has(> .ML__keyboard.is-visible) .pop.pop-math.sheet-mode > .pop-row { gap: 4px 8px; }
+}
+@media (pointer: coarse) and (max-width: 599.98px) and (orientation: portrait) and (max-height: 619.98px) {
+  body:has(> .ML__keyboard.is-visible) .pop.pop-math.sheet-mode { max-height: calc(100dvh - var(--kb-h, 0px) - var(--vk-h, 0px) - 16px) !important; }
+  body:has(> .ML__keyboard.is-visible) .pop.pop-math.sheet-mode > #pop-tex { height: 44px; min-height: 44px; }
+  body:has(> .ML__keyboard.is-visible) .pop.pop-math.sheet-mode > math-field.mfield { font-size: 14px; padding: 2px 8px; max-height: 72px; }
+}
