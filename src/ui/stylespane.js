@@ -8,6 +8,7 @@
 // prototype through src/cmd/styles.js.
 
 import { $ } from './dom.js';
+import { fitWholeRows, elementRows } from './wholerows.js';
 import { dialog, openMenu, numberField } from './kit.js';
 import { command, enabled } from '../commands.js';
 import { SIZES, defaultLook, headLookEdits, titleLines } from '../looks.js';
@@ -166,6 +167,7 @@ export const methods = {
     // (in #main: on a desktop window it docks at the right as Word's panes do, app.css)
     (document.getElementById('main') || document.body).append(P);
     this.paneFill();
+    fitWholeRows(list, elementRows('.stp-g, .stp-row'));
     this.ribbonSync();
     const cur = list.querySelector('[aria-selected="true"]') || list.querySelector('[role=option]');
     if (cur) cur.tabIndex = 0;

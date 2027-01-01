@@ -2328,6 +2328,15 @@
           ],
           "p95": 40,
           "n": 1
+        },
+        {
+          "name": "Lists and panes: one title in Table Column Alignments, and Thesaurus, Styles and the Source Manager preview end on whole rows",
+          "argv": [
+            "python3",
+            "ui_list_rows_ux.py"
+          ],
+          "p95": 40,
+          "n": 1
         }
       ]
     },
