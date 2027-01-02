@@ -1110,8 +1110,9 @@ NAMES = """() => { const P = document.querySelector('.rb-panel:not([hidden])');
 
 def names_at_laptop_widths(page):
     """Where Insert's names go (docs/reviews/RIBBON-TABS.md, the Insert Pages leftover): the least
-    needed group's names go first, Pages (rank 1, three names, as few as any group), and only
-    below about 1300 px; from there up, at 1366 px and the laptop widths after it, no group of the
+    needed group's names go first, Pages (rank 1), at 1240 px; at 1280 px showing Pages' names in
+    place of Symbols' two puts one more name on the buttons. Both only below about 1300 px; from
+    there up, at 1366 px and the laptop widths after it, no group of the
     mouse's row is bare or folded, and every Pages button names itself."""
     load_doc(page, DOC); open_tab(page, 'Insert')
     seen = {}
@@ -1121,7 +1122,8 @@ def names_at_laptop_widths(page):
     bare = lambda w: sorted(g for g, nm, fo, _ in seen[w] if nm or fo)
     check('Insert at 1366, 1440, 1536 and 1920 px: no group bare or folded, every button of every group with its name', all(not bare(w) and not any(x[3] for x in seen[w]) for w in (1366, 1440, 1536, 1920)), {w: bare(w) for w in (1366, 1440, 1536, 1920)})
     check('Insert from 1310 px: Pages has its names (it keeps them from about 1300 px)', not bare(1310) and 'pages' in [x[0] for x in seen[1310]], bare(1310))
-    check('Insert at 1240 and 1280 px: Pages is the only group whose names have gone (rank 1, the cheapest names)', all(bare(w) == ['pages'] for w in (1240, 1280)), {w: bare(w) for w in (1240, 1280)})
+    check('Insert at 1240 px: Pages is the only group whose names have gone (rank 1, the least needed)', bare(1240) == ['pages'], {1240: bare(1240)})
+    check('Insert at 1280 px: Symbols is the only group whose names have gone, showing one more name than hiding Pages', bare(1280) == ['symbols'], {1280: bare(1280)})
     page.set_viewport_size({'width': 1400, 'height': 1000}); settle(page, 200, full=True)
     open_tab(page, 'Home')
 

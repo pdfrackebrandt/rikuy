@@ -2312,6 +2312,15 @@
           "n": 1
         },
         {
+          "name": "Ribbon labels at middle widths, and the side panel's tabs first on a touch screen in landscape",
+          "argv": [
+            "python3",
+            "ui_ribbon_labels_mid.py"
+          ],
+          "p95": 40,
+          "n": 1
+        },
+        {
           "name": "Download on a touch screen up to 860 px wide: the ribbon's toolbar scrolls beside Download, and no shown control is under it or cut",
           "argv": [
             "python3",

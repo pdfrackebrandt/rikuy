@@ -1351,6 +1351,13 @@ body.nav-on #nav { display: flex; }
   body.nav-on #nav { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
   body.nav-on #nav > .nav-body { flex-shrink: 0; overflow: visible; }
 }
+/* A touch screen in landscape up to 980 px wide (a phone on its side, 844x390): the panel's actions
+   by name stood above its tabs, and on a short screen they filled it, so Outline, Problems, Review
+   and Git were below the fold. There the tabs come first, then the document's name and the actions. */
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 980px) {
+  #nav > .nav-tabs { order: -2; }
+  #nav > .nav-doc { order: -1; }
+}
 .nav-item { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink-ui); padding: 5px 12px; font: 13px/1.35 var(--font-ui); cursor: pointer; }
 @media (hover: hover) { .nav-item:hover { background: var(--blue-wash); } }
 .nav-item:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
