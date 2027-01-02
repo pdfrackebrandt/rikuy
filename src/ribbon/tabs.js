@@ -576,6 +576,97 @@ export const tabs = {
       }
       foldAll(best ? best.set : sets[0] || []);
     } else giveBack();
+    // (from 900 px, where a laid out group can lose its names (nm) and the row its names (rb-fold):
+    // giving back stops at the first step of the names that does not fit and keeps the earlier ones,
+    // so a group's labels stayed hidden with room left for them. Where the fit hid names, every way
+    // of sharing them among the laid out groups (and the row) is tried, and the one that fits with
+    // the most names on buttons is kept. The fit's own choice stays where none shows more, so the
+    // ranks still decide between states with as many names. Folded groups stay as they are)
+    if (panel && innerWidth >= 900) {
+      const lay = groups.filter((g) => g.classList.contains('lay') && !g.classList.contains('folded'));
+      const folded = rb.classList.contains('rb-fold');
+      if (lay.some((g) => g.classList.contains('nm')) || folded) {
+        const names = () => {
+          let n = 0;
+          for (const x of panel.querySelectorAll('.rb-grp .btn:not(.rb-gbtn) > span:not(.sr), .rb-grp .btn > .rb-bl')) if (x.offsetParent && x.getClientRects().length) n++;
+          return n;
+        };
+        if (lay.length + 1 <= 12) {
+          // (each group is measured twice, with and without its names, so the combinations are
+          // compared as numbers: laying the whole row out for every combination took too long)
+          const count = (g) => {
+            let n = 0;
+            for (const x of g.querySelectorAll('.btn:not(.rb-gbtn) > span:not(.sr), .btn > .rb-bl')) if (x.offsetParent && x.getClientRects().length) n++;
+            return n;
+          };
+          // (the row's own length: scrollWidth stops at the window's width)
+          const length = () => {
+            const tb = dlNow && dlToolbar(dlNow);
+            if (!tb) return rb.scrollWidth;
+            let e = 0;
+            for (const x of tb.children) if (x !== dlNow && x.offsetParent && !x.classList.contains('grow')) e = Math.max(e, x.getBoundingClientRect().right);
+            return e + (tb.scrollLeft || 0) - rb.getBoundingClientRect().left + (dlNow && dlNow.offsetParent ? dlNow.offsetWidth : 0);
+          };
+          const cur = lay.reduce((m, g, i) => m | (g.classList.contains('nm') ? 1 << i : 0), 0);
+          const origN = names(), origW = length();
+          // (the change in width and in names of each group from named to unnamed)
+          const states = lay.map((g) => g.classList.contains('nm'));
+          const gain = lay.map((g, i) => {
+            const w0 = g.getBoundingClientRect().width, n0 = count(g);
+            g.classList.toggle('nm');
+            const w1 = g.getBoundingClientRect().width, n1 = count(g);
+            g.classList.toggle('nm', states[i]);
+            return states[i] ? { w: w0 - w1, n: n0 - n1 } : { w: w1 - w0, n: n1 - n0 };
+          });
+          let rowGain = { w: 0, n: 0 };
+          if (folded) {
+            rb.classList.remove('rb-fold');
+            rowGain = { w: length() - origW, n: names() - origN };
+            rb.classList.add('rb-fold');
+          }
+          const cand = [];
+          for (const row of folded ? [1, 0] : [0]) {
+            for (let m = 0; m < (1 << lay.length); m++) {
+              let w = origW, n = origN;
+              for (let i = 0; i < lay.length; i++) {
+                const was = states[i], now = !!(m & (1 << i));
+                if (was !== now) { w += now ? gain[i].w : -gain[i].w; n += now ? gain[i].n : -gain[i].n; }
+              }
+              if (folded && !row) { w += rowGain.w; n += rowGain.n; }
+              if (n > origN && w <= rb.clientWidth + 8) {
+                const cost = lay.reduce((a, g, i) => a + ((m & (1 << i)) ? (+g.dataset.rank || 0) + 1 : 0), 0);
+                cand.push({ m, row, w, n, cost });
+              }
+            }
+          }
+          // (the most names first; of as many, the one whose hidden names are of the lowest ranks)
+          cand.sort((x, y) => y.n - x.n || x.cost - y.cost || x.w - y.w);
+          const show = (m, row) => {
+            lay.forEach((g, i) => g.classList.toggle('nm', !!(m & (1 << i))));
+            rb.classList.toggle('rb-fold', !!row);
+          };
+          let done = false;
+          for (const c of cand) {
+            show(c.m, c.row);
+            if (fits() && names() > origN) { done = true; break; }
+          }
+          if (!done) show(cur, folded ? 1 : 0);
+          // (what the estimates missed: any lost names given back where they still fit)
+          if (rb.classList.contains('rb-fold')) { rb.classList.remove('rb-fold'); if (!fits()) rb.classList.add('rb-fold'); }
+          for (const g of lay) if (g.classList.contains('nm')) {
+            g.classList.remove('nm');
+            if (!fits()) g.classList.add('nm');
+          }
+        } else {
+          // (a tab with many groups: the lost names given back one group at a time, where they fit)
+          if (folded) { rb.classList.remove('rb-fold'); if (!fits()) rb.classList.add('rb-fold'); }
+          for (const g of lay) if (g.classList.contains('nm')) {
+            g.classList.remove('nm');
+            if (!fits()) g.classList.add('nm');
+          }
+        }
+      }
+    }
     this.rbFitting = false;
     clipRibbonEdge();
     // (the icons on the grid of the size each is now drawn at: a group made small draws its large
